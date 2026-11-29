@@ -125,6 +125,9 @@ def english(page):
     s = re.sub(r'(<meta property="og:title" content=")[^"]*(")', lambda m: m.group(1) + title + m.group(2), s, count=1)
     s = s.replace(f'<meta property="og:url" content="{page_url(page, False)}"/>', f'<meta property="og:url" content="{page_url(page, True)}"/>', 1)
     s = s.replace('<meta property="og:locale" content="ja_JP"/>', '<meta property="og:locale" content="en_US"/>', 1)
+    s = s.replace('<meta property="og:site_name" content="Yosuke Matsuo（松尾洋介）"/>', '<meta property="og:site_name" content="Yosuke Matsuo"/>', 1)
+    # full-width separators of the Japanese text (e.g. between links) become ASCII in the English text
+    s = re.sub(r'>([^<]*)<', lambda m: '>' + m.group(1).replace(' ｜ ', ' | ') + '<', s)
     s = s.replace('data-language="ja" lang="ja" aria-pressed="true"', 'data-language="ja" lang="ja" aria-pressed="false"', 1)
     s = s.replace('data-language="en" lang="en" aria-pressed="false"', 'data-language="en" lang="en" aria-pressed="true"', 1)
 
