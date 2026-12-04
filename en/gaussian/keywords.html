@@ -21,8 +21,8 @@
 <meta name="twitter:card" content="summary_large_image"/>
 <meta name="color-scheme" content="light"/>
 <title data-ja="Gaussianキーワード一覧｜Gaussian入門" data-en="Gaussian keyword reference | Gaussian guide">Gaussian keyword reference | Gaussian guide</title>
-<link rel="stylesheet" href="../../styles.css?v=20261204-16"/>
-<script defer src="../../app.js?v=20261204-16"></script>
+<link rel="stylesheet" href="../../styles.css?v=20261204-18"/>
+<script defer src="../../app.js?v=20261204-18"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">Skip to content</a>
@@ -369,7 +369,7 @@
 </tr>
 <tr>
 <td><code translate="no">IRC=LQA / HPC</code></td>
-<td data-en="Path-following algorithm. The default, HPC, combines a Hessian-based predictor (local quadratic approximation) with a corrector step; LQA uses only the predictor, so try it when the corrector fails to converge." data-ja="経路をたどるアルゴリズム。既定の HPC は、ヘシアンに基づく予測（局所二次近似）と経路の補正（corrector）を組み合わせます。LQA は予測だけで補正をしないので、corrector が収束しないときに試します。">Path-following algorithm. The default, HPC, combines a Hessian-based predictor (local quadratic approximation) with a corrector step; LQA uses only the predictor, so try it when the corrector fails to converge.</td>
+<td data-en="Path-following algorithm. The default, HPC, combines a Hessian-based predictor (local quadratic approximation) with a corrector step; LQA runs the predictor only, without the corrector. Try LQA when the corrector fails to converge." data-ja="経路をたどるアルゴリズム。既定の HPC は、ヘシアンに基づく予測（局所二次近似）と経路の補正（corrector）を組み合わせます。LQA は予測だけを行い、補正は行いません。corrector が収束しないときに LQA を試します。">Path-following algorithm. The default, HPC, combines a Hessian-based predictor (local quadratic approximation) with a corrector step; LQA runs the predictor only, without the corrector. Try LQA when the corrector fails to converge.</td>
 </tr>
 <tr>
 <td><code translate="no">IRC=Restart</code></td>

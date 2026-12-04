@@ -10,7 +10,7 @@
 <link rel="alternate" hreflang="x-default" href="https://yosuke-matsuo.github.io/gaussian/errors-opt-scf.html"/>
 <meta property="og:type" content="website"/>
 <meta property="og:site_name" content="Yosuke Matsuo（松尾洋介）"/>
-<meta property="og:title" content="Opt・SCFエラー｜Gaussian入門"/>
+<meta property="og:title" content="構造最適化・SCFのエラー｜Gaussian入門"/>
 <meta property="og:description" content="構造最適化が止まったとき、SCFが収束しないときの対処。" data-ja="構造最適化が止まったとき、SCFが収束しないときの対処。" data-en="What to do when an optimization stops or the SCF fails to converge."/>
 <meta property="og:url" content="https://yosuke-matsuo.github.io/gaussian/errors-opt-scf.html"/>
 <meta property="og:locale" content="ja_JP"/>
@@ -19,9 +19,9 @@
 <meta property="og:image:height" content="630"/>
 <meta name="twitter:card" content="summary_large_image"/>
 <meta name="color-scheme" content="light"/>
-<title data-ja="Opt・SCFエラー｜Gaussian入門" data-en="Opt and SCF errors | Gaussian guide">Opt・SCFエラー｜Gaussian入門</title>
-<link rel="stylesheet" href="../styles.css?v=20261204-16"/>
-<script defer src="../app.js?v=20261204-16"></script>
+<title data-ja="構造最適化・SCFのエラー｜Gaussian入門" data-en="Optimization and SCF errors | Gaussian guide">構造最適化・SCFのエラー｜Gaussian入門</title>
+<link rel="stylesheet" href="../styles.css?v=20261204-18"/>
+<script defer src="../app.js?v=20261204-18"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">本文へ移動</a>
@@ -33,14 +33,14 @@
 <main class="page-shell guide" id="main">
 
 <div class="page-body">
-<section class="intro"><nav aria-label="パンくずリスト" class="breadcrumb"><a data-ja="Gaussian入門" data-en="Gaussian guide" href="./index.html">Gaussian入門</a> / <a data-ja="Gaussianのエラー対応" data-en="Troubleshooting Gaussian errors" href="./troubleshooting.html">Gaussianのエラー対応</a></nav><h1 data-en="Opt and SCF errors" data-ja="Opt・SCFエラー">Opt・SCFエラー</h1></section>
+<section class="intro"><nav aria-label="パンくずリスト" class="breadcrumb"><a data-ja="Gaussian入門" data-en="Gaussian guide" href="./index.html">Gaussian入門</a> / <a data-ja="Gaussianのエラー対応" data-en="Troubleshooting Gaussian errors" href="./troubleshooting.html">Gaussianのエラー対応</a></nav><h1 data-en="Optimization and SCF errors" data-ja="構造最適化・SCFのエラー">構造最適化・SCFのエラー</h1></section>
 <section class="content-section reading" id="opt">
 <h2 data-en="Geometry optimization (Opt)" data-ja="構造最適化（Opt）">構造最適化（Opt）</h2>
 <article class="error-entry"><h3 data-en="Opt step limit" data-ja="Optの回数上限" id="minimum">Optの回数上限</h3><pre class="error-marker" translate="no" lang="en">Number of steps exceeded,  NStep= 100</pre><p><strong data-en="Cause: " data-ja="原因：">原因：</strong><span data-en="The structure did not converge within the step limit (MaxCycles; set by molecular size if not given). The output ends with Error termination, but this does not mean the input is wrong." data-ja="上限の回数までに構造が収束しませんでした（上限は MaxCycles。指定しなければ分子の大きさで決まります）。出力は Error termination で終わりますが、入力の誤りではありません。">上限の回数までに構造が収束しませんでした（上限は MaxCycles。指定しなければ分子の大きさで決まります）。出力は Error termination で終わりますが、入力の誤りではありません。</span></p><strong data-en="What to do" data-ja="対処" class="action-label">対処</strong><ol class="compact-list">
 <li data-en="Use the last geometry in the output (the final Input/Standard orientation) as the coordinates of a new input and rerun with the same settings." data-ja="出力末尾の構造（最後の Input orientation / Standard orientation）を新しい入力の座標にして、同じ条件で再実行します。">出力末尾の構造（最後の Input orientation / Standard orientation）を新しい入力の座標にして、同じ条件で再実行します。</li>
 <li data-en="If the energy was steadily decreasing, this usually suffices." data-ja="エネルギーが単調に下がっていれば、これだけでたいてい収束します。">エネルギーが単調に下がっていれば、これだけでたいてい収束します。</li>
 <li data-en="If it was oscillating, see “Oscillating optimization” below." data-ja="大きく上下している場合の対処は、下の「最適化が振動する」にあります。">大きく上下している場合の対処は、下の「最適化が振動する」にあります。</li>
-<li><span data-lang="ja">収束後は必ず Freq を計算し、虚振動がないことと Stationary point found を確認します（<a href="#freq-check">Opt後のFreqで収束していない</a>）。</span><template data-lang="en"><span data-lang="en" hidden>After convergence, always run Freq and confirm that there are no imaginary frequencies and that it prints Stationary point found (<a href="#freq-check">Not converged in the Freq after Opt</a>).</span></template></li>
+<li><span data-lang="ja">収束後は必ず Freq を計算し、虚振動がないことと Stationary point found を確認します（<a href="#freq-check">最適化後の振動数計算で収束していない</a>）。</span><template data-lang="en"><span data-lang="en" hidden>After convergence, always run Freq and confirm that there are no imaginary frequencies and that it prints Stationary point found (<a href="#freq-check">Not converged in the frequency job after optimization</a>).</span></template></li>
 </ol></article>
 <article class="error-entry"><h3 data-en="Oscillating optimization (energy keeps going up and down)" data-ja="最適化が振動する（エネルギーが上下し続ける）" id="oscillation">最適化が振動する（エネルギーが上下し続ける）</h3><p><strong data-en="Cause: " data-ja="原因：">原因：</strong><span data-en="The steps are too large, the estimated Hessian is poor or there is a floppy torsion (a bond that twists with little change in energy), so the structure keeps moving back and forth. There is no error text; the job eventually ends with Number of steps exceeded." data-ja="1回の移動（ステップ）が大きすぎる、推定したヘシアンが実際と合っていない、回転しやすい結合（ねじってもエネルギーがあまり変わらない結合）がある、などの理由で、構造が行ったり来たりしています。エラー文字列はなく、最終的に Number of steps exceeded になります。">1回の移動（ステップ）が大きすぎる、推定したヘシアンが実際と合っていない、回転しやすい結合（ねじってもエネルギーがあまり変わらない結合）がある、などの理由で、構造が行ったり来たりしています。エラー文字列はなく、最終的に Number of steps exceeded になります。</span></p><strong data-en="What to do" data-ja="対処" class="action-label">対処</strong><ol class="compact-list">
 <li data-en="Look at the energy trace and structures in a viewer such as GaussView, and check whether the amplitude is shrinking or keeps oscillating with the same amplitude. In GaussView, open the .log/.out file with Read Intermediate Geometries (Optimizations) checked in the Open dialog, then choose Results → Optimization to see a plot of the energy." data-ja="GaussViewなどのビューアーでエネルギーの推移と構造を見て、振幅が小さくなっているか、同じ幅で往復しているかを判断します。GaussViewでは、ファイルを開く画面で Read Intermediate Geometries (Optimizations) をオンにして .log/.out を開き、Results → Optimization を選ぶと、エネルギーの推移のグラフが出ます。">GaussViewなどのビューアーでエネルギーの推移と構造を見て、振幅が小さくなっているか、同じ幅で往復しているかを判断します。GaussViewでは、ファイルを開く画面で Read Intermediate Geometries (Optimizations) をオンにして .log/.out を開き、Results → Optimization を選ぶと、エネルギーの推移のグラフが出ます。</li>
@@ -50,7 +50,7 @@
 <article class="error-entry"><h3 data-en="Job stops when atoms become collinear" data-ja="原子が一直線に並んで止まる" id="linear">原子が一直線に並んで止まる</h3><pre class="error-marker" translate="no" lang="en">Linear angle in Tors.
 FormBX had a problem.
 Error in internal coordinate system.</pre><p><strong data-en="Cause: " data-ja="原因：">原因：</strong><span data-en="During the optimization three atoms became nearly collinear, and Gaussian can no longer build the internal coordinates (angles and dihedrals) it optimizes in (the job stops in l103)." data-ja="最適化の途中で3つの原子がほぼ一直線に並び、Gaussian が最適化に使う内部座標（結合角・二面角）を作れなくなりました（l103 で止まります）。">最適化の途中で3つの原子がほぼ一直線に並び、Gaussian が最適化に使う内部座標（結合角・二面角）を作れなくなりました（l103 で止まります）。</span></p><p><strong data-en="What to do: " data-ja="対処：">対処：</strong><span data-en="Rerun from the last geometry with the same settings. If it stops again, rerun with Opt=Cartesian (optimize in Cartesian coordinates), which often needs more steps." data-ja="出力末尾の構造から同じ条件で再実行します。また止まるなら、Opt=Cartesian（直交座標で最適化）で再実行します。Opt=Cartesian は収束までの回数が増えることが多いです。">出力末尾の構造から同じ条件で再実行します。また止まるなら、Opt=Cartesian（直交座標で最適化）で再実行します。Opt=Cartesian は収束までの回数が増えることが多いです。</span></p></article>
-<article class="error-entry"><h3 data-en="Not converged in the Freq after Opt" data-ja="Opt後のFreqで収束していない" id="freq-check">Opt後のFreqで収束していない</h3><pre class="error-marker" translate="no" lang="en">         Item               Value     Threshold  Converged?
+<article class="error-entry"><h3 data-en="Not converged in the frequency job after optimization" data-ja="最適化後の振動数計算で収束していない" id="freq-check">最適化後の振動数計算で収束していない</h3><pre class="error-marker" translate="no" lang="en">         Item               Value     Threshold  Converged?
  Maximum Force            0.000038     0.000450     YES
  RMS     Force            0.000014     0.000300     YES
  Maximum Displacement     0.005385     0.001800     NO
