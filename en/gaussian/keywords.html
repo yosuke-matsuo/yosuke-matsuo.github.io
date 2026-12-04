@@ -21,8 +21,8 @@
 <meta name="twitter:card" content="summary_large_image"/>
 <meta name="color-scheme" content="light"/>
 <title data-ja="Gaussianキーワード一覧｜Gaussian入門" data-en="Gaussian keyword reference | Gaussian guide">Gaussian keyword reference | Gaussian guide</title>
-<link rel="stylesheet" href="../../styles.css?v=20261204-6"/>
-<script defer src="../../app.js?v=20261204-6"></script>
+<link rel="stylesheet" href="../../styles.css?v=20261204-7"/>
+<script defer src="../../app.js?v=20261204-7"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">Skip to content</a>
@@ -34,7 +34,7 @@
 <main class="page-shell guide" id="main">
 <div class="page-body">
 <section class="intro"><nav aria-label="Breadcrumb" class="breadcrumb"><a data-ja="Gaussian入門" data-en="Gaussian guide" href="./index.html">Gaussian guide</a></nav><h1 data-en="Gaussian keyword reference" data-ja="Gaussianキーワード一覧">Gaussian keyword reference</h1></section>
-<nav aria-label="On this page" class="section-nav"><a href="#how" data-ja="書き方の決まり" data-en="Syntax rules">Syntax rules</a><a href="#link0" data-ja="Link 0（% で始まる行）" data-en="Link 0 (% lines)">Link 0 (% lines)</a><a href="#jobs" data-ja="計算の種類" data-en="Job types">Job types</a><a href="#opt-opts" data-ja="Opt のオプション" data-en="Opt options">Opt options</a><a href="#scf-conv" data-ja="SCF・精度・収束" data-en="SCF, accuracy and convergence">SCF, accuracy and convergence</a><a href="#method" data-ja="計算方法・基底関数・溶媒" data-en="Method, basis set and solvent">Method, basis set and solvent</a><a href="#property" data-ja="物性計算のオプション" data-en="Property options">Property options</a><a href="#irc-opts" data-ja="IRC のオプション" data-en="IRC options">IRC options</a><a href="#output" data-ja="出力の詳しさ・その他" data-en="Output level and other keywords">Output level and other keywords</a></nav>
+<nav aria-label="On this page" class="section-nav"><a href="#how" data-ja="書き方の決まり" data-en="Syntax rules">Syntax rules</a><a href="#link0" data-ja="Link 0（% で始まる行）" data-en="Link 0 (% lines)">Link 0 (% lines)</a><a href="#jobs" data-ja="計算の種類" data-en="Job types">Job types</a><a href="#opt-opts" data-ja="Opt のオプション" data-en="Opt options">Opt options</a><a href="#scf-conv" data-ja="SCF・精度・収束" data-en="SCF, accuracy and convergence">SCF, accuracy and convergence</a><a href="#method" data-ja="計算方法・基底関数・溶媒" data-en="Method, basis set and solvent">Method, basis set and solvent</a><a href="#solvent" data-ja="溶媒モデル（SCRF）" data-en="Solvent models (SCRF)">Solvent models (SCRF)</a><a href="#property" data-ja="物性計算のオプション" data-en="Property options">Property options</a><a href="#irc-opts" data-ja="IRC のオプション" data-en="IRC options">IRC options</a><a href="#output" data-ja="出力の詳しさ・その他" data-en="Output level and other keywords">Output level and other keywords</a></nav>
 <section class="content-section reading" id="how">
 <h2 data-en="Syntax rules" data-ja="書き方の決まり">Syntax rules</h2>
 <ul class="compact-list">
@@ -250,7 +250,7 @@
 </tr>
 <tr>
 <td><code translate="no">SCRF=(SMD,Solvent=Methanol)</code></td>
-<td data-en="Approximates solvent as a continuum. Models include SMD, PCM (= IEFPCM, the default) and CPCM; Solvent= names the solvent." data-ja="溶媒効果を連続体で近似します。SMD・PCM（= IEFPCM、既定）・CPCM などがあり、Solvent= で溶媒名を指定します。">Approximates solvent as a continuum. Models include SMD, PCM (= IEFPCM, the default) and CPCM; Solvent= names the solvent.</td>
+<td><span data-lang="en">Approximates solvent as a continuum. Models include SMD, PCM (= IEFPCM, the default) and CPCM; Solvent= names the solvent (<a href="#solvent">solvent models</a>).</span></td>
 </tr>
 <tr>
 <td><code translate="no">SCRF=(...,Read)</code></td>
@@ -261,6 +261,37 @@
 <td data-en="Temperature (K) and pressure (atm) for the thermochemistry; match the experimental conditions." data-ja="熱力学量を計算する温度（K）と圧力（atm）。実験条件に合わせます。">Temperature (K) and pressure (atm) for the thermochemistry; match the experimental conditions.</td>
 </tr>
 </tbody></table></div>
+</section>
+<section class="content-section reading" id="solvent">
+<h2 data-en="Solvent models (SCRF)" data-ja="溶媒モデル（SCRF）">Solvent models (SCRF)</h2>
+<p data-en="SCRF treats the solvent as a continuous dielectric (polarizable continuum model, PCM). PCM has several variants; in Gaussian, SCRF=PCM, and SCRF with no model given, run IEFPCM. Without Solvent=, the solvent is water." data-ja="SCRF は溶媒を連続した誘電体で近似します（分極連続体モデル、PCM）。PCM にはいくつかの方式があり、Gaussian では SCRF=PCM も、方式を書かない SCRF も IEFPCM で計算されます。Solvent= を省くと水になります。">SCRF treats the solvent as a continuous dielectric (polarizable continuum model, PCM). PCM has several variants; in Gaussian, SCRF=PCM, and SCRF with no model given, run IEFPCM. Without Solvent=, the solvent is water.</p>
+<div class="table-wrap"><table><thead><tr>
+<th data-en="Keyword" data-ja="キーワード" scope="col">Keyword</th>
+<th data-en="Model" data-ja="モデル" scope="col">Model</th>
+</tr></thead><tbody>
+<tr>
+<td><code translate="no">SCRF=PCM<br>SCRF=IEFPCM</code></td>
+<td data-en="PCM in the integral equation formalism (IEF). The Gaussian default; PCM and IEFPCM are synonyms." data-ja="積分方程式形式（IEF）の PCM。Gaussian の既定で、PCM と IEFPCM は同じ指定です。">PCM in the integral equation formalism (IEF). The Gaussian default; PCM and IEFPCM are synonyms.</td>
+</tr>
+<tr>
+<td><code translate="no">SCRF=CPCM</code></td>
+<td data-en="PCM that approximates the solvent as a conductor (conductor-like PCM)." data-ja="溶媒を導体とみなして近似する PCM（conductor-like PCM）。">PCM that approximates the solvent as a conductor (conductor-like PCM).</td>
+</tr>
+<tr>
+<td><code translate="no">SCRF=SMD</code></td>
+<td data-en="IEFPCM with the SMD atomic radii and non-electrostatic terms (cavity formation, dispersion and others). The Gaussian manual recommends it for solvation free energies." data-ja="IEFPCM に、SMD 用の原子半径と静電相互作用以外の項（空洞の形成・分散など）を加えたモデル。溶媒和自由エネルギーの計算には、Gaussian のマニュアルがこのモデルを勧めています。">IEFPCM with the SMD atomic radii and non-electrostatic terms (cavity formation, dispersion and others). The Gaussian manual recommends it for solvation free energies.</td>
+</tr>
+<tr>
+<td><code translate="no">SCRF=IPCM / SCIPCM</code></td>
+<td data-en="Models that use an electron-density isosurface as the cavity. Limited to some job types (IPCM: energies only)." data-ja="電子密度の等値面を空洞にするモデル。使える計算が限られます（IPCM はエネルギーだけ）。">Models that use an electron-density isosurface as the cavity. Limited to some job types (IPCM: energies only).</td>
+</tr>
+</tbody></table></div>
+<ul class="compact-list">
+<li data-en="Defaults differ between Gaussian versions, so the same IEFPCM can give slightly different results. Gaussian 16 builds the cavity from UFF radii (scaled by 1.1); Gaussian 03 used UA0. Gaussian 09 used the asymmetric form of IEFPCM; Gaussian 16 uses the symmetric form." data-ja="既定の設定は Gaussian の版で違うので、同じ IEFPCM でも結果がわずかに変わります。Gaussian 16 は UFF の原子半径（1.1倍）で空洞を作り、Gaussian 03 は UA0 でした。IEFPCM も、Gaussian 09 の非対称形から Gaussian 16 では対称形に変わりました。">Defaults differ between Gaussian versions, so the same IEFPCM can give slightly different results. Gaussian 16 builds the cavity from UFF radii (scaled by 1.1); Gaussian 03 used UA0. Gaussian 09 used the asymmetric form of IEFPCM; Gaussian 16 uses the symmetric form.</li>
+<li data-en="Geometry optimizations and NMR or ECD calculations of natural products use either IEFPCM or SMD. To compare solvation free energies, use SMD." data-ja="天然物の構造最適化や NMR・ECD の計算では、IEFPCM と SMD のどちらも使われています。溶媒和自由エネルギーを比べるときは SMD を使います。">Geometry optimizations and NMR or ECD calculations of natural products use either IEFPCM or SMD. To compare solvation free energies, use SMD.</li>
+<li data-en="PCM is the name of the model family, so in papers write the variant (IEFPCM, CPCM, SMD), the solvent and the Gaussian version." data-ja="PCM はモデル全体の呼び名なので、論文には方式（IEFPCM・CPCM・SMD）、溶媒、Gaussian の版を書きます。">PCM is the name of the model family, so in papers write the variant (IEFPCM, CPCM, SMD), the solvent and the Gaussian version.</li>
+</ul>
+<p class="note"><span data-lang="en">Source: <a href="https://gaussian.com/scrf/" target="_blank" rel="noopener noreferrer">Gaussian 16 manual (SCRF)</a></span></p>
 </section>
 <section class="content-section reading" id="property">
 <h2 data-en="Property options" data-ja="物性計算のオプション">Property options</h2>
