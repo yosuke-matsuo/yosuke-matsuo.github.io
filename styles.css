@@ -132,6 +132,7 @@ body.lb-open { overflow: hidden; }
 .guide .compact-list, .callout-list { padding-left: 1.25rem; }
 .guide .compact-list li, .callout-list li { margin-bottom: .35rem; }
 .guide .reading > .compact-list, .guide .error-entry, .guide .method-entry, .step-list, .check-list, .callout { max-width: 820px; }
+:lang(ja) .reading > p, :lang(ja) .reading > ul, :lang(ja) .reading > ol, .guide:lang(ja) .reading > .compact-list, .guide:lang(ja) .error-entry, .guide:lang(ja) .method-entry, :lang(ja) .step-list, :lang(ja) .check-list, :lang(ja) .callout { max-width: none; }
 .task-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: .8rem; }
 .feature-card { display: block; padding: .9rem 1rem; border: 1px solid var(--line); border-radius: .3rem; background: #fff; color: var(--text); text-decoration: none; }
 .feature-card:hover { border-color: var(--header); color: var(--text); }
