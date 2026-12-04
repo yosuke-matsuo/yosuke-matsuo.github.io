@@ -21,8 +21,8 @@
 <meta name="twitter:card" content="summary_large_image"/>
 <meta name="color-scheme" content="light"/>
 <title data-ja="配座と安定構造｜Gaussian入門" data-en="Conformers and stable structures | Gaussian guide">Conformers and stable structures | Gaussian guide</title>
-<link rel="stylesheet" href="../../styles.css?v=20261204-3"/>
-<script defer src="../../app.js?v=20261204-3"></script>
+<link rel="stylesheet" href="../../styles.css?v=20261204-4"/>
+<script defer src="../../app.js?v=20261204-4"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">Skip to content</a>
@@ -123,7 +123,7 @@
 <article class="method-entry"><h3 data-en="M06-2X/aug-cc-pVTZ, CPCM(H₂O) SP" data-ja="M06-2X/aug-cc-pVTZ・CPCM(H₂O) SP" id="energy-sp-entry">M06-2X/aug-cc-pVTZ, CPCM(H₂O) SP</h3><p data-en="Refines the electronic energy with a large basis set at the optimized geometry." data-ja="最適化済み構造で、大きな基底関数を使って電子エネルギーを精密化します。">Refines the electronic energy with a large basis set at the optimized geometry.</p><pre class="input-block keep-lines" translate="no" lang="en">%chk=energy-sp.chk
 #p M062X/aug-cc-pVTZ SP SCRF=(CPCM,Solvent=Water)
    Integral=UltraFine SCF=Tight</pre><p><strong data-en="Used in: " data-ja="使用例：">Used in: </strong><a href="https://doi.org/10.3390/molecules31111876" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Karwowski, <i>Molecules</i> 2026, 31, 1876</a></p><p class="muted"><span data-en="Source: " data-ja="出典：">Source: </span><a href="https://doi.org/10.1007/s00214-007-0310-x" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Zhao &amp; Truhlar, <i>Theor. Chem. Acc.</i> 2008, 120, 215</a></p></article>
-<h3 data-en="Combining SP with thermal corrections" data-ja="SPと熱補正の組み合わせ">Combining SP with thermal corrections</h3>
+<h3 data-en="Combining SP with thermal corrections" data-ja="SPと熱補正の組み合わせ" id="sp-thermal">Combining SP with thermal corrections</h3>
 <p><span data-lang="en">Run the low-level Freq and the high-level SP at the same geometry and use <i>G</i> = <i>E</i><sub>high</sub> + (<i>G</i><sub>low</sub> − <i>E</i><sub>low</sub>), where <i>G</i><sub>low</sub> − <i>E</i><sub>low</sub> is the thermal correction printed by Gaussian. Add any standard-state conversion (e.g. 1 atm → 1 M) separately. If you apply a quasi-harmonic low-frequency correction (e.g. GoodVibes), do not add Gaussian&#x27;s thermal correction again to the corrected <i>G</i>.</span></p>
 </section>
 <aside class="callout callout-caution">

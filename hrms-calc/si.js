@@ -1,5 +1,5 @@
 // Sentences for papers / Supporting Information, a checker for reported HRMS values, and batch input.
-import {IONS,ELECTRON_MASS,parseFormula,formula,mass,ionCounts} from './core.js?v=20261129-2';
+import {IONS,ELECTRON_MASS,parseFormula,formula,mass,ionCounts} from './core.js?v=20261204-2';
 const MINUS='−';
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
@@ -246,7 +246,8 @@ export function parseBatch(text,defaultKey){
  const rows=[];const lines=String(text).split(/\r?\n/);
  if(lines.length>1000)throw Error('lines');
  lines.forEach((raw,i)=>{
-  const line=normalize(raw).trim();if(!line||line.startsWith('#'))return;
+  // a middle dot (hydrate, CuSO4·5H2O) is not removed here, so the formula is not read as one composition
+  const line=normalize(String(raw).replace(/[·•∙⋅]/g,'|')).trim();if(!line||line.startsWith('#'))return;
   let cells;
   if(line.includes('\t'))cells=line.split('\t').map(c=>c.trim()).filter(Boolean);
   else cells=line.replace(/[\[(][^\])]*[\])]\s*\d*[+-]?/g,m=>m.replace(/\s+/g,'')).split(/[\s,;]+/).filter(Boolean);

@@ -20,23 +20,23 @@
 <meta name="twitter:card" content="summary_large_image"/>
 <meta name="color-scheme" content="light"/>
 <title data-ja="TSエラー｜Gaussian入門" data-en="TS errors | Gaussian guide">TSエラー｜Gaussian入門</title>
-<link rel="stylesheet" href="../styles.css?v=20261204-3"/>
-<script defer src="../app.js?v=20261204-3"></script>
+<link rel="stylesheet" href="../styles.css?v=20261204-4"/>
+<script defer src="../app.js?v=20261204-4"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">本文へ移動</a>
 <header class="site-header">
 <a class="brand" href="./index.html" data-ja="Gaussian入門" data-en="Gaussian guide">Gaussian入門</a>
 <a class="home-link" href="./index.html" data-ja="← Gaussian入門トップ" data-en="← Gaussian guide home">← Gaussian入門トップ</a>
-<div class="language-switch" role="group" aria-label="Language"><button type="button" data-language="ja" lang="ja" aria-pressed="true">日本語</button><button type="button" data-language="en" lang="en" aria-pressed="false">English</button></div>
+<div class="language-switch" role="group" aria-label="言語"><button type="button" data-language="ja" lang="ja" aria-pressed="true">日本語</button><button type="button" data-language="en" lang="en" aria-pressed="false">English</button></div>
 </header>
 <main class="page-shell guide" id="main">
 <div class="page-body">
-<section class="intro"><nav aria-label="Breadcrumb" class="breadcrumb"><a data-ja="Gaussian入門" data-en="Gaussian guide" href="./index.html">Gaussian入門</a> / <a data-ja="Gaussianのエラー対応" data-en="Troubleshooting Gaussian errors" href="./troubleshooting.html">Gaussianのエラー対応</a></nav><h1 data-en="TS errors" data-ja="TSエラー">TSエラー</h1></section>
-<nav aria-label="On this page" class="section-nav"><a href="#ts-errors" data-ja="TS探索のエラー" data-en="TS search errors">TS探索のエラー</a><a href="#recipes" data-ja="再計算入力の例" data-en="Example rerun inputs">再計算入力の例</a></nav>
+<section class="intro"><nav aria-label="パンくずリスト" class="breadcrumb"><a data-ja="Gaussian入門" data-en="Gaussian guide" href="./index.html">Gaussian入門</a> / <a data-ja="Gaussianのエラー対応" data-en="Troubleshooting Gaussian errors" href="./troubleshooting.html">Gaussianのエラー対応</a></nav><h1 data-en="TS errors" data-ja="TSエラー">TSエラー</h1></section>
+<nav aria-label="ページ内" class="section-nav"><a href="#ts-errors" data-ja="TS探索のエラー" data-en="TS search errors">TS探索のエラー</a><a href="#recipes" data-ja="再計算入力の例" data-en="Example rerun inputs">再計算入力の例</a></nav>
 <section class="content-section reading" id="ts-errors">
 <h2 data-en="TS search errors" data-ja="TS探索のエラー">TS探索のエラー</h2>
-<article class="error-entry"><h3 data-en="Wrong number of negative eigenvalues" data-ja="負の固有値の数が合わない" id="eigen">負の固有値の数が合わない</h3><pre class="error-marker" translate="no" lang="en">Wrong number of Negative eigenvalues: Desired= 1 Actual= 2</pre><p><strong data-en="Cause: " data-ja="原因：">原因：</strong><span data-en="The Hessian during the TS search has two negative eigenvalues (a TS has one). Look at the motion of each mode to check whether one of them corresponds to the intended bond change. This describes the search in progress; it is separate from the number of imaginary frequencies in the Freq after convergence." data-ja="TS探索中のヘシアンの負の固有値が2個あります（TSでは1個）。各モードの動きを見て、目的の結合変化に対応する方向があるかを確かめます。探索途中の状態なので、収束後のFreqで見る虚振動の数とは別のものです。">TS探索中のヘシアンの負の固有値が2個あります（TSでは1個）。各モードの動きを見て、目的の結合変化に対応する方向があるかを確かめます。探索途中の状態なので、収束後のFreqで見る虚振動の数とは別のものです。</span></p><strong data-en="What to do" data-ja="対処" class="action-label">対処</strong><ol class="compact-list">
+<article class="error-entry"><h3 data-en="Wrong number of negative eigenvalues" data-ja="負の固有値の数が合わない" id="eigen">負の固有値の数が合わない</h3><pre class="error-marker" translate="no" lang="en">Wrong number of Negative eigenvalues: Desired= 1 Actual= 2</pre><p><strong data-en="Cause: " data-ja="原因：">原因：</strong><span data-en="The Hessian during the TS search has two negative eigenvalues (a TS has one). This describes the search in progress; it is separate from the number of imaginary frequencies in the Freq after convergence." data-ja="TS探索中のヘシアンの負の固有値が2個あります（TSでは1個）。探索途中の状態なので、収束後のFreqで見る虚振動の数とは別のものです。">TS探索中のヘシアンの負の固有値が2個あります（TSでは1個）。探索途中の状態なので、収束後のFreqで見る虚振動の数とは別のものです。</span></p><strong data-en="What to do" data-ja="対処" class="action-label">対処</strong><ol class="compact-list">
 <li data-en="First check the TS guess, a common cause (bond distances, orientation of the reacting atoms, atom clashes)." data-ja="まず、よくある原因である候補構造を確認します（結合距離、反応する原子の向き、原子の衝突）。">まず、よくある原因である候補構造を確認します（結合距離、反応する原子の向き、原子の衝突）。</li>
 <li><span data-lang="ja">候補が妥当なら、NoEigenTest を付けて探索を続ける方法もあります（<a href="#gjf-ts-probe">入力例</a>）。収束後の Freq で虚振動が1つかを必ず確認します。</span><template data-lang="en"><span data-lang="en" hidden>If the guess is reasonable, you can continue the search with NoEigenTest (<a href="#gjf-ts-probe">input example</a>). After convergence, always confirm with Freq that there is exactly one imaginary frequency.</span></template></li>
 <li data-en="If it still does not converge or the extra negative curvature remains, run a mode-check Freq at the same geometry, identify the extra mode and displace ± along it." data-ja="それでも収束しない、または余分な負の曲率が残る場合は、同じ構造で「モード確認用Freq」を行い、余分なモードを見つけて±変位します。">それでも収束しない、または余分な負の曲率が残る場合は、同じ構造で「モード確認用Freq」を行い、余分なモードを見つけて±変位します。</li>
@@ -58,7 +58,7 @@
 #p B3LYP/6-31G(d) SCRF=(SMD,Solvent=Methanol)
  Opt=(TS,CalcFC,NoEigenTest,MaxCycles=100)</pre>
 <h3 data-en="Mode-check Freq (identifying the extra mode)" data-ja="モード確認用Freq（振動方向の確認）" id="gjf-ts-modes">モード確認用Freq（振動方向の確認）</h3>
-<p><span data-lang="ja">未収束でも構いません。止まった構造で Freq だけを実行し、全原子の動きを含む振動モードを得て、GaussViewなどのビューアーで反応モードと余分なモードを見分けます（<a href="./reaction.html#mode-freq">モード確認用Freq</a>）。</span><template data-lang="en"><span data-lang="en" hidden>The structure need not be converged. Run Freq alone at the stopped geometry to obtain vibrational modes that include the motion of all atoms, then distinguish the reaction mode from the extra mode in a viewer such as GaussView (<a href="./reaction.html#mode-freq">mode-check Freq</a>).</span></template></p>
+<p><span data-lang="ja">未収束でも構いません。止まった構造で Freq だけを実行し、全原子の動きを含む振動モードを得て、GaussViewなどのビューアーで反応モードと余分なモードを見分けます（<a href="./reaction.html#mode-freq">モード確認用Freq</a>）。動きを見るためだけの計算なので、振動数の値と熱力学量は使いません。</span><template data-lang="en"><span data-lang="en" hidden>The structure need not be converged. Run Freq alone at the stopped geometry to obtain vibrational modes that include the motion of all atoms, then distinguish the reaction mode from the extra mode in a viewer such as GaussView (<a href="./reaction.html#mode-freq">mode-check Freq</a>). This job is only for viewing the motions; do not use its frequencies or thermochemistry.</span></template></p>
 <pre class="input-block keep-lines" translate="no" lang="en">%chk=ts_modes.chk
 #p B3LYP/6-31G(d) SCRF=(SMD,Solvent=Methanol)
  Freq</pre>

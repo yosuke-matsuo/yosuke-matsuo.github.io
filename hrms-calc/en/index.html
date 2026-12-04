@@ -44,14 +44,14 @@
  }
 }
 </script>
-<link rel="stylesheet" href="../style.css?v=20261129-2">
+<link rel="stylesheet" href="../style.css?v=20261204-2">
 </head>
 <body>
 <a class="skip-link" href="#main" data-t="skip">Skip to content</a>
 <header class="site-header">
 <h1 class="brand">HRMS Calc<span class="brand-sub" data-t="brandSub"> (HRMS Exact Mass Calculator)</span></h1>
 <a class="home-link" href="../../en/tools.html" data-home="tools">← <span data-t="toolsPage">Tools</span></a>
-<div class="language-switch" role="group" aria-label="Language"><button type="button" id="langJa" lang="ja" aria-pressed="false">日本語</button><button type="button" id="langEn" lang="en" aria-pressed="true">English</button></div>
+<div class="language-switch" role="group" aria-label="Language" data-t-label="languageLabel"><button type="button" id="langJa" lang="ja" aria-pressed="false">日本語</button><button type="button" id="langEn" lang="en" aria-pressed="true">English</button></div>
 </header>
 <main id="main">
 <div class="intro">
@@ -108,13 +108,13 @@
 <dt>ACS — <a href="https://researcher-resources.acs.org/publish/author_guidelines?coden=joceah" target="_blank" rel="noopener noreferrer"><i>J. Org. Chem.</i></a></dt>
 <dd><p class="journal-example">HRMS (ESI/Q-TOF) <i>m</i>/<i>z</i>: [M + Na]<sup>+</sup> Calcd for C<sub>13</sub>H<sub>17</sub>NO<sub>3</sub>Na 258.1101; Found 258.1074.</p></dd>
 <dt>Wiley — <a href="https://onlinelibrary.wiley.com/page/journal/15213773/homepage/notice-to-authors" target="_blank" rel="noopener noreferrer"><i>Angew. Chem. Int. Ed.</i></a>, <a href="https://chemistry-europe.onlinelibrary.wiley.com/hub/journal/10990690/notice-to-authors" target="_blank" rel="noopener noreferrer"><i>Eur. J. Org. Chem.</i></a>, <a href="https://aces.onlinelibrary.wiley.com/hub/journal/1861471x/notice-to-authors" target="_blank" rel="noopener noreferrer"><i>Chem. Asian J.</i></a></dt>
-<dd><p class="journal-example">HRMS (ESI) <i>m</i>/<i>z</i> calcd for C<sub>32</sub>H<sub>47</sub>NO<sub>5</sub>+Na<sup>+</sup>: 548.3352 [M+Na]<sup>+</sup>; found: 548.3331.</p></dd>
+<dd><p class="journal-example">HRMS (ESI) <i>m</i>/<i>z</i> calcd for C<sub>32</sub>H<sub>47</sub>NO<sub>5</sub>+Na<sup>+</sup>: 548.3352 [M+Na]<sup>+</sup>; found: 548.3331.</p><p class="note" data-t="wileyNote">548.3352 does not subtract the electron mass (548.3346 when it is subtracted).</p></dd>
 <dt>Elsevier — <a href="https://www.sciencedirect.com/journal/tetrahedron/publish/guide-for-authors" target="_blank" rel="noopener noreferrer"><i>Tetrahedron</i></a></dt>
 <dd><p class="journal-example">HRMS (ES+): <i>m</i>/<i>z</i> [M + H]<sup>+</sup> calcd 333.1248, found 333.1229</p></dd>
 <dt>Thieme — <a href="https://www.thieme.de/statics/dokumente/thieme/final/de/dokumente/zw_synthesis/CFZ-Synthesis-Authors-Instructions-2025.pdf" target="_blank" rel="noopener noreferrer"><i>Synthesis</i></a></dt>
 <dd><p class="journal-example">HRMS–FAB: <i>m</i>/<i>z</i> [M + H]<sup>+</sup> calcd for C<sub>21</sub>H<sub>38</sub>N<sub>4</sub>O<sub>6</sub>S: 475.5285; found: 475.5267.</p><p class="note" data-t="synthesisNote">475.5285 appears to be a misprint for 475.2585 (the recalculated [M + H]<sup>+</sup> for C<sub>21</sub>H<sub>38</sub>N<sub>4</sub>O<sub>6</sub>S).</p></dd>
 <dt><span data-t="psj">Pharmaceutical Society of Japan</span> — <a href="https://cpb.pharm.or.jp/document/CPB_Instructions.pdf" target="_blank" rel="noopener noreferrer"><i>Chem. Pharm. Bull.</i></a>, <a href="https://bpb.pharm.or.jp/document/BPB_Instructions.pdf" target="_blank" rel="noopener noreferrer"><i>Biol. Pharm. Bull.</i></a>; <span data-t="jsp">Japanese Society of Pharmacognosy</span> — <a href="https://link.springer.com/journal/11418/submission-guidelines" target="_blank" rel="noopener noreferrer"><i>J. Nat. Med.</i></a></dt>
-<dd><p class="journal-example">FAB-MS <i>m</i>/<i>z</i>: 332.1258 (Calcd for C<sub>18</sub>H<sub>20</sub>O<sub>6</sub>: 332.1259)</p></dd>
+<dd><p class="journal-example">FAB-MS <i>m</i>/<i>z</i>: 332.1258 (Calcd for C<sub>18</sub>H<sub>20</sub>O<sub>6</sub>: 332.1259)</p><p class="note" data-t="psjNote">This tool gives 332.1260 for neutral C<sub>18</sub>H<sub>20</sub>O<sub>6</sub> and 332.1254 for its cation.</p></dd>
 </dl>
 <p class="note journals-note" data-t="journalsNote">* Calcd values are as printed.</p>
 </div>
@@ -125,7 +125,7 @@
 <div class="fields">
 <label><span data-t="found">Measured <i>m</i>/<i>z</i></span><input id="found" type="number" min="0.000001" max="100000" step="any" value="181.0707" required></label>
 <div class="field"><span class="field-label" id="searchIon-label" data-t="ion">Ion type</span><select id="searchIon" hidden aria-labelledby="searchIon-label"></select></div>
-<label><span data-t="tolerance">Tolerance ±</span><div class="inline"><input id="tolerance" type="number" min="0" step="any" value="5" required><select id="unit" aria-label="Tolerance unit"><option>ppm</option><option>mDa</option></select></div></label>
+<label><span data-t="tolerance">Tolerance ±</span><div class="inline"><input id="tolerance" type="number" min="0" step="any" value="5" required><select id="unit" aria-label="Tolerance unit" data-t-label="toleranceUnit"><option>ppm</option><option>mDa</option></select></div></label>
 <label><span data-t="digits">Decimal places of calculated values</span><select data-digits></select></label>
 </div>
 <p class="hint" data-t="rangeHelp">Set the range of atom counts (minimum–maximum) for each element of the neutral M. Set the maximum to 0 for unused elements. Do not include the added atoms (H, Na, etc.).</p>
@@ -168,7 +168,7 @@
 <form id="checkForm" novalidate>
 <p class="hint" data-t="checkHelp">Paste HRMS statements from a paper or SI to recheck the calculated values (calcd). Many compounds can be checked at once.</p>
 <label class="block"><span data-t="checkInput">HRMS statements</span><textarea id="checkInput" rows="7" spellcheck="false" autocomplete="off"></textarea></label>
-<div class="fields"><label><span data-t="checkTol">Tolerance for measured values ±</span><div class="inline"><input id="checkTol" type="number" min="0" step="any" value="5"><select id="checkUnit" aria-label="Tolerance unit"><option>ppm</option><option>mDa</option></select></div></label></div>
+<div class="fields"><label><span data-t="checkTol">Tolerance for measured values ±</span><div class="inline"><input id="checkTol" type="number" min="0" step="any" value="5"><select id="checkUnit" aria-label="Tolerance unit" data-t-label="toleranceUnit"><option>ppm</option><option>mDa</option></select></div></label></div>
 <div class="actions"><button class="primary" data-t="checkRun">Check</button><button type="button" id="checkExample" data-t="example">Insert example</button></div>
 </form>
 <p id="checkSummary" role="status"></p>
@@ -207,6 +207,6 @@
 
 <footer><p>© 2026 <a href="../../en/index.html" data-home="index">Yosuke Matsuo</a> · <a href="../../en/tools.html" data-home="tools" data-t="toolsPage">Tools</a></p><p><a href="https://github.com/yosuke-matsuo/yosuke-matsuo.github.io/tree/main/hrms-calc" data-t="sourceCode" target="_blank" rel="noopener noreferrer">Source code</a> · <span data-t="codeLicense">HRMS Calc code: </span><a href="../LICENSE.txt">MIT License</a></p></footer>
 </main>
-<script type="module" src="../app.js?v=20261129-2"></script>
+<script type="module" src="../app.js?v=20261204-2"></script>
 </body>
 </html>

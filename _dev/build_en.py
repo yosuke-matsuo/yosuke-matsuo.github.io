@@ -128,6 +128,10 @@ def english(page):
     s = s.replace('<meta property="og:site_name" content="Yosuke Matsuo（松尾洋介）"/>', '<meta property="og:site_name" content="Yosuke Matsuo"/>', 1)
     # full-width separators of the Japanese text (e.g. between links) become ASCII in the English text
     s = re.sub(r'>([^<]*)<', lambda m: '>' + m.group(1).replace(' ｜ ', ' | ') + '<', s)
+    # labels for screen readers and the alt-text prefixes of the publication images
+    for ja, en in (('パンくずリスト', 'Breadcrumb'), ('言語', 'Language'), ('メイン', 'Main'), ('ページ内', 'On this page')):
+        s = s.replace(f'aria-label="{ja}"', f'aria-label="{en}"')
+    s = s.replace('="目次の図：', '="TOC graphic: ').replace('="雑誌の表紙：', '="Journal cover: ')
     s = s.replace('data-language="ja" lang="ja" aria-pressed="true"', 'data-language="ja" lang="ja" aria-pressed="false"', 1)
     s = s.replace('data-language="en" lang="en" aria-pressed="false"', 'data-language="en" lang="en" aria-pressed="true"', 1)
 

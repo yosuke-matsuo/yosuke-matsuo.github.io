@@ -20,26 +20,26 @@
 <meta name="twitter:card" content="summary_large_image"/>
 <meta name="color-scheme" content="light"/>
 <title data-ja="NMR化学シフト｜Gaussian入門" data-en="NMR chemical shifts | Gaussian guide">NMR化学シフト｜Gaussian入門</title>
-<link rel="stylesheet" href="../styles.css?v=20261204-3"/>
-<script defer src="../app.js?v=20261204-3"></script>
+<link rel="stylesheet" href="../styles.css?v=20261204-4"/>
+<script defer src="../app.js?v=20261204-4"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">本文へ移動</a>
 <header class="site-header">
 <a class="brand" href="./index.html" data-ja="Gaussian入門" data-en="Gaussian guide">Gaussian入門</a>
 <a class="home-link" href="./index.html" data-ja="← Gaussian入門トップ" data-en="← Gaussian guide home">← Gaussian入門トップ</a>
-<div class="language-switch" role="group" aria-label="Language"><button type="button" data-language="ja" lang="ja" aria-pressed="true">日本語</button><button type="button" data-language="en" lang="en" aria-pressed="false">English</button></div>
+<div class="language-switch" role="group" aria-label="言語"><button type="button" data-language="ja" lang="ja" aria-pressed="true">日本語</button><button type="button" data-language="en" lang="en" aria-pressed="false">English</button></div>
 </header>
 <main class="page-shell guide" id="main">
 <div class="page-body">
-<section class="intro"><nav aria-label="Breadcrumb" class="breadcrumb"><a data-ja="Gaussian入門" data-en="Gaussian guide" href="./index.html">Gaussian入門</a> / <a data-ja="計算ガイド" data-en="Calculation guide" href="./workflow.html">計算ガイド</a></nav><h1 data-en="NMR chemical shifts" data-ja="NMR化学シフト">NMR化学シフト</h1></section>
-<nav aria-label="On this page" class="section-nav"><a href="#theory" data-ja="NMR：遮蔽定数から化学シフトへ" data-en="NMR: from shielding to chemical shift">NMR：遮蔽定数から化学シフトへ</a><a href="#procedure" data-ja="手順" data-en="Procedure">手順</a><a href="#conditions" data-ja="計算条件：GIAO" data-en="Calculation settings: GIAO">計算条件：GIAO</a><a href="#calibration" data-ja="実測との比較" data-en="Comparison with experiment">実測との比較</a><a href="#nmr-hehre"><span data-lang="ja">専用補正つきの手順：Hehre <i>et al.</i> 2019</span><template data-lang="en"><span data-lang="en" hidden>A protocol with dedicated corrections: Hehre <i>et al.</i> 2019</span></template></a><a href="#examples" data-ja="文献の条件一覧" data-en="Conditions in the literature">文献の条件一覧</a></nav>
+<section class="intro"><nav aria-label="パンくずリスト" class="breadcrumb"><a data-ja="Gaussian入門" data-en="Gaussian guide" href="./index.html">Gaussian入門</a> / <a data-ja="計算ガイド" data-en="Calculation guide" href="./workflow.html">計算ガイド</a></nav><h1 data-en="NMR chemical shifts" data-ja="NMR化学シフト">NMR化学シフト</h1></section>
+<nav aria-label="ページ内" class="section-nav"><a href="#theory" data-ja="NMR：遮蔽定数から化学シフトへ" data-en="NMR: from shielding to chemical shift">NMR：遮蔽定数から化学シフトへ</a><a href="#procedure" data-ja="手順" data-en="Procedure">手順</a><a href="#conditions" data-ja="計算条件：GIAO" data-en="Calculation settings: GIAO">計算条件：GIAO</a><a href="#calibration" data-ja="実測との比較" data-en="Comparison with experiment">実測との比較</a><a href="#nmr-hehre"><span data-lang="ja">専用補正つきの手順：Hehre <i>et al.</i> 2019</span><template data-lang="en"><span data-lang="en" hidden>A protocol with dedicated corrections: Hehre <i>et al.</i> 2019</span></template></a><a href="#examples" data-ja="文献の条件一覧" data-en="Conditions in the literature">文献の条件一覧</a></nav>
 <section class="content-section reading" id="theory">
 <h2 data-en="NMR: from shielding to chemical shift" data-ja="NMR：遮蔽定数から化学シフトへ">NMR：遮蔽定数から化学シフトへ</h2>
 <p data-en="Gaussian&#x27;s NMR keyword (GIAO method) gives the shielding constant σ (ppm) of each nucleus. The chemical shift δ is obtained from σ in one of two ways." data-ja="Gaussianの NMR キーワード（GIAO法）が出すのは各核の遮蔽定数σ（ppm）です。化学シフトδは、σから次のどちらかで求めます。">Gaussianの NMR キーワード（GIAO法）が出すのは各核の遮蔽定数σ（ppm）です。化学シフトδは、σから次のどちらかで求めます。</p>
 <ul class="compact-list">
 <li data-en="Reference difference: δ = σ_ref − σ, with σ_ref of TMS computed under the same conditions." data-ja="参照差：同じ条件で計算したTMSのσ_refを使い、δ = σ_ref − σ とします。">参照差：同じ条件で計算したTMSのσ_refを使い、δ = σ_ref − σ とします。</li>
-<li data-en="Calibration equation: δ = (b − σ)/m from a regression over many molecules. The coefficients depend on nucleus, functional, basis set and solvent (e.g. CHESHIRE)." data-ja="校正式：多数の分子で決めた回帰式 δ = (b − σ)/m を使います。係数は核種・汎関数・基底関数・溶媒の組み合わせごとに違います（CHESHIREなど）。">校正式：多数の分子で決めた回帰式 δ = (b − σ)/m を使います。係数は核種・汎関数・基底関数・溶媒の組み合わせごとに違います（CHESHIREなど）。</li>
+<li data-en="Calibration equation: δ = (b − σ)/m from a regression over many molecules. The coefficients depend on nucleus, functional, basis set, solvent and geometry-optimization level (e.g. CHESHIRE)." data-ja="校正式：多数の分子で決めた回帰式 δ = (b − σ)/m を使います。係数は核種・汎関数・基底関数・溶媒・構造最適化の条件の組み合わせごとに違います（CHESHIREなど）。">校正式：多数の分子で決めた回帰式 δ = (b − σ)/m を使います。係数は核種・汎関数・基底関数・溶媒・構造最適化の条件の組み合わせごとに違います（CHESHIREなど）。</li>
 </ul>
 <p data-en="For flexible molecules, compute σ for each conformer, average by population, then convert to δ. This assumes conformer exchange is fast on the NMR time scale." data-ja="柔軟な分子では、配座ごとにσを計算し、存在率で平均してからδに変換します。配座の交換が NMR の時間尺度より速いと考えたときの平均です。">柔軟な分子では、配座ごとにσを計算し、存在率で平均してからδに変換します。配座の交換が NMR の時間尺度より速いと考えたときの平均です。</p>
 <h3 data-en="Check the form of the calibration equation" data-ja="校正式の向きに注意">校正式の向きに注意</h3>
@@ -49,6 +49,7 @@
 <ul class="compact-list reference-list">
 <li><a href="https://doi.org/10.1021/cr200106v" target="_blank" rel="noopener noreferrer">Lodewyk <i>et al.</i>, <i>Chem. Rev.</i> 2012, 112, 1839</a> <span data-en="— review" data-ja="— 総説">— 総説</span></li>
 <li><a href="https://doi.org/10.1021/ja970112z" target="_blank" rel="noopener noreferrer">Forsyth &amp; Sebag, <i>J. Am. Chem. Soc.</i> 1997, 119, 9483</a> <span data-en="— basis of empirical calibration" data-ja="— 経験的校正の根拠">— 経験的校正の根拠</span></li>
+<li><a href="https://doi.org/10.1021/jo900482q" target="_blank" rel="noopener noreferrer">Jain, Bally &amp; Rablen, <i>J. Org. Chem.</i> 2009, 74, 4017</a> <span data-en="— WP04 for ¹H chemical shifts" data-ja="— ¹H化学シフトのWP04法">— ¹H化学シフトのWP04法</span></li>
 <li><a href="https://pubs.acs.org/doi/suppl/10.1021/jo200513q" target="_blank" rel="noopener noreferrer"><span data-lang="ja">Bally &amp; Rablen, <i>J. Org. Chem.</i> 2011, 76, 4818（SI S3）</span><template data-lang="en"><span data-lang="en" hidden>Bally &amp; Rablen, <i>J. Org. Chem.</i> 2011, 76, 4818 (SI p. S3)</span></template></a></li>
 </ul>
 </section>
@@ -57,7 +58,7 @@
 <ol class="step-list">
 <li><strong data-en="Prepare the conformer set" data-ja="配座集合を用意する" class="step-title">配座集合を用意する</strong><div class="step-body"><p><span data-lang="ja"><a href="./conformers.html">配座と安定構造</a>の手順で、存在率つきの配座集合を作ります。</span><template data-lang="en"><span data-lang="en" hidden>Build a conformer set with populations as described in <a href="./conformers.html">Conformers and stable structures</a>.</span></template></p></div></li>
 <li><strong data-en="Run an NMR calculation on each conformer" data-ja="各配座でNMR計算を行う" class="step-title">各配座でNMR計算を行う</strong><div class="step-body"><p data-en="Pick one of the settings below and use it for every conformer." data-ja="下の計算条件から1つ選び、全配座に同じ条件を使います。">下の計算条件から1つ選び、全配座に同じ条件を使います。</p></div></li>
-<li><strong data-en="Average σ over conformers and convert to δ" data-ja="遮蔽σを配座平均し、δに変換する" class="step-title">遮蔽σを配座平均し、δに変換する</strong><div class="step-body"><p data-en="Use a reference difference or a calibration equation." data-ja="参照差または校正式で換算します。">参照差または校正式で換算します。</p></div></li>
+<li><strong data-en="Average σ over conformers and convert to δ" data-ja="遮蔽σを配座平均し、δに変換する" class="step-title">遮蔽σを配座平均し、δに変換する</strong><div class="step-body"><p data-en="Use a reference difference or a calibration equation. Average nuclei that give one signal in the experiment, such as the three H of a methyl group." data-ja="参照差または校正式で換算します。メチル基の3つのHのように、実測で1本のシグナルになる核は平均します。">参照差または校正式で換算します。メチル基の3つのHのように、実測で1本のシグナルになる核は平均します。</p></div></li>
 <li><strong data-en="Compare each candidate with experiment" data-ja="候補構造ごとに実測と比べる" class="step-title">候補構造ごとに実測と比べる</strong><div class="step-body"><p><span data-lang="ja">平均絶対誤差（MAE）と二乗平均平方根誤差（RMSE）を ¹H と ¹³C に分けて出して比べます。DP4+ を使う場合は、計算条件に対応した統計パラメーターを選びます。</span><template data-lang="en"><span data-lang="en" hidden>Compare the mean absolute error (MAE) and root-mean-square error (RMSE), separately for ¹H and ¹³C. For DP4+, choose the statistical parameters that match the calculation level.</span></template></p></div></li>
 </ol>
 </section>

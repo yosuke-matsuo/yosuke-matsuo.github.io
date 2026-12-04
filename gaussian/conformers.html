@@ -20,20 +20,20 @@
 <meta name="twitter:card" content="summary_large_image"/>
 <meta name="color-scheme" content="light"/>
 <title data-ja="配座と安定構造｜Gaussian入門" data-en="Conformers and stable structures | Gaussian guide">配座と安定構造｜Gaussian入門</title>
-<link rel="stylesheet" href="../styles.css?v=20261204-3"/>
-<script defer src="../app.js?v=20261204-3"></script>
+<link rel="stylesheet" href="../styles.css?v=20261204-4"/>
+<script defer src="../app.js?v=20261204-4"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">本文へ移動</a>
 <header class="site-header">
 <a class="brand" href="./index.html" data-ja="Gaussian入門" data-en="Gaussian guide">Gaussian入門</a>
 <a class="home-link" href="./index.html" data-ja="← Gaussian入門トップ" data-en="← Gaussian guide home">← Gaussian入門トップ</a>
-<div class="language-switch" role="group" aria-label="Language"><button type="button" data-language="ja" lang="ja" aria-pressed="true">日本語</button><button type="button" data-language="en" lang="en" aria-pressed="false">English</button></div>
+<div class="language-switch" role="group" aria-label="言語"><button type="button" data-language="ja" lang="ja" aria-pressed="true">日本語</button><button type="button" data-language="en" lang="en" aria-pressed="false">English</button></div>
 </header>
 <main class="page-shell guide" id="main">
 <div class="page-body">
-<section class="intro"><nav aria-label="Breadcrumb" class="breadcrumb"><a data-ja="Gaussian入門" data-en="Gaussian guide" href="./index.html">Gaussian入門</a> / <a data-ja="計算ガイド" data-en="Calculation guide" href="./workflow.html">計算ガイド</a></nav><h1 data-en="Conformers and stable structures" data-ja="配座と安定構造">配座と安定構造</h1></section>
-<nav aria-label="On this page" class="section-nav"><a href="#theory" data-ja="MM・HF・DFTの違い" data-en="MM, HF and DFT">MM・HF・DFTの違い</a><a href="#energies"><span data-lang="ja"><i>E</i>と<i>G</i>と存在率（考え方）</span><template data-lang="en"><span data-lang="en" hidden><i>E</i>, <i>G</i> and populations (concepts)</span></template></a><a href="#build" data-ja="構造を作る" data-en="Build the structure">構造を作る</a><a href="#search" data-ja="配座探索" data-en="Conformer search">配座探索</a><a href="#opt" data-ja="構造最適化と振動数解析（Opt Freq）" data-en="Optimization and frequencies (Opt Freq)">構造最適化と振動数解析（Opt Freq）</a><a href="#energy" data-ja="エネルギーの比較と存在率" data-en="Energy comparison and populations">エネルギーの比較と存在率</a><a href="#population" data-ja="存在率と重みの式" data-en="Population and weight equations">存在率と重みの式</a><a href="#conditions" data-ja="計算条件：Opt Freq" data-en="Calculation settings: Opt Freq">計算条件：Opt Freq</a><a href="#sp" data-ja="計算条件：シングルポイント計算（SP）" data-en="Calculation settings: single-point calculation (SP)">計算条件：シングルポイント計算（SP）</a></nav>
+<section class="intro"><nav aria-label="パンくずリスト" class="breadcrumb"><a data-ja="Gaussian入門" data-en="Gaussian guide" href="./index.html">Gaussian入門</a> / <a data-ja="計算ガイド" data-en="Calculation guide" href="./workflow.html">計算ガイド</a></nav><h1 data-en="Conformers and stable structures" data-ja="配座と安定構造">配座と安定構造</h1></section>
+<nav aria-label="ページ内" class="section-nav"><a href="#theory" data-ja="MM・HF・DFTの違い" data-en="MM, HF and DFT">MM・HF・DFTの違い</a><a href="#energies"><span data-lang="ja"><i>E</i>と<i>G</i>と存在率（考え方）</span><template data-lang="en"><span data-lang="en" hidden><i>E</i>, <i>G</i> and populations (concepts)</span></template></a><a href="#build" data-ja="構造を作る" data-en="Build the structure">構造を作る</a><a href="#search" data-ja="配座探索" data-en="Conformer search">配座探索</a><a href="#opt" data-ja="構造最適化と振動数解析（Opt Freq）" data-en="Optimization and frequencies (Opt Freq)">構造最適化と振動数解析（Opt Freq）</a><a href="#energy" data-ja="エネルギーの比較と存在率" data-en="Energy comparison and populations">エネルギーの比較と存在率</a><a href="#population" data-ja="存在率と重みの式" data-en="Population and weight equations">存在率と重みの式</a><a href="#conditions" data-ja="計算条件：Opt Freq" data-en="Calculation settings: Opt Freq">計算条件：Opt Freq</a><a href="#sp" data-ja="計算条件：シングルポイント計算（SP）" data-en="Calculation settings: single-point calculation (SP)">計算条件：シングルポイント計算（SP）</a></nav>
 <section class="content-section reading" id="theory">
 <h2 data-en="MM, HF and DFT" data-ja="MM・HF・DFTの違い">MM・HF・DFTの違い</h2>
 <p data-en="Molecular mechanics (MM) treats bond stretching and torsion with spring-like equations (a force field). It is fast because electrons are not computed, which makes it good for conformer searches." data-ja="分子力学（MM）は結合の伸縮やねじれをバネのような式（力場）で扱います。電子を計算しないので速く、配座探索に向きます。">分子力学（MM）は結合の伸縮やねじれをバネのような式（力場）で扱います。電子を計算しないので速く、配座探索に向きます。</p>
@@ -122,7 +122,7 @@
 <article class="method-entry"><h3 data-en="M06-2X/aug-cc-pVTZ, CPCM(H₂O) SP" data-ja="M06-2X/aug-cc-pVTZ・CPCM(H₂O) SP" id="energy-sp-entry">M06-2X/aug-cc-pVTZ・CPCM(H₂O) SP</h3><p data-en="Refines the electronic energy with a large basis set at the optimized geometry." data-ja="最適化済み構造で、大きな基底関数を使って電子エネルギーを精密化します。">最適化済み構造で、大きな基底関数を使って電子エネルギーを精密化します。</p><pre class="input-block keep-lines" translate="no" lang="en">%chk=energy-sp.chk
 #p M062X/aug-cc-pVTZ SP SCRF=(CPCM,Solvent=Water)
    Integral=UltraFine SCF=Tight</pre><p><strong data-en="Used in: " data-ja="使用例：">使用例：</strong><a href="https://doi.org/10.3390/molecules31111876" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Karwowski, <i>Molecules</i> 2026, 31, 1876</a></p><p class="muted"><span data-en="Source: " data-ja="出典：">出典：</span><a href="https://doi.org/10.1007/s00214-007-0310-x" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Zhao &amp; Truhlar, <i>Theor. Chem. Acc.</i> 2008, 120, 215</a></p></article>
-<h3 data-en="Combining SP with thermal corrections" data-ja="SPと熱補正の組み合わせ">SPと熱補正の組み合わせ</h3>
+<h3 data-en="Combining SP with thermal corrections" data-ja="SPと熱補正の組み合わせ" id="sp-thermal">SPと熱補正の組み合わせ</h3>
 <p><span data-lang="ja">低レベルのFreqと高レベルのSPを同じ構造で行い、<i>G</i> = <i>E</i><sub>high</sub> + (<i>G</i><sub>low</sub> − <i>E</i><sub>low</sub>) とします。<i>G</i><sub>low</sub> − <i>E</i><sub>low</sub> はGaussianが出力する熱補正です。標準状態の換算（1 atm → 1 M など）が必要なら別に加えます。低振動数の準調和補正（GoodVibesなど）を使う場合は、補正後の <i>G</i> にGaussianの熱補正を重ねて足さないようにします。</span><template data-lang="en"><span data-lang="en" hidden>Run the low-level Freq and the high-level SP at the same geometry and use <i>G</i> = <i>E</i><sub>high</sub> + (<i>G</i><sub>low</sub> − <i>E</i><sub>low</sub>), where <i>G</i><sub>low</sub> − <i>E</i><sub>low</sub> is the thermal correction printed by Gaussian. Add any standard-state conversion (e.g. 1 atm → 1 M) separately. If you apply a quasi-harmonic low-frequency correction (e.g. GoodVibes), do not add Gaussian&#x27;s thermal correction again to the corrected <i>G</i>.</span></template></p>
 </section>
 <aside class="callout callout-caution">

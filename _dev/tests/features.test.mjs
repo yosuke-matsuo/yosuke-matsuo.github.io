@@ -358,3 +358,10 @@ test('formulas with an element without data (Tc, Ra, Po) get their own error (GC
   assert.equal(b[0].error, 'element'); assert.equal(b[0].bad, 'Tc'); assert.equal(b[0].formula, 'TcO4');
   assert.deepEqual(checkText('HRMS m/z: [M]+ Calcd for TcCl4 239.8; Found 239.8.')[0].codes, ['element']);
 });
+
+test('a hydrate dot is not dropped from a batch formula (CuSO4·5H2O is not read as CuSO45H2O)', () => {
+  for (const f of ['CuSO4·5H2O', 'CuSO4•5H2O', 'CuSO4⋅5H2O']) {
+    const [r] = parseBatch(f, '[M+H]+');
+    assert.ok(r.error && !r.counts, f);
+  }
+});
