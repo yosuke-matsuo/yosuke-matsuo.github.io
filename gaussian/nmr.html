@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
-<meta name="description" content="GaussianのGIAO計算による化学シフトの求め方（TMS参照・校正式）、計算条件、文献の条件。" data-ja="GaussianのGIAO計算による化学シフトの求め方（TMS参照・校正式）、計算条件、文献の条件。" data-en="Chemical shifts from Gaussian GIAO calculations (TMS reference or calibration equation), calculation settings and literature conditions."/>
+<meta name="description" content="GaussianのNMR計算で化学シフトを求める方法（TMS基準・校正式）と計算条件、文献の条件。" data-ja="GaussianのNMR計算で化学シフトを求める方法（TMS基準・校正式）と計算条件、文献の条件。" data-en="Chemical shifts from Gaussian NMR calculations (TMS reference or calibration equation), calculation settings and literature conditions."/>
 <link rel="canonical" href="https://yosuke-matsuo.github.io/gaussian/nmr.html"/>
 <link rel="alternate" hreflang="ja" href="https://yosuke-matsuo.github.io/gaussian/nmr.html"/>
 <link rel="alternate" hreflang="en" href="https://yosuke-matsuo.github.io/en/gaussian/nmr.html"/>
@@ -11,7 +11,7 @@
 <meta property="og:type" content="website"/>
 <meta property="og:site_name" content="Yosuke Matsuo（松尾洋介）"/>
 <meta property="og:title" content="NMR化学シフト｜Gaussian入門"/>
-<meta property="og:description" content="GaussianのGIAO計算による化学シフトの求め方（TMS参照・校正式）、計算条件、文献の条件。" data-ja="GaussianのGIAO計算による化学シフトの求め方（TMS参照・校正式）、計算条件、文献の条件。" data-en="Chemical shifts from Gaussian GIAO calculations (TMS reference or calibration equation), calculation settings and literature conditions."/>
+<meta property="og:description" content="GaussianのNMR計算で化学シフトを求める方法（TMS基準・校正式）と計算条件、文献の条件。" data-ja="GaussianのNMR計算で化学シフトを求める方法（TMS基準・校正式）と計算条件、文献の条件。" data-en="Chemical shifts from Gaussian NMR calculations (TMS reference or calibration equation), calculation settings and literature conditions."/>
 <meta property="og:url" content="https://yosuke-matsuo.github.io/gaussian/nmr.html"/>
 <meta property="og:locale" content="ja_JP"/>
 <meta property="og:image" content="https://yosuke-matsuo.github.io/images/og-image.png"/>
@@ -20,8 +20,8 @@
 <meta name="twitter:card" content="summary_large_image"/>
 <meta name="color-scheme" content="light"/>
 <title data-ja="NMR化学シフト｜Gaussian入門" data-en="NMR chemical shifts | Gaussian guide">NMR化学シフト｜Gaussian入門</title>
-<link rel="stylesheet" href="../styles.css?v=20261204-17"/>
-<script defer src="../app.js?v=20261204-17"></script>
+<link rel="stylesheet" href="../styles.css?v=20261204-18"/>
+<script defer src="../app.js?v=20261204-18"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">本文へ移動</a>
@@ -33,7 +33,7 @@
 <main class="page-shell guide" id="main">
 <div class="page-body">
 <section class="intro"><nav aria-label="パンくずリスト" class="breadcrumb"><a data-ja="Gaussian入門" data-en="Gaussian guide" href="./index.html">Gaussian入門</a> / <a data-ja="計算ガイド" data-en="Calculation guide" href="./workflow.html">計算ガイド</a></nav><h1 data-en="NMR chemical shifts" data-ja="NMR化学シフト">NMR化学シフト</h1></section>
-<nav aria-label="ページ内" class="section-nav"><a href="#theory" data-ja="遮蔽定数と化学シフト" data-en="Shielding constants and chemical shifts">遮蔽定数と化学シフト</a><a href="#procedure" data-ja="手順" data-en="Procedure">手順</a><a href="#conditions" data-ja="計算条件：GIAO" data-en="Calculation settings: GIAO">計算条件：GIAO</a><a href="#calibration" data-ja="実測との比較" data-en="Comparison with experiment">実測との比較</a><a href="#nmr-hehre"><span data-lang="ja">Hehreらの¹³C補正法（2019）</span><template data-lang="en"><span data-lang="en" hidden>¹³C correction protocol of Hehre <i>et al.</i> (2019)</span></template></a><a href="#examples" data-ja="文献の条件一覧" data-en="Conditions in the literature">文献の条件一覧</a></nav>
+<nav aria-label="ページ内" class="section-nav"><a href="#theory" data-ja="遮蔽定数と化学シフト" data-en="Shielding constants and chemical shifts">遮蔽定数と化学シフト</a><a href="#procedure" data-ja="手順" data-en="Procedure">手順</a><a href="#conditions" data-ja="計算条件：NMR計算（GIAO法）" data-en="Calculation settings: NMR (GIAO)">計算条件：NMR計算（GIAO法）</a><a href="#calibration" data-ja="実測との比較" data-en="Comparison with experiment">実測との比較</a><a href="#nmr-hehre"><span data-lang="ja">Hehreらの¹³C補正法（2019）</span><template data-lang="en"><span data-lang="en" hidden>¹³C correction protocol of Hehre <i>et al.</i> (2019)</span></template></a><a href="#examples" data-ja="文献の条件一覧" data-en="Conditions in the literature">文献の条件一覧</a></nav>
 <section class="content-section reading" id="theory">
 <h2 data-en="Shielding constants and chemical shifts" data-ja="遮蔽定数と化学シフト">遮蔽定数と化学シフト</h2>
 <p data-en="Gaussian&#x27;s NMR keyword (GIAO method) gives the shielding constant σ (ppm; Isotropic in the output) of each nucleus. The chemical shift δ is obtained from σ in one of two ways." data-ja="Gaussianの NMR キーワード（GIAO法）が出すのは各核の遮蔽定数σ（ppm、出力の Isotropic の値）です。化学シフトδは、σから次のどちらかで求めます。">Gaussianの NMR キーワード（GIAO法）が出すのは各核の遮蔽定数σ（ppm、出力の Isotropic の値）です。化学シフトδは、σから次のどちらかで求めます。</p>
@@ -62,7 +62,7 @@
 </ol>
 </section>
 <section class="content-section reading" id="conditions">
-<h2 data-en="Calculation settings: GIAO" data-ja="計算条件：GIAO">計算条件：GIAO</h2>
+<h2 data-en="Calculation settings: NMR (GIAO)" data-ja="計算条件：NMR計算（GIAO法）">計算条件：NMR計算（GIAO法）</h2>
 <article class="method-entry"><h3 data-en="mPW1PW91/6-31+G(d,p), IEFPCM(CHCl₃)" data-ja="mPW1PW91/6-31+G(d,p)・IEFPCM(CHCl₃)" id="nmr-mpw">mPW1PW91/6-31+G(d,p)・IEFPCM(CHCl₃)</h3><p data-en="A combination widely used for natural products, with B3LYP/6-31G(d) geometries. The level that gave the best DP4+ results in the original paper." data-ja="天然物でよく使われる組み合わせ。構造は B3LYP/6-31G(d)。DP4+ の原著で最もよい結果が得られた条件です。">天然物でよく使われる組み合わせ。構造は B3LYP/6-31G(d)。DP4+ の原著で最もよい結果が得られた条件です。</p><pre class="input-block keep-lines" translate="no" lang="en">%chk=nmr-mpw.chk
 #p mPW1PW91/6-31+G(d,p) NMR=GIAO
    SCRF=(IEFPCM,Solvent=Chloroform)</pre><p><strong data-en="Used in: " data-ja="使用例：">使用例：</strong><a href="https://doi.org/10.1021/acs.orglett.4c01642" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Cuadrado <i>et al.</i>, <i>Org. Lett.</i> 2024</a> · <a href="https://doi.org/10.1039/d3ra04688e" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Le <i>et al.</i>, <i>RSC Adv.</i> 2023, 13, 31811</a> · <a href="https://doi.org/10.1021/acs.jnatprod.5c00578" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Zhang <i>et al.</i>, <i>J. Nat. Prod.</i> 2025, 88, 2325</a></p><p class="muted"><span data-en="Source: " data-ja="出典：">出典：</span><a href="https://doi.org/10.1063/1.475428" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Adamo &amp; Barone, <i>J. Chem. Phys.</i> 1998, 108, 664</a></p></article>

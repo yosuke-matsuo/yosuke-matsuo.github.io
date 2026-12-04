@@ -20,8 +20,8 @@
 <meta name="twitter:card" content="summary_large_image"/>
 <meta name="color-scheme" content="light"/>
 <title data-ja="TSエラー｜Gaussian入門" data-en="TS errors | Gaussian guide">TSエラー｜Gaussian入門</title>
-<link rel="stylesheet" href="../styles.css?v=20261204-17"/>
-<script defer src="../app.js?v=20261204-17"></script>
+<link rel="stylesheet" href="../styles.css?v=20261204-18"/>
+<script defer src="../app.js?v=20261204-18"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">本文へ移動</a>
@@ -39,7 +39,7 @@
 <article class="error-entry"><h3 data-en="Wrong number of negative eigenvalues" data-ja="負の固有値の数が合わない" id="eigen">負の固有値の数が合わない</h3><pre class="error-marker" translate="no" lang="en">Wrong number of Negative eigenvalues: Desired= 1 Actual= 2</pre><p><strong data-en="Cause: " data-ja="原因：">原因：</strong><span data-en="The Hessian during the TS search has two negative eigenvalues (a TS has one). This describes the search in progress; it is separate from the number of imaginary frequencies in the Freq after convergence." data-ja="TS探索中のヘシアンの負の固有値が2個あります（TSでは1個）。探索途中の状態なので、収束後のFreqで見る虚振動の数とは別のものです。">TS探索中のヘシアンの負の固有値が2個あります（TSでは1個）。探索途中の状態なので、収束後のFreqで見る虚振動の数とは別のものです。</span></p><strong data-en="What to do" data-ja="対処" class="action-label">対処</strong><ol class="compact-list">
 <li data-en="Check the TS guess (bond distances, orientation of the reacting atoms, atom clashes)." data-ja="候補構造（結合距離、反応する原子の向き、原子の衝突）を確認します。">候補構造（結合距離、反応する原子の向き、原子の衝突）を確認します。</li>
 <li><span data-lang="ja">候補構造が妥当なら、NoEigenTest を付けて探索を続ける方法もあります（<a href="#gjf-ts-probe">入力例</a>）。</span><template data-lang="en"><span data-lang="en" hidden>If the guess is reasonable, you can continue the search with NoEigenTest (<a href="#gjf-ts-probe">input example</a>).</span></template></li>
-<li data-en="If it still does not converge or the extra negative curvature remains, run a mode-check Freq at the same geometry, identify the extra mode and displace ± along it." data-ja="それでも収束しない、または余分な負の曲率が残る場合は、同じ構造で「モード確認用Freq」を行い、余分なモードを見つけて±変位します。">それでも収束しない、または余分な負の曲率が残る場合は、同じ構造で「モード確認用Freq」を行い、余分なモードを見つけて±変位します。</li>
+<li data-en="If it still does not converge or the extra negative curvature remains, run a frequency calculation at the same geometry to inspect the modes, identify the extra mode and displace ± along it." data-ja="それでも収束しない、または余分な負の曲率が残る場合は、同じ構造で振動数計算を行って虚振動の動きを調べ、余分なモードを見つけて±変位します。">それでも収束しない、または余分な負の曲率が残る場合は、同じ構造で振動数計算を行って虚振動の動きを調べ、余分なモードを見つけて±変位します。</li>
 </ol><p><span data-lang="ja">Actual= 0 は負の曲率がない状態で、候補構造がTSから遠いと考えられます。候補構造を作り直します（<a href="./reaction.html#guess">TS候補の準備</a>）。</span><template data-lang="en"><span data-lang="en" hidden>Actual= 0 means there is no negative curvature: the guess is probably far from the TS. Rebuild the guess (<a href="./reaction.html#guess">Prepare a TS guess</a>).</span></template></p></article>
 <article class="error-entry"><h3 data-en="TS search converged to a minimum" data-ja="TS探索が極小に収束した" id="ts-minimum">TS探索が極小に収束した</h3><p><strong data-en="Cause: " data-ja="原因：">原因：</strong><span data-en="The Freq after convergence has no imaginary frequency, so the search has fallen into a minimum." data-ja="収束後の Freq に虚振動がなく、極小に落ちています。">収束後の Freq に虚振動がなく、極小に落ちています。</span></p><p><strong data-en="What to do: " data-ja="対処：">対処：</strong><span data-lang="ja">候補構造を作り直します（<a href="./reaction.html#guess">TS候補の準備</a>）。</span><template data-lang="en"><span data-lang="en" hidden>Rebuild the guess (<a href="./reaction.html#guess">Prepare a TS guess</a>).</span></template></p></article>
 <article class="error-entry"><h3 data-en="TS step limit" data-ja="TSの回数上限" id="ts-steps">TSの回数上限</h3><pre class="error-marker" translate="no" lang="en">Number of steps exceeded,  NStep= 100</pre><p><strong data-en="Cause: " data-ja="原因：">原因：</strong><span data-en="The TS search did not converge within the step limit." data-ja="TS探索が上限の回数までに収束しませんでした。">TS探索が上限の回数までに収束しませんでした。</span></p><strong data-en="What to do" data-ja="対処" class="action-label">対処</strong><ol class="compact-list">
@@ -55,7 +55,7 @@
 <pre class="input-block keep-lines" translate="no" lang="en">%chk=ts_noeigen.chk
 #p B3LYP/6-31G(d) SCRF=(SMD,Solvent=Methanol)
  Opt=(TS,CalcFC,NoEigenTest)</pre>
-<h3 data-en="Mode-check Freq (identifying the extra mode)" data-ja="モード確認用Freq（振動方向の確認）" id="gjf-ts-modes">モード確認用Freq（振動方向の確認）</h3>
+<h3 data-en="Frequency calculation to inspect the imaginary modes" data-ja="虚振動の動きを調べる振動数計算" id="gjf-ts-modes">虚振動の動きを調べる振動数計算</h3>
 <p><span data-lang="ja">止まった構造で Freq だけを実行します（未収束でも構いません）。GaussViewなどで反応モードと余分なモードを見分けます。動きを見るための計算なので、振動数と熱力学量は使いません。</span><template data-lang="en"><span data-lang="en" hidden>Run Freq alone at the stopped geometry (it need not be converged), and tell the reaction mode from the extra mode in a viewer such as GaussView. This job is only for viewing the motions; do not use its frequencies or thermochemistry.</span></template></p>
 <pre class="input-block keep-lines" translate="no" lang="en">%chk=ts_modes.chk
 #p B3LYP/6-31G(d) SCRF=(SMD,Solvent=Methanol)
