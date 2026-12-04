@@ -20,8 +20,8 @@
 <meta name="twitter:card" content="summary_large_image"/>
 <meta name="color-scheme" content="light"/>
 <title data-ja="遷移状態と反応経路（TS・IRC）｜Gaussian入門" data-en="Transition states and reaction paths (TS/IRC) | Gaussian guide">遷移状態と反応経路（TS・IRC）｜Gaussian入門</title>
-<link rel="stylesheet" href="../styles.css?v=20261204-4"/>
-<script defer src="../app.js?v=20261204-4"></script>
+<link rel="stylesheet" href="../styles.css?v=20261204-6"/>
+<script defer src="../app.js?v=20261204-6"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">本文へ移動</a>
@@ -128,10 +128,10 @@ B 1 12 F</pre>
 <section class="content-section reading" id="conditions">
 <h2 data-en="Calculation settings: transition states" data-ja="計算条件：遷移状態">計算条件：遷移状態</h2><p class="note"><span data-lang="ja">入力の残りの書き方は<a href="./start.html#input">入力ファイルの中身</a>、キーワードの意味は<a href="./keywords.html">キーワード一覧</a>にあります。</span><template data-lang="en"><span data-lang="en" hidden>For the rest of the input, see <a href="./start.html#input">Anatomy of an input file</a>; for what each keyword does, see the <a href="./keywords.html">keyword reference</a>.</span></template></p>
 <article class="method-entry"><h3 data-en="Direct TS (Opt=TS)" data-ja="直接TS探索（Opt=TS）" id="ts-direct">直接TS探索（Opt=TS）</h3><p data-en="The standard form when a good TS guess exists. CalcFC computes the initial Hessian. If the structure oscillates, reduce MaxStep (e.g. MaxStep=5; in units of 0.01 Bohr or 0.01 rad; default 30)." data-ja="良いTS候補構造がある場合の標準形。CalcFC で最初にヘシアンを計算します。構造が往復する場合は MaxStep を小さくします（例：MaxStep=5。単位は 0.01 Bohr または 0.01 rad、既定は30）。">良いTS候補構造がある場合の標準形。CalcFC で最初にヘシアンを計算します。構造が往復する場合は MaxStep を小さくします（例：MaxStep=5。単位は 0.01 Bohr または 0.01 rad、既定は30）。</p><pre class="input-block keep-lines" translate="no" lang="en">%chk=ts-direct.chk
-#p M062X/6-31+G(d,p) Opt=(TS,CalcFC,Tight,MaxCycles=100)
+#p M062X/6-31+G(d,p) Opt=(TS,CalcFC,Tight)
    SCRF=(SMD,Solvent=Acetonitrile) Integral=UltraFine SCF=Tight</pre><p class="muted"><span data-en="See: " data-ja="参考：">参考：</span><a href="https://gaussian.com/opt/" target="_blank" rel="noopener noreferrer" data-ja="Gaussian公式：Opt" data-en="Gaussian: Opt">Gaussian公式：Opt</a></p></article>
 <article class="method-entry"><h3 data-en="QST2" data-ja="QST2" id="ts-qst2">QST2</h3><p data-en="Searches from reactant and product. Atom order must match exactly; write a title/charge-multiplicity/coordinate block for each. Do not also write Opt=TS." data-ja="反応物と生成物の2構造から探します。原子の順序を完全に一致させ、それぞれタイトル・電荷多重度・座標のブロックを続けて書きます。Opt=TS は重ねて書きません。">反応物と生成物の2構造から探します。原子の順序を完全に一致させ、それぞれタイトル・電荷多重度・座標のブロックを続けて書きます。Opt=TS は重ねて書きません。</p><pre class="input-block keep-lines" translate="no" data-ja="%chk=ts-qst2.chk
-#p M062X/6-31+G(d,p) Opt=(QST2,CalcFC,Tight,MaxCycles=100)
+#p M062X/6-31+G(d,p) Opt=(QST2,CalcFC,Tight)
    SCRF=(SMD,Solvent=Acetonitrile) Integral=UltraFine SCF=Tight
 
 reactant
@@ -144,7 +144,7 @@ product
 0 1
 （座標。反応物と同じ原子の順序）
 " data-en="%chk=ts-qst2.chk
-#p M062X/6-31+G(d,p) Opt=(QST2,CalcFC,Tight,MaxCycles=100)
+#p M062X/6-31+G(d,p) Opt=(QST2,CalcFC,Tight)
    SCRF=(SMD,Solvent=Acetonitrile) Integral=UltraFine SCF=Tight
 
 reactant
@@ -157,7 +157,7 @@ product
 0 1
 (coordinates, same atom order)
 ">%chk=ts-qst2.chk
-#p M062X/6-31+G(d,p) Opt=(QST2,CalcFC,Tight,MaxCycles=100)
+#p M062X/6-31+G(d,p) Opt=(QST2,CalcFC,Tight)
    SCRF=(SMD,Solvent=Acetonitrile) Integral=UltraFine SCF=Tight
 
 reactant
@@ -208,7 +208,7 @@ product
 <ul class="compact-list">
 <li><span data-lang="ja">余分なモードに沿って、＋方向と−方向に動かした2構造を作ります（例：最大原子移動量 0.05 Å。<a href="./software.html#pyqrc">pyQRC</a> や GaussView で作れます）。変位が小さすぎると元の構造に戻るので、戻る場合は大きくします。</span><template data-lang="en"><span data-lang="en" hidden>Build two structures displaced along the extra mode in the + and − directions (e.g. a maximum atomic displacement of 0.05 Å; <a href="./software.html#pyqrc">pyQRC</a> or GaussView can build them). If the displacement is too small, the search returns to the original structure; in that case, increase it.</span></template></li>
 <li data-en="The sign of a mode (+/−) is arbitrary, so try both." data-ja="モードの符号（＋/−）に決まった意味はないので、両方を試します。">モードの符号（＋/−）に決まった意味はないので、両方を試します。</li>
-<li data-en="Search again from each structure independently with Opt=(TS,CalcFC,MaxCycles=100). If the structure oscillates, reduce MaxStep (e.g. MaxStep=5)." data-ja="それぞれを Opt=(TS,CalcFC,MaxCycles=100) で独立に再探索します。往復する場合は MaxStep を小さくします（例：MaxStep=5）。">それぞれを Opt=(TS,CalcFC,MaxCycles=100) で独立に再探索します。往復する場合は MaxStep を小さくします（例：MaxStep=5）。</li>
+<li data-en="Search again from each structure independently with Opt=(TS,CalcFC). If the structure oscillates, reduce MaxStep (e.g. MaxStep=5)." data-ja="それぞれを Opt=(TS,CalcFC) で独立に再探索します。往復する場合は MaxStep を小さくします（例：MaxStep=5）。">それぞれを Opt=(TS,CalcFC) で独立に再探索します。往復する場合は MaxStep を小さくします（例：MaxStep=5）。</li>
 <li data-en="If both fail, review the reason and the reaction geometry before increasing the displacement." data-ja="両方失敗したら変位量を増やす前に、失敗理由と反応構造を見直します。">両方失敗したら変位量を増やす前に、失敗理由と反応構造を見直します。</li>
 </ul>
 

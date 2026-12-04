@@ -20,8 +20,8 @@
 <meta name="twitter:card" content="summary_large_image"/>
 <meta name="color-scheme" content="light"/>
 <title data-ja="TSエラー｜Gaussian入門" data-en="TS errors | Gaussian guide">TSエラー｜Gaussian入門</title>
-<link rel="stylesheet" href="../styles.css?v=20261204-4"/>
-<script defer src="../app.js?v=20261204-4"></script>
+<link rel="stylesheet" href="../styles.css?v=20261204-6"/>
+<script defer src="../app.js?v=20261204-6"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">本文へ移動</a>
@@ -46,7 +46,7 @@
 </ol></article>
 <article class="error-entry"><h3 data-en="TS step limit" data-ja="TSの回数上限" id="ts-steps">TSの回数上限</h3><pre class="error-marker" translate="no" lang="en">Number of steps exceeded,  NStep= 100</pre><p><strong data-en="Cause: " data-ja="原因：">原因：</strong><span data-en="The TS search did not converge within the step limit." data-ja="TS探索が上限の回数までに収束しませんでした。">TS探索が上限の回数までに収束しませんでした。</span></p><strong data-en="What to do" data-ja="対処" class="action-label">対処</strong><ol class="compact-list">
 <li data-en="Look at the trend of forces, displacements and the reacting bond distances in a viewer such as GaussView. In a TS search the energy can rise, so judge by these trends rather than by energy alone." data-ja="GaussViewなどのビューアーで力・変位・反応する結合の距離の推移を見ます。TS探索ではエネルギーが上がることもあるので、エネルギーだけでなく、これらの推移で判断します。">GaussViewなどのビューアーで力・変位・反応する結合の距離の推移を見ます。TS探索ではエネルギーが上がることもあるので、エネルギーだけでなく、これらの推移で判断します。</li>
-<li data-en="If the reaction geometry is intact and converging, continue from the last computed geometry with Opt=(TS,CalcFC,MaxCycles=100)." data-ja="反応構造が保たれ、収束に向かっているなら、最後に計算した構造から Opt=(TS,CalcFC,MaxCycles=100) で続行します。">反応構造が保たれ、収束に向かっているなら、最後に計算した構造から Opt=(TS,CalcFC,MaxCycles=100) で続行します。</li>
+<li data-en="If the reaction geometry is intact and converging, continue from the last computed geometry with Opt=(TS,CalcFC)." data-ja="反応構造が保たれ、収束に向かっているなら、最後に計算した構造から Opt=(TS,CalcFC) で続行します。">反応構造が保たれ、収束に向かっているなら、最後に計算した構造から Opt=(TS,CalcFC) で続行します。</li>
 <li data-en="If it oscillates strongly, make MaxStep smaller (e.g. MaxStep=5; the default is 30). If the reaction geometry has fallen apart, rebuild the guess." data-ja="往復が大きいなら、MaxStep を小さくします（例：MaxStep=5。既定は30）。反応構造が崩れていれば候補構造から作り直します。">往復が大きいなら、MaxStep を小さくします（例：MaxStep=5。既定は30）。反応構造が崩れていれば候補構造から作り直します。</li>
 </ol></article>
 </section>
@@ -56,7 +56,7 @@
 <p data-en="From the last computed geometry, continue the search with the check on the number of negative eigenvalues turned off. Because it may converge to an unintended structure, confirm with the Freq after convergence that there is exactly one imaginary frequency and that its motion is the intended reaction." data-ja="最後に計算した構造から、負の固有値の数の検査を止めて探索を続けます。目的と違う構造に収束することがあるので、収束後の Freq で虚振動が1つで、その動きが目的の反応であることを確認します。">最後に計算した構造から、負の固有値の数の検査を止めて探索を続けます。目的と違う構造に収束することがあるので、収束後の Freq で虚振動が1つで、その動きが目的の反応であることを確認します。</p>
 <pre class="input-block keep-lines" translate="no" lang="en">%chk=ts_noeigen.chk
 #p B3LYP/6-31G(d) SCRF=(SMD,Solvent=Methanol)
- Opt=(TS,CalcFC,NoEigenTest,MaxCycles=100)</pre>
+ Opt=(TS,CalcFC,NoEigenTest)</pre>
 <h3 data-en="Mode-check Freq (identifying the extra mode)" data-ja="モード確認用Freq（振動方向の確認）" id="gjf-ts-modes">モード確認用Freq（振動方向の確認）</h3>
 <p><span data-lang="ja">未収束でも構いません。止まった構造で Freq だけを実行し、全原子の動きを含む振動モードを得て、GaussViewなどのビューアーで反応モードと余分なモードを見分けます（<a href="./reaction.html#mode-freq">モード確認用Freq</a>）。動きを見るためだけの計算なので、振動数の値と熱力学量は使いません。</span><template data-lang="en"><span data-lang="en" hidden>The structure need not be converged. Run Freq alone at the stopped geometry to obtain vibrational modes that include the motion of all atoms, then distinguish the reaction mode from the extra mode in a viewer such as GaussView (<a href="./reaction.html#mode-freq">mode-check Freq</a>). This job is only for viewing the motions; do not use its frequencies or thermochemistry.</span></template></p>
 <pre class="input-block keep-lines" translate="no" lang="en">%chk=ts_modes.chk
