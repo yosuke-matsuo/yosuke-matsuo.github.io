@@ -20,8 +20,8 @@
 <meta name="twitter:card" content="summary_large_image"/>
 <meta name="color-scheme" content="light"/>
 <title data-ja="配座と安定構造｜Gaussian入門" data-en="Conformers and stable structures | Gaussian guide">配座と安定構造｜Gaussian入門</title>
-<link rel="stylesheet" href="../styles.css?v=20261204-11"/>
-<script defer src="../app.js?v=20261204-11"></script>
+<link rel="stylesheet" href="../styles.css?v=20261204-12"/>
+<script defer src="../app.js?v=20261204-12"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">本文へ移動</a>
@@ -33,7 +33,7 @@
 <main class="page-shell guide" id="main">
 <div class="page-body">
 <section class="intro"><nav aria-label="パンくずリスト" class="breadcrumb"><a data-ja="Gaussian入門" data-en="Gaussian guide" href="./index.html">Gaussian入門</a> / <a data-ja="計算ガイド" data-en="Calculation guide" href="./workflow.html">計算ガイド</a></nav><h1 data-en="Conformers and stable structures" data-ja="配座と安定構造">配座と安定構造</h1></section>
-<nav aria-label="ページ内" class="section-nav"><a href="#theory" data-ja="MM・HF・DFTの違い" data-en="MM, HF and DFT">MM・HF・DFTの違い</a><a href="#energies"><span data-lang="ja"><i>E</i>と<i>G</i>と存在率（考え方）</span><template data-lang="en"><span data-lang="en" hidden><i>E</i>, <i>G</i> and populations (concepts)</span></template></a><a href="#build" data-ja="構造を作る" data-en="Build the structure">構造を作る</a><a href="#search" data-ja="配座探索" data-en="Conformer search">配座探索</a><a href="#opt" data-ja="構造最適化と振動数解析（Opt Freq）" data-en="Optimization and frequencies (Opt Freq)">構造最適化と振動数解析（Opt Freq）</a><a href="#energy" data-ja="エネルギーの比較と存在率" data-en="Energy comparison and populations">エネルギーの比較と存在率</a><a href="#population" data-ja="存在率と重みの式" data-en="Population and weight equations">存在率と重みの式</a><a href="#conditions" data-ja="計算条件：Opt Freq" data-en="Calculation settings: Opt Freq">計算条件：Opt Freq</a><a href="#sp" data-ja="計算条件：シングルポイント計算（SP）" data-en="Calculation settings: single-point calculation (SP)">計算条件：シングルポイント計算（SP）</a></nav>
+<nav aria-label="ページ内" class="section-nav"><a href="#theory" data-ja="MM・HF・DFTの違い" data-en="MM, HF and DFT">MM・HF・DFTの違い</a><a href="#energies"><span data-lang="ja"><i>E</i>と<i>G</i>と存在率（考え方）</span><template data-lang="en"><span data-lang="en" hidden><i>E</i>, <i>G</i> and populations (concepts)</span></template></a><a href="#build" data-ja="構造を作る" data-en="Build the structure">構造を作る</a><a href="#search" data-ja="配座探索" data-en="Conformer search">配座探索</a><a href="#opt" data-ja="構造最適化と振動数解析（Opt Freq）" data-en="Optimization and frequencies (Opt Freq)">構造最適化と振動数解析（Opt Freq）</a><a href="#energy" data-ja="重複配座の整理" data-en="Removing duplicate conformers">重複配座の整理</a><a href="#population" data-ja="存在率と重みの式" data-en="Population and weight equations">存在率と重みの式</a><a href="#conditions" data-ja="計算条件：Opt Freq" data-en="Calculation settings: Opt Freq">計算条件：Opt Freq</a><a href="#sp" data-ja="計算条件：シングルポイント計算（SP）" data-en="Calculation settings: single-point calculation (SP)">計算条件：シングルポイント計算（SP）</a></nav>
 <section class="content-section reading" id="theory">
 <h2 data-en="MM, HF and DFT" data-ja="MM・HF・DFTの違い">MM・HF・DFTの違い</h2>
 <p data-en="Molecular mechanics (MM) treats bond stretching and torsion with spring-like equations (a force field). It is fast because electrons are not computed, which makes it good for conformer searches." data-ja="分子力学（MM）は結合の伸縮やねじれをバネのような式（力場）で扱います。電子を計算しないので速く、配座探索に向きます。">分子力学（MM）は結合の伸縮やねじれをバネのような式（力場）で扱います。電子を計算しないので速く、配座探索に向きます。</p>
@@ -49,7 +49,6 @@
 <section class="content-section reading" id="energies">
 <h2><span data-lang="ja"><i>E</i>と<i>G</i>と存在率（考え方）</span><template data-lang="en"><span data-lang="en" hidden><i>E</i>, <i>G</i> and populations (concepts)</span></template></h2>
 <p><span data-lang="ja">電子エネルギー<i>E</i>（SCF Doneの値）とGibbs自由エネルギー<i>G</i>（Freq出力の Sum of electronic and thermal Free Energies）は別の量です。<i>G</i>には熱運動とエントロピーが入るので、配座の存在率は通常<i>G</i>から求めます（手順によっては<i>E</i>を使うものもあります）。</span><template data-lang="en"><span data-lang="en" hidden>The electronic energy <i>E</i> (the SCF Done value) and the Gibbs free energy <i>G</i> (Sum of electronic and thermal Free Energies in the Freq output) are different quantities. <i>G</i> includes thermal motion and entropy, so conformer populations are usually computed from <i>G</i> (some protocols use <i>E</i>).</span></template></p>
-<p><span data-lang="ja">存在率はボルツマン分布 <i>p</i><sub>c</sub> ∝ exp(−Δ<i>G</i><sub>c</sub>/<i>RT</i>) で求めます。Δ<i>G</i> は同じ条件で計算した配座同士の差です。</span><template data-lang="en"><span data-lang="en" hidden>Populations follow the Boltzmann distribution <i>p</i><sub>c</sub> ∝ exp(−Δ<i>G</i><sub>c</sub>/<i>RT</i>), where Δ<i>G</i> is the difference between conformers computed under the same conditions.</span></template></p>
 <p><span data-lang="ja">高いレベルのエネルギーを使うときは、下の<a href="#sp-thermal">SPと熱補正の組み合わせ</a>を参照します。</span><template data-lang="en"><span data-lang="en" hidden>To use a higher-level energy, see <a href="#sp-thermal">Combining SP with thermal corrections</a> below.</span></template></p>
 <h3 data-en="References" data-ja="参考資料">参考資料</h3>
 <ul class="compact-list reference-list">
@@ -69,7 +68,7 @@
 <h2 data-en="Conformer search" data-ja="配座探索">配座探索</h2>
 <p data-en="Use MM to search for candidates, varying rotatable bonds, ring shapes and OH orientations. In Spartan, choose Calculations → Conformer Distribution and the method (e.g., MMFF). CREST (with xTB) can run a similar search." data-ja="回転可能な結合、環の形、OHの向きを変えた候補をMMで探索します。Spartanでは Calculations → Conformer Distribution で探索法（MMFFなど）を選びます。CREST/xTB でも同様の探索ができます。">回転可能な結合、環の形、OHの向きを変えた候補をMMで探索します。Spartanでは Calculations → Conformer Distribution で探索法（MMFFなど）を選びます。CREST/xTB でも同様の探索ができます。</p>
 <ul class="compact-list">
-<li data-en="Use a generous energy window—the range above the lowest conformer within which conformers are kept (e.g., 40 kJ/mol, about 9.6 kcal/mol, with MMFF in the protocol of Hehre et al.). MM and DFT often rank conformers differently." data-ja="最安定の配座から何 kcal/mol 以内の配座を残すか（エネルギー窓）は、広めに取ります（例：Hehre らの手順では MMFF で 40 kJ/mol（約 9.6 kcal/mol））。MMとDFTでは順位が変わることがよくあります。">最安定の配座から何 kcal/mol 以内の配座を残すか（エネルギー窓）は、広めに取ります（例：Hehre らの手順では MMFF で 40 kJ/mol（約 9.6 kcal/mol））。MMとDFTでは順位が変わることがよくあります。</li>
+<li><span data-lang="ja">最安定の配座から何 kcal/mol 以内の配座を残すか（エネルギー窓）は、広めに取ります。例えば<a href="./nmr.html#nmr-hehre">Hehre らの手順</a>では MMFF で 40 kJ/mol（約 9.6 kcal/mol）です。MMとDFTでは順位が変わることがよくあります。</span><template data-lang="en"><span data-lang="en" hidden>Use a generous energy window—the range above the lowest conformer within which conformers are kept. For example, <a href="./nmr.html#nmr-hehre">the protocol of Hehre <i>et al.</i></a> uses 40 kJ/mol (about 9.6 kcal/mol) with MMFF. MM and DFT often rank conformers differently.</span></template></li>
 <li data-en="Record the search settings and selection criteria." data-ja="探索の設定と選別条件を記録します。">探索の設定と選別条件を記録します。</li>
 <li data-en="When importing from other software, check atom order and stereochemistry after conversion." data-ja="他のソフトの出力を使う場合は、変換後に原子順序と立体配置を確認します。">他のソフトの出力を使う場合は、変換後に原子順序と立体配置を確認します。</li>
 </ul>
@@ -80,7 +79,7 @@
 </section>
 <section class="content-section reading" id="opt">
 <h2 data-en="Optimization and frequencies (Opt Freq)" data-ja="構造最適化と振動数解析（Opt Freq）">構造最適化と振動数解析（Opt Freq）</h2>
-<p data-en="Run Opt Freq on every candidate under the same conditions (functional, basis set, solvent). For each output, confirm that Stationary point found is printed in both the optimization and the frequency job, and that there are no imaginary frequencies." data-ja="すべての候補を同じ条件（汎関数・基底関数・溶媒）で Opt Freq します。各出力について、最適化と振動数解析の両方に Stationary point found が出ていることと、虚振動ゼロを確認します。">すべての候補を同じ条件（汎関数・基底関数・溶媒）で Opt Freq します。各出力について、最適化と振動数解析の両方に Stationary point found が出ていることと、虚振動ゼロを確認します。</p>
+<p data-en="Run Opt Freq on every candidate under the same conditions (functional, basis set, solvent). For each output, confirm that Stationary point found is printed in both the optimization and the frequency job, and that there are no imaginary frequencies." data-ja="すべての候補を同じ条件（汎関数・基底関数・溶媒）で Opt Freq します。各出力について、最適化と振動数解析の両方に Stationary point found が出ていることと、虚振動がないことを確認します。">すべての候補を同じ条件（汎関数・基底関数・溶媒）で Opt Freq します。各出力について、最適化と振動数解析の両方に Stationary point found が出ていることと、虚振動がないことを確認します。</p>
 <ul class="compact-list">
 <li data-en="If an imaginary frequency remains, look at its motion in a viewer such as GaussView, displace the structure slightly along that mode and reoptimize." data-ja="虚振動があれば、そのモードの動きをGaussViewなどのビューアーで見て、その方向に構造を少し動かして再最適化します。">虚振動があれば、そのモードの動きをGaussViewなどのビューアーで見て、その方向に構造を少し動かして再最適化します。</li>
 <li data-en="An optimization may slide into a different conformer. Check that the final structure is still the intended conformer." data-ja="最適化中に別の配座へ落ちることがあります。最終構造が出発配座と同じかを確認します。">最適化中に別の配座へ落ちることがあります。最終構造が出発配座と同じかを確認します。</li>
@@ -92,9 +91,7 @@
 </ul>
 </section>
 <section class="content-section reading" id="energy">
-<h2 data-en="Energy comparison and populations" data-ja="エネルギーの比較と存在率">エネルギーの比較と存在率</h2>
-<p data-en="Use the experimental temperature (usually 298.15 K)." data-ja="温度は実験条件に合わせます（通常298.15 K）。">温度は実験条件に合わせます（通常298.15 K）。</p>
-<h3 data-en="Removing duplicate conformers" data-ja="重複配座の整理">重複配座の整理</h3>
+<h2 data-en="Removing duplicate conformers" data-ja="重複配座の整理">重複配座の整理</h2>
 <p data-en="When checking for duplicates, judge identity from heavy-atom overlay and O–H orientation, not energy alone, and record the keep/exclude decision. Keep the output files of excluded conformers as well." data-ja="重複の確認では、エネルギーが一致するだけでなく、重原子の重ね合わせとO–Hの向きを見て同一かどうかを判断し、採用・除外を記録します。除外した配座の出力ファイルも消さずに残します。">重複の確認では、エネルギーが一致するだけでなく、重原子の重ね合わせとO–Hの向きを見て同一かどうかを判断し、採用・除外を記録します。除外した配座の出力ファイルも消さずに残します。</p>
 <h3 data-en="Checking dihedral angles" data-ja="二面角の確認">二面角の確認</h3>
 <p data-en="Tabulating the key dihedral angles (signed, −180 to 180°) for each conformer makes it easy to spot duplicates and structures that moved to another conformer during optimization." data-ja="配座を区別する主な二面角（−180°〜180° の符号付き）を配座ごとに表にしておくと、重複や、最適化で別の配座に移ったものを見つけやすくなります。">配座を区別する主な二面角（−180°〜180° の符号付き）を配座ごとに表にしておくと、重複や、最適化で別の配座に移ったものを見つけやすくなります。</p>
@@ -102,7 +99,7 @@
 <section class="content-section reading" id="population"><h2 data-en="Population and weight equations" data-ja="存在率と重みの式">存在率と重みの式</h2>
 
 <h3 data-en="Populations used for averaging" data-ja="平均化に使う存在率" id="population-method">平均化に使う存在率</h3>
-<p><span data-lang="ja">重複を除いた配座について、使うエネルギーと温度から存在率 <i>p</i> を求めます。下式の <i>X</i> はそのエネルギー（モルあたり）です。<i>X</i> に Gibbs自由エネルギーを使ったか、電子エネルギーだけを使ったか（近似）を記録し、両者を混ぜません。<i>X</i> の単位は気体定数 <i>R</i>・温度 <i>T</i> とそろえます。</span><template data-lang="en"><span data-lang="en" hidden>Calculate populations <i>p</i> for the conformers left after removing duplicates, from the chosen energy and the temperature. <i>X</i> below is that energy per mole. Record whether <i>X</i> is the Gibbs free energy or only the electronic energy (an approximation), and do not mix the two. Use units for <i>X</i> consistent with the gas constant <i>R</i> and temperature <i>T</i>.</span></template></p>
+<p><span data-lang="ja">重複を除いた配座について、使うエネルギーと温度（実験条件に合わせ、通常 298.15 K）から存在率 <i>p</i> をボルツマン分布で求めます。下式の <i>X</i> はそのエネルギー（モルあたり）です。<i>X</i> に Gibbs自由エネルギーを使ったか、電子エネルギーだけを使ったか（近似）を記録し、両者を混ぜません。<i>X</i> の単位は気体定数 <i>R</i>・温度 <i>T</i> とそろえます。</span><template data-lang="en"><span data-lang="en" hidden>Calculate Boltzmann populations <i>p</i> for the conformers left after removing duplicates, from the chosen energy and the temperature (matching the experimental conditions; usually 298.15 K). <i>X</i> below is that energy per mole. Record whether <i>X</i> is the Gibbs free energy or only the electronic energy (an approximation), and do not mix the two. Use units for <i>X</i> consistent with the gas constant <i>R</i> and temperature <i>T</i>.</span></template></p>
 <p class="equation"><i>p</i><sub>c</sub> = exp[−(<i>X</i><sub>c</sub> − <i>X</i><sub>min</sub>)/(<i>RT</i>)] / ∑<sub>d</sub> exp[−(<i>X</i><sub>d</sub> − <i>X</i><sub>min</sub>)/(<i>RT</i>)]</p>
 <p class="equation"><i>C</i> = ∑<sub>c ∈ <i>S</i></sub> <i>p</i><sub>c</sub>,&emsp;<i>w</i><sub>c</sub> = <i>p</i><sub>c</sub>/<i>C</i>,&emsp;∑<sub>c ∈ <i>S</i></sub> <i>w</i><sub>c</sub> = 1</p>
 <p><span data-lang="ja"><i>S</i> は物性計算に使うと前もって決めた配座の集まり、<i>C</i> はその存在率の合計（被覆率）です。全配座を使う場合は <i>C</i> = 1 です。選んだ配座・除外した配座と <i>C</i> を記録します。<i>S</i> の中に計算が失敗した配座があれば、残りの配座だけで重みを割り直さず、再計算して <i>S</i> の結果をすべてそろえます。平均は、原子と配座の対応を確認してから行います。</span><template data-lang="en"><span data-lang="en" hidden><i>S</i> is the conformer set chosen in advance for the property calculation, and <i>C</i> is its total population (coverage); <i>C</i> = 1 when all conformers are included. Record the selected and excluded conformers and <i>C</i>. If a calculation in <i>S</i> fails, rerun it rather than renormalizing the weights over the remaining conformers. Average only after all results for <i>S</i> are in and you have checked that atoms and conformers match across the results.</span></template></p>

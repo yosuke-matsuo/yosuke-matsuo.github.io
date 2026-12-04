@@ -21,8 +21,8 @@
 <meta name="twitter:card" content="summary_large_image"/>
 <meta name="color-scheme" content="light"/>
 <title data-ja="はじめてのGaussian計算｜Gaussian入門" data-en="Your first Gaussian calculation | Gaussian guide">Your first Gaussian calculation | Gaussian guide</title>
-<link rel="stylesheet" href="../../styles.css?v=20261204-11"/>
-<script defer src="../../app.js?v=20261204-11"></script>
+<link rel="stylesheet" href="../../styles.css?v=20261204-12"/>
+<script defer src="../../app.js?v=20261204-12"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">Skip to content</a>
@@ -70,7 +70,7 @@
 %chk=catechin_opt_freq.chk
 #p B3LYP/6-31G(d) Opt Freq                         ← (2) route line: method and job type
                                                    ← blank line
-catechin  Opt Freq                                 ← (3) title: free text
+catechin  Opt Freq  B3LYP  gas phase               ← (3) title: free text
                                                    ← blank line
 0 1                                                ← (4) charge and multiplicity
 C   -4.273953  -0.303693  -0.688531                ← (5) coordinates: symbol x y z (Å)
@@ -89,7 +89,7 @@ C   -4.360353  -1.556559  -0.095452
 </tr>
 <tr>
 <td data-en="(2) Route line" data-ja="(2) ルート行">(2) Route line</td>
-<td data-en="Line starting with #. Method/basis set and job type (Opt, Freq, ...)." data-ja="#で始まる行。汎関数/基底関数と、計算の種類（Opt, Freq など）を書きます。">Line starting with #. Method/basis set and job type (Opt, Freq, ...).</td>
+<td data-en="Line starting with #: method (functional/basis set) and job type (Opt, Freq, ...)." data-ja="#で始まる行。計算方法（汎関数/基底関数）と計算の種類（Opt, Freq など）。">Line starting with #: method (functional/basis set) and job type (Opt, Freq, ...).</td>
 
 </tr>
 <tr>
@@ -99,7 +99,7 @@ C   -4.360353  -1.556559  -0.095452
 </tr>
 <tr>
 <td data-en="(4) Charge and multiplicity" data-ja="(4) 電荷 多重度">(4) Charge and multiplicity</td>
-<td data-en="Multiplicity is the spin multiplicity (2S+1): 1 with no unpaired electron, 2 with one. A neutral closed-shell molecule is “0 1”; a closed-shell monocation such as a protonated molecule is “1 1”; a closed-shell monoanion such as a deprotonated molecule is “-1 1”; a neutral radical (doublet) is “0 2”." data-ja="多重度はスピン多重度（2S+1）で、不対電子がなければ1、1つなら2です。中性の閉殻分子なら「0 1」。プロトン付加体など閉殻の一価カチオンは「1 1」、脱プロトン体など閉殻の一価アニオンは「-1 1」、中性のラジカル（二重項）は「0 2」。">Multiplicity is the spin multiplicity (2S+1): 1 with no unpaired electron, 2 with one. A neutral closed-shell molecule is “0 1”; a closed-shell monocation such as a protonated molecule is “1 1”; a closed-shell monoanion such as a deprotonated molecule is “-1 1”; a neutral radical (doublet) is “0 2”.</td>
+<td data-en="Multiplicity is the spin multiplicity (2S+1): 1 with no unpaired electron, 2 with one. Examples: “0 1” for a neutral closed-shell molecule, “1 1” for a closed-shell monocation such as a protonated molecule, “-1 1” for a closed-shell monoanion such as a deprotonated molecule, and “0 2” for a neutral radical (doublet)." data-ja="多重度はスピン多重度（2S+1）で、不対電子がなければ1、1つなら2です。例：中性の閉殻分子は「0 1」、プロトン付加体など閉殻の一価カチオンは「1 1」、脱プロトン体など閉殻の一価アニオンは「-1 1」、中性のラジカル（二重項）は「0 2」。">Multiplicity is the spin multiplicity (2S+1): 1 with no unpaired electron, 2 with one. Examples: “0 1” for a neutral closed-shell molecule, “1 1” for a closed-shell monocation such as a protonated molecule, “-1 1” for a closed-shell monoanion such as a deprotonated molecule, and “0 2” for a neutral radical (doublet).</td>
 
 </tr>
 <tr>
@@ -110,7 +110,7 @@ C   -4.360353  -1.556559  -0.095452
 </tbody></table></div>
 <h3 data-en="Reading the route line" data-ja="ルート行の読み方">Reading the route line</h3>
 <ul class="compact-list">
-<li data-en="#p — output verbosity. #n (or just #) is normal; #p adds information such as the run time of each link (the individual programs that make up Gaussian, such as l101.exe) and the progress of SCF convergence; #t is terse." data-ja="#p — 出力の詳しさ。#n（または # だけ）が標準、#p は、リンク（Gaussian を構成する個々のプログラム、l101.exe など）ごとの実行時間などと、SCF の収束の経過を追加、#t は最小限。">#p — output verbosity. #n (or just #) is normal; #p adds information such as the run time of each link (the individual programs that make up Gaussian, such as l101.exe) and the progress of SCF convergence; #t is terse.</li>
+<li data-en="#p — output verbosity. #n (or #) is the default; #p also prints the run time of each link (the individual programs that make up Gaussian, such as l101.exe) and the progress of SCF convergence; #t gives minimal output." data-ja="#p — 出力の詳しさ。#n（または #）が標準、#p は各リンク（Gaussian を構成する個々のプログラム、l101.exe など）の実行時間や SCF の収束の経過も出力、#t は最小限。">#p — output verbosity. #n (or #) is the default; #p also prints the run time of each link (the individual programs that make up Gaussian, such as l101.exe) and the progress of SCF convergence; #t gives minimal output.</li>
 <li data-en="B3LYP — the functional: how electron exchange and correlation are approximated." data-ja="B3LYP — 汎関数。電子の交換と相関の近似の仕方です。">B3LYP — the functional: how electron exchange and correlation are approximated.</li>
 <li data-en="6-31G(d) — the basis set: the set of functions used to represent the molecular orbitals." data-ja="6-31G(d) — 基底関数。分子軌道を表す関数の組です。">6-31G(d) — the basis set: the set of functions used to represent the molecular orbitals.</li>
 <li data-en="Opt Freq — optimize the geometry, then compute vibrational frequencies at the same geometry." data-ja="Opt Freq — 構造を最適化してから、同じ構造で振動数を計算します。">Opt Freq — optimize the geometry, then compute vibrational frequencies at the same geometry.</li>
@@ -190,7 +190,7 @@ sbatch run_g16.sh</pre>
 <p data-en="Three places tell you whether the job succeeded. Find them with your text editor&#x27;s search." data-ja="成功したかどうかは次の3か所で分かります。テキストエディターの検索機能で探します。">Three places tell you whether the job succeeded. Find them with your text editor&#x27;s search.</p>
 <ol class="step-list">
 <li><strong data-en="Does it end with Normal termination?" data-ja="末尾に Normal termination があるか" class="step-title">Does it end with Normal termination?</strong><div class="step-body"><pre class="input-block keep-lines" translate="no" lang="en"> Normal termination of Gaussian 16 at ...</pre>
-<p data-en="With Opt Freq the frequency job follows the optimization, so this line appears twice. If you see Error termination instead, the cause is printed a few lines above it. When an optimization stops at its step limit, however, the output ends with Error termination request processed by link 9999. and the cause, Number of steps exceeded, is printed much earlier." data-ja="Opt Freq では最適化の後にFreqが走るので、この行は2回出ます。代わりに Error termination があれば、その数行上に原因が書かれています。ただし、最適化が回数の上限で止まったときは、末尾が Error termination request processed by link 9999. になり、原因の Number of steps exceeded はずっと上にあります。">With Opt Freq the frequency job follows the optimization, so this line appears twice. If you see Error termination instead, the cause is printed a few lines above it. When an optimization stops at its step limit, however, the output ends with Error termination request processed by link 9999. and the cause, Number of steps exceeded, is printed much earlier.</p></div></li>
+<p data-en="With Opt Freq the frequency job follows the optimization, so this line appears twice. If you see Error termination instead, the cause is printed a few lines above it. When an optimization stops at its step limit, however, the output ends with Error termination request processed by link 9999. and the cause, Number of steps exceeded, is printed much earlier." data-ja="Opt Freq では最適化の後に振動数計算が続くので、この行は2回出ます。代わりに Error termination があれば、その数行上に原因が書かれています。ただし、最適化が回数の上限で止まったときは、末尾が Error termination request processed by link 9999. になり、原因の Number of steps exceeded はずっと上にあります。">With Opt Freq the frequency job follows the optimization, so this line appears twice. If you see Error termination instead, the cause is printed a few lines above it. When an optimization stops at its step limit, however, the output ends with Error termination request processed by link 9999. and the cause, Number of steps exceeded, is printed much earlier.</p></div></li>
 <li><strong data-en="Did the optimization converge?" data-ja="最適化が収束したか" class="step-title">Did the optimization converge?</strong><div class="step-body"><pre class="input-block keep-lines" translate="no" lang="en">         Item               Value     Threshold  Converged?
  Maximum Force            0.000017     0.000450     YES
  RMS     Force            0.000004     0.000300     YES
@@ -199,11 +199,11 @@ sbatch run_g16.sh</pre>
  Predicted change in Energy=-9.745202D-09
  Optimization completed.
     -- Stationary point found.</pre>
-<p><span data-lang="en">“Stationary point found” means the optimization has converged (normally all four items are YES; it is also printed when Maximum Force and RMS Force are below 1/100 of their thresholds, whatever the displacements). The table is printed at every optimization cycle. With Opt Freq the test is repeated at the end of the frequency job; check that Stationary point found appears there as well. If it does not, the structure is not a stationary point even with 0 imaginary frequencies (see “<a href="./errors-opt-scf.html#freq-check">Not converged in the Freq after Opt</a>” in Troubleshooting).</span></p></div></li>
+<p><span data-lang="en">“Stationary point found” means the optimization has converged (normally all four items are YES; it is also printed when Maximum Force and RMS Force are below 1/100 of their thresholds, whatever the displacements). The table is printed at every optimization cycle. With Opt Freq the test is repeated at the end of the frequency job; check that Stationary point found appears there as well. If it does not, the structure is not a stationary point even if there are no imaginary frequencies (see “<a href="./errors-opt-scf.html#freq-check">Not converged in the Freq after Opt</a>” in Troubleshooting).</span></p></div></li>
 <li><strong data-en="Are there any imaginary frequencies?" data-ja="虚振動がないか" class="step-title">Are there any imaginary frequencies?</strong><div class="step-body"><pre class="input-block keep-lines" translate="no" lang="en"> Frequencies --     28.7801                36.2275                55.1887
  Red. masses --      6.1207                 6.1679                 6.6287</pre>
 <p><span data-lang="en">Imaginary frequencies are printed as negative values. If Stationary point found is printed and the first value on the first Frequencies line is positive (frequencies are listed in ascending order), the structure is a minimum. Even one negative value (e.g., -45.6) means it is not yet a minimum (see <a href="./conformers.html#opt">Optimization and frequencies in Conformers and stable structures</a>).</span></p>
-<p data-en="The Freq output also contains thermochemistry. The free energy used for conformer comparison is this line (in hartree; multiply a difference by 627.51 to get kcal/mol):" data-ja="Freqの出力には熱力学量も含まれます。配座比較に使う自由エネルギーは次の行です。単位は Hartree で、差を取ってから 627.51 を掛けると kcal/mol になります。">The Freq output also contains thermochemistry. The free energy used for conformer comparison is this line (in hartree; multiply a difference by 627.51 to get kcal/mol):</p>
+<p data-en="The Freq output also contains thermochemistry. The free energy used for conformer comparison is this line (in hartree; multiply a difference by 627.51 to get kcal/mol):" data-ja="Freqの出力には熱力学量も含まれます。配座比較に使う自由エネルギーは次の行です。単位は hartree で、差に 627.51 を掛けると kcal/mol になります。">The Freq output also contains thermochemistry. The free energy used for conformer comparison is this line (in hartree; multiply a difference by 627.51 to get kcal/mol):</p>
 <pre class="input-block keep-lines" translate="no" lang="en"> Sum of electronic and thermal Free Energies=        -1031.108599</pre>
 <p><span data-lang="en">These outputs are from the catechin calculation on this page. In the first job, Stationary point found was not printed at the end of the frequency step, so the optimization was continued with Opt=CalcFC Freq (CalcFC computes the exact Hessian at the first step); the frequencies and free energy are from that continued job. If the .chk is still available, you can also continue as recommended in the Gaussian FAQ (<a href="./errors-opt-scf.html#freq-check">Not converged in the Freq after Opt</a>).</span></p></div></li>
 </ol>
@@ -221,7 +221,7 @@ sbatch run_g16.sh</pre>
 </tr>
 <tr>
 <td><pre class="input-block" translate="no" lang="en">Convergence failure -- run terminated.</pre></td>
-<td data-en="The SCF (the iterative calculation of the electronic structure) did not converge." data-ja="SCF（電子状態の反復計算）が収束しません。">The SCF (the iterative calculation of the electronic structure) did not converge.</td>
+<td data-en="The SCF (the iterative calculation of the electronic structure) did not converge." data-ja="SCF（電子状態の反復計算）が収束しませんでした。">The SCF (the iterative calculation of the electronic structure) did not converge.</td>
 <td><p><span data-lang="en">Check charge/multiplicity and the structure, add SCF=XQC to the route line and rerun. <a href="./errors-opt-scf.html#scf">Details</a></span></p></td>
 </tr>
 <tr>
@@ -235,7 +235,7 @@ Error termination request processed by link 9999.</pre></td>
 </section>
 <section class="content-section reading" id="next">
 <h2 data-en="Next steps" data-ja="次のステップ">Next steps</h2>
-<p data-en="In real work you calculate the several conformers a molecule can adopt. For catechin, combinations of OH orientations and ring shapes give dozens." data-ja="実際の研究では、分子がとりうる複数の配座を計算します。カテキンでは、OHの向きと環の形の組み合わせで数十の配座があります。">In real work you calculate the several conformers a molecule can adopt. For catechin, combinations of OH orientations and ring shapes give dozens.</p>
+<p data-en="In real work you calculate the several conformers a molecule can adopt. For catechin, combinations of OH orientations and ring shapes give many conformers." data-ja="実際の研究では、分子がとりうる複数の配座を計算します。カテキンでは、OHの向きと環の形の組み合わせで多数の配座があります。">In real work you calculate the several conformers a molecule can adopt. For catechin, combinations of OH orientations and ring shapes give many conformers.</p>
 <div class="task-grid">
 
 <a class="feature-card" href="./conformers.html"><h3 data-en="Conformer search → Opt Freq → energy comparison" data-ja="配座探索 → Opt Freq → エネルギー比較">Conformer search → Opt Freq → energy comparison</h3><p data-en="Compute several candidates under the same conditions and calculate their populations." data-ja="複数候補を同じ条件で計算して存在率を求める流れ。">Compute several candidates under the same conditions and calculate their populations.</p></a>

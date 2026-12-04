@@ -21,8 +21,8 @@
 <meta name="twitter:card" content="summary_large_image"/>
 <meta name="color-scheme" content="light"/>
 <title data-ja="用語集｜Gaussian入門" data-en="Glossary | Gaussian guide">Glossary | Gaussian guide</title>
-<link rel="stylesheet" href="../../styles.css?v=20261204-11"/>
-<script defer src="../../app.js?v=20261204-11"></script>
+<link rel="stylesheet" href="../../styles.css?v=20261204-12"/>
+<script defer src="../../app.js?v=20261204-12"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">Skip to content</a>
@@ -91,7 +91,7 @@
 </tr>
 <tr>
 <td data-en="TD (excited-state calculation)" data-ja="TD（励起状態の計算）">TD (excited-state calculation)</td>
-<td data-en="Computes excited states by time-dependent HF or DFT (the examples in this guide are TD-DFT); used for UV and ECD spectra." data-ja="時間依存HFまたは時間依存DFTで励起状態を計算します（この入門の例は TD-DFT）。UVスペクトルとECDスペクトルの計算に使います。">Computes excited states by time-dependent HF or DFT (the examples in this guide are TD-DFT); used for UV and ECD spectra.</td>
+<td data-en="Computes excited states by time-dependent HF or DFT; used for UV and ECD spectra." data-ja="時間依存HFまたは時間依存DFTで励起状態を計算します。UVスペクトルとECDスペクトルの計算に使います。">Computes excited states by time-dependent HF or DFT; used for UV and ECD spectra.</td>
 </tr>
 </tbody></table></div>
 </section>
@@ -119,7 +119,7 @@
 </tr>
 <tr>
 <td data-en="Dispersion correction (D3)" data-ja="分散力補正（D3）">Dispersion correction (D3)</td>
-<td data-en="Adds weak attractive (dispersion) interactions to DFT. EmpiricalDispersion=GD3BJ. Matters for conformer energy differences and intermolecular interactions." data-ja="弱い引力（分散力）をDFTに足す補正。EmpiricalDispersion=GD3BJ。配座のエネルギー差や分子間相互作用の計算に効きます。">Adds weak attractive (dispersion) interactions to DFT. EmpiricalDispersion=GD3BJ. Matters for conformer energy differences and intermolecular interactions.</td>
+<td data-en="A correction that adds weak attractive (dispersion) interactions to DFT, specified as, e.g., EmpiricalDispersion=GD3BJ. Matters for conformer energy differences and intermolecular interactions." data-ja="弱い引力（分散力）をDFTに足す補正で、EmpiricalDispersion=GD3BJ のように指定します。配座のエネルギー差や分子間相互作用の計算に効きます。">A correction that adds weak attractive (dispersion) interactions to DFT, specified as, e.g., EmpiricalDispersion=GD3BJ. Matters for conformer energy differences and intermolecular interactions.</td>
 </tr>
 <tr>
 <td data-en="Solvent model (IEFPCM, SMD)" data-ja="溶媒モデル（IEFPCM, SMD）">Solvent model (IEFPCM, SMD)</td>
@@ -131,15 +131,15 @@
 </tr>
 <tr>
 <td data-en="SCF" data-ja="SCF">SCF</td>
-<td data-en="The iterative calculation of the electronic structure at one geometry. If it does not converge, the output shows Convergence failure." data-ja="1つの構造で電子状態を求める反復計算。収束しないと Convergence failure になります。">The iterative calculation of the electronic structure at one geometry. If it does not converge, the output shows Convergence failure.</td>
+<td data-en="The iterative calculation of the electronic structure at one geometry. If it does not converge, the output shows Convergence failure." data-ja="1つの構造で電子状態を求める反復計算。収束しないと Convergence failure と出力されます。">The iterative calculation of the electronic structure at one geometry. If it does not converge, the output shows Convergence failure.</td>
 </tr>
 <tr>
 <td data-en="Hessian / CalcFC" data-ja="ヘシアン（ヘッセ行列）/ CalcFC">Hessian / CalcFC</td>
-<td data-en="Second derivatives of the energy (force constants), used to choose optimization steps. CalcFC computes it exactly at the first cycle." data-ja="エネルギーの二階微分（力の定数）。最適化の方向を決めるのに使います。CalcFC は最初のサイクルでこれを正確に計算する指定です。">Second derivatives of the energy (force constants), used to choose optimization steps. CalcFC computes it exactly at the first cycle.</td>
+<td data-en="Second derivatives of the energy (force constants). Used to choose optimization steps; vibrational frequencies are also obtained from it. CalcFC computes it exactly at the first cycle." data-ja="エネルギーの二階微分（力の定数）。最適化のステップを決めるのに使い、振動数もここから求めます。CalcFC は最初のサイクルでこれを正確に計算する指定です。">Second derivatives of the energy (force constants). Used to choose optimization steps; vibrational frequencies are also obtained from it. CalcFC computes it exactly at the first cycle.</td>
 </tr>
 <tr>
 <td data-en="MM (molecular mechanics) / MMFF" data-ja="MM（分子力学）/ MMFF">MM (molecular mechanics) / MMFF</td>
-<td data-en="A fast method that describes bonds and angles with spring-like equations, without treating electrons. Used for conformer searches and initial structures." data-ja="電子を扱わず、結合や角度をバネのような式で表す高速な方法。配座探索や初期構造の作成に使います。">A fast method that describes bonds and angles with spring-like equations, without treating electrons. Used for conformer searches and initial structures.</td>
+<td data-en="A fast method that describes bond stretching, angle bending, torsion and interactions between atoms with empirical equations (a force field), without treating electrons. Used for conformer searches and initial structures. MMFF (MMFF94) is one such force field." data-ja="電子を扱わず、結合・角度・ねじれと原子間の相互作用を経験的な式（力場）で表す高速な方法。配座探索や初期構造の作成に使います。MMFF（MMFF94）はその力場の一つです。">A fast method that describes bond stretching, angle bending, torsion and interactions between atoms with empirical equations (a force field), without treating electrons. Used for conformer searches and initial structures. MMFF (MMFF94) is one such force field.</td>
 </tr>
 </tbody></table></div>
 </section>
@@ -159,11 +159,11 @@
 </tr>
 <tr>
 <td data-en="Stationary point found" data-ja="Stationary point found">Stationary point found</td>
-<td data-en="Shows that the optimization converged to a stationary point (a structure where the forces are nearly zero: a minimum or a TS). With Opt Freq the test is repeated in the Freq step; if it is not printed there, the structure is not a stationary point." data-ja="最適化が収束し、停留点（力がほぼゼロの構造。極小またはTS）に着いたことを示す出力。Opt Freq では Freq の部分でも判定し直し、そこで出なければ停留点ではありません。">Shows that the optimization converged to a stationary point (a structure where the forces are nearly zero: a minimum or a TS). With Opt Freq the test is repeated in the Freq step; if it is not printed there, the structure is not a stationary point.</td>
+<td data-en="Shows that the optimization converged to a stationary point (a structure where the forces are nearly zero: a minimum or a saddle point). With Opt Freq the test is repeated in the Freq step; if it is not printed there, the structure is not a stationary point." data-ja="最適化が収束し、停留点（力がほぼゼロの構造。極小や鞍点）に着いたことを示す出力。Opt Freq では Freq の部分でも判定し直し、そこで出なければ停留点ではありません。">Shows that the optimization converged to a stationary point (a structure where the forces are nearly zero: a minimum or a saddle point). With Opt Freq the test is repeated in the Freq step; if it is not printed there, the structure is not a stationary point.</td>
 </tr>
 <tr>
 <td data-en="Imaginary frequency" data-ja="虚振動">Imaginary frequency</td>
-<td data-en="A frequency reported as a negative number; moving the structure along this mode lowers the energy. A minimum has none; a TS has exactly one." data-ja="負の値で出力される振動数。その方向に構造を動かすとエネルギーが下がることを意味します。安定構造ではゼロ個、TSでは1個。">A frequency reported as a negative number; moving the structure along this mode lowers the energy. A minimum has none; a TS has exactly one.</td>
+<td data-en="A frequency reported as a negative number; moving the structure along this mode lowers the energy. A minimum has none; a TS has exactly one." data-ja="負の値で出力される振動数。その方向に構造を動かすとエネルギーが下がることを意味します。安定構造にはなく、TSには1つだけあります。">A frequency reported as a negative number; moving the structure along this mode lowers the energy. A minimum has none; a TS has exactly one.</td>
 </tr>
 <tr>
 <td><span data-lang="en"><i>E</i> and <i>G</i></span></td>
