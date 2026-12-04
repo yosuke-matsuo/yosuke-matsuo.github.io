@@ -20,20 +20,20 @@
 <meta name="twitter:card" content="summary_large_image"/>
 <meta name="color-scheme" content="light"/>
 <title data-ja="はじめてのGaussian計算｜Gaussian入門" data-en="Your first Gaussian calculation | Gaussian guide">はじめてのGaussian計算｜Gaussian入門</title>
-<link rel="stylesheet" href="../styles.css?v=20261204-3"/>
-<script defer src="../app.js?v=20261204-3"></script>
+<link rel="stylesheet" href="../styles.css?v=20261204-4"/>
+<script defer src="../app.js?v=20261204-4"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">本文へ移動</a>
 <header class="site-header">
 <a class="brand" href="./index.html" data-ja="Gaussian入門" data-en="Gaussian guide">Gaussian入門</a>
 <a class="home-link" href="./index.html" data-ja="← Gaussian入門トップ" data-en="← Gaussian guide home">← Gaussian入門トップ</a>
-<div class="language-switch" role="group" aria-label="Language"><button type="button" data-language="ja" lang="ja" aria-pressed="true">日本語</button><button type="button" data-language="en" lang="en" aria-pressed="false">English</button></div>
+<div class="language-switch" role="group" aria-label="言語"><button type="button" data-language="ja" lang="ja" aria-pressed="true">日本語</button><button type="button" data-language="en" lang="en" aria-pressed="false">English</button></div>
 </header>
 <main class="page-shell guide" id="main">
 <div class="page-body">
-<section class="intro"><nav aria-label="Breadcrumb" class="breadcrumb"><a data-ja="Gaussian入門" data-en="Gaussian guide" href="./index.html">Gaussian入門</a></nav><h1 data-en="Your first Gaussian calculation" data-ja="はじめてのGaussian計算">はじめてのGaussian計算</h1><p data-en="A first calculation on catechin, from writing the input to checking the output." data-ja="入力の書き方から出力の確認までを、カテキンで一通り体験します。" class="lead">入力の書き方から出力の確認までを、カテキンで一通り体験します。</p></section>
-<nav aria-label="On this page" class="section-nav"><a href="#environment" data-ja="0. 環境を準備する" data-en="0. Set up an environment">0. 環境を準備する</a><a href="#input" data-ja="1. 入力ファイルの中身" data-en="1. Anatomy of an input file">1. 入力ファイルの中身</a><a href="#example" data-ja="2. 完成した入力：(+)-カテキン" data-en="2. Complete input: (+)-catechin">2. 完成した入力：(+)-カテキン</a><a href="#run" data-ja="3. 実行する" data-en="3. Run it">3. 実行する</a><a href="#output" data-ja="4. 出力の見方：確認する3か所" data-en="4. Reading the output: three places to check">4. 出力の見方：確認する3か所</a><a href="#errors" data-ja="5. 止まったとき：最初によく出る3つのエラー" data-en="5. When it stops: three errors you are likely to see first">5. 止まったとき：最初によく出る3つのエラー</a><a href="#next" data-ja="次のステップ" data-en="Next steps">次のステップ</a></nav>
+<section class="intro"><nav aria-label="パンくずリスト" class="breadcrumb"><a data-ja="Gaussian入門" data-en="Gaussian guide" href="./index.html">Gaussian入門</a></nav><h1 data-en="Your first Gaussian calculation" data-ja="はじめてのGaussian計算">はじめてのGaussian計算</h1><p data-en="A first calculation on catechin, from writing the input to checking the output." data-ja="入力の書き方から出力の確認までを、カテキンで一通り体験します。" class="lead">入力の書き方から出力の確認までを、カテキンで一通り体験します。</p></section>
+<nav aria-label="ページ内" class="section-nav"><a href="#environment" data-ja="0. 環境を準備する" data-en="0. Set up an environment">0. 環境を準備する</a><a href="#input" data-ja="1. 入力ファイルの中身" data-en="1. Anatomy of an input file">1. 入力ファイルの中身</a><a href="#example" data-ja="2. 完成した入力：(+)-カテキン" data-en="2. Complete input: (+)-catechin">2. 完成した入力：(+)-カテキン</a><a href="#run" data-ja="3. 実行する" data-en="3. Run it">3. 実行する</a><a href="#output" data-ja="4. 出力の見方：確認する3か所" data-en="4. Reading the output: three places to check">4. 出力の見方：確認する3か所</a><a href="#errors" data-ja="5. 止まったとき：最初によく出る3つのエラー" data-en="5. When it stops: three errors you are likely to see first">5. 止まったとき：最初によく出る3つのエラー</a><a href="#next" data-ja="次のステップ" data-en="Next steps">次のステップ</a></nav>
 <section class="content-section reading" id="about">
 
 <p><span data-lang="ja">題材は、茶などに含まれるカテキン類の一つ、(+)-カテキン（C<sub>15</sub>H<sub>14</sub>O<sub>6</sub>）です。</span><template data-lang="en"><span data-lang="en" hidden>The subject is (+)-catechin (C<sub>15</sub>H<sub>14</sub>O<sub>6</sub>), one of the catechins found in tea and other plants.</span></template></p>
@@ -77,7 +77,7 @@
 %chk=catechin_opt_freq.chk
 #p B3LYP/6-31G(d) Opt Freq                         ← (2) ルート行: 計算方法と計算の種類
                                                    ← 空行
-(+)-catechin  Opt+Freq                             ← (3) タイトル: 自由記述
+catechin  Opt Freq                                 ← (3) タイトル: 自由記述
                                                    ← 空行
 0 1                                                ← (4) 電荷 多重度
 C   -4.273953  -0.303693  -0.688531                ← (5) 座標: 元素記号 x y z（Å）
@@ -88,7 +88,7 @@ C   -4.360353  -1.556559  -0.095452
 %chk=catechin_opt_freq.chk
 #p B3LYP/6-31G(d) Opt Freq                         ← (2) route line: method and job type
                                                    ← blank line
-(+)-catechin  Opt+Freq                             ← (3) title: free text
+catechin  Opt Freq                                 ← (3) title: free text
                                                    ← blank line
 0 1                                                ← (4) charge and multiplicity
 C   -4.273953  -0.303693  -0.688531                ← (5) coordinates: symbol x y z (Å)
@@ -112,7 +112,7 @@ C   -4.360353  -1.556559  -0.095452
 </tr>
 <tr>
 <td data-en="(3) Title" data-ja="(3) タイトル">(3) タイトル</td>
-<td data-en="A free-text note; it does not affect the calculation." data-ja="メモ。計算には影響しません。">メモ。計算には影響しません。</td>
+<td data-en="A free-text note; it does not affect the calculation. The Gaussian manual recommends avoiding @ # ! - _ \." data-ja="メモ。計算には影響しません。Gaussian のマニュアルは、@ # ! - _ \ を使わないよう勧めています。">メモ。計算には影響しません。Gaussian のマニュアルは、@ # ! - _ \ を使わないよう勧めています。</td>
 
 </tr>
 <tr>
@@ -144,7 +144,7 @@ C   -4.360353  -1.556559  -0.095452
 %chk=catechin_opt_freq.chk
 #p B3LYP/6-31G(d) Opt Freq
 
-(+)-catechin  Opt+Freq  B3LYP/6-31G(d)  gas phase
+catechin  Opt Freq  B3LYP  gas phase
 
 0 1
 C     -4.273953    -0.303693    -0.688531
@@ -216,7 +216,7 @@ sbatch run_g16.sh</pre></template>
 <p data-en="The output is long, but three places tell you whether the job succeeded. Find them with your text editor&#x27;s search." data-ja="出力は長いですが、成功したかどうかは次の3か所で分かります。テキストエディターの検索機能で探します。">出力は長いですが、成功したかどうかは次の3か所で分かります。テキストエディターの検索機能で探します。</p>
 <ol class="step-list">
 <li><strong data-en="Does it end with Normal termination?" data-ja="末尾に Normal termination があるか" class="step-title">末尾に Normal termination があるか</strong><div class="step-body"><pre class="input-block keep-lines" translate="no" lang="en"> Normal termination of Gaussian 16 at ...</pre>
-<p data-en="With Opt Freq the frequency job follows the optimization, so this line appears twice. If you see Error termination instead, the cause is printed a few lines above it." data-ja="Opt Freq では最適化の後にFreqが走るので、この行は2回出ます。代わりに Error termination があれば、その数行上に原因が書かれています。">Opt Freq では最適化の後にFreqが走るので、この行は2回出ます。代わりに Error termination があれば、その数行上に原因が書かれています。</p></div></li>
+<p data-en="With Opt Freq the frequency job follows the optimization, so this line appears twice. If you see Error termination instead, the cause is printed a few lines above it. When an optimization stops at its step limit, however, the output ends with Error termination request processed by link 9999. and the cause, Number of steps exceeded, is printed much earlier." data-ja="Opt Freq では最適化の後にFreqが走るので、この行は2回出ます。代わりに Error termination があれば、その数行上に原因が書かれています。ただし、最適化が回数の上限で止まったときは、末尾が Error termination request processed by link 9999. になり、原因の Number of steps exceeded はずっと上にあります。">Opt Freq では最適化の後にFreqが走るので、この行は2回出ます。代わりに Error termination があれば、その数行上に原因が書かれています。ただし、最適化が回数の上限で止まったときは、末尾が Error termination request processed by link 9999. になり、原因の Number of steps exceeded はずっと上にあります。</p></div></li>
 <li><strong data-en="Did the optimization converge?" data-ja="最適化が収束したか" class="step-title">最適化が収束したか</strong><div class="step-body"><pre class="input-block keep-lines" translate="no" lang="en">         Item               Value     Threshold  Converged?
  Maximum Force            0.000017     0.000450     YES
  RMS     Force            0.000004     0.000300     YES
@@ -228,8 +228,8 @@ sbatch run_g16.sh</pre></template>
 <p><span data-lang="ja">「Stationary point found」と出ていれば収束です（通常は4項目すべてが YES。Maximum Force と RMS Force が閾値の1/100未満なら、変位が NO でも収束と判定されます）。この表は最適化のサイクルごとに出ます。Opt Freq では振動数解析の最後にも同じ判定が出るので、そこにも Stationary point found があることを確認します。なければ、虚振動が0でも停留点ではありません（エラー対応の「<a href="./errors-opt-scf.html#freq-check">Opt後のFreqで収束していない</a>」）。</span><template data-lang="en"><span data-lang="en" hidden>“Stationary point found” means the optimization has converged (normally all four items are YES; it is also printed when Maximum Force and RMS Force are below 1/100 of their thresholds, whatever the displacements). The table is printed at every optimization cycle. With Opt Freq the test is repeated at the end of the frequency job; check that Stationary point found appears there as well. If it does not, the structure is not a stationary point even with 0 imaginary frequencies (see “<a href="./errors-opt-scf.html#freq-check">Not converged in the Freq after Opt</a>” in Troubleshooting).</span></template></p></div></li>
 <li><strong data-en="Are there any imaginary frequencies?" data-ja="虚振動がないか" class="step-title">虚振動がないか</strong><div class="step-body"><pre class="input-block keep-lines" translate="no" lang="en"> Frequencies --     28.7801                36.2275                55.1887
  Red. masses --      6.1207                 6.1679                 6.6287</pre>
-<p><span data-lang="ja">虚振動は負の振動数として出力されます。Stationary point found が出ていて、最初の Frequencies 行の値がすべて正なら、安定構造（エネルギー極小）です。負の値（例：-45.6）が1つでもあれば、その構造はまだ極小ではありません（対処は<a href="./conformers.html#opt">配座と安定構造の「構造最適化と振動数解析」</a>にあります）。</span><template data-lang="en"><span data-lang="en" hidden>Imaginary frequencies are printed as negative values. If Stationary point found is printed and all values on the first Frequencies line are positive, the structure is a minimum. Even one negative value (e.g. -45.6) means it is not yet a minimum (see <a href="./conformers.html#opt">Optimization and frequencies in Conformers and stable structures</a>).</span></template></p>
-<p data-en="The Freq output also contains thermochemistry. The free energy used for conformer comparison is this line:" data-ja="Freqの出力には熱力学量も含まれます。配座比較に使う自由エネルギーは次の行です。">Freqの出力には熱力学量も含まれます。配座比較に使う自由エネルギーは次の行です。</p>
+<p><span data-lang="ja">虚振動は負の振動数として出力されます。Stationary point found が出ていて、振動数は小さい順に並ぶので、最初の Frequencies 行の左端の値が正なら、安定構造（エネルギー極小）です。負の値（例：-45.6）が1つでもあれば、その構造はまだ極小ではありません（対処は<a href="./conformers.html#opt">配座と安定構造の「構造最適化と振動数解析」</a>にあります）。</span><template data-lang="en"><span data-lang="en" hidden>Imaginary frequencies are printed as negative values. If Stationary point found is printed and the first value on the first Frequencies line is positive (frequencies are listed in ascending order), the structure is a minimum. Even one negative value (e.g. -45.6) means it is not yet a minimum (see <a href="./conformers.html#opt">Optimization and frequencies in Conformers and stable structures</a>).</span></template></p>
+<p data-en="The Freq output also contains thermochemistry. The free energy used for conformer comparison is this line (in hartree; multiply a difference by 627.51 to get kcal/mol):" data-ja="Freqの出力には熱力学量も含まれます。配座比較に使う自由エネルギーは次の行です。単位は Hartree で、差を取ってから 627.51 を掛けると kcal/mol になります。">Freqの出力には熱力学量も含まれます。配座比較に使う自由エネルギーは次の行です。単位は Hartree で、差を取ってから 627.51 を掛けると kcal/mol になります。</p>
 <pre class="input-block keep-lines" translate="no" lang="en"> Sum of electronic and thermal Free Energies=        -1031.108599</pre>
 <p><span data-lang="ja">出力例はこのページのカテキンの計算です。最初の計算では振動数解析の最後に Stationary point found が出なかったため、Opt=CalcFC Freq（CalcFC は最初に正確なヘシアンを計算する指定）で計算を続けました。振動数と自由エネルギーは、続けた計算の値です。.chk が残っていれば、FAQ が勧める続け方もあります（<a href="./errors-opt-scf.html#freq-check">Opt後のFreqで収束していない</a>）。</span><template data-lang="en"><span data-lang="en" hidden>These outputs are from the catechin calculation on this page. In the first job, Stationary point found was not printed at the end of the frequency step, so the optimization was continued with Opt=CalcFC Freq (CalcFC computes the exact Hessian at the first step); the frequencies and free energy are from that continued job. If the .chk is still available, you can also continue as recommended in the Gaussian FAQ (<a href="./errors-opt-scf.html#freq-check">Not converged in the Freq after Opt</a>).</span></template></p></div></li>
 </ol>
@@ -251,7 +251,8 @@ sbatch run_g16.sh</pre></template>
 <td><p><span data-lang="ja">電荷・多重度と構造を確認し、ルート行に SCF=XQC を足して再実行します。<a href="./errors-opt-scf.html#scf">詳しく</a></span><template data-lang="en"><span data-lang="en" hidden>Check charge/multiplicity and the structure, add SCF=XQC to the route line and rerun. <a href="./errors-opt-scf.html#scf">Details</a></span></template></p></td>
 </tr>
 <tr>
-<td><pre class="input-block" translate="no" lang="en">Number of steps exceeded,  NStep= ...</pre></td>
+<td><pre class="input-block" translate="no" lang="en">Number of steps exceeded,  NStep= ...
+Error termination request processed by link 9999.</pre></td>
 <td data-en="The optimization did not converge within the step limit." data-ja="最適化が上限の回数までに収束しませんでした。">最適化が上限の回数までに収束しませんでした。</td>
 <td><p><span data-lang="ja">出力の最後の構造を新しい入力にして続きを計算します。<a href="./errors-opt-scf.html#minimum">詳しく</a></span><template data-lang="en"><span data-lang="en" hidden>Start a new job from the last geometry in the output. <a href="./errors-opt-scf.html#minimum">Details</a></span></template></p></td>
 </tr>

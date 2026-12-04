@@ -21,8 +21,8 @@
 <meta name="twitter:card" content="summary_large_image"/>
 <meta name="color-scheme" content="light"/>
 <title data-ja="Gaussianキーワード一覧｜Gaussian入門" data-en="Gaussian keyword reference | Gaussian guide">Gaussian keyword reference | Gaussian guide</title>
-<link rel="stylesheet" href="../../styles.css?v=20261204-3"/>
-<script defer src="../../app.js?v=20261204-3"></script>
+<link rel="stylesheet" href="../../styles.css?v=20261204-4"/>
+<script defer src="../../app.js?v=20261204-4"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">Skip to content</a>
@@ -90,7 +90,7 @@
 </tr>
 <tr>
 <td><code translate="no">Freq</code></td>
-<td data-en="Frequency analysis: tells a minimum from a TS by the number of imaginary frequencies at the optimized structure, and provides thermochemistry." data-ja="振動数解析。最適化した構造が極小かTSかを虚振動の数で調べます。熱力学量も計算します。">Frequency analysis: tells a minimum from a TS by the number of imaginary frequencies at the optimized structure, and provides thermochemistry.</td>
+<td data-en="Frequency analysis: tells a minimum from a TS by the number of imaginary frequencies at the optimized structure, and provides thermochemistry. Use the same settings (functional, basis set, solvent and so on) as the optimization." data-ja="振動数解析。最適化した構造が極小かTSかを虚振動の数で調べます。熱力学量も計算します。最適化と同じ条件（汎関数・基底関数・溶媒など）で計算します。">Frequency analysis: tells a minimum from a TS by the number of imaginary frequencies at the optimized structure, and provides thermochemistry. Use the same settings (functional, basis set, solvent and so on) as the optimization.</td>
 </tr>
 <tr>
 <td><code translate="no">Opt Freq</code></td>
@@ -246,7 +246,7 @@
 </tr>
 <tr>
 <td><code translate="no">EmpiricalDispersion=GD3BJ</code></td>
-<td data-en="Empirical dispersion correction; add to functionals such as B3LYP. M06-type functionals have no GD3BJ parameters; use GD3 for them." data-ja="分散力（弱い引力）の経験的補正。B3LYPなどに加えます。M06系には GD3BJ のパラメーターがなく、加える場合は GD3 を使います。">Empirical dispersion correction; add to functionals such as B3LYP. M06-type functionals have no GD3BJ parameters; use GD3 for them.</td>
+<td data-en="Empirical dispersion correction; add to functionals such as B3LYP. M06-type functionals have no GD3BJ parameters; use GD3 for them. wB97XD already includes a dispersion correction, so do not add one." data-ja="分散力（弱い引力）の経験的補正。B3LYPなどに加えます。M06系には GD3BJ のパラメーターがなく、加える場合は GD3 を使います。wB97XD は分散力補正を含むので、加えません。">Empirical dispersion correction; add to functionals such as B3LYP. M06-type functionals have no GD3BJ parameters; use GD3 for them. wB97XD already includes a dispersion correction, so do not add one.</td>
 </tr>
 <tr>
 <td><code translate="no">SCRF=(SMD,Solvent=Methanol)</code></td>
@@ -290,7 +290,7 @@
 </tr>
 <tr>
 <td><code translate="no">TD=(NStates=N)</code></td>
-<td data-en="Number of excited states to compute; set enough to cover the wavelength range you want to compare." data-ja="計算する励起状態の数。比べたい波長域を覆う数にします。">Number of excited states to compute; set enough to cover the wavelength range you want to compare.</td>
+<td data-en="Number of excited states to compute (default 3); set enough to cover the wavelength range you want to compare." data-ja="計算する励起状態の数（既定は3）。比べたい波長域を覆う数にします。">Number of excited states to compute (default 3); set enough to cover the wavelength range you want to compare.</td>
 </tr>
 <tr>
 <td><code translate="no">TD=(Singlets) / TD=(Triplets)</code></td>

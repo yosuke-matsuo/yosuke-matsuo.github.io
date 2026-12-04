@@ -21,8 +21,8 @@
 <meta name="twitter:card" content="summary_large_image"/>
 <meta name="color-scheme" content="light"/>
 <title data-ja="遷移状態と反応経路（TS・IRC）｜Gaussian入門" data-en="Transition states and reaction paths (TS/IRC) | Gaussian guide">Transition states and reaction paths (TS/IRC) | Gaussian guide</title>
-<link rel="stylesheet" href="../../styles.css?v=20261204-3"/>
-<script defer src="../../app.js?v=20261204-3"></script>
+<link rel="stylesheet" href="../../styles.css?v=20261204-4"/>
+<script defer src="../../app.js?v=20261204-4"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">Skip to content</a>
@@ -72,16 +72,17 @@
 
 （タイトル、空行、電荷と多重度、座標、空行のあとに次の行）
 
-1 12 F" data-en="#p B3LYP/6-31G(d) Opt=ModRedundant
+B 1 12 F" data-en="#p B3LYP/6-31G(d) Opt=ModRedundant
 
 (title, blank line, charge and multiplicity, coordinates, blank line, then:)
 
-1 12 F">#p B3LYP/6-31G(d) Opt=ModRedundant
+B 1 12 F">#p B3LYP/6-31G(d) Opt=ModRedundant
 
 (title, blank line, charge and multiplicity, coordinates, blank line, then:)
 
-1 12 F</pre>
+B 1 12 F</pre>
 <ul class="compact-list">
+<li data-en="B 1 12 F freezes (F) the bond distance (B) between atoms 1 and 12." data-ja="B 1 12 F は、原子1と原子12の距離（B）を固定（F）する指定です。">B 1 12 F freezes (F) the bond distance (B) between atoms 1 and 12.</li>
 <li data-en="Use the converged constrained geometry, with the constraint removed, as the starting point for the TS search." data-ja="拘束付きOptが収束した構造を、拘束を外してTS探索の出発点にします。">Use the converged constrained geometry, with the constraint removed, as the starting point for the TS search.</li>
 <li data-en="Constrain only the bonds involved in the reaction; extra constraints distort the structure." data-ja="拘束は反応に必要な結合だけにします。余分な拘束は構造を歪めます。">Constrain only the bonds involved in the reaction; extra constraints distort the structure.</li>
 </ul>
@@ -170,19 +171,20 @@ product
 0 1
 (coordinates, same atom order)
 </pre><p class="muted"><span data-en="See: " data-ja="参考：">See: </span><a href="https://gaussian.com/qst2/" target="_blank" rel="noopener noreferrer" data-ja="Gaussian公式：QST2/QST3" data-en="Gaussian: QST2/QST3">Gaussian: QST2/QST3</a></p></article>
-<article class="method-entry"><h3 data-en="Freq of the converged TS" data-ja="収束したTSのFreq" id="ts-freq">Freq of the converged TS</h3><p data-en="Run Freq under the same conditions; confirm one imaginary frequency whose motion is the intended reaction." data-ja="同じ条件でFreqを行い、虚振動が1つで、その動きが目的の反応であることを確認します。">Run Freq under the same conditions; confirm one imaginary frequency whose motion is the intended reaction.</p><pre class="input-block keep-lines" translate="no" lang="en">%chk=ts-freq.chk
-#p M062X/6-31+G(d,p) Freq
+<article class="method-entry"><h3 data-en="Freq of the converged TS" data-ja="収束したTSのFreq" id="ts-freq">Freq of the converged TS</h3><p data-en="Run Freq under the same conditions; confirm one imaginary frequency whose motion is the intended reaction." data-ja="同じ条件でFreqを行い、虚振動が1つで、その動きが目的の反応であることを確認します。">Run Freq under the same conditions; confirm one imaginary frequency whose motion is the intended reaction.</p><pre class="input-block keep-lines" translate="no" lang="en">%oldchk=ts-direct.chk
+%chk=ts_freq.chk
+#p M062X/6-31+G(d,p) Freq Geom=AllCheck Guess=Read
    SCRF=(SMD,Solvent=Acetonitrile) Integral=UltraFine SCF=Tight</pre><p class="muted"><span data-en="See: " data-ja="参考：">See: </span><a href="https://gaussian.com/freq/" target="_blank" rel="noopener noreferrer" data-ja="Gaussian公式：Freq" data-en="Gaussian: Freq">Gaussian: Freq</a></p></article>
 </section>
 <section class="content-section reading" id="conditions-irc">
 <h2 data-en="Calculation settings: IRC" data-ja="計算条件：IRC">Calculation settings: IRC</h2>
-<article class="method-entry"><h3 data-en="HPC (default algorithm)" data-ja="HPC（既定のアルゴリズム）" id="irc-hpc">HPC (default algorithm)</h3><p data-en="Start from the coordinates of the TS confirmed by Freq. Run Forward and Reverse as separate jobs. If the .chk from the TS Freq job is available, reuse its Hessian with RCFC and %oldchk instead of CalcFC." data-ja="Freqで確認したTSの座標から始めます。Forward と Reverse を別ジョブで実行します。TSのFreqの .chk があれば CalcFC の代わりに RCFC と %oldchk でヘシアンを再利用できます。">Start from the coordinates of the TS confirmed by Freq. Run Forward and Reverse as separate jobs. If the .chk from the TS Freq job is available, reuse its Hessian with RCFC and %oldchk instead of CalcFC.</p><pre class="input-block keep-lines" translate="no" lang="en">%chk=irc-hpc.chk
+<article class="method-entry"><h3 data-en="HPC (default algorithm)" data-ja="HPC（既定のアルゴリズム）" id="irc-hpc">HPC (default algorithm)</h3><p data-en="Start from the coordinates of the TS confirmed by Freq. Without a direction option both directions are followed in one job; here Forward and Reverse are separate jobs so that each can be redone on its own. The defaults are MaxPoints=10 and StepSize=10 (in units of 0.01 Bohr); with a smaller StepSize, increase MaxPoints to follow the same path length. If the .chk from the TS Freq job is available, reuse its Hessian with RCFC and %oldchk instead of CalcFC." data-ja="Freqで確認したTSの座標から始めます。方向を指定しなければ両方向を続けて計算しますが、ここでは片方ずつやり直せるように Forward と Reverse を別ジョブにします。既定は MaxPoints=10・StepSize=10（0.01 Bohr 単位）で、StepSize を小さくしたら、同じ長さをたどるために MaxPoints を増やします。TSのFreqの .chk があれば CalcFC の代わりに RCFC と %oldchk でヘシアンを再利用できます。">Start from the coordinates of the TS confirmed by Freq. Without a direction option both directions are followed in one job; here Forward and Reverse are separate jobs so that each can be redone on its own. The defaults are MaxPoints=10 and StepSize=10 (in units of 0.01 Bohr); with a smaller StepSize, increase MaxPoints to follow the same path length. If the .chk from the TS Freq job is available, reuse its Hessian with RCFC and %oldchk instead of CalcFC.</p><pre class="input-block keep-lines" translate="no" lang="en">%chk=irc-hpc.chk
 #p M062X/6-31+G(d,p) IRC=(CalcFC,Forward,HPC,MaxPoints=80,StepSize=5)
    SCRF=(SMD,Solvent=Acetonitrile) Integral=UltraFine SCF=Tight</pre><p class="muted"><span data-en="See: " data-ja="参考：">See: </span><a href="https://gaussian.com/irc/" target="_blank" rel="noopener noreferrer" data-ja="Gaussian公式：IRC" data-en="Gaussian: IRC">Gaussian: IRC</a></p></article>
 <article class="method-entry"><h3 data-en="LQA (when the HPC corrector does not converge)" data-ja="LQA（HPCの補正の反復（corrector）が収束しないとき）" id="irc-lqa">LQA (when the HPC corrector does not converge)</h3><p data-en="Same TS, direction and step size; only the algorithm changes to LQA." data-ja="同じTS・同じ方向・同じ刻みで、アルゴリズムだけを LQA に変えます。">Same TS, direction and step size; only the algorithm changes to LQA.</p><pre class="input-block keep-lines" translate="no" lang="en">%chk=irc-lqa.chk
 #p M062X/6-31+G(d,p) IRC=(CalcFC,Forward,LQA,MaxPoints=80,StepSize=5)
    SCRF=(SMD,Solvent=Acetonitrile) Integral=UltraFine SCF=Tight</pre><p class="muted"><span data-en="See: " data-ja="参考：">See: </span><a href="https://gaussian.com/irc/" target="_blank" rel="noopener noreferrer" data-ja="Gaussian公式：IRC" data-en="Gaussian: IRC">Gaussian: IRC</a></p></article>
-<p><span data-lang="en">Compute the barrier from the <i>G</i> of the TS and the reactant, calculated under the same conditions and standard state.</span></p>
+<p><span data-lang="en">Compute the barrier from the <i>G</i> of the TS and the reactant, calculated under the same conditions and standard state. Use the <i>G</i> of the most stable conformer of the reactant. When the number of molecules changes (e.g. a bimolecular reaction), convert the standard state from 1 atm to 1 mol/L (1.89 kcal/mol per molecule at 298.15 K). For combining a higher-level SP with thermal corrections and for low-frequency corrections, see <a href="./conformers.html#sp-thermal">Combining SP with thermal corrections</a>.</span></p>
 </section>
 <section class="content-section reading" id="recovery">
 <h2 data-en="Retrying a TS search" data-ja="TS再探索：全体の流れ">Retrying a TS search</h2>
@@ -205,7 +207,7 @@ product
 <h3 data-en="Displacing ± along the extra mode" data-ja="余分なモードへの±変位">Displacing ± along the extra mode</h3>
 <p data-en="Play each imaginary mode in a viewer such as GaussView. The one matching the intended bond formation/cleavage is the reaction mode; any other is an extra mode. Do not decide by frequency magnitude or order." data-ja="GaussViewなどのビューアーで各虚振動を再生し、目的の結合の形成・切断に対応するモードを「反応モード」、それ以外を「余分なモード」として見分けます。振動数の大小や順番では決めません。">Play each imaginary mode in a viewer such as GaussView. The one matching the intended bond formation/cleavage is the reaction mode; any other is an extra mode. Do not decide by frequency magnitude or order.</p>
 <ul class="compact-list">
-<li data-en="Build two structures displaced along the extra mode in the + and − directions (e.g. a maximum atomic displacement of 0.05 Å). If the displacement is too small, the search returns to the original structure; in that case, increase it." data-ja="余分なモードに沿って、＋方向と−方向に動かした2構造を作ります（例：最大原子移動量 0.05 Å）。変位が小さすぎると元の構造に戻るので、戻る場合は大きくします。">Build two structures displaced along the extra mode in the + and − directions (e.g. a maximum atomic displacement of 0.05 Å). If the displacement is too small, the search returns to the original structure; in that case, increase it.</li>
+<li><span data-lang="en">Build two structures displaced along the extra mode in the + and − directions (e.g. a maximum atomic displacement of 0.05 Å; <a href="./software.html#pyqrc">pyQRC</a> or GaussView can build them). If the displacement is too small, the search returns to the original structure; in that case, increase it.</span></li>
 <li data-en="The sign of a mode (+/−) is arbitrary, so try both." data-ja="モードの符号（＋/−）に決まった意味はないので、両方を試します。">The sign of a mode (+/−) is arbitrary, so try both.</li>
 <li data-en="Search again from each structure independently with Opt=(TS,CalcFC,MaxCycles=100). If the structure oscillates, reduce MaxStep (e.g. MaxStep=5)." data-ja="それぞれを Opt=(TS,CalcFC,MaxCycles=100) で独立に再探索します。往復する場合は MaxStep を小さくします（例：MaxStep=5）。">Search again from each structure independently with Opt=(TS,CalcFC,MaxCycles=100). If the structure oscillates, reduce MaxStep (e.g. MaxStep=5).</li>
 <li data-en="If both fail, review the reason and the reaction geometry before increasing the displacement." data-ja="両方失敗したら変位量を増やす前に、失敗理由と反応構造を見直します。">If both fail, review the reason and the reaction geometry before increasing the displacement.</li>
