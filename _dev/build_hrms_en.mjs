@@ -42,6 +42,10 @@ function page(lang) {
   const src = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
   const t = strings[lang], en = lang === 'en';
   let h = fillText(src, lang);
+  h = h.replace(/aria-label="[^"]*" data-t-label="(\w+)"/g, (m0, k) => {
+    if (typeof strings[lang][k] !== 'string') throw new Error(`no string: ${k}`);
+    return `aria-label="${esc(strings[lang][k])}" data-t-label="${k}"`;
+  });
   const set = (re, value) => { if (!re.test(h)) throw new Error(`not found: ${re}`); h = h.replace(re, (m0, a, b) => a + value + b); };
   set(/(<html lang=")[a-z]+(">)/, lang);
   set(/(<title>)[^<]*(<\/title>)/, esc(t.title));
