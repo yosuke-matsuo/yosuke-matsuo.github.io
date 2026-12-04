@@ -20,8 +20,8 @@
 <meta name="twitter:card" content="summary_large_image"/>
 <meta name="color-scheme" content="light"/>
 <title data-ja="ECD・UV・旋光度｜Gaussian入門" data-en="ECD, UV and optical rotation | Gaussian guide">ECD・UV・旋光度｜Gaussian入門</title>
-<link rel="stylesheet" href="../styles.css?v=20261204-12"/>
-<script defer src="../app.js?v=20261204-12"></script>
+<link rel="stylesheet" href="../styles.css?v=20261204-13"/>
+<script defer src="../app.js?v=20261204-13"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">本文へ移動</a>
@@ -60,6 +60,7 @@
 <ul class="compact-list">
 <li data-en="Match the width of the Gaussian function to the experimental band width (the SpecDis default is σ = 0.16 eV)." data-ja="ガウス関数の幅は実測のバンド幅に合わせます（SpecDis の既定値は σ = 0.16 eV）。">ガウス関数の幅は実測のバンド幅に合わせます（SpecDis の既定値は σ = 0.16 eV）。</li>
 <li data-en="A wavelength shift is sometimes applied when comparing with experiment (e.g., −7 nm in Xu 2019). Decide it per compound by matching the calculated UV to the measured UV, and apply the same shift to the ECD; do not choose it to improve the ECD match." data-ja="実測と比べるときに波長をシフトすることがあります（例：Xu 2019 では −7 nm）。シフト量は化合物ごとに、計算と実測のUVが合うように決め、同じ量をECDにも使います。ECDの一致が良くなるように決めることはしません。">実測と比べるときに波長をシフトすることがあります（例：Xu 2019 では −7 nm）。シフト量は化合物ごとに、計算と実測のUVが合うように決め、同じ量をECDにも使います。ECDの一致が良くなるように決めることはしません。</li>
+<li><span data-lang="ja">シフトの向きには汎関数ごとの傾向があります。小さな有機分子の一重項励起103個を高精度の参照値と比べると、励起エネルギーの平均誤差（計算−参照）は B3LYP −0.07 eV、PBE0 +0.05 eV と小さく、CAM-B3LYP +0.22 eV、ωB97X-D +0.21 eV、M06-2X +0.23 eV では大きめ、つまり波長が短めに出ます（0.2 eV は 300 nm 付近で約 15 nm）。色素など614個の実測 <i>λ</i><sub>max</sub> との比較でも同じ傾向です。このため B3LYP では短波長側への小さなシフト、CAM-B3LYP などでは長波長側へのシフトになりやすくなります。電荷移動を含む遷移では、B3LYP の励起エネルギーは大きく低く（波長は長く）出ます。量は分子や遷移の種類で変わります（<a href="https://doi.org/10.1002/qua.24438" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Laurent &amp; Jacquemin, <i>Int. J. Quantum Chem.</i> 2013, 113, 2019</a>）。</span><template data-lang="en"><span data-lang="en" hidden>The direction of the shift tends to depend on the functional. For 103 singlet excited states of small organic molecules compared with high-level reference values, the mean signed errors in excitation energy (calculated − reference) are small for B3LYP (−0.07 eV) and PBE0 (+0.05 eV), but larger for CAM-B3LYP (+0.22 eV), ωB97X-D (+0.21 eV) and M06-2X (+0.23 eV), whose spectra therefore come out at shorter wavelengths (0.2 eV is about 15 nm near 300 nm). Comparison with 614 experimental <i>λ</i><sub>max</sub> values shows the same trend. B3LYP thus tends to need a small shift to shorter wavelengths, and CAM-B3LYP and similar functionals a shift to longer wavelengths. For charge-transfer transitions, B3LYP gives excitation energies that are much too low (wavelengths too long). The amount depends on the molecule and the type of transition (<a href="https://doi.org/10.1002/qua.24438" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Laurent &amp; Jacquemin, <i>Int. J. Quantum Chem.</i> 2013, 113, 2019</a>).</span></template></li>
 <li data-en="Choose length or velocity rotatory strengths and use the same for all conformers. The UV curve uses the oscillator strengths f (length form)." data-ja="回転強度は、長さ形式（length）と速度形式（velocity）のどちらを使うかを決め、全配座でそろえます。UV曲線には振動子強度 f（length 形式）を使います。">回転強度は、長さ形式（length）と速度形式（velocity）のどちらを使うかを決め、全配座でそろえます。UV曲線には振動子強度 f（length 形式）を使います。</li>
 </ul>
 <p><span data-lang="ja">変換式は下の<a href="#equations">曲線の変換式</a>にあります。この処理は SpecDis などで行えます。</span><template data-lang="en"><span data-lang="en" hidden>The equations are given under <a href="#equations">Curve equations</a> below. SpecDis and similar programs can do this.</span></template></p>
