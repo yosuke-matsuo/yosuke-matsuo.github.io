@@ -20,8 +20,8 @@
 <meta name="twitter:card" content="summary_large_image"/>
 <meta name="color-scheme" content="light"/>
 <title data-ja="遷移状態と反応経路（TS・IRC）｜Gaussian入門" data-en="Transition states and reaction paths (TS/IRC) | Gaussian guide">遷移状態と反応経路（TS・IRC）｜Gaussian入門</title>
-<link rel="stylesheet" href="../styles.css?v=20261204-14"/>
-<script defer src="../app.js?v=20261204-14"></script>
+<link rel="stylesheet" href="../styles.css?v=20261204-15"/>
+<script defer src="../app.js?v=20261204-15"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">本文へ移動</a>
@@ -33,9 +33,9 @@
 <main class="page-shell guide" id="main">
 <div class="page-body">
 <section class="intro"><nav aria-label="パンくずリスト" class="breadcrumb"><a data-ja="Gaussian入門" data-en="Gaussian guide" href="./index.html">Gaussian入門</a> / <a data-ja="計算ガイド" data-en="Calculation guide" href="./workflow.html">計算ガイド</a></nav><h1 data-en="Transition states and reaction paths (TS/IRC)" data-ja="遷移状態と反応経路（TS・IRC）">遷移状態と反応経路（TS・IRC）</h1></section>
-<nav aria-label="ページ内" class="section-nav"><a href="#theory" data-ja="遷移状態：直接TS・QST2・QST3" data-en="Transition states: direct TS, QST2 and QST3">遷移状態：直接TS・QST2・QST3</a><a href="#guess" data-ja="TS候補の準備" data-en="Prepare a TS guess">TS候補の準備</a><a href="#tsopt" data-ja="TS探索" data-en="TS search">TS探索</a><a href="#freq" data-ja="Freqで確認" data-en="Verify with Freq">Freqで確認</a><a href="#irc" data-ja="両方向IRCと末端の確認" data-en="IRC in both directions and endpoint check">両方向IRCと末端の確認</a><a href="#conditions" data-ja="計算条件：遷移状態" data-en="Calculation settings: transition states">計算条件：遷移状態</a><a href="#conditions-irc" data-ja="計算条件：IRC" data-en="Calculation settings: IRC">計算条件：IRC</a><a href="#recovery" data-ja="TS再探索：全体の流れ" data-en="Retrying a TS search">TS再探索：全体の流れ</a></nav>
+<nav aria-label="ページ内" class="section-nav"><a href="#theory" data-ja="遷移状態の探し方（直接TS・QST2・QST3）" data-en="Finding a transition state (direct TS, QST2, QST3)">遷移状態の探し方（直接TS・QST2・QST3）</a><a href="#guess" data-ja="TS候補の準備" data-en="Prepare a TS guess">TS候補の準備</a><a href="#tsopt" data-ja="TS探索" data-en="TS search">TS探索</a><a href="#freq" data-ja="Freqで確認" data-en="Verify with Freq">Freqで確認</a><a href="#irc" data-ja="両方向IRCと末端の確認" data-en="IRC in both directions and endpoint check">両方向IRCと末端の確認</a><a href="#conditions" data-ja="計算条件：遷移状態" data-en="Calculation settings: transition states">計算条件：遷移状態</a><a href="#conditions-irc" data-ja="計算条件：IRC" data-en="Calculation settings: IRC">計算条件：IRC</a><a href="#recovery" data-ja="TS再探索の手順" data-en="Retrying a TS search">TS再探索の手順</a></nav>
 <section class="content-section reading" id="theory">
-<h2 data-en="Transition states: direct TS, QST2 and QST3" data-ja="遷移状態：直接TS・QST2・QST3">遷移状態：直接TS・QST2・QST3</h2>
+<h2 data-en="Finding a transition state (direct TS, QST2, QST3)" data-ja="遷移状態の探し方（直接TS・QST2・QST3）">遷移状態の探し方（直接TS・QST2・QST3）</h2>
 <p data-en="A transition state (TS) is the top of a reaction barrier: a maximum along the reaction direction and a minimum in every other direction (a first-order saddle point). Freq gives exactly one imaginary frequency whose motion corresponds to the bond changes of the reaction." data-ja="遷移状態（TS）は反応の障壁の頂点で、反応方向にだけエネルギーが極大、他のすべての方向に極小の点（一次の鞍点）です。Freqを行うと虚振動がちょうど1つ現れ、その動きが反応の結合変化に対応します。">遷移状態（TS）は反応の障壁の頂点で、反応方向にだけエネルギーが極大、他のすべての方向に極小の点（一次の鞍点）です。Freqを行うと虚振動がちょうど1つ現れ、その動きが反応の結合変化に対応します。</p>
 <div class="table-wrap"><table><thead><tr>
 <th data-en="Method" data-ja="方法" scope="col">方法</th>
@@ -45,7 +45,7 @@
 <tr>
 <td data-en="Direct TS (Opt=(TS,CalcFC))" data-ja="直接TS（Opt=(TS,CalcFC)）">直接TS（Opt=(TS,CalcFC)）</td>
 <td data-en="One guess close to the TS" data-ja="TSに近い候補構造1つ">TSに近い候補構造1つ</td>
-<td data-en="The most common method." data-ja="最もよく使う方法。">最もよく使う方法。</td>
+<td data-en="Searches for the TS directly from one guess." data-ja="候補構造から直接TSを探します。">候補構造から直接TSを探します。</td>
 </tr>
 <tr>
 <td data-en="QST2" data-ja="QST2">QST2</td>
@@ -66,7 +66,7 @@
 </section>
 <section class="content-section reading" id="guess">
 <h2 data-en="Prepare a TS guess" data-ja="TS候補の準備">TS候補の準備</h2>
-<p data-en="First decide which bonds form or break. A common approach: set that bond distance to an intermediate value (e.g., 2.0–2.2 Å for C–C formation), freeze it and relax everything else with Opt." data-ja="まず、どの結合が形成・切断されるかを決めます。よく使う作り方は、その結合距離を中間的な値（例：C–C形成なら 2.0–2.2 Å）に設定し、距離を固定したまま他の自由度をOptで緩和する方法です。">まず、どの結合が形成・切断されるかを決めます。よく使う作り方は、その結合距離を中間的な値（例：C–C形成なら 2.0–2.2 Å）に設定し、距離を固定したまま他の自由度をOptで緩和する方法です。</p>
+<p data-en="Set the distance of each bond that forms or breaks to an intermediate value (e.g., 2.0–2.2 Å for C–C formation), freeze it and relax everything else with Opt." data-ja="形成・切断する結合の距離を中間的な値（例：C–C形成なら 2.0–2.2 Å）にし、その距離を固定して他の自由度をOptで緩和します。">形成・切断する結合の距離を中間的な値（例：C–C形成なら 2.0–2.2 Å）にし、その距離を固定して他の自由度をOptで緩和します。</p>
 <pre class="input-block keep-lines" translate="no" data-ja="#p B3LYP/6-31G(d) Opt=ModRedundant
 
 （タイトル、空行、電荷と多重度、座標、空行のあとに次の行）
@@ -93,7 +93,7 @@ B 1 12 F</pre>
 <section class="content-section reading" id="tsopt">
 <h2 data-en="TS search" data-ja="TS探索">TS探索</h2>
 <pre class="input-block keep-lines" translate="no" lang="en">#p B3LYP/6-31G(d) Opt=(TS,CalcFC) Freq</pre>
-<p data-en="CalcFC computes the Hessian at the start. In a TS search the quality of the guess decides the outcome; when it fails, revising the guess is usually faster than changing settings." data-ja="CalcFC で最初にヘシアンを計算します。TS探索では候補構造の質が結果を決めるので、収束しないときは条件を変えるより候補構造を見直すほうが早いことが多いです。">CalcFC で最初にヘシアンを計算します。TS探索では候補構造の質が結果を決めるので、収束しないときは条件を変えるより候補構造を見直すほうが早いことが多いです。</p>
+<p data-en="CalcFC computes the Hessian at the start. If the search does not converge, revise the guess before changing the settings." data-ja="CalcFC で最初にヘシアンを計算します。収束しないときは、計算条件を変える前に候補構造を見直します。">CalcFC で最初にヘシアンを計算します。収束しないときは、計算条件を変える前に候補構造を見直します。</p>
 <p><span data-lang="ja">回数上限に達した、固有値の数が合わない、といったエラーの対処は、<a href="./errors-ts.html">TSエラー</a>と<a href="#recovery">TS再探索</a>にあります。</span><template data-lang="en"><span data-lang="en" hidden>For errors such as reaching the step limit or a wrong number of negative eigenvalues, see <a href="./errors-ts.html">TS errors</a> and <a href="#recovery">Retrying a TS search</a>.</span></template></p>
 <h3 data-en="References" data-ja="参考資料">参考資料</h3>
 <ul class="compact-list reference-list">
@@ -102,7 +102,7 @@ B 1 12 F</pre>
 </section>
 <section class="content-section reading" id="freq">
 <h2 data-en="Verify with Freq" data-ja="Freqで確認">Freqで確認</h2>
-<p data-en="Run Freq at the converged TS under the same conditions and check three things." data-ja="収束したTSで同じ条件のFreqを行い、次の3点を確認します。">収束したTSで同じ条件のFreqを行い、次の3点を確認します。</p>
+<p data-en="Run Freq at the converged TS under the same conditions and check the following:" data-ja="収束したTSで同じ条件のFreqを行い、次を確認します。">収束したTSで同じ条件のFreqを行い、次を確認します。</p>
 <ul class="check-list">
 <li data-en="There is exactly one imaginary frequency." data-ja="虚振動がちょうど1つある。">虚振動がちょうど1つある。</li>
 <li data-en="Play that mode in a viewer such as GaussView; its motion corresponds to the intended bond formation/cleavage." data-ja="GaussViewなどのビューアーでそのモードを再生し、動きが目的の結合の形成・切断に対応している。">GaussViewなどのビューアーでそのモードを再生し、動きが目的の結合の形成・切断に対応している。</li>
@@ -128,7 +128,7 @@ B 1 12 F</pre>
 </ul>
 </section>
 <section class="content-section reading" id="conditions">
-<h2 data-en="Calculation settings: transition states" data-ja="計算条件：遷移状態">計算条件：遷移状態</h2><p class="note"><span data-lang="ja">入力の残りの書き方は<a href="./start.html#input">入力ファイルの中身</a>、キーワードの意味は<a href="./keywords.html">キーワード一覧</a>にあります。</span><template data-lang="en"><span data-lang="en" hidden>For the rest of the input, see <a href="./start.html#input">Anatomy of an input file</a>; for what each keyword does, see the <a href="./keywords.html">keyword reference</a>.</span></template></p>
+<h2 data-en="Calculation settings: transition states" data-ja="計算条件：遷移状態">計算条件：遷移状態</h2><p class="note"><span data-lang="ja">入力の残りの書き方は<a href="./start.html#input">入力ファイルの中身</a>、キーワードの意味は<a href="./keywords.html">キーワード一覧</a>にあります。</span><template data-lang="en"><span data-lang="en" hidden>For the rest of the input, see <a href="./start.html#input">Parts of an input file</a>; for what each keyword does, see the <a href="./keywords.html">keyword reference</a>.</span></template></p>
 <article class="method-entry"><h3 data-en="Direct TS (Opt=TS)" data-ja="直接TS探索（Opt=TS）" id="ts-direct">直接TS探索（Opt=TS）</h3><p data-en="The standard form when a good TS guess exists. If the structure oscillates, reduce MaxStep (e.g., MaxStep=5; in units of 0.01 Bohr or 0.01 rad; default 30)." data-ja="良い候補構造がある場合の標準形。構造が往復する場合は MaxStep を小さくします（例：MaxStep=5。単位は 0.01 Bohr または 0.01 rad、既定は30）。">良い候補構造がある場合の標準形。構造が往復する場合は MaxStep を小さくします（例：MaxStep=5。単位は 0.01 Bohr または 0.01 rad、既定は30）。</p><pre class="input-block keep-lines" translate="no" lang="en">%chk=ts-direct.chk
 #p M062X/6-31+G(d,p) Opt=(TS,CalcFC,Tight)
    SCRF=(SMD,Solvent=Acetonitrile)</pre><p class="muted"><span data-en="See: " data-ja="参考：">参考：</span><a href="https://gaussian.com/opt/" target="_blank" rel="noopener noreferrer" data-ja="Gaussian公式：Opt" data-en="Gaussian: Opt">Gaussian公式：Opt</a></p></article>
@@ -187,7 +187,7 @@ product
    SCRF=(SMD,Solvent=Acetonitrile)</pre><p class="muted"><span data-en="See: " data-ja="参考：">参考：</span><a href="https://gaussian.com/irc/" target="_blank" rel="noopener noreferrer" data-ja="Gaussian公式：IRC" data-en="Gaussian: IRC">Gaussian公式：IRC</a></p></article>
 </section>
 <section class="content-section reading" id="recovery">
-<h2 data-en="Retrying a TS search" data-ja="TS再探索：全体の流れ">TS再探索：全体の流れ</h2>
+<h2 data-en="Retrying a TS search" data-ja="TS再探索の手順">TS再探索の手順</h2>
 <p data-en="The procedure when a TS search stops with an eigenvalue error, or converges with two or more imaginary frequencies." data-ja="TS探索が固有値エラーで止まったとき、または収束したのに虚振動が2つ以上あるときの手順です。">TS探索が固有値エラーで止まったとき、または収束したのに虚振動が2つ以上あるときの手順です。</p>
 <ol class="step-list">
 <li><strong data-en="Check the guess and the reaction direction" data-ja="候補構造と反応方向を確認する" class="step-title">候補構造と反応方向を確認する</strong><div class="step-body"><p data-en="Bond distances, atom orientations, clashes." data-ja="結合距離、原子の向き、衝突。">結合距離、原子の向き、衝突。</p></div></li>

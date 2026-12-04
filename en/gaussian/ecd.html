@@ -4,7 +4,7 @@
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
-<meta name="description" content="From TD-DFT to conformer-averaged curves: calculation settings, curve construction and optical rotation." data-ja="TD-DFTから配座平均曲線へ。計算条件、曲線の作り方、旋光度。" data-en="From TD-DFT to conformer-averaged curves: calculation settings, curve construction and optical rotation."/>
+<meta name="description" content="Calculation settings for ECD and UV spectra (TD-DFT) and optical rotation, and how to build conformer-averaged curves." data-ja="TD-DFTによるECD・UVスペクトルと旋光度の計算条件、配座平均した曲線の作り方。" data-en="Calculation settings for ECD and UV spectra (TD-DFT) and optical rotation, and how to build conformer-averaged curves."/>
 <link rel="canonical" href="https://yosuke-matsuo.github.io/en/gaussian/ecd.html"/>
 <link rel="alternate" hreflang="ja" href="https://yosuke-matsuo.github.io/gaussian/ecd.html"/>
 <link rel="alternate" hreflang="en" href="https://yosuke-matsuo.github.io/en/gaussian/ecd.html"/>
@@ -12,7 +12,7 @@
 <meta property="og:type" content="website"/>
 <meta property="og:site_name" content="Yosuke Matsuo"/>
 <meta property="og:title" content="ECD, UV and optical rotation | Gaussian guide"/>
-<meta property="og:description" content="From TD-DFT to conformer-averaged curves: calculation settings, curve construction and optical rotation." data-ja="TD-DFTから配座平均曲線へ。計算条件、曲線の作り方、旋光度。" data-en="From TD-DFT to conformer-averaged curves: calculation settings, curve construction and optical rotation."/>
+<meta property="og:description" content="Calculation settings for ECD and UV spectra (TD-DFT) and optical rotation, and how to build conformer-averaged curves." data-ja="TD-DFTによるECD・UVスペクトルと旋光度の計算条件、配座平均した曲線の作り方。" data-en="Calculation settings for ECD and UV spectra (TD-DFT) and optical rotation, and how to build conformer-averaged curves."/>
 <meta property="og:url" content="https://yosuke-matsuo.github.io/en/gaussian/ecd.html"/>
 <meta property="og:locale" content="en_US"/>
 <meta property="og:image" content="https://yosuke-matsuo.github.io/images/og-image.png"/>
@@ -21,8 +21,8 @@
 <meta name="twitter:card" content="summary_large_image"/>
 <meta name="color-scheme" content="light"/>
 <title data-ja="ECD・UV・旋光度｜Gaussian入門" data-en="ECD, UV and optical rotation | Gaussian guide">ECD, UV and optical rotation | Gaussian guide</title>
-<link rel="stylesheet" href="../../styles.css?v=20261204-14"/>
-<script defer src="../../app.js?v=20261204-14"></script>
+<link rel="stylesheet" href="../../styles.css?v=20261204-15"/>
+<script defer src="../../app.js?v=20261204-15"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">Skip to content</a>
@@ -34,14 +34,14 @@
 <main class="page-shell guide" id="main">
 <div class="page-body">
 <section class="intro"><nav aria-label="Breadcrumb" class="breadcrumb"><a data-ja="Gaussian入門" data-en="Gaussian guide" href="./index.html">Gaussian guide</a> / <a data-ja="計算ガイド" data-en="Calculation guide" href="./workflow.html">Calculation guide</a></nav><h1 data-en="ECD, UV and optical rotation" data-ja="ECD・UV・旋光度">ECD, UV and optical rotation</h1></section>
-<nav aria-label="On this page" class="section-nav"><a href="#theory" data-ja="ECD：TD-DFTから配座平均曲線へ" data-en="ECD: from TD-DFT to conformer-averaged curves">ECD: from TD-DFT to conformer-averaged curves</a><a href="#conditions" data-ja="計算条件：TD-DFT（ECD・UV）" data-en="Calculation settings: TD-DFT (ECD/UV)">Calculation settings: TD-DFT (ECD/UV)</a><a href="#or" data-ja="旋光度" data-en="Optical rotation">Optical rotation</a><a href="#equations" data-ja="曲線の変換式（詳細）" data-en="Curve equations (details)">Curve equations (details)</a></nav>
+<nav aria-label="On this page" class="section-nav"><a href="#theory" data-ja="TD-DFTによるECD・UVの計算" data-en="ECD and UV spectra from TD-DFT">ECD and UV spectra from TD-DFT</a><a href="#conditions" data-ja="計算条件：TD-DFT（ECD・UV）" data-en="Calculation settings: TD-DFT (ECD/UV)">Calculation settings: TD-DFT (ECD/UV)</a><a href="#or" data-ja="旋光度" data-en="Optical rotation">Optical rotation</a><a href="#equations" data-ja="曲線の式" data-en="Curve equations">Curve equations</a></nav>
 <section class="content-section reading" id="theory">
-<h2 data-en="ECD: from TD-DFT to conformer-averaged curves" data-ja="ECD：TD-DFTから配座平均曲線へ">ECD: from TD-DFT to conformer-averaged curves</h2>
+<h2 data-en="ECD and UV spectra from TD-DFT" data-ja="TD-DFTによるECD・UVの計算">ECD and UV spectra from TD-DFT</h2>
 <p data-en="TD-DFT (e.g., TD=(NStates=30) on the route line) gives, for each excited state, the excitation energy, the oscillator strength (for UV) and the rotatory strength (for ECD). Each transition is broadened with a Gaussian function, summed into a curve per conformer, and averaged by population for comparison with experiment." data-ja="TD-DFT（ルート行の TD=(NStates=30) など）は励起状態ごとに、励起エネルギー、振動子強度（UV用）、回転強度（ECD用）を出します。各遷移をガウス関数で広げて足し合わせ、配座ごとの曲線を存在率で平均して実測と比べます。">TD-DFT (e.g., TD=(NStates=30) on the route line) gives, for each excited state, the excitation energy, the oscillator strength (for UV) and the rotatory strength (for ECD). Each transition is broadened with a Gaussian function, summed into a curve per conformer, and averaged by population for comparison with experiment.</p>
 <ul class="compact-list">
 <li data-en="NStates must be large enough that the highest computed state lies at a shorter wavelength than the short end of the compared range. The default of 3 is too few for natural products, so always set it; molecules with many aromatic rings (e.g., polyphenols) have closely spaced excited states and need a larger number (50–100)." data-ja="励起状態の数（NStates）は、計算した最も高い励起状態の波長が比べる範囲の短波長端より短くなるだけ必要です。既定の3では天然物には足りないので、必ず指定します。芳香環の多い分子（ポリフェノールなど）は励起状態が密に並ぶので、大きめの数（50〜100）にします。">NStates must be large enough that the highest computed state lies at a shorter wavelength than the short end of the compared range. The default of 3 is too few for natural products, so always set it; molecules with many aromatic rings (e.g., polyphenols) have closely spaced excited states and need a larger number (50–100).</li>
 </ul>
-<p data-en="The sign and shape of an ECD curve help assign the absolute configuration; draw the conclusion together with other evidence (optical rotation, X-ray, relative configuration from NMR)." data-ja="ECDの符号と形は絶対配置の判断に役立ちますが、他の証拠（旋光度、X線、NMRで決めた相対配置）と合わせて結論を出します。">The sign and shape of an ECD curve help assign the absolute configuration; draw the conclusion together with other evidence (optical rotation, X-ray, relative configuration from NMR).</p>
+<p data-en="When assigning the absolute configuration from the sign and shape of the ECD curve, draw the conclusion together with other evidence (optical rotation, X-ray, relative configuration from NMR)." data-ja="ECDの符号と形から絶対配置を判断するときは、他の証拠（旋光度、X線、NMRで決めた相対配置）と合わせて結論を出します。">When assigning the absolute configuration from the sign and shape of the ECD curve, draw the conclusion together with other evidence (optical rotation, X-ray, relative configuration from NMR).</p>
 <h3 data-en="References" data-ja="参考資料">References</h3>
 <ul class="compact-list reference-list">
 <li><a href="https://doi.org/10.1002/chir.22600" target="_blank" rel="noopener noreferrer">Pescitelli &amp; Bruhn, <i>Chirality</i> 2016, 28, 466</a></li>
@@ -95,7 +95,7 @@
 </ul>
 </section>
 <section class="content-section reading" id="equations">
-<h2 data-en="Curve equations (details)" data-ja="曲線の変換式（詳細）">Curve equations (details)</h2>
+<h2 data-en="Curve equations" data-ja="曲線の式">Curve equations</h2>
 <p><span data-lang="en">Each transition i of each conformer c is broadened with a Gaussian function at its excitation energy <i>E</i><sub>ci</sub>, weighted by <i>w</i><sub>c</sub> (see <a href="./conformers.html#population">Population and weight equations</a>), and summed.</span></p>
 <pre class="input-block keep-lines" translate="no" lang="en">K_ci(E) = exp[−((E − E_ci)/σ_E)²] / (σ_E √π)
 
@@ -119,7 +119,7 @@ HWHH = σ_E √ln2,   FWHM = 2 HWHH,   E(eV) = 1239.84 / λ(nm)</pre>
 <ul class="compact-list reference-list">
 <li><a href="https://gaussian.com/td/" target="_blank" rel="noopener noreferrer" data-ja="Gaussian公式：TD" data-en="Gaussian: TD">Gaussian: TD</a></li>
 <li><a href="https://doi.org/10.1002/chir.20733" target="_blank" rel="noopener noreferrer">Stephens &amp; Harada, <i>Chirality</i> 2010, 22, 229</a></li>
-<li><a href="https://doi.org/10.1002/chir.22138" target="_blank" rel="noopener noreferrer">Bruhn <i>et al.</i>, <i>Chirality</i> 2013, 25, 243</a> — SpecDis</li>
+<li><a href="https://doi.org/10.1002/chir.22138" target="_blank" rel="noopener noreferrer">Bruhn <i>et al.</i>, <i>Chirality</i> 2013, 25, 243</a> <span data-en="— SpecDis" data-ja="（SpecDis）">— SpecDis</span></li>
 <li><a href="https://s5405ceb7c180225f.jimcontent.com/download/version/1507403398/module/10950503395/name/Manual_V171.pdf#page=13" target="_blank" rel="noopener noreferrer" data-ja="SpecDis公式：マニュアル（式と幅の規約）" data-en="SpecDis: manual (equations and width conventions)">SpecDis: manual (equations and width conventions)</a></li>
 </ul>
 </section>

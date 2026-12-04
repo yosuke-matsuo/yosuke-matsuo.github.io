@@ -20,8 +20,8 @@
 <meta name="twitter:card" content="summary_large_image"/>
 <meta name="color-scheme" content="light"/>
 <title data-ja="Opt・SCFエラー｜Gaussian入門" data-en="Opt and SCF errors | Gaussian guide">Opt・SCFエラー｜Gaussian入門</title>
-<link rel="stylesheet" href="../styles.css?v=20261204-14"/>
-<script defer src="../app.js?v=20261204-14"></script>
+<link rel="stylesheet" href="../styles.css?v=20261204-15"/>
+<script defer src="../app.js?v=20261204-15"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">本文へ移動</a>
@@ -63,7 +63,7 @@ Error in internal coordinate system.</pre><p><strong data-en="Cause: " data-ja="
 <section class="content-section reading" id="scf">
 <h2 data-en="SCF convergence failure" data-ja="SCFの収束失敗">SCFの収束失敗</h2>
 <article class="error-entry"><h3 data-en="SCF does not converge" data-ja="SCFが収束しない" id="scf-body">SCFが収束しない</h3><pre class="error-marker" translate="no" lang="en">Convergence failure -- run terminated.</pre><p><strong data-en="Cause: " data-ja="原因：">原因：</strong><span data-en="The iterative calculation of the electronic structure (SCF) at one geometry did not converge." data-ja="1つの構造の電子状態を求める反復計算（SCF）が収束しません。">1つの構造の電子状態を求める反復計算（SCF）が収束しません。</span></p><strong data-en="What to do" data-ja="対処" class="action-label">対処</strong><ol class="compact-list">
-<li data-en="First check for the common causes: a wrong charge/multiplicity, atom clashes or abnormal bond lengths in the structure." data-ja="まず、よくある原因である電荷・多重度の誤りと、原子の衝突や異常な結合距離がないかを確認します。">まず、よくある原因である電荷・多重度の誤りと、原子の衝突や異常な結合距離がないかを確認します。</li>
+<li data-en="Check the charge/multiplicity and look for atom clashes or abnormal bond lengths." data-ja="電荷・多重度の誤りと、原子の衝突や異常な結合距離がないかを確認します。">電荷・多重度の誤りと、原子の衝突や異常な結合距離がないかを確認します。</li>
 <li data-en="If those are fine, add SCF=XQC to the route line and rerun (adds quadratically convergent steps when the usual method fails)." data-ja="問題がなければ、ルート行に SCF=XQC を加えて再実行します（通常の方法で収束しないとき、二次収束法を追加で行います）。">問題がなければ、ルート行に SCF=XQC を加えて再実行します（通常の方法で収束しないとき、二次収束法を追加で行います）。</li>
 <li data-en="If XQC also fails, read the initial guess from the .chk of a nearby converged structure with Guess=Read. For an open-shell singlet with an unrestricted method, also try Guess=Mix." data-ja="XQCでも失敗するなら、収束した近い構造の .chk から Guess=Read で初期推測を読みます。開殻一重項を非制限法で計算している場合は Guess=Mix も試します。">XQCでも失敗するなら、収束した近い構造の .chk から Guess=Read で初期推測を読みます。開殻一重項を非制限法で計算している場合は Guess=Mix も試します。</li>
 </ol></article>
@@ -72,7 +72,7 @@ Error in internal coordinate system.</pre><p><strong data-en="Cause: " data-ja="
 #p B3LYP/6-31G(d) SCRF=(SMD,Solvent=Methanol)
  SCF=(XQC,MaxCycle=512) Opt Freq</pre>
 <p data-en="MaxCycle=512 raises the SCF iteration limit (default 64). With SCF=XQC, quadratically convergent steps are added if the usual method has not converged in 32 cycles (set with MaxConventionalCycles)." data-ja="MaxCycle=512 は SCF の反復回数の上限を増やす指定です（既定は64）。SCF=XQC では、通常の方法で32回（MaxConventionalCycles で変更）までに収束しなければ、二次収束法の反復を追加します。">MaxCycle=512 は SCF の反復回数の上限を増やす指定です（既定は64）。SCF=XQC では、通常の方法で32回（MaxConventionalCycles で変更）までに収束しなければ、二次収束法の反復を追加します。</p>
-<p class="note"><span data-lang="ja">入力の残りの書き方は<a href="./start.html#input">入力ファイルの中身</a>、キーワードの意味は<a href="./keywords.html">キーワード一覧</a>にあります。汎関数・基底関数・溶媒・分散力補正は元の計算に合わせます。</span><template data-lang="en"><span data-lang="en" hidden>For the rest of the input, see <a href="./start.html#input">Anatomy of an input file</a>; for what each keyword does, see the <a href="./keywords.html">keyword reference</a>. Match the functional, basis set, solvent and dispersion correction of the original job.</span></template></p>
+<p class="note"><span data-lang="ja">入力の残りの書き方は<a href="./start.html#input">入力ファイルの中身</a>、キーワードの意味は<a href="./keywords.html">キーワード一覧</a>にあります。汎関数・基底関数・溶媒・分散力補正は元の計算に合わせます。</span><template data-lang="en"><span data-lang="en" hidden>For the rest of the input, see <a href="./start.html#input">Parts of an input file</a>; for what each keyword does, see the <a href="./keywords.html">keyword reference</a>. Match the functional, basis set, solvent and dispersion correction of the original job.</span></template></p>
 </section>
 <section class="content-section reading" id="related">
 <h2 data-en="Related pages" data-ja="関連ページ">関連ページ</h2>

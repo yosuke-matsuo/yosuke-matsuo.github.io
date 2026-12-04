@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
-<meta name="description" content="入力の書き方から出力の確認までを、カテキンで一通り体験します。" data-ja="入力の書き方から出力の確認までを、カテキンで一通り体験します。" data-en="A first calculation on catechin, from writing the input to checking the output."/>
+<meta name="description" content="(+)-カテキンの構造最適化と振動数計算を例にした、入力の作成から出力の確認までの手順。" data-ja="(+)-カテキンの構造最適化と振動数計算を例にした、入力の作成から出力の確認までの手順。" data-en="Writing the input and checking the output, using an optimization and frequency calculation of (+)-catechin."/>
 <link rel="canonical" href="https://yosuke-matsuo.github.io/gaussian/start.html"/>
 <link rel="alternate" hreflang="ja" href="https://yosuke-matsuo.github.io/gaussian/start.html"/>
 <link rel="alternate" hreflang="en" href="https://yosuke-matsuo.github.io/en/gaussian/start.html"/>
@@ -11,7 +11,7 @@
 <meta property="og:type" content="website"/>
 <meta property="og:site_name" content="Yosuke Matsuo（松尾洋介）"/>
 <meta property="og:title" content="はじめてのGaussian計算｜Gaussian入門"/>
-<meta property="og:description" content="入力の書き方から出力の確認までを、カテキンで一通り体験します。" data-ja="入力の書き方から出力の確認までを、カテキンで一通り体験します。" data-en="A first calculation on catechin, from writing the input to checking the output."/>
+<meta property="og:description" content="(+)-カテキンの構造最適化と振動数計算を例にした、入力の作成から出力の確認までの手順。" data-ja="(+)-カテキンの構造最適化と振動数計算を例にした、入力の作成から出力の確認までの手順。" data-en="Writing the input and checking the output, using an optimization and frequency calculation of (+)-catechin."/>
 <meta property="og:url" content="https://yosuke-matsuo.github.io/gaussian/start.html"/>
 <meta property="og:locale" content="ja_JP"/>
 <meta property="og:image" content="https://yosuke-matsuo.github.io/images/og-image.png"/>
@@ -20,8 +20,8 @@
 <meta name="twitter:card" content="summary_large_image"/>
 <meta name="color-scheme" content="light"/>
 <title data-ja="はじめてのGaussian計算｜Gaussian入門" data-en="Your first Gaussian calculation | Gaussian guide">はじめてのGaussian計算｜Gaussian入門</title>
-<link rel="stylesheet" href="../styles.css?v=20261204-14"/>
-<script defer src="../app.js?v=20261204-14"></script>
+<link rel="stylesheet" href="../styles.css?v=20261204-15"/>
+<script defer src="../app.js?v=20261204-15"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">本文へ移動</a>
@@ -32,15 +32,15 @@
 </header>
 <main class="page-shell guide" id="main">
 <div class="page-body">
-<section class="intro"><nav aria-label="パンくずリスト" class="breadcrumb"><a data-ja="Gaussian入門" data-en="Gaussian guide" href="./index.html">Gaussian入門</a></nav><h1 data-en="Your first Gaussian calculation" data-ja="はじめてのGaussian計算">はじめてのGaussian計算</h1><p data-en="A first calculation on catechin, from writing the input to checking the output." data-ja="入力の書き方から出力の確認までを、カテキンで一通り体験します。" class="lead">入力の書き方から出力の確認までを、カテキンで一通り体験します。</p></section>
-<nav aria-label="ページ内" class="section-nav"><a href="#environment" data-ja="0. 環境を準備する" data-en="0. Set up an environment">0. 環境を準備する</a><a href="#input" data-ja="1. 入力ファイルの中身" data-en="1. Anatomy of an input file">1. 入力ファイルの中身</a><a href="#example" data-ja="2. 完成した入力：(+)-カテキン" data-en="2. Complete input: (+)-catechin">2. 完成した入力：(+)-カテキン</a><a href="#run" data-ja="3. 実行する" data-en="3. Run it">3. 実行する</a><a href="#output" data-ja="4. 出力の見方：確認する3か所" data-en="4. Reading the output: three places to check">4. 出力の見方：確認する3か所</a><a href="#errors" data-ja="5. 止まったとき：最初によく出る3つのエラー" data-en="5. When it stops: three errors you are likely to see first">5. 止まったとき：最初によく出る3つのエラー</a><a href="#next" data-ja="次のステップ" data-en="Next steps">次のステップ</a></nav>
+<section class="intro"><nav aria-label="パンくずリスト" class="breadcrumb"><a data-ja="Gaussian入門" data-en="Gaussian guide" href="./index.html">Gaussian入門</a></nav><h1 data-en="Your first Gaussian calculation" data-ja="はじめてのGaussian計算">はじめてのGaussian計算</h1><p data-en="Writing the input and checking the output, using an optimization and frequency calculation of (+)-catechin." data-ja="(+)-カテキンの構造最適化と振動数計算を例にした、入力の作成から出力の確認までの手順。" class="lead">(+)-カテキンの構造最適化と振動数計算を例にした、入力の作成から出力の確認までの手順。</p></section>
+<nav aria-label="ページ内" class="section-nav"><a href="#environment" data-ja="0. 計算環境" data-en="0. Computing environment">0. 計算環境</a><a href="#input" data-ja="1. 入力ファイルの中身" data-en="1. Parts of an input file">1. 入力ファイルの中身</a><a href="#example" data-ja="2. (+)-カテキンの入力" data-en="2. Input for (+)-catechin">2. (+)-カテキンの入力</a><a href="#run" data-ja="3. 実行" data-en="3. Running the job">3. 実行</a><a href="#output" data-ja="4. 出力の確認" data-en="4. Checking the output">4. 出力の確認</a><a href="#errors" data-ja="5. よく出るエラー" data-en="5. Common errors">5. よく出るエラー</a><a href="#next" data-ja="次のステップ" data-en="Next steps">次のステップ</a></nav>
 <section class="content-section reading" id="about">
 
 <p><span data-lang="ja">題材は、茶などに含まれるカテキン類の一つ、(+)-カテキン（C<sub>15</sub>H<sub>14</sub>O<sub>6</sub>）です。</span><template data-lang="en"><span data-lang="en" hidden>The subject is (+)-catechin (C<sub>15</sub>H<sub>14</sub>O<sub>6</sub>), one of the catechins found in tea and other plants.</span></template></p>
 <figure class="structure-figure"><img src="./assets/catechin.png" width="1539" height="861" alt="(+)-カテキンの構造式" data-ja="(+)-カテキンの構造式" data-en="Structure of (+)-catechin" decoding="async"/></figure>
 </section>
 <section class="content-section reading" id="environment">
-<h2 data-en="0. Set up an environment" data-ja="0. 環境を準備する">0. 環境を準備する</h2>
+<h2 data-en="0. Computing environment" data-ja="0. 計算環境">0. 計算環境</h2>
 <p data-en="Gaussian is commercial software. First find out where you can run it." data-ja="Gaussianは有償ソフトです。まず、計算を実行できる場所を確認します。">Gaussianは有償ソフトです。まず、計算を実行できる場所を確認します。</p>
 <div class="table-wrap"><table><thead><tr>
 <th data-en="Option" data-ja="選択肢" scope="col">選択肢</th>
@@ -70,7 +70,7 @@
 <p data-en="Write the input file (.gjf/.com) locally, send it to the machine and run it, then bring the output (.log/.out) back to inspect." data-ja="手元で入力ファイル（.gjf/.com）を作り、計算機に送って実行し、出力ファイル（.log/.out）を手元に戻して確認します。">手元で入力ファイル（.gjf/.com）を作り、計算機に送って実行し、出力ファイル（.log/.out）を手元に戻して確認します。</p>
 </section>
 <section class="content-section reading" id="input">
-<h2 data-en="1. Anatomy of an input file" data-ja="1. 入力ファイルの中身">1. 入力ファイルの中身</h2>
+<h2 data-en="1. Parts of an input file" data-ja="1. 入力ファイルの中身">1. 入力ファイルの中身</h2>
 <p data-en="A Gaussian input is a plain text file (.gjf or .com). It consists of five parts, top to bottom, with one blank line after the route line, after the title and after the coordinates." data-ja="Gaussianの入力は普通のテキストファイルです（拡張子 .gjf または .com）。上から順に5つの項目を書きます。空行は、ルート行の後・タイトルの後・座標の後に1行ずつ入れます。">Gaussianの入力は普通のテキストファイルです（拡張子 .gjf または .com）。上から順に5つの項目を書きます。空行は、ルート行の後・タイトルの後・座標の後に1行ずつ入れます。</p>
 <pre class="input-block keep-lines" translate="no" data-lang="ja">%nprocshared=8                                    ← (1) Link 0: コア数・メモリ・chkファイル名
 %mem=16GB
@@ -128,15 +128,15 @@ C   -4.360353  -1.556559  -0.095452
 </tbody></table></div>
 <h3 data-en="Reading the route line" data-ja="ルート行の読み方">ルート行の読み方</h3>
 <ul class="compact-list">
-<li data-en="#p — output verbosity. #n (or #) is the default; #p also prints the run time of each link (the individual programs that make up Gaussian, such as l101.exe) and the progress of SCF convergence; #t gives minimal output." data-ja="#p — 出力の詳しさ。#n（または #）が標準、#p は各リンク（Gaussian を構成する個々のプログラム、l101.exe など）の実行時間や SCF の収束の経過も出力、#t は最小限。">#p — 出力の詳しさ。#n（または #）が標準、#p は各リンク（Gaussian を構成する個々のプログラム、l101.exe など）の実行時間や SCF の収束の経過も出力、#t は最小限。</li>
-<li data-en="B3LYP — the functional: how electron exchange and correlation are approximated." data-ja="B3LYP — 汎関数。電子の交換と相関の近似の仕方です。">B3LYP — 汎関数。電子の交換と相関の近似の仕方です。</li>
-<li data-en="6-31G(d) — the basis set: the set of functions used to represent the molecular orbitals." data-ja="6-31G(d) — 基底関数。分子軌道を表す関数の組です。">6-31G(d) — 基底関数。分子軌道を表す関数の組です。</li>
-<li data-en="Opt Freq — optimize the geometry, then compute vibrational frequencies at the same geometry." data-ja="Opt Freq — 構造を最適化してから、同じ構造で振動数を計算します。">Opt Freq — 構造を最適化してから、同じ構造で振動数を計算します。</li>
+<li data-en="#p: output verbosity. #n (or #) is the default; #p also prints the run time of each link (the individual programs that make up Gaussian, such as l101.exe) and the progress of SCF convergence; #t gives minimal output." data-ja="#p：出力の詳しさ。#n（または #）が標準、#p は各リンク（Gaussian を構成する個々のプログラム、l101.exe など）の実行時間や SCF の収束の経過も出力、#t は最小限。">#p：出力の詳しさ。#n（または #）が標準、#p は各リンク（Gaussian を構成する個々のプログラム、l101.exe など）の実行時間や SCF の収束の経過も出力、#t は最小限。</li>
+<li data-en="B3LYP: the functional; how electron exchange and correlation are approximated." data-ja="B3LYP：汎関数。電子の交換と相関の近似の仕方です。">B3LYP：汎関数。電子の交換と相関の近似の仕方です。</li>
+<li data-en="6-31G(d): the basis set; the set of functions used to represent the molecular orbitals." data-ja="6-31G(d)：基底関数。分子軌道を表す関数の組です。">6-31G(d)：基底関数。分子軌道を表す関数の組です。</li>
+<li data-en="Opt Freq: optimize the geometry, then compute vibrational frequencies at the same geometry." data-ja="Opt Freq：構造を最適化してから、同じ構造で振動数を計算します。">Opt Freq：構造を最適化してから、同じ構造で振動数を計算します。</li>
 </ul>
-<p><span data-lang="ja">用語は<a href="./glossary.html">用語集</a>に、方法の選び方は<a href="./workflow.html#methods">計算ガイド</a>にまとめています。</span><template data-lang="en"><span data-lang="en" hidden>See the <a href="./glossary.html">Glossary</a> for terms and the <a href="./workflow.html#methods">Calculation guide</a> for how to choose a method.</span></template></p>
+<p><span data-lang="ja">用語は<a href="./glossary.html">用語集</a>に、方法の選び方は<a href="./workflow.html#methods">計算ガイド</a>にあります。</span><template data-lang="en"><span data-lang="en" hidden>See the <a href="./glossary.html">Glossary</a> for terms and the <a href="./workflow.html#methods">Calculation guide</a> for how to choose a method.</span></template></p>
 </section>
 <section class="content-section reading" id="example">
-<h2 data-en="2. Complete input: (+)-catechin" data-ja="2. 完成した入力：(+)-カテキン">2. 完成した入力：(+)-カテキン</h2>
+<h2 data-en="2. Input for (+)-catechin" data-ja="2. (+)-カテキンの入力">2. (+)-カテキンの入力</h2>
 <p><span data-lang="ja">以下はそのまま実行できる、最初の試し計算の入力です（気相、B3LYP/6-31G(d)）。研究の計算では、必要に応じて溶媒モデルや分散力補正を加えます。座標は Spartan'24 の MMFF94 配座探索で最も安定だった配座で、立体配置は(2<i>R</i>,3<i>S</i>)の(+)-カテキンです。</span><template data-lang="en"><span data-lang="en" hidden>The input below is a minimal first test that runs as is (gas phase, B3LYP/6-31G(d)). For research calculations, add a solvent model and a dispersion correction as needed. The coordinates are the lowest-energy conformer from a Spartan'24 MMFF94 conformer search of (2<i>R</i>,3<i>S</i>)-(+)-catechin.</span></template></p>
 <figure class="structure-figure structure-figure-3d"><img src="./assets/catechin-3d.webp" width="1000" height="462" alt="入力例の座標から描いた (+)-カテキンの立体構造" data-ja="入力例の座標から描いた (+)-カテキンの立体構造" data-en="3D structure of (+)-catechin drawn from the input coordinates" loading="lazy" decoding="async"/><figcaption><span data-lang="ja">入力例の座標を CYLview26 で描いた図</span><template data-lang="en"><span data-lang="en" hidden>The input coordinates drawn with CYLview26</span></template></figcaption></figure>
 <pre class="input-block keep-lines" translate="no" lang="en">%nprocshared=8
@@ -193,7 +193,7 @@ H     -5.207333     1.107551    -1.576955
 </ol>
 </section>
 <section class="content-section reading" id="run">
-<h2 data-en="3. Run it" data-ja="3. 実行する">3. 実行する</h2>
+<h2 data-en="3. Running the job" data-ja="3. 実行">3. 実行</h2>
 <p data-en="How you launch a job depends on the machine." data-ja="実行のしかたは計算機によって違います。">実行のしかたは計算機によって違います。</p>
 <pre class="input-block keep-lines" translate="no" data-lang="ja"># Linuxで直接実行する場合
 g16 catechin_opt_freq.gjf
@@ -212,12 +212,12 @@ sbatch run_g16.sh</pre></template>
 <p data-en="The output is written to catechin_opt_freq.log (.out on some systems). On shared machines, set %nprocshared and %mem to match that machine&#x27;s limits." data-ja="出力は catechin_opt_freq.log（環境により .out）に書き出されます。共用計算機では %nprocshared と %mem の値をその計算機の規定に合わせます（RCCS の g16sub は、投入時の割り当てに合わせてこれらを設定します）。">出力は catechin_opt_freq.log（環境により .out）に書き出されます。共用計算機では %nprocshared と %mem の値をその計算機の規定に合わせます（RCCS の g16sub は、投入時の割り当てに合わせてこれらを設定します）。</p>
 </section>
 <section class="content-section reading" id="output">
-<h2 data-en="4. Reading the output: three places to check" data-ja="4. 出力の見方：確認する3か所">4. 出力の見方：確認する3か所</h2>
+<h2 data-en="4. Checking the output" data-ja="4. 出力の確認">4. 出力の確認</h2>
 <p data-en="Three places tell you whether the job succeeded. Find them with your text editor&#x27;s search." data-ja="成功したかどうかは次の3か所で分かります。テキストエディターの検索機能で探します。">成功したかどうかは次の3か所で分かります。テキストエディターの検索機能で探します。</p>
 <ol class="step-list">
-<li><strong data-en="Does it end with Normal termination?" data-ja="末尾に Normal termination があるか" class="step-title">末尾に Normal termination があるか</strong><div class="step-body"><pre class="input-block keep-lines" translate="no" lang="en"> Normal termination of Gaussian 16 at ...</pre>
+<li><strong data-en="Normal termination at the end" data-ja="末尾に Normal termination があるか" class="step-title">末尾に Normal termination があるか</strong><div class="step-body"><pre class="input-block keep-lines" translate="no" lang="en"> Normal termination of Gaussian 16 at ...</pre>
 <p data-en="With Opt Freq the frequency job follows the optimization, so this line appears twice. If you see Error termination instead, the cause is printed a few lines above it. When an optimization stops at its step limit, however, the output ends with Error termination request processed by link 9999. and the cause, Number of steps exceeded, is printed much earlier." data-ja="Opt Freq では最適化の後に振動数計算が続くので、この行は2回出ます。代わりに Error termination があれば、その数行上に原因が書かれています。ただし、最適化が回数の上限で止まったときは、末尾が Error termination request processed by link 9999. になり、原因の Number of steps exceeded はずっと上にあります。">Opt Freq では最適化の後に振動数計算が続くので、この行は2回出ます。代わりに Error termination があれば、その数行上に原因が書かれています。ただし、最適化が回数の上限で止まったときは、末尾が Error termination request processed by link 9999. になり、原因の Number of steps exceeded はずっと上にあります。</p></div></li>
-<li><strong data-en="Did the optimization converge?" data-ja="最適化が収束したか" class="step-title">最適化が収束したか</strong><div class="step-body"><pre class="input-block keep-lines" translate="no" lang="en">         Item               Value     Threshold  Converged?
+<li><strong data-en="Optimization convergence" data-ja="最適化が収束したか" class="step-title">最適化が収束したか</strong><div class="step-body"><pre class="input-block keep-lines" translate="no" lang="en">         Item               Value     Threshold  Converged?
  Maximum Force            0.000017     0.000450     YES
  RMS     Force            0.000004     0.000300     YES
  Maximum Displacement     0.001114     0.001800     YES
@@ -226,7 +226,7 @@ sbatch run_g16.sh</pre></template>
  Optimization completed.
     -- Stationary point found.</pre>
 <p><span data-lang="ja">「Stationary point found」と出ていれば収束です（通常は4項目すべてが YES。Maximum Force と RMS Force が閾値の1/100未満なら、変位が NO でも収束と判定されます）。この表は最適化のサイクルごとに出ます。Opt Freq では振動数解析の最後にも同じ判定が出るので、そこにも Stationary point found があることを確認します。なければ、虚振動がなくても停留点ではありません（エラー対応の「<a href="./errors-opt-scf.html#freq-check">Opt後のFreqで収束していない</a>」）。</span><template data-lang="en"><span data-lang="en" hidden>“Stationary point found” means the optimization has converged (normally all four items are YES; it is also printed when Maximum Force and RMS Force are below 1/100 of their thresholds, whatever the displacements). The table is printed at every optimization cycle. With Opt Freq the test is repeated at the end of the frequency job; check that Stationary point found appears there as well. If it does not, the structure is not a stationary point even if there are no imaginary frequencies (see “<a href="./errors-opt-scf.html#freq-check">Not converged in the Freq after Opt</a>” in Troubleshooting).</span></template></p></div></li>
-<li><strong data-en="Are there any imaginary frequencies?" data-ja="虚振動がないか" class="step-title">虚振動がないか</strong><div class="step-body"><pre class="input-block keep-lines" translate="no" lang="en"> Frequencies --     28.7801                36.2275                55.1887
+<li><strong data-en="Imaginary frequencies" data-ja="虚振動がないか" class="step-title">虚振動がないか</strong><div class="step-body"><pre class="input-block keep-lines" translate="no" lang="en"> Frequencies --     28.7801                36.2275                55.1887
  Red. masses --      6.1207                 6.1679                 6.6287</pre>
 <p><span data-lang="ja">虚振動は負の振動数として出力されます。振動数は小さい順に並ぶので、Stationary point found が出ていて最初の Frequencies 行の左端の値が正なら、安定構造（エネルギー極小）です。負の値（例：-45.6）が1つでもあれば、その構造はまだ極小ではありません（対処は<a href="./conformers.html#opt">配座と安定構造の「構造最適化と振動数解析」</a>にあります）。</span><template data-lang="en"><span data-lang="en" hidden>Imaginary frequencies are printed as negative values. If Stationary point found is printed and the first value on the first Frequencies line is positive (frequencies are listed in ascending order), the structure is a minimum. Even one negative value (e.g., -45.6) means it is not yet a minimum (see <a href="./conformers.html#opt">Optimization and frequencies in Conformers and stable structures</a>).</span></template></p>
 <p data-en="The Freq output also contains thermochemistry. The free energy used for conformer comparison is this line (in hartree; multiply a difference by 627.51 to get kcal/mol):" data-ja="Freqの出力には熱力学量も含まれます。配座比較に使う自由エネルギーは次の行です。単位は hartree で、差に 627.51 を掛けると kcal/mol になります。">Freqの出力には熱力学量も含まれます。配座比較に使う自由エネルギーは次の行です。単位は hartree で、差に 627.51 を掛けると kcal/mol になります。</p>
@@ -235,7 +235,7 @@ sbatch run_g16.sh</pre></template>
 </ol>
 </section>
 <section class="content-section reading" id="errors">
-<h2 data-en="5. When it stops: three errors you are likely to see first" data-ja="5. 止まったとき：最初によく出る3つのエラー">5. 止まったとき：最初によく出る3つのエラー</h2>
+<h2 data-en="5. Common errors" data-ja="5. よく出るエラー">5. よく出るエラー</h2>
 <div class="table-wrap"><table><thead><tr>
 <th data-en="Text in the output" data-ja="出力の文字列" scope="col">出力の文字列</th>
 <th data-en="Meaning" data-ja="意味" scope="col">意味</th>
