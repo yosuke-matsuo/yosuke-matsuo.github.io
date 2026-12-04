@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
-<meta name="description" content="遮蔽定数から化学シフトへ。計算条件、校正式、文献例。" data-ja="遮蔽定数から化学シフトへ。計算条件、校正式、文献例。" data-en="From shielding constants to chemical shifts: settings, calibration equations and literature examples."/>
+<meta name="description" content="GaussianのGIAO計算による化学シフトの求め方（TMS参照・校正式）、計算条件、文献の条件。" data-ja="GaussianのGIAO計算による化学シフトの求め方（TMS参照・校正式）、計算条件、文献の条件。" data-en="Chemical shifts from Gaussian GIAO calculations (TMS reference or calibration equation), calculation settings and literature conditions."/>
 <link rel="canonical" href="https://yosuke-matsuo.github.io/gaussian/nmr.html"/>
 <link rel="alternate" hreflang="ja" href="https://yosuke-matsuo.github.io/gaussian/nmr.html"/>
 <link rel="alternate" hreflang="en" href="https://yosuke-matsuo.github.io/en/gaussian/nmr.html"/>
@@ -11,7 +11,7 @@
 <meta property="og:type" content="website"/>
 <meta property="og:site_name" content="Yosuke Matsuo（松尾洋介）"/>
 <meta property="og:title" content="NMR化学シフト｜Gaussian入門"/>
-<meta property="og:description" content="遮蔽定数から化学シフトへ。計算条件、校正式、文献例。" data-ja="遮蔽定数から化学シフトへ。計算条件、校正式、文献例。" data-en="From shielding constants to chemical shifts: settings, calibration equations and literature examples."/>
+<meta property="og:description" content="GaussianのGIAO計算による化学シフトの求め方（TMS参照・校正式）、計算条件、文献の条件。" data-ja="GaussianのGIAO計算による化学シフトの求め方（TMS参照・校正式）、計算条件、文献の条件。" data-en="Chemical shifts from Gaussian GIAO calculations (TMS reference or calibration equation), calculation settings and literature conditions."/>
 <meta property="og:url" content="https://yosuke-matsuo.github.io/gaussian/nmr.html"/>
 <meta property="og:locale" content="ja_JP"/>
 <meta property="og:image" content="https://yosuke-matsuo.github.io/images/og-image.png"/>
@@ -20,8 +20,8 @@
 <meta name="twitter:card" content="summary_large_image"/>
 <meta name="color-scheme" content="light"/>
 <title data-ja="NMR化学シフト｜Gaussian入門" data-en="NMR chemical shifts | Gaussian guide">NMR化学シフト｜Gaussian入門</title>
-<link rel="stylesheet" href="../styles.css?v=20261204-14"/>
-<script defer src="../app.js?v=20261204-14"></script>
+<link rel="stylesheet" href="../styles.css?v=20261204-15"/>
+<script defer src="../app.js?v=20261204-15"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">本文へ移動</a>
@@ -33,22 +33,22 @@
 <main class="page-shell guide" id="main">
 <div class="page-body">
 <section class="intro"><nav aria-label="パンくずリスト" class="breadcrumb"><a data-ja="Gaussian入門" data-en="Gaussian guide" href="./index.html">Gaussian入門</a> / <a data-ja="計算ガイド" data-en="Calculation guide" href="./workflow.html">計算ガイド</a></nav><h1 data-en="NMR chemical shifts" data-ja="NMR化学シフト">NMR化学シフト</h1></section>
-<nav aria-label="ページ内" class="section-nav"><a href="#theory" data-ja="NMR：遮蔽定数から化学シフトへ" data-en="NMR: from shielding to chemical shift">NMR：遮蔽定数から化学シフトへ</a><a href="#procedure" data-ja="手順" data-en="Procedure">手順</a><a href="#conditions" data-ja="計算条件：GIAO" data-en="Calculation settings: GIAO">計算条件：GIAO</a><a href="#calibration" data-ja="実測との比較" data-en="Comparison with experiment">実測との比較</a><a href="#nmr-hehre"><span data-lang="ja">専用補正つきの手順：Hehre <i>et al.</i> 2019</span><template data-lang="en"><span data-lang="en" hidden>A protocol with dedicated corrections: Hehre <i>et al.</i> 2019</span></template></a><a href="#examples" data-ja="文献の条件一覧" data-en="Conditions in the literature">文献の条件一覧</a></nav>
+<nav aria-label="ページ内" class="section-nav"><a href="#theory" data-ja="遮蔽定数と化学シフト" data-en="Shielding constants and chemical shifts">遮蔽定数と化学シフト</a><a href="#procedure" data-ja="手順" data-en="Procedure">手順</a><a href="#conditions" data-ja="計算条件：GIAO" data-en="Calculation settings: GIAO">計算条件：GIAO</a><a href="#calibration" data-ja="実測との比較" data-en="Comparison with experiment">実測との比較</a><a href="#nmr-hehre"><span data-lang="ja">Hehreらの¹³C補正法（2019）</span><template data-lang="en"><span data-lang="en" hidden>¹³C correction protocol of Hehre <i>et al.</i> (2019)</span></template></a><a href="#examples" data-ja="文献の条件一覧" data-en="Conditions in the literature">文献の条件一覧</a></nav>
 <section class="content-section reading" id="theory">
-<h2 data-en="NMR: from shielding to chemical shift" data-ja="NMR：遮蔽定数から化学シフトへ">NMR：遮蔽定数から化学シフトへ</h2>
+<h2 data-en="Shielding constants and chemical shifts" data-ja="遮蔽定数と化学シフト">遮蔽定数と化学シフト</h2>
 <p data-en="Gaussian&#x27;s NMR keyword (GIAO method) gives the shielding constant σ (ppm; Isotropic in the output) of each nucleus. The chemical shift δ is obtained from σ in one of two ways." data-ja="Gaussianの NMR キーワード（GIAO法）が出すのは各核の遮蔽定数σ（ppm、出力の Isotropic の値）です。化学シフトδは、σから次のどちらかで求めます。">Gaussianの NMR キーワード（GIAO法）が出すのは各核の遮蔽定数σ（ppm、出力の Isotropic の値）です。化学シフトδは、σから次のどちらかで求めます。</p>
 <ul class="compact-list">
 <li><span data-lang="ja">TMS参照：同じ条件で計算したTMSのσ<sub>ref</sub>を使い、δ = σ<sub>ref</sub> − σ とします。</span><template data-lang="en"><span data-lang="en" hidden>TMS reference: δ = σ<sub>ref</sub> − σ, with σ<sub>ref</sub> of TMS computed under the same conditions.</span></template></li>
 <li><span data-lang="ja">校正式：多数の分子で決めた回帰式 δ = (<i>b</i> − σ)/<i>m</i> を使います。係数は核種・汎関数・基底関数・溶媒・構造最適化の条件の組み合わせごとに違います（CHESHIREなど）。</span><template data-lang="en"><span data-lang="en" hidden>Calibration equation: δ = (<i>b</i> − σ)/<i>m</i> from a regression over many molecules. The coefficients depend on nucleus, functional, basis set, solvent and geometry-optimization level (e.g., CHESHIRE).</span></template></li>
 </ul>
 <p data-en="For flexible molecules, compute σ for each conformer, average by population, then convert to δ. This assumes conformer exchange is fast on the NMR time scale." data-ja="柔軟な分子では、配座ごとにσを計算し、存在率で平均してからδに変換します。配座の交換が NMR の時間尺度より速いと考えたときの平均です。">柔軟な分子では、配座ごとにσを計算し、存在率で平均してからδに変換します。配座の交換が NMR の時間尺度より速いと考えたときの平均です。</p>
-<h3 data-en="Check the form of the calibration equation" data-ja="校正式の形に注意">校正式の形に注意</h3>
+<h3 data-en="Two forms of the calibration equation" data-ja="校正式の2つの形">校正式の2つの形</h3>
 <p><span data-lang="ja">校正式は、文献によって δ = (<i>b</i> − σ)/<i>m</i> の形（Bally &amp; Rablen 2011 の SI など。<i>m</i> は正）と、σ = <i>m</i>δ + <i>b</i> の形（CHESHIRE の表。<i>m</i> は負）で示されます。例えば WP04/cc-pVDZ（クロロホルム）の ¹H では、どちらも同じ直線 σ = 31.844 − 1.0205δ です。<i>m</i> の符号は形によって逆になるため、係数はその文献の式の形のまま使います。</span><template data-lang="en"><span data-lang="en" hidden>Calibration equations are given in one of two forms, depending on the source: δ = (<i>b</i> − σ)/<i>m</i> (e.g., the SI of Bally &amp; Rablen 2011; <i>m</i> is positive) or σ = <i>m</i>δ + <i>b</i> (CHESHIRE tables; <i>m</i> is negative). For example, for ¹H at WP04/cc-pVDZ in chloroform, both describe the same line, σ = 31.844 − 1.0205δ. Because the sign of <i>m</i> is opposite in the two forms, use each set of coefficients with the equation form given in its source.</span></template></p>
 <h3 data-en="References" data-ja="参考資料">参考資料</h3>
 <ul class="compact-list reference-list">
-<li><a href="https://doi.org/10.1021/cr200106v" target="_blank" rel="noopener noreferrer">Lodewyk <i>et al.</i>, <i>Chem. Rev.</i> 2012, 112, 1839</a> <span data-en="— review" data-ja="— 総説">— 総説</span></li>
-<li><a href="https://doi.org/10.1021/ja970112z" target="_blank" rel="noopener noreferrer">Forsyth &amp; Sebag, <i>J. Am. Chem. Soc.</i> 1997, 119, 9483</a> <span data-en="— basis of empirical calibration" data-ja="— 経験的校正の根拠">— 経験的校正の根拠</span></li>
-<li><a href="https://doi.org/10.1021/jo900482q" target="_blank" rel="noopener noreferrer">Jain, Bally &amp; Rablen, <i>J. Org. Chem.</i> 2009, 74, 4017</a> <span data-en="— WP04 for ¹H chemical shifts" data-ja="— ¹H化学シフトのWP04法">— ¹H化学シフトのWP04法</span></li>
+<li><a href="https://doi.org/10.1021/cr200106v" target="_blank" rel="noopener noreferrer">Lodewyk <i>et al.</i>, <i>Chem. Rev.</i> 2012, 112, 1839</a> <span data-en="— review" data-ja="（総説）">（総説）</span></li>
+<li><a href="https://doi.org/10.1021/ja970112z" target="_blank" rel="noopener noreferrer">Forsyth &amp; Sebag, <i>J. Am. Chem. Soc.</i> 1997, 119, 9483</a> <span data-en="— basis of empirical calibration" data-ja="（経験的校正の根拠）">（経験的校正の根拠）</span></li>
+<li><a href="https://doi.org/10.1021/jo900482q" target="_blank" rel="noopener noreferrer">Jain, Bally &amp; Rablen, <i>J. Org. Chem.</i> 2009, 74, 4017</a> <span data-en="— WP04 for ¹H chemical shifts" data-ja="（¹H化学シフトのWP04法）">（¹H化学シフトのWP04法）</span></li>
 <li><a href="https://pubs.acs.org/doi/suppl/10.1021/jo200513q" target="_blank" rel="noopener noreferrer"><span data-lang="ja">Bally &amp; Rablen, <i>J. Org. Chem.</i> 2011, 76, 4818（SI p. S3）</span><template data-lang="en"><span data-lang="en" hidden>Bally &amp; Rablen, <i>J. Org. Chem.</i> 2011, 76, 4818 (SI p. S3)</span></template></a></li>
 </ul>
 </section>
@@ -86,11 +86,11 @@
 <li><a href="http://cheshirenmr.info/" target="_blank" rel="noopener noreferrer" data-ja="CHESHIRE公式" data-en="CHESHIRE Chemical Shift Repository">CHESHIRE公式</a></li>
 <li><a href="https://doi.org/10.1021/cr200106v" target="_blank" rel="noopener noreferrer">Lodewyk <i>et al.</i>, <i>Chem. Rev.</i> 2012, 112, 1839</a></li>
 <li><a href="https://doi.org/10.1038/nprot.2014.042" target="_blank" rel="noopener noreferrer">Willoughby <i>et al.</i>, <i>Nat. Protoc.</i> 2014, 9, 643</a></li>
-<li><a href="https://doi.org/10.1021/acs.joc.5b02396" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Grimblat <i>et al.</i>, <i>J. Org. Chem.</i> 2015, 80, 12526</a> — DP4+</li>
+<li><a href="https://doi.org/10.1021/acs.joc.5b02396" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Grimblat <i>et al.</i>, <i>J. Org. Chem.</i> 2015, 80, 12526</a> <span data-en="— DP4+" data-ja="（DP4+）">（DP4+）</span></li>
 </ul>
 </section>
 <section class="content-section reading" id="nmr-hehre">
-<h2><span data-lang="ja">専用補正つきの手順：Hehre <i>et al.</i> 2019</span><template data-lang="en"><span data-lang="en" hidden>A protocol with dedicated corrections: Hehre <i>et al.</i> 2019</span></template></h2>
+<h2><span data-lang="ja">Hehreらの¹³C補正法（2019）</span><template data-lang="en"><span data-lang="en" hidden>¹³C correction protocol of Hehre <i>et al.</i> (2019)</span></template></h2>
 <p data-en="For ¹³C of flexible natural products: conformer screening in Spartan, ωB97X-D/6-31G(d) shieldings and empirical corrections depending on atom environment and bond lengths. Mean RMS error below 4 ppm over about 925 compounds (for the full protocol)." data-ja="柔軟な天然物の¹³Cについて、Spartanでの配座選別と ωB97X-D/6-31G(d) の遮蔽、原子環境・結合長に依存する経験補正を組み合わせた手順です。約925化合物で平均RMS誤差4 ppm未満（全手順の結果）。">柔軟な天然物の¹³Cについて、Spartanでの配座選別と ωB97X-D/6-31G(d) の遮蔽、原子環境・結合長に依存する経験補正を組み合わせた手順です。約925化合物で平均RMS誤差4 ppm未満（全手順の結果）。</p>
 <div class="table-wrap"><table><thead><tr>
 <th data-en="Step" data-ja="工程" scope="col">工程</th>

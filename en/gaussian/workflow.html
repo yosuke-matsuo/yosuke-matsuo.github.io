@@ -21,8 +21,8 @@
 <meta name="twitter:card" content="summary_large_image"/>
 <meta name="color-scheme" content="light"/>
 <title data-ja="計算ガイド｜Gaussian入門" data-en="Calculation guide | Gaussian guide">Calculation guide | Gaussian guide</title>
-<link rel="stylesheet" href="../../styles.css?v=20261204-14"/>
-<script defer src="../../app.js?v=20261204-14"></script>
+<link rel="stylesheet" href="../../styles.css?v=20261204-15"/>
+<script defer src="../../app.js?v=20261204-15"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">Skip to content</a>
@@ -36,12 +36,12 @@
 <div class="page-body">
 <section class="intro"><nav aria-label="Breadcrumb" class="breadcrumb"><a data-ja="Gaussian入門" data-en="Gaussian guide" href="./index.html">Gaussian guide</a></nav><h1 data-en="Calculation guide" data-ja="計算ガイド">Calculation guide</h1></section>
 <section class="content-section reading" id="goals">
-<h2 data-en="Choose a topic" data-ja="話題から選ぶ">Choose a topic</h2>
+<h2 data-en="Pages by purpose" data-ja="用途別のページ">Pages by purpose</h2>
 <div class="task-grid">
-<a class="feature-card" href="./conformers.html"><h3 data-en="Conformers and stable structures" data-ja="配座と安定構造">Conformers and stable structures</h3><p data-en="Conformer search → Opt Freq → populations, with calculation settings." data-ja="配座探索 → Opt Freq → 存在率と計算条件。">Conformer search → Opt Freq → populations, with calculation settings.</p></a>
+<a class="feature-card" href="./conformers.html"><h3 data-en="Conformers and stable structures" data-ja="配座と安定構造">Conformers and stable structures</h3><p data-en="Conformer search → Opt Freq → populations. Calculation settings." data-ja="配座探索 → Opt Freq → 存在率。計算条件。">Conformer search → Opt Freq → populations. Calculation settings.</p></a>
 <a class="feature-card" href="./nmr.html"><h3 data-en="NMR chemical shifts" data-ja="NMR化学シフト">NMR chemical shifts</h3><p data-en="Shielding constants → chemical shifts, calibration equations, literature examples." data-ja="遮蔽定数 → 化学シフト、校正式、文献例。">Shielding constants → chemical shifts, calibration equations, literature examples.</p></a>
 <a class="feature-card" href="./j.html"><h3><span data-lang="en"><i>J</i> coupling constants</span></h3><p><span data-lang="en">Bally–Rablen protocol, total <i>J</i>, literature examples, <i>J</i>-DP4.</span></p></a>
-<a class="feature-card" href="./ecd.html"><h3 data-en="ECD, UV and optical rotation" data-ja="ECD・UV・旋光度">ECD, UV and optical rotation</h3><p data-en="From TD-DFT to conformer-averaged curves." data-ja="TD-DFTから配座平均曲線へ。">From TD-DFT to conformer-averaged curves.</p></a>
+<a class="feature-card" href="./ecd.html"><h3 data-en="ECD, UV and optical rotation" data-ja="ECD・UV・旋光度">ECD, UV and optical rotation</h3><p data-en="TD-DFT settings, conformer-averaged curves and optical rotation." data-ja="TD-DFTの計算条件、配座平均の曲線、旋光度。">TD-DFT settings, conformer-averaged curves and optical rotation.</p></a>
 <a class="feature-card" href="./reaction.html"><h3 data-en="Transition states and reaction paths" data-ja="遷移状態と反応経路">Transition states and reaction paths</h3><p data-en="TS guess → optimization → Freq → IRC → retry." data-ja="TS候補 → 最適化 → Freq → IRC → 再探索。">TS guess → optimization → Freq → IRC → retry.</p></a>
 <a class="feature-card" href="./reporting.html"><h3 data-en="What to report in papers and SI" data-ja="論文・SIに書くこと">What to report in papers and SI</h3><p data-en="A checklist for reproducibility." data-ja="再現に必要な記録の一覧。">A checklist for reproducibility.</p></a>
 <a class="feature-card" href="./keywords.html"><h3 data-en="Gaussian keyword reference" data-ja="Gaussianキーワード一覧">Gaussian keyword reference</h3><p data-en="What route-line and Link 0 keywords mean and when to use them." data-ja="ルート行・Link 0のキーワードの意味と使いどころ。">What route-line and Link 0 keywords mean and when to use them.</p></a>
@@ -81,7 +81,7 @@
 </ul>
 </section>
 <section class="content-section reading" id="terms">
-<h2 data-en="Basic workflow" data-ja="基本の流れ">Basic workflow</h2>
+<h2 data-en="Steps for conformer calculations" data-ja="配座計算の手順">Steps for conformer calculations</h2>
 <ol class="step-list">
 <li><strong data-en="Build the molecule" data-ja="分子構造を作る" class="step-title">Build the molecule</strong><div class="step-body"><p data-en="Fix the stereochemistry, charge and protonation state at this step." data-ja="立体配置・電荷・プロトン化状態をここで確定します。">Fix the stereochemistry, charge and protonation state at this step.</p><p><span data-lang="en">Software examples: <a href="./software.html#chemdraw">ChemDraw</a> (commercial), <a href="./software.html#reshiki">ReShiki</a> and <a href="./software.html#moldraw">MolDraw</a> (free) for 2D structures; <a href="./software.html#avogadro">Avogadro</a> (free) for 3D.</span></p></div></li>
 <li><strong data-en="Search conformers with MM or xTB" data-ja="MM・xTBで配座を探索する" class="step-title">Search conformers with MM or xTB</strong><div class="step-body"><p data-en="Vary rotatable bonds, ring conformations and OH orientations." data-ja="回転可能な結合、環の形、OHの向きを変えて探索します。">Vary rotatable bonds, ring conformations and OH orientations.</p><p><span data-lang="en">Software examples: <a href="./software.html#spartan">Spartan</a>, <a href="./software.html#macromodel">MacroModel</a> and <a href="./software.html#conflex">CONFLEX</a> (MM); <a href="./software.html#crest">CREST</a> (xTB)</span></p></div></li>
