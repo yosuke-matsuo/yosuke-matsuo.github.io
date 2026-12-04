@@ -21,8 +21,8 @@
 <meta name="twitter:card" content="summary_large_image"/>
 <meta name="color-scheme" content="light"/>
 <title data-ja="Gaussianのエラー対応｜Gaussian入門" data-en="Troubleshooting Gaussian errors | Gaussian guide">Troubleshooting Gaussian errors | Gaussian guide</title>
-<link rel="stylesheet" href="../../styles.css?v=20261204-8"/>
-<script defer src="../../app.js?v=20261204-8"></script>
+<link rel="stylesheet" href="../../styles.css?v=20261204-9"/>
+<script defer src="../../app.js?v=20261204-9"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">Skip to content</a>
@@ -34,7 +34,7 @@
 <main class="page-shell guide" id="main">
 <div class="page-body">
 <section class="intro"><nav aria-label="Breadcrumb" class="breadcrumb"><a data-ja="Gaussian入門" data-en="Gaussian guide" href="./index.html">Gaussian guide</a></nav><h1 data-en="Troubleshooting Gaussian errors" data-ja="Gaussianのエラー対応">Troubleshooting Gaussian errors</h1><p data-en="Find the cause from the message at the end of the output file, fix the settings and rerun." data-ja="出力末尾の文字列から原因を特定し、条件を直して再計算します。" class="lead">Find the cause from the message at the end of the output file, fix the settings and rerun.</p></section>
-<nav aria-label="On this page" class="section-nav"><a href="#howto" data-ja="エラーの探し方" data-en="How to find the error">How to find the error</a><a href="#index" data-ja="エラー一覧" data-en="Error index">Error index</a><a href="#first" data-ja="入力の書式エラー（計算が始まる前に止まる）" data-en="Input format errors (the job stops before the calculation starts)">Input format errors (the job stops before the calculation starts)</a><a href="#resources" data-ja="メモリ・ディスク・チェックポイントのエラー" data-en="Memory, disk and checkpoint errors">Memory, disk and checkpoint errors</a></nav>
+<nav aria-label="On this page" class="section-nav"><a href="#howto" data-ja="エラーの探し方" data-en="How to find the error">How to find the error</a><a href="#index" data-ja="エラー一覧" data-en="Error index">Error index</a><a href="#first" data-ja="入力の書式エラー" data-en="Input format errors">Input format errors</a><a href="#resources" data-ja="メモリ・ディスク・チェックポイントのエラー" data-en="Memory, disk and checkpoint errors">Memory, disk and checkpoint errors</a></nav>
 <section class="content-section reading" id="howto">
 <h2 data-en="How to find the error" data-ja="エラーの探し方">How to find the error</h2>
 <p data-en="Look at the end of the output file (.log/.out). The cause is printed a few lines above Error termination. If the output ends with Error termination request processed by link 9999., the optimization stopped at its step limit; the cause, Number of steps exceeded, is printed much earlier, so search for it. If there is no termination line at all, the job may still be running or may have been killed by a time, memory or disk limit." data-ja="出力ファイル（.log/.out）の末尾を見ます。Error termination の数行上に原因の文字列があります。末尾が Error termination request processed by link 9999. なら、最適化が回数の上限で止まっています。原因の Number of steps exceeded はずっと上にあるので、検索して確かめます。終了行がなければ、まだ実行中か、時間・メモリ・ディスクの制限で強制終了された可能性があります。">Look at the end of the output file (.log/.out). The cause is printed a few lines above Error termination. If the output ends with Error termination request processed by link 9999., the optimization stopped at its step limit; the cause, Number of steps exceeded, is printed much earlier, so search for it. If there is no termination line at all, the job may still be running or may have been killed by a time, memory or disk limit.</p>
@@ -136,7 +136,7 @@ Error termination request processed by link 9999.</pre></td>
 </tbody></table></div>
 </section>
 <section class="content-section reading" id="first">
-<h2 data-en="Input format errors (the job stops before the calculation starts)" data-ja="入力の書式エラー（計算が始まる前に止まる）">Input format errors (the job stops before the calculation starts)</h2>
+<h2 data-en="Input format errors" data-ja="入力の書式エラー">Input format errors</h2>
 <p data-en="If the output is short and ends with Error termination in l1.exe (route-line errors), l101.exe, l202.exe or l301.exe, the problem is almost always in the input file. Check in order:" data-ja="出力が短く、l1.exe（ルート行の誤り）、l101.exe、l202.exe、l301.exe で Error termination している場合は、ほとんどが入力ファイルの問題です。次を順に確認します。">If the output is short and ends with Error termination in l1.exe (route-line errors), l101.exe, l202.exe or l301.exe, the problem is almost always in the input file. Check in order:</p>
 <ol class="compact-list">
 <li data-en="Blank lines: one after the route line, one after the title, one after the coordinates." data-ja="空行の位置：ルート行の後、タイトルの後、座標の後に1行ずつ。">Blank lines: one after the route line, one after the title, one after the coordinates.</li>

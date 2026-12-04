@@ -21,8 +21,8 @@
 <meta name="twitter:card" content="summary_large_image"/>
 <meta name="color-scheme" content="light"/>
 <title data-ja="Gaussianキーワード一覧｜Gaussian入門" data-en="Gaussian keyword reference | Gaussian guide">Gaussian keyword reference | Gaussian guide</title>
-<link rel="stylesheet" href="../../styles.css?v=20261204-8"/>
-<script defer src="../../app.js?v=20261204-8"></script>
+<link rel="stylesheet" href="../../styles.css?v=20261204-9"/>
+<script defer src="../../app.js?v=20261204-9"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">Skip to content</a>
@@ -58,7 +58,7 @@
 </tr>
 <tr>
 <td><code translate="no">%oldchk</code><br><span class="kw-ex" translate="no">%oldchk=ts_freq.chk</span></td>
-<td data-en="Reads the checkpoint of a previous job, e.g. to reuse a TS Hessian (force constants) for an IRC." data-ja="別の計算のチェックポイントを読み込む指定。IRCでTSのヘシアン（力の定数）を再利用するときなどに使います。">Reads the checkpoint of a previous job, e.g. to reuse a TS Hessian (force constants) for an IRC.</td>
+<td data-en="Reads the checkpoint of a previous job, e.g., to reuse a TS Hessian (force constants) for an IRC." data-ja="別の計算のチェックポイントを読み込む指定。IRCでTSのヘシアン（力の定数）を再利用するときなどに使います。">Reads the checkpoint of a previous job, e.g., to reuse a TS Hessian (force constants) for an IRC.</td>
 </tr>
 <tr>
 <td><code translate="no">%nprocshared</code><br><span class="kw-ex" translate="no">%nprocshared=8</span></td>
@@ -130,7 +130,7 @@
 </tr></thead><tbody>
 <tr>
 <td><code translate="no">Opt=Tight</code></td>
-<td data-en="Tightens the convergence criteria; use it when low frequencies or small energy differences matter." data-ja="収束条件を厳しくします。低い振動数や小さなエネルギー差を扱うときに使います。">Tightens the convergence criteria; use it when low frequencies or small energy differences matter.</td>
+<td data-en="Tightens the convergence criteria; use it for molecules with low-frequency modes to make the subsequent frequencies reliable." data-ja="収束条件を厳しくします。低振動数のモードがある分子で、続く振動数計算の信頼性を上げるときに使います。">Tightens the convergence criteria; use it for molecules with low-frequency modes to make the subsequent frequencies reliable.</td>
 </tr>
 <tr>
 <td><code translate="no">Opt=TS</code></td>
@@ -138,7 +138,7 @@
 </tr>
 <tr>
 <td><code translate="no">Opt=CalcFC</code></td>
-<td data-en="Computes exact force constants (the Hessian) at the first cycle; often used for TS searches (or ReadFC to read them from an earlier job)." data-ja="最初のサイクルで力の定数（ヘシアン）を正確に計算します。TS探索でよく使います（ReadFC で前の計算から読み込む方法もあります）。">Computes exact force constants (the Hessian) at the first cycle; often used for TS searches (or ReadFC to read them from an earlier job).</td>
+<td data-en="Computes exact force constants (the Hessian) at the first cycle; often used for TS searches." data-ja="最初のサイクルで力の定数（ヘシアン）を正確に計算します。TS探索でよく使います。">Computes exact force constants (the Hessian) at the first cycle; often used for TS searches.</td>
 </tr>
 <tr>
 <td><code translate="no">Opt=CalcAll</code></td>
@@ -150,7 +150,7 @@
 </tr>
 <tr>
 <td><code translate="no">Opt=MaxCycles=N</code></td>
-<td data-en="Maximum number of optimization cycles (default: the larger of 20 and twice the number of redundant internal coordinates); increase when the job stops at the default." data-ja="最適化の回数上限（サイクル数。既定は20と冗長内部座標の数の2倍の大きいほう）。既定を超えて止まる場合に増やします。">Maximum number of optimization cycles (default: the larger of 20 and twice the number of redundant internal coordinates); increase when the job stops at the default.</td>
+<td data-en="Maximum number of optimization cycles (default: the larger of 20 and twice the number of redundant internal coordinates); increase it when the job stops at the limit." data-ja="最適化の回数上限（サイクル数。既定は20と冗長内部座標の数の2倍の大きいほう）。上限に達して止まるときに増やします。">Maximum number of optimization cycles (default: the larger of 20 and twice the number of redundant internal coordinates); increase it when the job stops at the limit.</td>
 </tr>
 <tr>
 <td><code translate="no">Opt=MaxStep=N</code></td>
@@ -158,7 +158,7 @@
 </tr>
 <tr>
 <td><code translate="no">Opt=ModRedundant</code></td>
-<td data-en="Freezes bonds and angles; a card such as “1 12 F” follows the coordinates." data-ja="結合距離・角度を固定します。座標の後にカード（例：1 12 F）を書きます。">Freezes bonds and angles; a card such as “1 12 F” follows the coordinates.</td>
+<td data-en="Freezes bonds and angles; a card such as “B 1 12 F” follows the coordinates." data-ja="結合距離・角度を固定します。座標の後にカード（例：B 1 12 F）を書きます。">Freezes bonds and angles; a card such as “B 1 12 F” follows the coordinates.</td>
 </tr>
 <tr>
 <td><code translate="no">Opt=Cartesian</code></td>
@@ -210,7 +210,7 @@
 </tr>
 <tr>
 <td><code translate="no">Guess=Mix</code></td>
-<td data-en="Mixes the HOMO and LUMO to break α–β symmetry in the initial guess; for open-shell singlets with unrestricted methods (e.g. UB3LYP)." data-ja="HOMOとLUMOを混ぜて、α・βの対称性を崩した初期推測を作ります。非制限法（UB3LYPなど）で開殻一重項を求めるときに使います。">Mixes the HOMO and LUMO to break α–β symmetry in the initial guess; for open-shell singlets with unrestricted methods (e.g. UB3LYP).</td>
+<td data-en="Mixes the HOMO and LUMO to break α–β symmetry in the initial guess; for open-shell singlets with unrestricted methods (e.g., UB3LYP)." data-ja="HOMOとLUMOを混ぜて、α・βの対称性を崩した初期推測を作ります。非制限法（UB3LYPなど）で開殻一重項を求めるときに使います。">Mixes the HOMO and LUMO to break α–β symmetry in the initial guess; for open-shell singlets with unrestricted methods (e.g., UB3LYP).</td>
 </tr>
 <tr>
 <td><code translate="no">Geom=AllCheck</code></td>
@@ -222,7 +222,7 @@
 </tr>
 <tr>
 <td><code translate="no">Restart</code></td>
-<td data-en="Restarts an interrupted job from a saved read-write file (%rwf), e.g. frequencies or NMR. Use Opt=Restart to continue an optimization and IRC=Restart to continue an IRC." data-ja="中断した計算を、保存しておいた read-write ファイル（%rwf）から再開します（振動数・NMRなど）。最適化の続きは Opt=Restart、IRCの続きは IRC=Restart を使います。">Restarts an interrupted job from a saved read-write file (%rwf), e.g. frequencies or NMR. Use Opt=Restart to continue an optimization and IRC=Restart to continue an IRC.</td>
+<td data-en="Restarts an interrupted job from a saved read-write file (%rwf), e.g., frequencies or NMR. Use Opt=Restart to continue an optimization and IRC=Restart to continue an IRC." data-ja="中断した計算を、保存しておいた read-write ファイル（%rwf）から再開します（振動数・NMRなど）。最適化の続きは Opt=Restart、IRCの続きは IRC=Restart を使います。">Restarts an interrupted job from a saved read-write file (%rwf), e.g., frequencies or NMR. Use Opt=Restart to continue an optimization and IRC=Restart to continue an IRC.</td>
 </tr>
 </tbody></table></div>
 </section>
@@ -321,7 +321,7 @@
 </tr>
 <tr>
 <td><code translate="no">TD=(NStates=N)</code></td>
-<td data-en="Number of excited states to compute. The default of 3 is too few for natural products, so set enough to cover the wavelength range you want to compare; molecules with many aromatic rings (e.g. polyphenols) have closely spaced excited states and need a larger number (50–100)." data-ja="計算する励起状態の数。既定の3では天然物の比較には足りないので、比べたい波長域を覆う数を指定します。芳香環の多い分子（ポリフェノールなど）は励起状態が密に並ぶので、大きめの数（50〜100）にします。">Number of excited states to compute. The default of 3 is too few for natural products, so set enough to cover the wavelength range you want to compare; molecules with many aromatic rings (e.g. polyphenols) have closely spaced excited states and need a larger number (50–100).</td>
+<td data-en="Number of excited states to compute. The default of 3 is too few for natural products, so set enough to cover the wavelength range you want to compare; molecules with many aromatic rings (e.g., polyphenols) have closely spaced excited states and need a larger number (50–100)." data-ja="計算する励起状態の数。既定の3では天然物の比較には足りないので、比べたい波長域を覆う数を指定します。芳香環の多い分子（ポリフェノールなど）は励起状態が密に並ぶので、大きめの数（50〜100）にします。">Number of excited states to compute. The default of 3 is too few for natural products, so set enough to cover the wavelength range you want to compare; molecules with many aromatic rings (e.g., polyphenols) have closely spaced excited states and need a larger number (50–100).</td>
 </tr>
 <tr>
 <td><code translate="no">TD=(Singlets) / TD=(Triplets)</code></td>
@@ -337,7 +337,7 @@
 </tr>
 <tr>
 <td><code translate="no">IOp(...)</code></td>
-<td><span data-lang="en">Direct control of internal options; appears when reproducing literature protocols (e.g. basis augmentation for <i>J</i>, IOp(3/10=1100000)).</span></td>
+<td><span data-lang="en">Direct control of internal options; appears when reproducing literature protocols (e.g., basis augmentation for <i>J</i>, IOp(3/10=1100000)).</span></td>
 </tr>
 </tbody></table></div>
 </section>
@@ -385,7 +385,7 @@
 </tr></thead><tbody>
 <tr>
 <td><code translate="no">#n / # / #p / #t</code></td>
-<td data-en="Output verbosity: #n (or just #) is normal, #p adds information such as the run time of each link (the individual programs that make up Gaussian, such as l101.exe) and the progress of SCF convergence, #t is terse." data-ja="出力の詳しさ。#n（または # だけ）が標準、#p は、リンク（Gaussian を構成する個々のプログラム、l101.exe など）ごとの実行時間などと、SCF の収束の経過を追加、#t は最小限。">Output verbosity: #n (or just #) is normal, #p adds information such as the run time of each link (the individual programs that make up Gaussian, such as l101.exe) and the progress of SCF convergence, #t is terse.</td>
+<td data-en="Output verbosity: #n (or just #) is normal; #p adds information such as the run time of each link (the individual programs that make up Gaussian, such as l101.exe) and the progress of SCF convergence; #t is terse." data-ja="出力の詳しさ。#n（または # だけ）が標準、#p は、リンク（Gaussian を構成する個々のプログラム、l101.exe など）ごとの実行時間などと、SCF の収束の経過を追加、#t は最小限。">Output verbosity: #n (or just #) is normal; #p adds information such as the run time of each link (the individual programs that make up Gaussian, such as l101.exe) and the progress of SCF convergence; #t is terse.</td>
 </tr>
 <tr>
 <td><code translate="no">NoSymm</code></td>
@@ -397,7 +397,7 @@
 </tr>
 <tr>
 <td><code translate="no">MaxDisk=NGB</code></td>
-<td data-en="Disk space available for scratch files. It is used to choose algorithms; a job does not necessarily stay within it." data-ja="スクラッチに使えるディスク量。計算のアルゴリズムの選択に使われ、すべての計算でこの量以下に収まるとは限りません。">Disk space available for scratch files. It is used to choose algorithms; a job does not necessarily stay within it.</td>
+<td data-en="Disk space available for scratch files; some job types can exceed it." data-ja="スクラッチに使えるディスク量。計算の種類によっては、この量を超えることがあります。">Disk space available for scratch files; some job types can exceed it.</td>
 </tr>
 <tr>
 <td><code translate="no">Punch</code></td>
