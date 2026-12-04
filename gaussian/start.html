@@ -20,8 +20,8 @@
 <meta name="twitter:card" content="summary_large_image"/>
 <meta name="color-scheme" content="light"/>
 <title data-ja="はじめてのGaussian計算｜Gaussian入門" data-en="Your first Gaussian calculation | Gaussian guide">はじめてのGaussian計算｜Gaussian入門</title>
-<link rel="stylesheet" href="../styles.css?v=20261204-8"/>
-<script defer src="../app.js?v=20261204-8"></script>
+<link rel="stylesheet" href="../styles.css?v=20261204-9"/>
+<script defer src="../app.js?v=20261204-9"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">本文へ移動</a>
@@ -67,7 +67,7 @@
 <td>Varies by facility</td>
 </tr></template>
 </tbody></table></div>
-<p data-en="The workflow is the same everywhere: write the input file (.gjf/.com) locally, send it to the machine and run it, then bring the output (.log/.out) back to inspect." data-ja="どの環境でも、計算の流れは同じです。手元で入力ファイル（.gjf/.com）を作り、計算機に送って実行し、出力ファイル（.log/.out）を手元に戻して確認します。">どの環境でも、計算の流れは同じです。手元で入力ファイル（.gjf/.com）を作り、計算機に送って実行し、出力ファイル（.log/.out）を手元に戻して確認します。</p>
+<p data-en="Write the input file (.gjf/.com) locally, send it to the machine and run it, then bring the output (.log/.out) back to inspect." data-ja="手元で入力ファイル（.gjf/.com）を作り、計算機に送って実行し、出力ファイル（.log/.out）を手元に戻して確認します。">手元で入力ファイル（.gjf/.com）を作り、計算機に送って実行し、出力ファイル（.log/.out）を手元に戻して確認します。</p>
 </section>
 <section class="content-section reading" id="input">
 <h2 data-en="1. Anatomy of an input file" data-ja="1. 入力ファイルの中身">1. 入力ファイルの中身</h2>
@@ -128,7 +128,7 @@ C   -4.360353  -1.556559  -0.095452
 </tbody></table></div>
 <h3 data-en="Reading the route line" data-ja="ルート行の読み方">ルート行の読み方</h3>
 <ul class="compact-list">
-<li data-en="#p — output verbosity. #n (or just #) is normal, #p adds information such as the run time of each link (the individual programs that make up Gaussian, such as l101.exe) and the progress of SCF convergence, #t is terse." data-ja="#p — 出力の詳しさ。#n（または # だけ）が標準、#p は、リンク（Gaussian を構成する個々のプログラム、l101.exe など）ごとの実行時間などと、SCF の収束の経過を追加、#t は最小限。">#p — 出力の詳しさ。#n（または # だけ）が標準、#p は、リンク（Gaussian を構成する個々のプログラム、l101.exe など）ごとの実行時間などと、SCF の収束の経過を追加、#t は最小限。</li>
+<li data-en="#p — output verbosity. #n (or just #) is normal; #p adds information such as the run time of each link (the individual programs that make up Gaussian, such as l101.exe) and the progress of SCF convergence; #t is terse." data-ja="#p — 出力の詳しさ。#n（または # だけ）が標準、#p は、リンク（Gaussian を構成する個々のプログラム、l101.exe など）ごとの実行時間などと、SCF の収束の経過を追加、#t は最小限。">#p — 出力の詳しさ。#n（または # だけ）が標準、#p は、リンク（Gaussian を構成する個々のプログラム、l101.exe など）ごとの実行時間などと、SCF の収束の経過を追加、#t は最小限。</li>
 <li data-en="B3LYP — the functional: how electron exchange and correlation are approximated." data-ja="B3LYP — 汎関数。電子の交換と相関の近似の仕方です。">B3LYP — 汎関数。電子の交換と相関の近似の仕方です。</li>
 <li data-en="6-31G(d) — the basis set: the set of functions used to represent the molecular orbitals." data-ja="6-31G(d) — 基底関数。分子軌道を表す関数の組です。">6-31G(d) — 基底関数。分子軌道を表す関数の組です。</li>
 <li data-en="Opt Freq — optimize the geometry, then compute vibrational frequencies at the same geometry." data-ja="Opt Freq — 構造を最適化してから、同じ構造で振動数を計算します。">Opt Freq — 構造を最適化してから、同じ構造で振動数を計算します。</li>
@@ -213,7 +213,7 @@ sbatch run_g16.sh</pre></template>
 </section>
 <section class="content-section reading" id="output">
 <h2 data-en="4. Reading the output: three places to check" data-ja="4. 出力の見方：確認する3か所">4. 出力の見方：確認する3か所</h2>
-<p data-en="The output is long, but three places tell you whether the job succeeded. Find them with your text editor&#x27;s search." data-ja="出力は長いですが、成功したかどうかは次の3か所で分かります。テキストエディターの検索機能で探します。">出力は長いですが、成功したかどうかは次の3か所で分かります。テキストエディターの検索機能で探します。</p>
+<p data-en="Three places tell you whether the job succeeded. Find them with your text editor&#x27;s search." data-ja="成功したかどうかは次の3か所で分かります。テキストエディターの検索機能で探します。">成功したかどうかは次の3か所で分かります。テキストエディターの検索機能で探します。</p>
 <ol class="step-list">
 <li><strong data-en="Does it end with Normal termination?" data-ja="末尾に Normal termination があるか" class="step-title">末尾に Normal termination があるか</strong><div class="step-body"><pre class="input-block keep-lines" translate="no" lang="en"> Normal termination of Gaussian 16 at ...</pre>
 <p data-en="With Opt Freq the frequency job follows the optimization, so this line appears twice. If you see Error termination instead, the cause is printed a few lines above it. When an optimization stops at its step limit, however, the output ends with Error termination request processed by link 9999. and the cause, Number of steps exceeded, is printed much earlier." data-ja="Opt Freq では最適化の後にFreqが走るので、この行は2回出ます。代わりに Error termination があれば、その数行上に原因が書かれています。ただし、最適化が回数の上限で止まったときは、末尾が Error termination request processed by link 9999. になり、原因の Number of steps exceeded はずっと上にあります。">Opt Freq では最適化の後にFreqが走るので、この行は2回出ます。代わりに Error termination があれば、その数行上に原因が書かれています。ただし、最適化が回数の上限で止まったときは、末尾が Error termination request processed by link 9999. になり、原因の Number of steps exceeded はずっと上にあります。</p></div></li>
@@ -228,7 +228,7 @@ sbatch run_g16.sh</pre></template>
 <p><span data-lang="ja">「Stationary point found」と出ていれば収束です（通常は4項目すべてが YES。Maximum Force と RMS Force が閾値の1/100未満なら、変位が NO でも収束と判定されます）。この表は最適化のサイクルごとに出ます。Opt Freq では振動数解析の最後にも同じ判定が出るので、そこにも Stationary point found があることを確認します。なければ、虚振動が0でも停留点ではありません（エラー対応の「<a href="./errors-opt-scf.html#freq-check">Opt後のFreqで収束していない</a>」）。</span><template data-lang="en"><span data-lang="en" hidden>“Stationary point found” means the optimization has converged (normally all four items are YES; it is also printed when Maximum Force and RMS Force are below 1/100 of their thresholds, whatever the displacements). The table is printed at every optimization cycle. With Opt Freq the test is repeated at the end of the frequency job; check that Stationary point found appears there as well. If it does not, the structure is not a stationary point even with 0 imaginary frequencies (see “<a href="./errors-opt-scf.html#freq-check">Not converged in the Freq after Opt</a>” in Troubleshooting).</span></template></p></div></li>
 <li><strong data-en="Are there any imaginary frequencies?" data-ja="虚振動がないか" class="step-title">虚振動がないか</strong><div class="step-body"><pre class="input-block keep-lines" translate="no" lang="en"> Frequencies --     28.7801                36.2275                55.1887
  Red. masses --      6.1207                 6.1679                 6.6287</pre>
-<p><span data-lang="ja">虚振動は負の振動数として出力されます。Stationary point found が出ていて、振動数は小さい順に並ぶので、最初の Frequencies 行の左端の値が正なら、安定構造（エネルギー極小）です。負の値（例：-45.6）が1つでもあれば、その構造はまだ極小ではありません（対処は<a href="./conformers.html#opt">配座と安定構造の「構造最適化と振動数解析」</a>にあります）。</span><template data-lang="en"><span data-lang="en" hidden>Imaginary frequencies are printed as negative values. If Stationary point found is printed and the first value on the first Frequencies line is positive (frequencies are listed in ascending order), the structure is a minimum. Even one negative value (e.g. -45.6) means it is not yet a minimum (see <a href="./conformers.html#opt">Optimization and frequencies in Conformers and stable structures</a>).</span></template></p>
+<p><span data-lang="ja">虚振動は負の振動数として出力されます。振動数は小さい順に並ぶので、Stationary point found が出ていて最初の Frequencies 行の左端の値が正なら、安定構造（エネルギー極小）です。負の値（例：-45.6）が1つでもあれば、その構造はまだ極小ではありません（対処は<a href="./conformers.html#opt">配座と安定構造の「構造最適化と振動数解析」</a>にあります）。</span><template data-lang="en"><span data-lang="en" hidden>Imaginary frequencies are printed as negative values. If Stationary point found is printed and the first value on the first Frequencies line is positive (frequencies are listed in ascending order), the structure is a minimum. Even one negative value (e.g., -45.6) means it is not yet a minimum (see <a href="./conformers.html#opt">Optimization and frequencies in Conformers and stable structures</a>).</span></template></p>
 <p data-en="The Freq output also contains thermochemistry. The free energy used for conformer comparison is this line (in hartree; multiply a difference by 627.51 to get kcal/mol):" data-ja="Freqの出力には熱力学量も含まれます。配座比較に使う自由エネルギーは次の行です。単位は Hartree で、差を取ってから 627.51 を掛けると kcal/mol になります。">Freqの出力には熱力学量も含まれます。配座比較に使う自由エネルギーは次の行です。単位は Hartree で、差を取ってから 627.51 を掛けると kcal/mol になります。</p>
 <pre class="input-block keep-lines" translate="no" lang="en"> Sum of electronic and thermal Free Energies=        -1031.108599</pre>
 <p><span data-lang="ja">出力例はこのページのカテキンの計算です。最初の計算では振動数解析の最後に Stationary point found が出なかったため、Opt=CalcFC Freq（CalcFC は最初に正確なヘシアンを計算する指定）で計算を続けました。振動数と自由エネルギーは、続けた計算の値です。.chk が残っていれば、FAQ が勧める続け方もあります（<a href="./errors-opt-scf.html#freq-check">Opt後のFreqで収束していない</a>）。</span><template data-lang="en"><span data-lang="en" hidden>These outputs are from the catechin calculation on this page. In the first job, Stationary point found was not printed at the end of the frequency step, so the optimization was continued with Opt=CalcFC Freq (CalcFC computes the exact Hessian at the first step); the frequencies and free energy are from that continued job. If the .chk is still available, you can also continue as recommended in the Gaussian FAQ (<a href="./errors-opt-scf.html#freq-check">Not converged in the Freq after Opt</a>).</span></template></p></div></li>
@@ -265,7 +265,7 @@ Error termination request processed by link 9999.</pre></td>
 <div class="task-grid">
 
 <a class="feature-card" href="./conformers.html"><h3 data-en="Conformer search → Opt Freq → energy comparison" data-ja="配座探索 → Opt Freq → エネルギー比較">配座探索 → Opt Freq → エネルギー比較</h3><p data-en="Compute several candidates under the same conditions and calculate their populations." data-ja="複数候補を同じ条件で計算して存在率を求める流れ。">複数候補を同じ条件で計算して存在率を求める流れ。</p></a>
-<a class="feature-card" href="./nmr.html"><h3 data-en="Calculate NMR chemical shifts and compare them with experimental values" data-ja="NMR化学シフトを計算して実測と比べる">NMR化学シフトを計算して実測と比べる</h3><p data-en="The ideas behind property calculations used for structure determination." data-ja="構造決定に使う物性計算の考え方。">構造決定に使う物性計算の考え方。</p></a>
+<a class="feature-card" href="./nmr.html"><h3 data-en="Calculate NMR chemical shifts and compare them with experimental values" data-ja="NMR化学シフトを計算して実測と比べる">NMR化学シフトを計算して実測と比べる</h3><p data-en="Shielding constants → chemical shifts, calibration equations, literature examples." data-ja="遮蔽定数 → 化学シフト、校正式、文献例。">遮蔽定数 → 化学シフト、校正式、文献例。</p></a>
 
 <a class="feature-card" href="./keywords.html"><h3 data-en="Gaussian keyword reference" data-ja="Gaussianキーワード一覧">Gaussianキーワード一覧</h3><p data-en="What route-line and Link 0 keywords mean and when to use them." data-ja="ルート行・Link 0のキーワードの意味と使いどころ。">ルート行・Link 0のキーワードの意味と使いどころ。</p></a>
 </div>

@@ -207,7 +207,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     ok(onChecker === 'checkMethod' && onFinder === 'dbe,filterMethod,urlMethod' && await p.isVisible('#method [data-t=definition]') && await p.$('a[href="#method"]') === null,
       `method notes only for the open tool (checker: ${onChecker}; finder: ${onFinder}); no “Details” link`);
     const text = await p.textContent('main');
-    ok(!text.includes('結合エネルギー') && !text.includes('最も多いと報告') && (await p.textContent('.journals-note')).trim() === '※ 計算値（calcd）は原文のままです。', 'removed notes are gone; journal note is one sentence');
+    ok(!text.includes('結合エネルギー') && !text.includes('最も多いと報告') && await p.$('.journals-note') === null && (await p.textContent('.journals-intro')).trim() === '投稿規定に載っている記載例です（計算値は原文のまま）。' && text.split('原文のまま').length === 2, 'removed notes are gone; the "as printed" note appears once, in the journal intro');
     await p.ctx.close();
   }
   // 10b. decimal places of calculated values: shared by the calculator, finder and batch, saved in this browser

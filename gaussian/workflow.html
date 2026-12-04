@@ -20,8 +20,8 @@
 <meta name="twitter:card" content="summary_large_image"/>
 <meta name="color-scheme" content="light"/>
 <title data-ja="計算ガイド｜Gaussian入門" data-en="Calculation guide | Gaussian guide">計算ガイド｜Gaussian入門</title>
-<link rel="stylesheet" href="../styles.css?v=20261204-8"/>
-<script defer src="../app.js?v=20261204-8"></script>
+<link rel="stylesheet" href="../styles.css?v=20261204-9"/>
+<script defer src="../app.js?v=20261204-9"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">本文へ移動</a>
@@ -48,8 +48,8 @@
 </div>
 </section>
 <section class="content-section reading" id="methods">
-<h2 data-en="Choosing a method: MM and DFT" data-ja="計算方法の使い分け：MMとDFT">計算方法の使い分け：MMとDFT</h2>
-<p data-en="Methods differ in speed and accuracy. Use MM to search many candidates quickly, and DFT to examine a small number of them in detail." data-ja="計算方法によって、速さと精度が違います。多数の候補を速く探す段階ではMMを、少数の候補を詳しく調べる段階ではDFTを使います。">計算方法によって、速さと精度が違います。多数の候補を速く探す段階ではMMを、少数の候補を詳しく調べる段階ではDFTを使います。</p>
+<h2 data-en="Choosing a method" data-ja="計算方法の使い分け">計算方法の使い分け</h2>
+<p data-en="Use MM to search many candidates quickly, and DFT to examine a small number of them in detail." data-ja="多数の候補を速く探す段階ではMMを、少数の候補を詳しく調べる段階ではDFTを使います。">多数の候補を速く探す段階ではMMを、少数の候補を詳しく調べる段階ではDFTを使います。</p>
 <div class="table-wrap"><table><thead><tr>
 <th data-en="Method" data-ja="方法" scope="col">方法</th>
 <th data-en="What it does" data-ja="何をするか" scope="col">何をするか</th>
@@ -61,7 +61,7 @@
 <td data-en="Initial structures, conformer searches" data-ja="初期構造の作成、配座探索">初期構造の作成、配座探索</td>
 </tr>
 <tr>
-<td data-en="Semiempirical quantum chemistry (e.g. xTB)" data-ja="半経験的量子化学法（xTBなど）">半経験的量子化学法（xTBなど）</td>
+<td data-en="Semiempirical quantum chemistry (e.g., xTB)" data-ja="半経験的量子化学法（xTBなど）">半経験的量子化学法（xTBなど）</td>
 <td data-en="Simplified quantum mechanics with fitted parameters. Unlike MM, it treats electrons." data-ja="量子力学の式を簡略化し、パラメーターで補います。MMと違い電子を扱います。">量子力学の式を簡略化し、パラメーターで補います。MMと違い電子を扱います。</td>
 <td data-en="Narrowing down many candidates" data-ja="多数の候補の絞り込み">多数の候補の絞り込み</td>
 </tr>
@@ -71,7 +71,7 @@
 <td data-en="Optimization, energies, frequencies, NMR/ECD" data-ja="最適化、エネルギー、振動数、NMR・ECD">最適化、エネルギー、振動数、NMR・ECD</td>
 </tr>
 </tbody></table></div>
-<p data-en="In DFT you choose the functional (how electron exchange and correlation are approximated, e.g. B3LYP), the dispersion correction (e.g. GD3BJ), the basis set (the set of functions that represent the molecular orbitals, e.g. 6-31G(d)) and the solvent model (e.g. SMD)." data-ja="DFTでは次の条件を選びます。汎関数（電子の交換と相関の近似の仕方、例：B3LYP）、分散力補正（例：GD3BJ）、基底関数（分子軌道を表す関数の組、例：6-31G(d)）、溶媒モデル（例：SMD）。">DFTでは次の条件を選びます。汎関数（電子の交換と相関の近似の仕方、例：B3LYP）、分散力補正（例：GD3BJ）、基底関数（分子軌道を表す関数の組、例：6-31G(d)）、溶媒モデル（例：SMD）。</p>
+<p data-en="In DFT you choose the functional (how electron exchange and correlation are approximated, e.g., B3LYP), the dispersion correction (e.g., GD3BJ), the basis set (the set of functions that represent the molecular orbitals, e.g., 6-31G(d)) and the solvent model (e.g., SMD)." data-ja="DFTでは次の条件を選びます。汎関数（電子の交換と相関の近似の仕方、例：B3LYP）、分散力補正（例：GD3BJ）、基底関数（分子軌道を表す関数の組、例：6-31G(d)）、溶媒モデル（例：SMD）。">DFTでは次の条件を選びます。汎関数（電子の交換と相関の近似の仕方、例：B3LYP）、分散力補正（例：GD3BJ）、基底関数（分子軌道を表す関数の組、例：6-31G(d)）、溶媒モデル（例：SMD）。</p>
 <p data-en="MM and DFT often rank conformers differently. Keep a generous set of candidates at the MM stage." data-ja="MMとDFTでは配座のエネルギー順位が変わることがよくあります。MMの段階では候補を多めに残します。">MMとDFTでは配座のエネルギー順位が変わることがよくあります。MMの段階では候補を多めに残します。</p>
 <h3 data-en="References" data-ja="参考資料">参考資料</h3>
 <ul class="compact-list reference-list">
@@ -86,7 +86,7 @@
 <li><strong data-en="Build the molecule" data-ja="分子構造を作る" class="step-title">分子構造を作る</strong><div class="step-body"><p data-en="Fix the stereochemistry, charge and protonation state at this step." data-ja="立体配置・電荷・プロトン化状態をここで確定します。">立体配置・電荷・プロトン化状態をここで確定します。</p><p><span data-lang="ja">ソフトの例：2Dの構造式は <a href="./software.html#chemdraw">ChemDraw</a>（有償）、<a href="./software.html#reshiki">ReShiki</a>・<a href="./software.html#moldraw">MolDraw</a>（無料）。3D化は <a href="./software.html#avogadro">Avogadro</a>（無料）。</span><template data-lang="en"><span data-lang="en" hidden>Software examples: <a href="./software.html#chemdraw">ChemDraw</a> (commercial), <a href="./software.html#reshiki">ReShiki</a> and <a href="./software.html#moldraw">MolDraw</a> (free) for 2D structures; <a href="./software.html#avogadro">Avogadro</a> (free) for 3D.</span></template></p></div></li>
 <li><strong data-en="Search conformers with MM" data-ja="MMで配座を探索する" class="step-title">MMで配座を探索する</strong><div class="step-body"><p data-en="Vary rotatable bonds, ring conformations and OH orientations." data-ja="回転可能な結合、環の形、OHの向きを変えて探索します。">回転可能な結合、環の形、OHの向きを変えて探索します。</p><p><span data-lang="ja">ソフトの例：<a href="./software.html#spartan">Spartan</a>、<a href="./software.html#macromodel">MacroModel</a>、<a href="./software.html#conflex">CONFLEX</a>（MM）、<a href="./software.html#crest">CREST</a>（xTB）</span><template data-lang="en"><span data-lang="en" hidden>Software examples: <a href="./software.html#spartan">Spartan</a>, <a href="./software.html#macromodel">MacroModel</a> and <a href="./software.html#conflex">CONFLEX</a> (MM); <a href="./software.html#crest">CREST</a> (xTB)</span></template></p></div></li>
 <li><strong data-en="Remove duplicates and optimize with DFT (Opt Freq)" data-ja="重複を整理し、DFTで最適化する（Opt Freq）" class="step-title">重複を整理し、DFTで最適化する（Opt Freq）</strong><div class="step-body"><p data-en="If the Freq step also prints Stationary point found and there are no imaginary frequencies, the structure is a minimum." data-ja="Freq の部分にも Stationary point found が出ていて、虚振動がゼロなら安定構造です。">Freq の部分にも Stationary point found が出ていて、虚振動がゼロなら安定構造です。</p><p><span data-lang="ja">ソフトの例：<a href="./software.html#gaussian">Gaussian</a>、<a href="./software.html#orca">ORCA</a>、<a href="./software.html#spartan">Spartan</a></span><template data-lang="en"><span data-lang="en" hidden>Software examples: <a href="./software.html#gaussian">Gaussian</a>, <a href="./software.html#orca">ORCA</a> and <a href="./software.html#spartan">Spartan</a></span></template></p></div></li>
-<li><strong data-en="Compare energies and obtain populations" data-ja="エネルギーを比べ、存在率を出す" class="step-title">エネルギーを比べ、存在率を出す</strong><div class="step-body"><p><span data-lang="ja">通常は <i>G</i> を使います。</span><template data-lang="en"><span data-lang="en" hidden>Usually <i>G</i> is used.</span></template></p></div></li>
+<li><strong data-en="Compare energies and obtain populations" data-ja="エネルギーを比べ、存在率を出す" class="step-title">エネルギーを比べ、存在率を出す</strong><div class="step-body"><p><span data-lang="ja">通常は Gibbs自由エネルギー <i>G</i> を使います。</span><template data-lang="en"><span data-lang="en" hidden>Usually the Gibbs free energy <i>G</i> is used.</span></template></p></div></li>
 <li><strong data-en="Compute properties and average by population" data-ja="物性を計算し、存在率で平均する" class="step-title">物性を計算し、存在率で平均する</strong><div class="step-body"><p data-en="NMR, ECD, optical rotation, ..." data-ja="NMR、ECD、旋光度など。">NMR、ECD、旋光度など。</p></div></li>
 </ol>
 </section>

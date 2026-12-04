@@ -44,7 +44,7 @@
  }
 }
 </script>
-<link rel="stylesheet" href="../style.css?v=20261204-4">
+<link rel="stylesheet" href="../style.css?v=20261204-5">
 </head>
 <body>
 <a class="skip-link" href="#main" data-t="skip">Skip to content</a>
@@ -86,7 +86,7 @@
 <div class="si-options">
 <label class="check"><input type="checkbox" data-si="append" checked><span data-t="siAppend">Write Na, K, Li or Cl at the end of the formula (e.g., C<sub>6</sub>H<sub>12</sub>O<sub>6</sub>Na)</span></label>
 </div>
-<p class="hint si-source"><span data-t="siSource">Format of the example in the <i>J. Org. Chem.</i> (ACS) author guidelines. The guidelines also require the ionization method and the mass analyzer type; add them after HRMS, e.g. (ESI/Q-TOF).</span> <a href="https://researcher-resources.acs.org/publish/author_guidelines/pdf?coden=joceah" target="_blank" rel="noopener noreferrer"><i>J. Org. Chem.</i> Author Guidelines</a> · <a href="#journals" data-t="journalsLink">Other journals</a></p>
+<p class="hint si-source"><span data-t="siSource">Format of the example in the <i>J. Org. Chem.</i> (ACS) author guidelines. The guidelines also require the ionization method and the mass analyzer type; add them after HRMS, as in HRMS (ESI/Q-TOF).</span> <a href="https://researcher-resources.acs.org/publish/author_guidelines/pdf?coden=joceah" target="_blank" rel="noopener noreferrer"><i>J. Org. Chem.</i> Author Guidelines</a> · <a href="#journals" data-t="journalsLink">Formats in major journals</a></p>
 <p id="siText" class="si-text"></p>
 <div class="actions"><button type="button" id="siCopy" data-t="siCopy">Copy statement</button><span id="siCopyStatus" class="hint" role="status"></span></div>
 </div>
@@ -102,8 +102,8 @@
 </div>
 </div>
 </div>
-<div id="journals" class="journals"><h2 data-t="journals">How major journals ask for HRMS data</h2>
-<p class="journals-intro" data-t="journalsIntro">Examples as printed in the author guidelines.</p>
+<div id="journals" class="journals"><h2 data-t="journals">HRMS formats in major journals</h2>
+<p class="journals-intro" data-t="journalsIntro">Examples from the author guidelines (calcd values as printed).</p>
 <dl class="journal-list">
 <dt>ACS — <a href="https://researcher-resources.acs.org/publish/author_guidelines?coden=joceah" target="_blank" rel="noopener noreferrer"><i>J. Org. Chem.</i></a></dt>
 <dd><p class="journal-example">HRMS (ESI/Q-TOF) <i>m</i>/<i>z</i>: [M + Na]<sup>+</sup> Calcd for C<sub>13</sub>H<sub>17</sub>NO<sub>3</sub>Na 258.1101; Found 258.1074.</p></dd>
@@ -116,7 +116,6 @@
 <dt><span data-t="psj">Pharmaceutical Society of Japan</span> — <a href="https://cpb.pharm.or.jp/document/CPB_Instructions.pdf" target="_blank" rel="noopener noreferrer"><i>Chem. Pharm. Bull.</i></a>, <a href="https://bpb.pharm.or.jp/document/BPB_Instructions.pdf" target="_blank" rel="noopener noreferrer"><i>Biol. Pharm. Bull.</i></a>; <span data-t="jsp">Japanese Society of Pharmacognosy</span> — <a href="https://link.springer.com/journal/11418/submission-guidelines" target="_blank" rel="noopener noreferrer"><i>J. Nat. Med.</i></a></dt>
 <dd><p class="journal-example">FAB-MS <i>m</i>/<i>z</i>: 332.1258 (Calcd for C<sub>18</sub>H<sub>20</sub>O<sub>6</sub>: 332.1259)</p><p class="note" data-t="psjNote">This tool gives 332.1260 for neutral C<sub>18</sub>H<sub>20</sub>O<sub>6</sub> and 332.1254 for its cation.</p></dd>
 </dl>
-<p class="note journals-note" data-t="journalsNote">* Calcd values are as printed.</p>
 </div>
 </section>
 
@@ -159,7 +158,7 @@
 <div class="si-options">
 <label class="check"><input type="checkbox" data-si="append" checked><span data-t="siAppend">Write Na, K, Li or Cl at the end of the formula (e.g., C<sub>6</sub>H<sub>12</sub>O<sub>6</sub>Na)</span></label>
 </div>
-<p class="hint si-source"><span data-t="siSource">Format of the example in the <i>J. Org. Chem.</i> (ACS) author guidelines. The guidelines also require the ionization method and the mass analyzer type; add them after HRMS, e.g. (ESI/Q-TOF).</span> <a href="https://researcher-resources.acs.org/publish/author_guidelines/pdf?coden=joceah" target="_blank" rel="noopener noreferrer"><i>J. Org. Chem.</i> Author Guidelines</a></p>
+<p class="hint si-source"><span data-t="siSource">Format of the example in the <i>J. Org. Chem.</i> (ACS) author guidelines. The guidelines also require the ionization method and the mass analyzer type; add them after HRMS, as in HRMS (ESI/Q-TOF).</span> <a href="https://researcher-resources.acs.org/publish/author_guidelines/pdf?coden=joceah" target="_blank" rel="noopener noreferrer"><i>J. Org. Chem.</i> Author Guidelines</a></p>
 <div class="actions"><button type="button" id="batchCopySi" data-t="copySiAll">Copy all statements</button><span id="batchCopyStatus" class="hint" role="status"></span></div>
 </div>
 </section>
@@ -183,7 +182,7 @@
 <div class="equation"><i>m</i>/<i>z</i> = (Σ <i>n</i><sub>i</sub> <i>m</i><sub>i</sub> − <i>z</i> <i>m</i><sub>e</sub>) / |<i>z</i>|</div>
 <p data-t="definition"><i>n</i><sub>i</sub> is the number of atoms of element <i>i</i> in the ion (after adduct formation or loss), <i>m</i><sub>i</sub> is the isotope mass of element <i>i</i> and <i>z</i> is the signed charge number; for multiply charged ions the mass is divided by |<i>z</i>|.</p>
 <p data-t="electron">One electron mass is subtracted per positive charge and added per negative charge (<i>m</i><sub>e</sub> = 0.0005485799090441 Da).</p>
-<p data-t="molecularWeightMethod" data-tabs="calculator">The molecular weight is calculated from the CIAAW abridged standard atomic weights and shown to two decimal places, or to fewer when an element in the formula has fewer in its abridged value (Pb).</p>
+<p data-t="molecularWeightMethod" data-tabs="calculator">The molecular weight is calculated from the CIAAW abridged standard atomic weights and shown to two decimal places, or to fewer when an element in the formula has fewer decimal places in its abridged value (Pb).</p>
 <p data-t="ppm">Error (ppm) = (measured − calculated) / calculated × 10⁶. Error (mDa) = (measured − calculated) × 1000.</p>
 <p data-t="dbe" data-tabs="calculator finder batch">DBE = 1 + C + N/2 − (H + F + Cl + Br + I)/2 (value for the neutral M; non-integer values are shown as they are). Compositions with elements other than C, H, N, O, S and halogens are shown as —.</p>
 <p data-tabs="finder"><span data-t="filterMethod">Filters in Find formulas: the DBE condition requires the DBE of the neutral M to be an integer and not negative. DBE is calculated for C, H, N, O, S and halogens with the usual valences (C 4, N 3, H and halogens 1, O and S 2); compositions with other elements are not judged and are kept. An integer DBE is equivalent to the nitrogen rule (parity of the number of nitrogens and of the nominal mass); a non-negative DBE is not required by the nitrogen rule (for example, CH<sub>6</sub> satisfies the nitrogen rule but has DBE −1). The element-ratio condition uses the ratios of H, N, O, P, S and Si to carbon in the “common range” given by Kind and Fiehn (covering 99.7% of the formulas in their database).</span> <a href="https://doi.org/10.1186/1471-2105-8-105" target="_blank" rel="noopener noreferrer">Kind &amp; Fiehn, <i>BMC Bioinformatics</i> 2007</a></p>
@@ -207,6 +206,6 @@
 
 <footer><p>© 2026 <a href="../../en/index.html" data-home="index">Yosuke Matsuo</a> · <a href="../../en/tools.html" data-home="tools" data-t="toolsPage">Tools</a></p><p><a href="https://github.com/yosuke-matsuo/yosuke-matsuo.github.io/tree/main/hrms-calc" data-t="sourceCode" target="_blank" rel="noopener noreferrer">Source code</a> · <span data-t="codeLicense">HRMS Calc code: </span><a href="../LICENSE.txt">MIT License</a></p></footer>
 </main>
-<script type="module" src="../app.js?v=20261204-4"></script>
+<script type="module" src="../app.js?v=20261204-5"></script>
 </body>
 </html>
