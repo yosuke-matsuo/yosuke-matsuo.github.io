@@ -20,8 +20,8 @@
 <meta name="twitter:card" content="summary_large_image"/>
 <meta name="color-scheme" content="light"/>
 <title data-ja="Gaussianのエラー対応｜Gaussian入門" data-en="Troubleshooting Gaussian errors | Gaussian guide">Gaussianのエラー対応｜Gaussian入門</title>
-<link rel="stylesheet" href="../styles.css?v=20261204-11"/>
-<script defer src="../app.js?v=20261204-11"></script>
+<link rel="stylesheet" href="../styles.css?v=20261204-12"/>
+<script defer src="../app.js?v=20261204-12"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">本文へ移動</a>
@@ -32,7 +32,7 @@
 </header>
 <main class="page-shell guide" id="main">
 <div class="page-body">
-<section class="intro"><nav aria-label="パンくずリスト" class="breadcrumb"><a data-ja="Gaussian入門" data-en="Gaussian guide" href="./index.html">Gaussian入門</a></nav><h1 data-en="Troubleshooting Gaussian errors" data-ja="Gaussianのエラー対応">Gaussianのエラー対応</h1><p data-en="Find the cause from the message at the end of the output file, fix the settings and rerun." data-ja="出力末尾の文字列から原因を特定し、条件を直して再計算します。" class="lead">出力末尾の文字列から原因を特定し、条件を直して再計算します。</p></section>
+<section class="intro"><nav aria-label="パンくずリスト" class="breadcrumb"><a data-ja="Gaussian入門" data-en="Gaussian guide" href="./index.html">Gaussian入門</a></nav><h1 data-en="Troubleshooting Gaussian errors" data-ja="Gaussianのエラー対応">Gaussianのエラー対応</h1></section>
 <nav aria-label="ページ内" class="section-nav"><a href="#howto" data-ja="エラーの探し方" data-en="How to find the error">エラーの探し方</a><a href="#index" data-ja="エラー一覧" data-en="Error index">エラー一覧</a><a href="#first" data-ja="入力の書式エラー" data-en="Input format errors">入力の書式エラー</a><a href="#resources" data-ja="メモリ・ディスク・チェックポイントのエラー" data-en="Memory, disk and checkpoint errors">メモリ・ディスク・チェックポイントのエラー</a></nav>
 <section class="content-section reading" id="howto">
 <h2 data-en="How to find the error" data-ja="エラーの探し方">エラーの探し方</h2>
@@ -108,7 +108,7 @@ FormBX had a problem.</pre></td>
 <tr>
 <td rowspan="4" class="group-cell" data-en="TS" data-ja="TS">TS</td>
 <td><pre class="input-block" translate="no" lang="en">Wrong number of Negative eigenvalues: Desired= 1 Actual= 2</pre></td>
-<td><p><span data-lang="ja"><a href="./errors-ts.html#ts-errors">負の固有値の数が合わない</a></span><template data-lang="en"><span data-lang="en" hidden><a href="./errors-ts.html#ts-errors">Wrong number of negative eigenvalues</a></span></template></p></td>
+<td><p><span data-lang="ja"><a href="./errors-ts.html#eigen">負の固有値の数が合わない</a></span><template data-lang="en"><span data-lang="en" hidden><a href="./errors-ts.html#eigen">Wrong number of negative eigenvalues</a></span></template></p></td>
 </tr>
 <tr>
 <td><pre class="input-block" translate="no" lang="en">Number of steps exceeded,  NStep= ...
@@ -117,7 +117,7 @@ Error termination request processed by link 9999.</pre></td>
 </tr>
 <tr>
 <td data-en="Two or more imaginary frequencies in Freq" data-ja="Freqで虚振動が2つ以上">Freqで虚振動が2つ以上</td>
-<td><p><span data-lang="ja"><a href="./errors-ts.html#gjf-ts-modes">振動方向の確認と±変位</a></span><template data-lang="en"><span data-lang="en" hidden><a href="./errors-ts.html#gjf-ts-modes">Mode check and ± displacement</a></span></template></p></td>
+<td><p><span data-lang="ja"><a href="./errors-ts.html#gjf-ts-modes">モード確認用Freq</a></span><template data-lang="en"><span data-lang="en" hidden><a href="./errors-ts.html#gjf-ts-modes">Mode-check Freq</a></span></template></p></td>
 </tr>
 <tr>
 <td data-en="No imaginary frequency in the Freq after a TS search" data-ja="TS探索後のFreqで虚振動がない">TS探索後のFreqで虚振動がない</td>
@@ -126,7 +126,7 @@ Error termination request processed by link 9999.</pre></td>
 <tr>
 <td rowspan="2" class="group-cell" data-en="IRC" data-ja="IRC">IRC</td>
 <td><pre class="input-block" translate="no" lang="en">Maximum number of corrector steps exceded</pre><p class="muted" data-ja="（原文の綴り）" data-en="(sic)">（原文の綴り）</p></td>
-<td><p><span data-lang="ja"><a href="./errors-irc.html#irc-errors">補正の反復（corrector）が収束しない</a></span><template data-lang="en"><span data-lang="en" hidden><a href="./errors-irc.html#irc-errors">Corrector iterations do not converge</a></span></template></p></td>
+<td><p><span data-lang="ja"><a href="./errors-irc.html#corrector">補正の反復（corrector）が収束しない</a></span><template data-lang="en"><span data-lang="en" hidden><a href="./errors-irc.html#corrector">Corrector iterations do not converge</a></span></template></p></td>
 </tr>
 <tr>
 <td><pre class="input-block" translate="no" lang="en">Maximum number of steps reached.</pre></td>
@@ -136,7 +136,7 @@ Error termination request processed by link 9999.</pre></td>
 </section>
 <section class="content-section reading" id="first">
 <h2 data-en="Input format errors" data-ja="入力の書式エラー">入力の書式エラー</h2>
-<p data-en="If the output is short and ends with Error termination in l1.exe (route-line errors), l101.exe, l202.exe or l301.exe, the problem is almost always in the input file. Check in order:" data-ja="出力が短く、l1.exe（ルート行の誤り）、l101.exe、l202.exe、l301.exe で Error termination している場合は、ほとんどが入力ファイルの問題です。次を順に確認します。">出力が短く、l1.exe（ルート行の誤り）、l101.exe、l202.exe、l301.exe で Error termination している場合は、ほとんどが入力ファイルの問題です。次を順に確認します。</p>
+<p data-en="If the output is short and ends with Error termination in l1.exe (route-line errors), l101.exe, l202.exe or l301.exe, the problem is almost always in the input file. Check the following:" data-ja="出力が短く、l1.exe（ルート行の誤り）、l101.exe、l202.exe、l301.exe で Error termination している場合は、ほとんどが入力ファイルの問題です。次を確認します。">出力が短く、l1.exe（ルート行の誤り）、l101.exe、l202.exe、l301.exe で Error termination している場合は、ほとんどが入力ファイルの問題です。次を確認します。</p>
 <ol class="compact-list">
 <li data-en="Blank lines: one after the route line, one after the title, one after the coordinates." data-ja="空行の位置：ルート行の後、タイトルの後、座標の後に1行ずつ。">空行の位置：ルート行の後、タイトルの後、座標の後に1行ずつ。</li>
 <li data-en="Spelling of the route-line keywords (Opt Freq, B3LYP, 6-31G(d))." data-ja="ルート行のキーワードの綴り（Opt Freq、B3LYP、6-31G(d)）。">ルート行のキーワードの綴り（Opt Freq、B3LYP、6-31G(d)）。</li>

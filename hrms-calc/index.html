@@ -43,7 +43,7 @@
  }
 }
 </script>
-<link rel="stylesheet" href="style.css?v=20261204-5">
+<link rel="stylesheet" href="style.css?v=20261204-6">
 </head>
 <body>
 <a class="skip-link" href="#main" data-t="skip">本文へ移動</a>
@@ -85,7 +85,7 @@
 <div class="si-options">
 <label class="check"><input type="checkbox" data-si="append" checked><span data-t="siAppend">Na・K・Li・Cl を分子式の末尾に書く（例：C<sub>6</sub>H<sub>12</sub>O<sub>6</sub>Na）</span></label>
 </div>
-<p class="hint si-source"><span data-t="siSource"><i>J. Org. Chem.</i>（ACS）の投稿規定の例の書式です。規定はイオン化法と質量分析計の種類の記載も求めているので、HRMS の後に (ESI/Q-TOF) のように補ってください。</span> <a href="https://researcher-resources.acs.org/publish/author_guidelines/pdf?coden=joceah" target="_blank" rel="noopener noreferrer"><i>J. Org. Chem.</i> Author Guidelines</a> · <a href="#journals" data-t="journalsLink">主な雑誌の書き方</a></p>
+<p class="hint si-source"><span data-t="siSource"><i>J. Org. Chem.</i>（ACS）の投稿規定にある記載例の書式です。規定はイオン化法と質量分析計の種類の記載も求めているので、HRMS の後に (ESI/Q-TOF) のように補ってください。</span> <a href="https://researcher-resources.acs.org/publish/author_guidelines/pdf?coden=joceah" target="_blank" rel="noopener noreferrer"><i>J. Org. Chem.</i> Author Guidelines</a> · <a href="#journals" data-t="journalsLink">主な雑誌の書き方</a></p>
 <p id="siText" class="si-text"></p>
 <div class="actions"><button type="button" id="siCopy" data-t="siCopy">記載文をコピー</button><span id="siCopyStatus" class="hint" role="status"></span></div>
 </div>
@@ -97,7 +97,7 @@
 <div id="haloBlock" hidden>
 <h3 data-t="haloTitle">Br・Cl の同位体の組み合わせ</h3>
 <div class="tableWrap"><table id="haloTable" class="compact"><thead></thead><tbody></tbody></table></div>
-<p class="hint" data-t="haloNote">Br・Cl の同位体の組み合わせごとの値です。ほかの元素は最も多い同位体で、強度は Br・Cl の存在比だけから求めています（¹³C などを含む同位体パターンとは少し違います）。</p>
+<p class="hint" data-t="haloNote">Br・Cl の同位体の組み合わせごとの値です。ほかの元素は存在比が最も高い同位体で計算し、強度は Br・Cl の存在比だけから求めています（¹³C などを含む同位体パターンとは少し違います）。</p>
 </div>
 </div>
 </div>
@@ -113,7 +113,7 @@
 <dt>Thieme — <a href="https://www.thieme.de/statics/dokumente/thieme/final/de/dokumente/zw_synthesis/CFZ-Synthesis-Authors-Instructions-2025.pdf" target="_blank" rel="noopener noreferrer"><i>Synthesis</i></a></dt>
 <dd><p class="journal-example">HRMS–FAB: <i>m</i>/<i>z</i> [M + H]<sup>+</sup> calcd for C<sub>21</sub>H<sub>38</sub>N<sub>4</sub>O<sub>6</sub>S: 475.5285; found: 475.5267.</p><p class="note" data-t="synthesisNote">475.5285 は 475.2585 の誤植と見られます（C<sub>21</sub>H<sub>38</sub>N<sub>4</sub>O<sub>6</sub>S の [M + H]<sup>+</sup> を計算し直した値）。</p></dd>
 <dt><span data-t="psj">日本薬学会</span> — <a href="https://cpb.pharm.or.jp/document/CPB_Instructions.pdf" target="_blank" rel="noopener noreferrer"><i>Chem. Pharm. Bull.</i></a>, <a href="https://bpb.pharm.or.jp/document/BPB_Instructions.pdf" target="_blank" rel="noopener noreferrer"><i>Biol. Pharm. Bull.</i></a>; <span data-t="jsp">日本生薬学会</span> — <a href="https://link.springer.com/journal/11418/submission-guidelines" target="_blank" rel="noopener noreferrer"><i>J. Nat. Med.</i></a></dt>
-<dd><p class="journal-example">FAB-MS <i>m</i>/<i>z</i>: 332.1258 (Calcd for C<sub>18</sub>H<sub>20</sub>O<sub>6</sub>: 332.1259)</p><p class="note" data-t="psjNote">このツールの計算では、C<sub>18</sub>H<sub>20</sub>O<sub>6</sub> の中性分子は 332.1260、1価の陽イオンは 332.1254 です。</p></dd>
+<dd><p class="journal-example">FAB-MS <i>m</i>/<i>z</i>: 332.1258 (Calcd for C<sub>18</sub>H<sub>20</sub>O<sub>6</sub>: 332.1259)</p><p class="note" data-t="psjNote">このツールの計算では、C<sub>18</sub>H<sub>20</sub>O<sub>6</sub> の中性分子は 332.1260、1価の正イオンは 332.1254 です。</p></dd>
 </dl>
 </div>
 </section>
@@ -157,7 +157,7 @@
 <div class="si-options">
 <label class="check"><input type="checkbox" data-si="append" checked><span data-t="siAppend">Na・K・Li・Cl を分子式の末尾に書く（例：C<sub>6</sub>H<sub>12</sub>O<sub>6</sub>Na）</span></label>
 </div>
-<p class="hint si-source"><span data-t="siSource"><i>J. Org. Chem.</i>（ACS）の投稿規定の例の書式です。規定はイオン化法と質量分析計の種類の記載も求めているので、HRMS の後に (ESI/Q-TOF) のように補ってください。</span> <a href="https://researcher-resources.acs.org/publish/author_guidelines/pdf?coden=joceah" target="_blank" rel="noopener noreferrer"><i>J. Org. Chem.</i> Author Guidelines</a></p>
+<p class="hint si-source"><span data-t="siSource"><i>J. Org. Chem.</i>（ACS）の投稿規定にある記載例の書式です。規定はイオン化法と質量分析計の種類の記載も求めているので、HRMS の後に (ESI/Q-TOF) のように補ってください。</span> <a href="https://researcher-resources.acs.org/publish/author_guidelines/pdf?coden=joceah" target="_blank" rel="noopener noreferrer"><i>J. Org. Chem.</i> Author Guidelines</a></p>
 <div class="actions"><button type="button" id="batchCopySi" data-t="copySiAll">記載文をまとめてコピー</button><span id="batchCopyStatus" class="hint" role="status"></span></div>
 </div>
 </section>
@@ -184,10 +184,10 @@
 <p data-t="molecularWeightMethod" data-tabs="calculator">分子量は、CIAAW の標準原子量（簡略値）から計算し、小数第2位まで表示します。簡略値の桁が少ない元素（Pb）を含むときは、その桁までにします。</p>
 <p data-t="ppm">誤差（ppm）=（実測値 − 計算値）/ 計算値 × 10⁶。誤差（mDa）=（実測値 − 計算値）× 1000。</p>
 <p data-t="dbe" data-tabs="calculator finder batch">DBE = 1 + C + N/2 − (H + F + Cl + Br + I)/2（中性分子 M の値。小数もそのまま表示）。C・H・N・O・S・ハロゲン以外を含む組成では「—」とします。</p>
-<p data-tabs="finder"><span data-t="filterMethod">分子式検索の絞り込み：DBE の条件は、中性分子 M の DBE が整数で、かつ0以上であることです。DBE は C・H・N・O・S・ハロゲンを通常の原子価（C 4、N 3、H とハロゲン 1、O・S 2）として計算するので、ほかの元素を含む組成は判定せずに残します。整数であることは窒素ルール（窒素の数と整数質量の偶奇）と同じ条件ですが、0以上であることは窒素ルールには含まれません（例：CH<sub>4</sub> より H の多い CH<sub>6</sub> は窒素ルールを満たしますが、DBE は −1 です）。元素比の条件は、Kind と Fiehn が示した「一般的な範囲」（データベースの分子式の99.7%を含む範囲）のうち、H・N・O・P・S・Si の炭素に対する比を使います。</span> <a href="https://doi.org/10.1186/1471-2105-8-105" target="_blank" rel="noopener noreferrer">Kind &amp; Fiehn, <i>BMC Bioinformatics</i> 2007</a></p>
+<p data-tabs="finder"><span data-t="filterMethod">分子式検索の絞り込み：DBE の条件は、中性分子 M の DBE が整数で、かつ0以上であることです。DBE は C・H・N・O・S・ハロゲンを通常の原子価（C 4、N 3、H とハロゲン 1、O・S 2）として計算するので、ほかの元素を含む組成は判定せずに残します。整数であることは窒素ルール（窒素の数と整数質量の偶奇）と同じ条件ですが、0以上であることは窒素ルールには含まれません（例：CH<sub>6</sub> は窒素ルールを満たしますが、DBE は −1 です）。元素比の条件は、Kind と Fiehn が示した「一般的な範囲」（データベースの分子式の99.7%を含む範囲）のうち、H・N・O・P・S・Si の炭素に対する比を使います。</span> <a href="https://doi.org/10.1186/1471-2105-8-105" target="_blank" rel="noopener noreferrer">Kind &amp; Fiehn, <i>BMC Bioinformatics</i> 2007</a></p>
 <p data-t="urlMethod" data-tabs="calculator finder">精密質量と分子式検索の入力は、ページのアドレスの「#」より後ろに入ります。この部分はサーバーに送られませんが、そのアドレスをブックマーク・共有すると、入力も一緒に伝わります。一括計算と記載チェックの入力はアドレスに入りません。</p>
 <p data-t="isotopes">84元素に対応し、各元素で天然存在比が最も高い同位体の質量を使います（例：B は ¹¹B、Fe は ⁵⁶Fe）。Tc・Pm など天然の同位体組成がない元素は使えません。</p>
-<p data-t="isoMethod" data-tabs="calculator">同位体パターンはNISTの存在比から計算し、同じ整数質量の同位体組成を1本のピークにまとめます（<i>m</i>/<i>z</i> は存在比による加重平均）。これらは高分解能では別々のピークとして観測されることがあります。</p>
+<p data-t="isoMethod" data-tabs="calculator">同位体パターンはNISTの存在比から計算し、同じ整数質量になる同位体の組み合わせを1本のピークにまとめます（<i>m</i>/<i>z</i> は存在比による加重平均）。これらの組み合わせは高分解能では別々のピークとして観測されることがあります。</p>
 <p data-t="checkMethod" data-tabs="checker">記載チェックでは、「calcd for」の後の分子式をイオンの組成として <i>m</i>/<i>z</i> を計算し直し、最終桁の丸めの範囲で一致するかを見ます。一致しない場合は、電子の質量の扱いの誤りや、中性分子の分子式のまま計算した可能性を調べます。</p>
 <details><summary data-t="constants">使用する同位体と質量を表示</summary><table id="constants"><thead></thead><tbody></tbody></table></details>
 </section>
@@ -205,6 +205,6 @@
 
 <footer><p>© 2026 <a href="../index.html" data-home="index">Yosuke Matsuo</a> · <a href="../tools.html" data-home="tools" data-t="toolsPage">ツール</a></p><p><a href="https://github.com/yosuke-matsuo/yosuke-matsuo.github.io/tree/main/hrms-calc" data-t="sourceCode" target="_blank" rel="noopener noreferrer">ソースコード</a> · <span data-t="codeLicense">HRMS Calcのプログラム：</span><a href="LICENSE.txt">MIT License</a></p></footer>
 </main>
-<script type="module" src="app.js?v=20261204-5"></script>
+<script type="module" src="app.js?v=20261204-6"></script>
 </body>
 </html>
