@@ -20,8 +20,8 @@
 <meta name="twitter:card" content="summary_large_image"/>
 <meta name="color-scheme" content="light"/>
 <title data-ja="ECD・UV｜Gaussian入門" data-en="ECD and UV spectra | Gaussian guide">ECD・UV｜Gaussian入門</title>
-<link rel="stylesheet" href="../styles.css?v=20261205-6"/>
-<script defer src="../app.js?v=20261205-6"></script>
+<link rel="stylesheet" href="../styles.css?v=20261205-7"/>
+<script defer src="../app.js?v=20261205-7"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">本文へ移動</a>
@@ -36,7 +36,7 @@
 <nav aria-label="ページ内" class="section-nav"><a href="#theory" data-ja="回転強度とECDスペクトル" data-en="Rotatory strengths and ECD spectra">回転強度とECDスペクトル</a><a href="#procedure" data-ja="手順" data-en="Procedure">手順</a><a href="#choose" data-ja="計算条件の選び方" data-en="Choosing the settings">計算条件の選び方</a><a href="#conditions" data-ja="論文の計算条件" data-en="Settings from published studies">論文の計算条件</a><a href="#curves" data-ja="曲線の作り方と比べ方" data-en="Building and comparing the curves">曲線の作り方と比べ方</a><a href="#pitfalls" data-ja="よくある誤り" data-en="Common mistakes">よくある誤り</a><a href="#equations" data-ja="曲線の式" data-en="Curve equations">曲線の式</a></nav>
 <section class="content-section reading" id="theory">
 <h2 data-ja="回転強度とECDスペクトル" data-en="Rotatory strengths and ECD spectra">回転強度とECDスペクトル</h2>
-<p data-ja="TD-DFT（ルート行のTD=(NStates=30)など）は励起状態ごとに、励起エネルギー、振動子強度（UV用）、回転強度（ECD用）を出します。各遷移をガウス関数で広げて足し合わせ、配座ごとの曲線を存在率で平均して実測と比べます。" data-en="TD-DFT (e.g., TD=(NStates=30) on the route line) gives, for each excited state, the excitation energy, the oscillator strength (for UV) and the rotatory strength (for ECD). Each transition is broadened with a Gaussian function, summed into a curve per conformer, and averaged by population for comparison with experiment.">TD-DFT（ルート行のTD=(NStates=30)など）は励起状態ごとに、励起エネルギー、振動子強度（UV用）、回転強度（ECD用）を出します。各遷移をガウス関数で広げて足し合わせ、配座ごとの曲線を存在率で平均して実測と比べます。</p>
+<p data-ja="TD-DFT（ルート行の TD=(NStates=30) など）は励起状態ごとに、励起エネルギー、振動子強度（UV用）、回転強度（ECD用）を出します。各遷移をガウス関数で広げて足し合わせ、配座ごとの曲線を存在率で平均して実測と比べます。" data-en="TD-DFT (e.g., TD=(NStates=30) on the route line) gives, for each excited state, the excitation energy, the oscillator strength (for UV) and the rotatory strength (for ECD). Each transition is broadened with a Gaussian function, summed into a curve per conformer, and averaged by population for comparison with experiment.">TD-DFT（ルート行の TD=(NStates=30) など）は励起状態ごとに、励起エネルギー、振動子強度（UV用）、回転強度（ECD用）を出します。各遷移をガウス関数で広げて足し合わせ、配座ごとの曲線を存在率で平均して実測と比べます。</p>
 <p data-ja="鏡像体どうしではECDの曲線の符号が逆になり、UVは同じです。片方の鏡像体で計算し、実測と同じ形なら計算した立体配置、符号が逆なら鏡像体と判断します。相対配置が違う候補（ジアステレオマー）は、それぞれ計算します。" data-en="Enantiomers have ECD curves of opposite sign and identical UV spectra. Calculate one enantiomer: if the curve matches the experiment, the sample has the calculated configuration; if it is inverted, the sample is the enantiomer. Candidates with a different relative configuration (diastereomers) are each calculated separately.">鏡像体どうしではECDの曲線の符号が逆になり、UVは同じです。片方の鏡像体で計算し、実測と同じ形なら計算した立体配置、符号が逆なら鏡像体と判断します。相対配置が違う候補（ジアステレオマー）は、それぞれ計算します。</p>
 <ul class="compact-list">
 <li data-ja="励起状態の数（NStates）は、計算した最も高い励起状態の波長が比べる範囲の短波長端より短くなるだけ必要です。既定の3では天然物には足りないので、必ず指定します。芳香環の多い分子（ポリフェノールなど）は励起状態が密に並ぶので、大きめの数（50〜100）にします。" data-en="NStates must be large enough that the highest computed state lies at a shorter wavelength than the short end of the compared range. The default of 3 is too few for natural products, so always set it; molecules with many aromatic rings (e.g., polyphenols) have closely spaced excited states and need a larger number (50–100).">励起状態の数（NStates）は、計算した最も高い励起状態の波長が比べる範囲の短波長端より短くなるだけ必要です。既定の3では天然物には足りないので、必ず指定します。芳香環の多い分子（ポリフェノールなど）は励起状態が密に並ぶので、大きめの数（50〜100）にします。</li>
