@@ -20,8 +20,8 @@
 <meta name="twitter:card" content="summary_large_image"/>
 <meta name="color-scheme" content="light"/>
 <title data-ja="はじめてのGaussian計算｜Gaussian入門" data-en="Your first Gaussian calculation | Gaussian guide">はじめてのGaussian計算｜Gaussian入門</title>
-<link rel="stylesheet" href="../styles.css?v=20261205-7"/>
-<script defer src="../app.js?v=20261205-7"></script>
+<link rel="stylesheet" href="../styles.css?v=20261205-8"/>
+<script defer src="../app.js?v=20261205-8"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">本文へ移動</a>
@@ -102,7 +102,7 @@ C   -4.360353  -1.556559  -0.095452
 </tr></thead><tbody>
 <tr>
 <td data-en="(1) Link 0" data-ja="(1) Link 0">(1) Link 0</td>
-<td data-en="Lines starting with %: number of cores (%nprocshared), memory (%mem) and checkpoint name (%chk)." data-ja="%で始まる行。使うコア数（%nprocshared）、メモリ（%mem）、チェックポイントファイル名（%chk）。">%で始まる行。使うコア数（%nprocshared）、メモリ（%mem）、チェックポイントファイル名（%chk）。</td>
+<td><span data-lang="ja">%で始まる行。使うコア数（<code translate="no">%nprocshared</code>）、メモリ（<code translate="no">%mem</code>）、チェックポイントファイル名（<code translate="no">%chk</code>）。</span><template data-lang="en"><span data-lang="en" hidden>Lines starting with %: number of cores (%nprocshared), memory (%mem) and checkpoint name (%chk).</span></template></td>
 
 </tr>
 <tr>
@@ -128,7 +128,7 @@ C   -4.360353  -1.556559  -0.095452
 </tbody></table></div>
 <h3 data-en="Reading the route line" data-ja="ルート行の読み方">ルート行の読み方</h3>
 <ul class="compact-list">
-<li data-en="#p: output verbosity. #n (or #) is the default; #p also prints the run time of each link (the individual programs that make up Gaussian, such as l101.exe) and the progress of SCF convergence; #t gives minimal output." data-ja="#p：出力の詳しさ。#n（または #）が標準、#p は各リンク（Gaussianを構成する個々のプログラム、l101.exe など）の実行時間やSCFの収束の経過も出力、#t は最小限。">#p：出力の詳しさ。#n（または #）が標準、#p は各リンク（Gaussianを構成する個々のプログラム、l101.exe など）の実行時間やSCFの収束の経過も出力、#t は最小限。</li>
+<li><span data-lang="ja"><code translate="no">#p</code>：出力の詳しさ。<code translate="no">#n</code>（または #）が標準、<code translate="no">#p</code> は各リンク（Gaussianを構成する個々のプログラム、<code translate="no">l101.exe</code> など）の実行時間やSCFの収束の経過も出力、<code translate="no">#t</code> は最小限。</span><template data-lang="en"><span data-lang="en" hidden><code translate="no">#p</code>: output verbosity. <code translate="no">#n</code> (or #) is the default; <code translate="no">#p</code> also prints the run time of each link (the individual programs that make up Gaussian, such as <code translate="no">l101.exe</code>) and the progress of SCF convergence; <code translate="no">#t</code> gives minimal output.</span></template></li>
 <li data-en="B3LYP: the functional; how electron exchange and correlation are approximated." data-ja="B3LYP：汎関数。電子の交換と相関の近似の仕方です。">B3LYP：汎関数。電子の交換と相関の近似の仕方です。</li>
 <li data-en="6-31G(d): the basis set; the set of functions used to represent the molecular orbitals." data-ja="6-31G(d)：基底関数。分子軌道を表す関数の組です。">6-31G(d)：基底関数。分子軌道を表す関数の組です。</li>
 <li data-en="Opt Freq: optimize the geometry, then compute vibrational frequencies at the same geometry." data-ja="Opt Freq：構造を最適化してから、同じ構造で振動数を計算します。">Opt Freq：構造を最適化してから、同じ構造で振動数を計算します。</li>
@@ -209,7 +209,7 @@ g16 catechin_opt_freq.gjf
 # With a job scheduler (e.g. Slurm), submit the job as your machine's documentation describes
 # (run_g16.sh is a job script prepared for that machine)
 sbatch run_g16.sh</pre></template>
-<p data-en="The output is written to catechin_opt_freq.log (.out on some systems). On shared machines, set %nprocshared and %mem to match that machine&#x27;s limits." data-ja="出力は catechin_opt_freq.log（環境により .out）に書き出されます。共用計算機では %nprocshared と %mem の値をその計算機の規定に合わせます（RCCSの g16sub は、投入時の割り当てに合わせてこれらを設定します）。">出力は catechin_opt_freq.log（環境により .out）に書き出されます。共用計算機では %nprocshared と %mem の値をその計算機の規定に合わせます（RCCSの g16sub は、投入時の割り当てに合わせてこれらを設定します）。</p>
+<p><span data-lang="ja">出力は <code translate="no">catechin_opt_freq.log</code>（環境により .out）に書き出されます。共用計算機では <code translate="no">%nprocshared</code> と <code translate="no">%mem</code> の値をその計算機の規定に合わせます（RCCSの <code translate="no">g16sub</code> は、投入時の割り当てに合わせてこれらを設定します）。</span><template data-lang="en"><span data-lang="en" hidden>The output is written to <code translate="no">catechin_opt_freq.log</code> (.out on some systems). On shared machines, set <code translate="no">%nprocshared</code> and <code translate="no">%mem</code> to match that machine&#x27;s limits.</span></template></p>
 </section>
 <section class="content-section reading" id="output">
 <h2 data-en="4. Checking the output" data-ja="4. 出力の確認">4. 出力の確認</h2>
@@ -231,7 +231,7 @@ sbatch run_g16.sh</pre></template>
 <p><span data-lang="ja">虚振動は負の振動数として出力されます。振動数は小さい順に並ぶので、Stationary point found が出ていて最初のFrequencies行の左端の値が正なら、安定構造（エネルギー極小）です。負の値（例：-45.6）が1つでもあれば、その構造はまだ極小ではありません（対処は<a href="./conformers.html#opt">配座と安定構造の「構造最適化と振動数解析」</a>にあります）。</span><template data-lang="en"><span data-lang="en" hidden>Imaginary frequencies are printed as negative values. If Stationary point found is printed and the first value on the first Frequencies line is positive (frequencies are listed in ascending order), the structure is a minimum. Even one negative value (e.g., -45.6) means it is not yet a minimum (see <a href="./conformers.html#opt">Optimization and frequencies in Conformers and stable structures</a>).</span></template></p>
 <p data-en="The Freq output also contains thermochemistry. The free energy used for conformer comparison is this line (in hartree; multiply a difference by 627.51 to get kcal/mol):" data-ja="Freqの出力には熱力学量も含まれます。配座比較に使う自由エネルギーは次の行です。単位はhartreeで、差に627.51を掛けるとkcal/molになります。">Freqの出力には熱力学量も含まれます。配座比較に使う自由エネルギーは次の行です。単位はhartreeで、差に627.51を掛けるとkcal/molになります。</p>
 <pre class="input-block keep-lines" translate="no" lang="en"> Sum of electronic and thermal Free Energies=        -1031.108599</pre>
-<p><span data-lang="ja">出力例はこのページのカテキンの計算です。最初の計算では振動数解析の最後に Stationary point found が出なかったため、Opt=CalcFC Freq（CalcFC は最初に正確なヘシアンを計算する指定）で計算を続けました。振動数と自由エネルギーは、続けた計算の値です。.chkが残っていれば、FAQが勧める続け方もあります（<a href="./errors-opt-scf.html#freq-check">最適化後の振動数計算で収束していない</a>）。</span><template data-lang="en"><span data-lang="en" hidden>These outputs are from the catechin calculation on this page. In the first job, Stationary point found was not printed at the end of the frequency step, so the optimization was continued with Opt=CalcFC Freq (CalcFC computes the exact Hessian at the first step); the frequencies and free energy are from that continued job. If the .chk is still available, you can also continue as recommended in the Gaussian FAQ (<a href="./errors-opt-scf.html#freq-check">Not converged in the frequency job after optimization</a>).</span></template></p></div></li>
+<p><span data-lang="ja">出力例はこのページのカテキンの計算です。最初の計算では振動数解析の最後に Stationary point found が出なかったため、<code translate="no">Opt=CalcFC Freq</code>（<code translate="no">CalcFC</code> は最初に正確なヘシアンを計算する指定）で計算を続けました。振動数と自由エネルギーは、続けた計算の値です。.chkが残っていれば、FAQが勧める続け方もあります（<a href="./errors-opt-scf.html#freq-check">最適化後の振動数計算で収束していない</a>）。</span><template data-lang="en"><span data-lang="en" hidden>These outputs are from the catechin calculation on this page. In the first job, Stationary point found was not printed at the end of the frequency step, so the optimization was continued with <code translate="no">Opt=CalcFC Freq</code> (<code translate="no">CalcFC</code> computes the exact Hessian at the first step); the frequencies and free energy are from that continued job. If the .chk is still available, you can also continue as recommended in the Gaussian FAQ (<a href="./errors-opt-scf.html#freq-check">Not converged in the frequency job after optimization</a>).</span></template></p></div></li>
 </ol>
 </section>
 <section class="content-section reading" id="errors">
@@ -243,12 +243,12 @@ sbatch run_g16.sh</pre></template>
 <tr>
 <td><pre class="input-block" translate="no" lang="en">Error termination via Lnk1e in .../l101.exe</pre></td>
 <td data-en="Input format error; the job stops before any calculation." data-ja="入力の書式エラー。計算が始まる前に止まります。">入力の書式エラー。計算が始まる前に止まります。</td>
-<td data-en="Check the blank lines, the charge/multiplicity line and the coordinate columns. A misspelled keyword on the route line makes the job stop in l1.exe." data-ja="空行の位置、電荷・多重度の行、座標の列数を確認します。ルート行の綴りの誤りは l1.exe で止まります。">空行の位置、電荷・多重度の行、座標の列数を確認します。ルート行の綴りの誤りは l1.exe で止まります。</td>
+<td><span data-lang="ja">空行の位置、電荷・多重度の行、座標の列数を確認します。ルート行の綴りの誤りは <code translate="no">l1.exe</code> で止まります。</span><template data-lang="en"><span data-lang="en" hidden>Check the blank lines, the charge/multiplicity line and the coordinate columns. A misspelled keyword on the route line makes the job stop in <code translate="no">l1.exe</code>.</span></template></td>
 </tr>
 <tr>
 <td><pre class="input-block" translate="no" lang="en">Convergence failure -- run terminated.</pre></td>
 <td data-en="The SCF (the iterative calculation of the electronic structure) did not converge." data-ja="SCF（電子状態の反復計算）が収束しませんでした。">SCF（電子状態の反復計算）が収束しませんでした。</td>
-<td><p><span data-lang="ja">電荷・多重度と構造を確認し、ルート行に SCF=XQC を足して再実行します。<a href="./errors-opt-scf.html#scf">詳しく</a></span><template data-lang="en"><span data-lang="en" hidden>Check charge/multiplicity and the structure, add SCF=XQC to the route line and rerun. <a href="./errors-opt-scf.html#scf">Details</a></span></template></p></td>
+<td><p><span data-lang="ja">電荷・多重度と構造を確認し、ルート行に <code translate="no">SCF=XQC</code> を足して再実行します。<a href="./errors-opt-scf.html#scf">詳しく</a></span><template data-lang="en"><span data-lang="en" hidden>Check charge/multiplicity and the structure, add <code translate="no">SCF=XQC</code> to the route line and rerun. <a href="./errors-opt-scf.html#scf">Details</a></span></template></p></td>
 </tr>
 <tr>
 <td><pre class="input-block" translate="no" lang="en">Number of steps exceeded,  NStep= ...
