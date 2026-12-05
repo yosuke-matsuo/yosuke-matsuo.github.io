@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<!-- English page generated from ../../gaussian/stereochemistry.html by _dev/build_en.py. Edit the Japanese page and run the script. -->
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<meta name="description" content="How to determine the relative and absolute configuration of natural products and other compounds by comparing calculated and measured NMR, ECD and optical rotation, and the limits of each method." data-ja="天然物などの相対配置と絶対配置を、NMR・ECD・旋光度の計算と実測の比較で決める流れと、各方法の限界。" data-en="How to determine the relative and absolute configuration of natural products and other compounds by comparing calculated and measured NMR, ECD and optical rotation, and the limits of each method."/>
+<link rel="canonical" href="https://yosuke-matsuo.github.io/en/gaussian/stereochemistry.html"/>
+<link rel="alternate" hreflang="ja" href="https://yosuke-matsuo.github.io/gaussian/stereochemistry.html"/>
+<link rel="alternate" hreflang="en" href="https://yosuke-matsuo.github.io/en/gaussian/stereochemistry.html"/>
+<link rel="alternate" hreflang="x-default" href="https://yosuke-matsuo.github.io/gaussian/stereochemistry.html"/>
+<meta property="og:type" content="website"/>
+<meta property="og:site_name" content="Yosuke Matsuo"/>
+<meta property="og:title" content="Determining stereochemistry | Gaussian guide"/>
+<meta property="og:description" content="How to determine the relative and absolute configuration of natural products and other compounds by comparing calculated and measured NMR, ECD and optical rotation, and the limits of each method." data-ja="天然物などの相対配置と絶対配置を、NMR・ECD・旋光度の計算と実測の比較で決める流れと、各方法の限界。" data-en="How to determine the relative and absolute configuration of natural products and other compounds by comparing calculated and measured NMR, ECD and optical rotation, and the limits of each method."/>
+<meta property="og:url" content="https://yosuke-matsuo.github.io/en/gaussian/stereochemistry.html"/>
+<meta property="og:locale" content="en_US"/>
+<meta property="og:image" content="https://yosuke-matsuo.github.io/images/og-image.png"/>
+<meta property="og:image:width" content="1200"/>
+<meta property="og:image:height" content="630"/>
+<meta name="twitter:card" content="summary_large_image"/>
+<meta name="color-scheme" content="light"/>
+<title data-ja="立体構造の決め方｜Gaussian入門" data-en="Determining stereochemistry | Gaussian guide">Determining stereochemistry | Gaussian guide</title>
+<link rel="stylesheet" href="../../styles.css?v=20261205-1"/>
+<script defer src="../../app.js?v=20261205-1"></script>
+</head>
+<body>
+<a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">Skip to content</a>
+<header class="site-header">
+<a class="brand" href="./index.html" data-ja="Gaussian入門" data-en="Gaussian guide">Gaussian guide</a>
+<a class="home-link" href="./index.html" data-ja="← Gaussian入門トップ" data-en="← Gaussian guide home">← Gaussian guide home</a>
+<div class="language-switch" role="group" aria-label="Language"><button type="button" data-language="ja" lang="ja" aria-pressed="false">日本語</button><button type="button" data-language="en" lang="en" aria-pressed="true">English</button></div>
+</header>
+<main class="page-shell guide" id="main">
+<div class="page-body">
+<section class="intro"><nav aria-label="Breadcrumb" class="breadcrumb"><a data-ja="Gaussian入門" data-en="Gaussian guide" href="./index.html">Gaussian guide</a> / <a data-ja="計算ガイド" data-en="Calculation guide" href="./workflow.html">Calculation guide</a></nav><h1 data-ja="立体構造の決め方" data-en="Determining stereochemistry">Determining stereochemistry</h1></section>
+<nav aria-label="On this page" class="section-nav"><a href="#overview" data-ja="全体の流れ" data-en="Overview">Overview</a><a href="#order" data-ja="進める順序" data-en="Order of work">Order of work</a><a href="#limits" data-ja="各方法の限界" data-en="Limits of each method">Limits of each method</a><a href="#pages" data-ja="関連する計算のページ" data-en="Calculation pages">Calculation pages</a></nav>
+<section class="content-section reading" id="overview">
+<h2 data-ja="全体の流れ" data-en="Overview">Overview</h2>
+<p data-ja="平面構造（原子のつながり）が決まったあと、立体配置は 2 段階で決めます。立体中心どうしの向きの関係である相対配置と、鏡像体のどちらかを示す絶対配置です。計算は、候補構造ごとに NMR やキロプティカルスペクトルを予測し、どの候補が実測に合うかを判断するために使います。" data-en="Once the planar structure (atom connectivity) is known, the configuration is determined in two stages: the relative configuration, which relates the stereocenters to one another, and the absolute configuration, which tells the two enantiomers apart. Calculations predict NMR or chiroptical spectra for each candidate structure so that you can judge which candidate matches the experiment.">Once the planar structure (atom connectivity) is known, the configuration is determined in two stages: the relative configuration, which relates the stereocenters to one another, and the absolute configuration, which tells the two enantiomers apart. Calculations predict NMR or chiroptical spectra for each candidate structure so that you can judge which candidate matches the experiment.</p>
+<div class="table-wrap"><table><thead><tr>
+<th scope="col" data-ja="決めるもの" data-en="What is determined">What is determined</th>
+<th scope="col" data-ja="主な実測データ" data-en="Main experimental data">Main experimental data</th>
+<th scope="col" data-ja="計算して比べるもの" data-en="What is calculated and compared">What is calculated and compared</th>
+<th scope="col" data-ja="ページ" data-en="Pages">Pages</th>
+</tr></thead><tbody>
+<tr>
+<td data-ja="相対配置" data-en="Relative configuration">Relative configuration</td>
+<td><span data-lang="en">NOE/ROESY, <i>J</i> couplings, ¹H and ¹³C chemical shifts</span></td>
+<td><span data-lang="en">Chemical shifts, <i>J</i> couplings, conformers</span></td>
+<td><a href="./nmr.html"><span data-ja="NMR化学シフト" data-en="NMR chemical shifts">NMR chemical shifts</span></a> · <a href="./dp4.html">DP4+</a> · <a href="./j.html"><i>J</i></a></td>
+</tr>
+<tr>
+<td data-ja="絶対配置" data-en="Absolute configuration">Absolute configuration</td>
+<td data-ja="ECD・UV スペクトル、比旋光度" data-en="ECD and UV spectra, specific rotation">ECD and UV spectra, specific rotation</td>
+<td data-ja="ECD の曲線、比旋光度" data-en="ECD curves, specific rotation">ECD curves, specific rotation</td>
+<td><a href="./ecd.html"><span data-ja="ECD・UV" data-en="ECD and UV">ECD and UV</span></a> · <a href="./optical-rotation.html"><span data-ja="旋光度" data-en="Optical rotation">Optical rotation</span></a></td>
+</tr>
+</tbody></table></div>
+<p data-ja="単結晶 X 線構造解析（絶対配置は Flack パラメーターで判断）や全合成で決められる場合は、それが最も直接的な証拠です。計算は、結晶が得られないときや、合成する候補を絞るときに役立ちます。" data-en="When single-crystal X-ray analysis (absolute configuration judged by the Flack parameter) or total synthesis is possible, it gives the most direct evidence. Calculations help when no crystal is available or when the candidates to synthesize need to be narrowed down.">When single-crystal X-ray analysis (absolute configuration judged by the Flack parameter) or total synthesis is possible, it gives the most direct evidence. Calculations help when no crystal is available or when the candidates to synthesize need to be narrowed down.</p>
+</section>
+<section class="content-section reading" id="order">
+<h2 data-ja="進める順序" data-en="Order of work">Order of work</h2>
+<ol class="step-list">
+<li><strong class="step-title" data-ja="候補構造をすべて書き出す" data-en="List all candidate structures">List all candidate structures</strong><div class="step-body"><p><span data-lang="en">With <i>n</i> stereocenters there are up to 2<sup><i>n</i></sup> stereoisomers (2<sup><i>n</i>−1</sup> if each pair of enantiomers counts once). A macrolide with 12 stereocenters had 4096 (<a href="./cases.html#iriomoteolide">iriomoteolide</a>).</span></p></div></li>
+<li><strong class="step-title" data-ja="実測で絞る" data-en="Narrow down with experimental data">Narrow down with experimental data</strong><div class="step-body"><p><span data-lang="en">Fix what NOE and <i>J</i> couplings can decide first. The fewer candidates you calculate, the clearer the conclusion.</span></p></div></li>
+<li><strong class="step-title" data-ja="相対配置を計算で比べる" data-en="Compare relative configurations by calculation">Compare relative configurations by calculation</strong><div class="step-body"><p><span data-lang="en">Calculate the chemical shifts of the remaining diastereomers and compare them with <a href="./dp4.html">DP4+</a> or similar.</span></p></div></li>
+<li><strong class="step-title" data-ja="絶対配置を計算で決める" data-en="Assign the absolute configuration by calculation">Assign the absolute configuration by calculation</strong><div class="step-body"><p><span data-lang="en">Calculate the ECD or specific rotation of one enantiomer of the structure with the established relative configuration and compare with experiment. If the relative configuration cannot be fixed, calculate all stereoisomers and compare (<a href="./cases.html#garcinia">phloroglucinols</a>).</span></p></div></li>
+<li><strong class="step-title" data-ja="別の証拠と合わせる" data-en="Combine with other evidence">Combine with other evidence</strong><div class="step-body"><p><span data-lang="en">Check that the calculated conformers agree with the NOEs and <i>J</i> couplings, and where possible combine the result with X-ray, synthesis or biosynthetic evidence.</span></p></div></li>
+</ol>
+</section>
+<section class="content-section reading" id="limits">
+<h2 data-ja="各方法の限界" data-en="Limits of each method">Limits of each method</h2>
+<ul class="compact-list">
+<li data-ja="化学シフト：候補どうしの差が小さいと区別しにくく、¹H と ¹³C で結論が分かれることがあります。DP4+ の確率は、計算条件に合ったパラメーターを使い、正しい構造が候補に入っているときだけ意味があります。" data-en="Chemical shifts: candidates with small differences are hard to distinguish, and ¹H and ¹³C can point to different candidates. DP4+ probabilities are meaningful only with parameters matching the level of theory and when the correct structure is among the candidates.">Chemical shifts: candidates with small differences are hard to distinguish, and ¹H and ¹³C can point to different candidates. DP4+ probabilities are meaningful only with parameters matching the level of theory and when the correct structure is among the candidates.</li>
+<li data-ja="ECD：配座の存在率が変わると曲線が大きく変わることがあります。発色団から離れた立体中心は、曲線にほとんど影響しないことがあります。" data-en="ECD: the curve can change a lot when conformer populations change, and stereocenters far from the chromophore may barely affect it.">ECD: the curve can change a lot when conformer populations change, and stereocenters far from the chromophore may barely affect it.</li>
+<li><span data-lang="en">Optical rotation: small values change sign easily with the level or the conformers, so assigning the configuration from the rotation alone is not recommended (<a href="https://doi.org/10.1039/C9NP00002J" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Mándi &amp; Kurtán, <i>Nat. Prod. Rep.</i> 2019, 36, 889</a>).</span></li>
+<li><span data-lang="en">Comparing the measured ECD with that of a known compound with a different chromophore is error-prone; a configuration assigned this way has been revised (<a href="./cases.html#chelocardin">chelocardin</a>).</span></li>
+</ul>
+<h3 data-ja="参考資料" data-en="References">References</h3>
+<ul class="compact-list reference-list">
+<li><a href="https://doi.org/10.1039/C9NP00002J" target="_blank" rel="noopener noreferrer">Mándi &amp; Kurtán, <i>Nat. Prod. Rep.</i> 2019, 36, 889</a> <span data-ja="（OR・ECD・VCDによる天然物の構造決定の総説）" data-en="— review of OR/ECD/VCD in natural-product structure elucidation">— review of OR/ECD/VCD in natural-product structure elucidation</span></li>
+<li><a href="https://doi.org/10.1039/C9NP00018F" target="_blank" rel="noopener noreferrer">Grauso <i>et al.</i>, <i>Nat. Prod. Rep.</i> 2019, 36, 1005</a> <span data-ja="（キロプティカル物性の計算の総説）" data-en="— review of chiroptical calculations">— review of chiroptical calculations</span></li>
+<li><a href="https://doi.org/10.1039/d1np00030f" target="_blank" rel="noopener noreferrer">Marcarino <i>et al.</i>, <i>Nat. Prod. Rep.</i> 2022, 39, 58</a> <span data-ja="（DP4+の使われ方の総説）" data-en="— review of how DP4+ is used">— review of how DP4+ is used</span></li>
+</ul>
+</section>
+<section class="content-section reading" id="pages">
+<h2 data-ja="関連する計算のページ" data-en="Calculation pages">Calculation pages</h2>
+<div class="task-grid">
+<a class="feature-card" href="./nmr.html"><h3 data-ja="NMR化学シフト" data-en="NMR chemical shifts">NMR chemical shifts</h3><p data-ja="遮蔽定数の計算から化学シフトへの換算までの手順と計算条件。" data-en="From shielding constants to chemical shifts: procedure and settings.">From shielding constants to chemical shifts: procedure and settings.</p></a>
+<a class="feature-card" href="./dp4.html"><h3 data-ja="DP4+で異性体を比べる" data-en="Comparing isomers with DP4+">Comparing isomers with DP4+</h3><p data-ja="計算した化学シフトで立体異性体を確率で比べる方法。" data-en="Comparing stereoisomers by probability from calculated shifts.">Comparing stereoisomers by probability from calculated shifts.</p></a>
+<a class="feature-card" href="./j.html"><h3><span data-lang="en"><i>J</i> coupling constants</span></h3><p><span data-lang="en">Settings and examples for <i>J</i> couplings.</span></p></a>
+<a class="feature-card" href="./ecd.html"><h3 data-ja="ECD・UV" data-en="ECD and UV spectra">ECD and UV spectra</h3><p data-ja="TD-DFTによるECD・UVの計算と実測との比べ方。" data-en="ECD and UV with TD-DFT and comparison with experiment.">ECD and UV with TD-DFT and comparison with experiment.</p></a>
+<a class="feature-card" href="./optical-rotation.html"><h3 data-ja="旋光度" data-en="Optical rotation">Optical rotation</h3><p data-ja="比旋光度の計算と配座の扱い。" data-en="Specific rotation and conformer handling.">Specific rotation and conformer handling.</p></a>
+<a class="feature-card" href="./cases.html"><h3 data-ja="論文の実例で学ぶ" data-en="Case studies">Case studies</h3><p data-ja="天然物の構造決定・構造改訂の論文で、計算をどう使ったか。" data-en="How calculations were used in natural-product structure determinations and revisions.">How calculations were used in natural-product structure determinations and revisions.</p></a>
+</div>
+</section>
+</div>
+</main>
+<footer><p class="copyright">© 2026 Yosuke Matsuo</p><p data-ja="最終更新：2026年12月5日" data-en="Last updated: December 5, 2026" class="copyright">Last updated: December 5, 2026</p></footer>
+</body>
+</html>

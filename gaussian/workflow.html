@@ -20,8 +20,8 @@
 <meta name="twitter:card" content="summary_large_image"/>
 <meta name="color-scheme" content="light"/>
 <title data-ja="計算ガイド｜Gaussian入門" data-en="Calculation guide | Gaussian guide">計算ガイド｜Gaussian入門</title>
-<link rel="stylesheet" href="../styles.css?v=20261204-18"/>
-<script defer src="../app.js?v=20261204-18"></script>
+<link rel="stylesheet" href="../styles.css?v=20261205-1"/>
+<script defer src="../app.js?v=20261205-1"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">本文へ移動</a>
@@ -36,10 +36,14 @@
 <section class="intro"><nav aria-label="パンくずリスト" class="breadcrumb"><a data-ja="Gaussian入門" data-en="Gaussian guide" href="./index.html">Gaussian入門</a></nav><h1 data-en="Calculation guide" data-ja="計算ガイド">計算ガイド</h1></section>
 <section class="content-section reading" id="goals">
 <div class="task-grid">
+<a class="feature-card" href="./stereochemistry.html"><h3 data-en="Determining stereochemistry" data-ja="立体構造の決め方">立体構造の決め方</h3><p data-en="How to determine relative and absolute configurations with NMR, ECD and optical-rotation calculations." data-ja="相対配置と絶対配置を、NMR・ECD・旋光度の計算で決める流れ。">相対配置と絶対配置を、NMR・ECD・旋光度の計算で決める流れ。</p></a>
 <a class="feature-card" href="./conformers.html"><h3 data-en="Conformers and stable structures" data-ja="配座と安定構造">配座と安定構造</h3><p data-en="From conformer search through geometry optimization and frequency calculation to populations, with calculation settings." data-ja="配座探索から構造最適化・振動数計算、存在率の計算までの手順と計算条件。">配座探索から構造最適化・振動数計算、存在率の計算までの手順と計算条件。</p></a>
 <a class="feature-card" href="./nmr.html"><h3 data-en="NMR chemical shifts" data-ja="NMR化学シフト">NMR化学シフト</h3><p data-en="Calculating shielding constants and converting them to chemical shifts, with calculation settings." data-ja="遮蔽定数の計算から化学シフトへの換算までの手順と計算条件。">遮蔽定数の計算から化学シフトへの換算までの手順と計算条件。</p></a>
+<a class="feature-card" href="./dp4.html"><h3 data-en="Comparing isomers with DP4+" data-ja="DP4+で異性体を比べる">DP4+で異性体を比べる</h3><p data-en="Comparing stereoisomers by probability from calculated chemical shifts." data-ja="計算した化学シフトで立体異性体を確率で比べる方法。">計算した化学シフトで立体異性体を確率で比べる方法。</p></a>
 <a class="feature-card" href="./j.html"><h3><span data-lang="ja"><i>J</i>結合定数</span><template data-lang="en"><span data-lang="en" hidden><i>J</i> coupling constants</span></template></h3><p><span data-lang="ja"><i>J</i>結合定数の計算条件と文献の例。</span><template data-lang="en"><span data-lang="en" hidden>Calculation settings for <i>J</i> coupling constants, with literature examples.</span></template></p></a>
-<a class="feature-card" href="./ecd.html"><h3 data-en="ECD, UV and optical rotation" data-ja="ECD・UV・旋光度">ECD・UV・旋光度</h3><p data-en="Calculating ECD and UV spectra and optical rotation with TD-DFT, and averaging them over conformer populations." data-ja="ECD・UVスペクトルと旋光度をTD-DFTで計算し、配座の存在率で平均する手順。">ECD・UVスペクトルと旋光度をTD-DFTで計算し、配座の存在率で平均する手順。</p></a>
+<a class="feature-card" href="./ecd.html"><h3 data-en="ECD and UV spectra" data-ja="ECD・UV">ECD・UV</h3><p data-en="Calculating ECD and UV spectra with TD-DFT, averaging them over conformer populations and comparing with experiment." data-ja="ECD・UVスペクトルをTD-DFTで計算し、配座の存在率で平均して実測と比べる手順。">ECD・UVスペクトルをTD-DFTで計算し、配座の存在率で平均して実測と比べる手順。</p></a>
+<a class="feature-card" href="./optical-rotation.html"><h3 data-en="Optical rotation" data-ja="旋光度">旋光度</h3><p data-en="Calculating specific rotation and handling conformers." data-ja="比旋光度の計算手順と配座の扱い。">比旋光度の計算手順と配座の扱い。</p></a>
+<a class="feature-card" href="./cases.html"><h3 data-en="Case studies" data-ja="論文の実例で学ぶ">論文の実例で学ぶ</h3><p data-en="How calculations were used in papers on natural-product structure determination and revision." data-ja="天然物の構造決定・構造改訂の論文で、計算をどう使ったか。">天然物の構造決定・構造改訂の論文で、計算をどう使ったか。</p></a>
 <a class="feature-card" href="./reaction.html"><h3 data-en="Transition states and reaction paths" data-ja="遷移状態と反応経路">遷移状態と反応経路</h3><p data-en="Building a TS guess, TS optimization, frequency calculation (checking the imaginary frequency) and IRC calculation (following the reaction path)." data-ja="TS候補の作成、TS最適化、振動数計算（虚振動の確認）、IRC計算（反応経路の確認）の手順。">TS候補の作成、TS最適化、振動数計算（虚振動の確認）、IRC計算（反応経路の確認）の手順。</p></a>
 <a class="feature-card" href="./reporting.html"><h3 data-en="What to report in papers and SI" data-ja="論文・SIに書くこと">論文・SIに書くこと</h3><p data-en="A checklist for reproducibility." data-ja="再現に必要な記録の一覧。">再現に必要な記録の一覧。</p></a>
 <a class="feature-card" href="./keywords.html"><h3 data-en="Gaussian keyword reference" data-ja="Gaussianキーワード一覧">Gaussianキーワード一覧</h3><p data-en="What route-line and Link 0 keywords mean and when to use them." data-ja="ルート行・Link 0のキーワードの意味と使いどころ。">ルート行・Link 0のキーワードの意味と使いどころ。</p></a>
@@ -98,6 +102,6 @@
 </section>
 </div>
 </main>
-<footer><p class="copyright">© 2026 Yosuke Matsuo</p><p data-ja="最終更新：2026年12月4日" data-en="Last updated: December 4, 2026" class="copyright">最終更新：2026年12月4日</p></footer>
+<footer><p class="copyright">© 2026 Yosuke Matsuo</p><p data-ja="最終更新：2026年12月5日" data-en="Last updated: December 5, 2026" class="copyright">最終更新：2026年12月5日</p></footer>
 </body>
 </html>

@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<meta name="description" content="DP4+による立体異性体の比較：考え方、計算条件とパラメーター、手順、候補が多いときの絞り込み、よくある誤り。" data-ja="DP4+による立体異性体の比較：考え方、計算条件とパラメーター、手順、候補が多いときの絞り込み、よくある誤り。" data-en="Comparing stereoisomers with DP4+: the idea, levels of theory and parameters, procedure, screening many candidates and common mistakes."/>
+<link rel="canonical" href="https://yosuke-matsuo.github.io/gaussian/dp4.html"/>
+<link rel="alternate" hreflang="ja" href="https://yosuke-matsuo.github.io/gaussian/dp4.html"/>
+<link rel="alternate" hreflang="en" href="https://yosuke-matsuo.github.io/en/gaussian/dp4.html"/>
+<link rel="alternate" hreflang="x-default" href="https://yosuke-matsuo.github.io/gaussian/dp4.html"/>
+<meta property="og:type" content="website"/>
+<meta property="og:site_name" content="Yosuke Matsuo（松尾洋介）"/>
+<meta property="og:title" content="DP4+で異性体を比べる｜Gaussian入門"/>
+<meta property="og:description" content="DP4+による立体異性体の比較：考え方、計算条件とパラメーター、手順、候補が多いときの絞り込み、よくある誤り。" data-ja="DP4+による立体異性体の比較：考え方、計算条件とパラメーター、手順、候補が多いときの絞り込み、よくある誤り。" data-en="Comparing stereoisomers with DP4+: the idea, levels of theory and parameters, procedure, screening many candidates and common mistakes."/>
+<meta property="og:url" content="https://yosuke-matsuo.github.io/gaussian/dp4.html"/>
+<meta property="og:locale" content="ja_JP"/>
+<meta property="og:image" content="https://yosuke-matsuo.github.io/images/og-image.png"/>
+<meta property="og:image:width" content="1200"/>
+<meta property="og:image:height" content="630"/>
+<meta name="twitter:card" content="summary_large_image"/>
+<meta name="color-scheme" content="light"/>
+<title data-ja="DP4+で異性体を比べる｜Gaussian入門" data-en="Comparing isomers with DP4+ | Gaussian guide">DP4+で異性体を比べる｜Gaussian入門</title>
+<link rel="stylesheet" href="../styles.css?v=20261205-1"/>
+<script defer src="../app.js?v=20261205-1"></script>
+</head>
+<body>
+<a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">本文へ移動</a>
+<header class="site-header">
+<a class="brand" href="./index.html" data-ja="Gaussian入門" data-en="Gaussian guide">Gaussian入門</a>
+<a class="home-link" href="./index.html" data-ja="← Gaussian入門トップ" data-en="← Gaussian guide home">← Gaussian入門トップ</a>
+<div class="language-switch" role="group" aria-label="言語"><button type="button" data-language="ja" lang="ja" aria-pressed="true">日本語</button><button type="button" data-language="en" lang="en" aria-pressed="false">English</button></div>
+</header>
+<main class="page-shell guide" id="main">
+<div class="page-body">
+<section class="intro"><nav aria-label="パンくずリスト" class="breadcrumb"><a data-ja="Gaussian入門" data-en="Gaussian guide" href="./index.html">Gaussian入門</a> / <a data-ja="計算ガイド" data-en="Calculation guide" href="./workflow.html">計算ガイド</a></nav><h1 data-ja="DP4+で異性体を比べる" data-en="Comparing isomers with DP4+">DP4+で異性体を比べる</h1></section>
+<nav aria-label="ページ内" class="section-nav"><a href="#idea" data-ja="考え方" data-en="The idea">考え方</a><a href="#levels" data-ja="計算条件とパラメーター" data-en="Levels and parameters">計算条件とパラメーター</a><a href="#procedure" data-ja="手順" data-en="Procedure">手順</a><a href="#many" data-ja="候補が多いとき" data-en="Many candidates">候補が多いとき</a><a href="#errors" data-ja="よくある誤り" data-en="Common mistakes">よくある誤り</a></nav>
+<section class="content-section reading" id="idea">
+<h2 data-ja="考え方" data-en="The idea">考え方</h2>
+<p><span data-lang="ja">DP4+ は、候補構造ごとに計算した ¹H・¹³C 化学シフトを実測と比べ、どの候補が正しいかを確率で示す方法です。計算と実測のずれが一定の統計分布に従うと仮定し、各候補でそのずれが起こる確からしさを比べます。DP4（<a href="https://doi.org/10.1021/ja105035r" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Smith &amp; Goodman, <i>J. Am. Chem. Soc.</i> 2010, 132, 12946</a>）を改良したもので、構造を DFT で最適化することと、スケールした化学シフト（回帰直線で補正した値）とスケールしない化学シフト（TMS を基準にした値）の両方を使うことが違います（<a href="https://doi.org/10.1021/acs.joc.5b02396" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Grimblat <i>et al.</i>, <i>J. Org. Chem.</i> 2015, 80, 12526</a>）。</span><template data-lang="en"><span data-lang="en" hidden>DP4+ compares the ¹H and ¹³C chemical shifts calculated for each candidate structure with the experimental values and expresses which candidate is correct as a probability. It assumes that the calculated-minus-experimental errors follow a known statistical distribution and compares how likely the observed errors are for each candidate. It improves on DP4 (<a href="https://doi.org/10.1021/ja105035r" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Smith &amp; Goodman, <i>J. Am. Chem. Soc.</i> 2010, 132, 12946</a>) by using DFT-optimized geometries and by using both scaled shifts (corrected with a regression line) and unscaled shifts (referenced to TMS) (<a href="https://doi.org/10.1021/acs.joc.5b02396" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Grimblat <i>et al.</i>, <i>J. Org. Chem.</i> 2015, 80, 12526</a>).</span></template></p>
+<ul class="compact-list">
+<li data-ja="確率は、計算した候補の中での相対的な値です。正しい構造が候補に入っていなければ、誤った候補に高い確率がつきます。" data-en="The probabilities are relative to the candidates calculated. If the correct structure is not among them, a wrong candidate receives a high probability.">確率は、計算した候補の中での相対的な値です。正しい構造が候補に入っていなければ、誤った候補に高い確率がつきます。</li>
+<li data-ja="¹H と ¹³C の両方を使います。片方だけでは誤った候補を選ぶことがあります（Grimblat 2015）。" data-en="Use both ¹H and ¹³C; one nucleus alone can pick the wrong candidate (Grimblat 2015).">¹H と ¹³C の両方を使います。片方だけでは誤った候補を選ぶことがあります（Grimblat 2015）。</li>
+<li data-ja="DP4+ は相対配置（ジアステレオマー）を比べる方法です。鏡像体は化学シフトが同じなので区別できません。" data-en="DP4+ compares relative configurations (diastereomers). Enantiomers have identical chemical shifts and cannot be distinguished.">DP4+ は相対配置（ジアステレオマー）を比べる方法です。鏡像体は化学シフトが同じなので区別できません。</li>
+</ul>
+</section>
+<section class="content-section reading" id="levels">
+<h2 data-ja="計算条件とパラメーター" data-en="Levels of theory and parameters">計算条件とパラメーター</h2>
+<p><span data-lang="ja">DP4+ の統計パラメーター（誤差分布の平均・標準偏差・自由度）は計算条件ごとに決められていて、1 つの条件に 16 個あります。パラメーターは、それを決めたときと同じ計算条件で化学シフトを計算した場合にだけ使えます。別の条件のパラメーターを組み合わせると、正しく判定できていた例の約 2 割が誤判定になったと報告されています（<a href="https://doi.org/10.1021/acs.joc.6c01828" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Martorano <i>et al.</i>, <i>J. Org. Chem.</i> 2026</a> の序論）。</span><template data-lang="en"><span data-lang="en" hidden>The DP4+ statistical parameters (mean, standard deviation and degrees of freedom of the error distributions) are defined for each level of theory, 16 per level. They apply only when the shifts are calculated at the same level used to derive them. Combining shifts with parameters from another level turned about one in five correct assignments into wrong ones (introduction of <a href="https://doi.org/10.1021/acs.joc.6c01828" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Martorano <i>et al.</i>, <i>J. Org. Chem.</i> 2026</a>).</span></template></p>
+<div class="table-wrap"><table><thead><tr>
+<th scope="col" data-ja="用途" data-en="Use">用途</th>
+<th scope="col" data-ja="化学シフト（GIAO）" data-en="Shifts (GIAO)">化学シフト（GIAO）</th>
+<th scope="col" data-ja="構造" data-en="Geometry">構造</th>
+<th scope="col" data-ja="文献" data-en="Reference">文献</th>
+</tr></thead><tbody>
+<tr>
+<td data-ja="標準の条件（原著で最良）" data-en="Standard level (best in the original paper)">標準の条件（原著で最良）</td>
+<td data-ja="mPW1PW91/6-31+G(d,p)・PCM(CHCl₃)" data-en="mPW1PW91/6-31+G(d,p), PCM(CHCl₃)">mPW1PW91/6-31+G(d,p)・PCM(CHCl₃)</td>
+<td>B3LYP/6-31G(d)</td>
+<td><a href="https://doi.org/10.1021/acs.joc.5b02396" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Grimblat <i>et al.</i>, <i>J. Org. Chem.</i> 2015, 80, 12526</a></td>
+</tr>
+<tr>
+<td data-ja="候補が多いときの絞り込み（MM-DP4+）" data-en="Screening many candidates (MM-DP4+)">候補が多いときの絞り込み（MM-DP4+）</td>
+<td data-ja="ωB97X-D/6-31+G(d,p)・SMD" data-en="ωB97X-D/6-31+G(d,p), SMD">ωB97X-D/6-31+G(d,p)・SMD</td>
+<td>MMFF</td>
+<td><a href="https://doi.org/10.1021/acs.jnatprod.3c00566" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Franco <i>et al.</i>, <i>J. Nat. Prod.</i> 2023, 86, 2360</a></td>
+</tr>
+<tr>
+<td data-ja="2026年に追加された条件で成績のよかったもの" data-en="Best of the levels added in 2026">2026年に追加された条件で成績のよかったもの</td>
+<td>ωB97X-D/6-31+G(d)</td>
+<td data-ja="B3LYP/6-31+G(d)（PCM）、mPW1PW91/6-31+G(d)（気相または PCM）" data-en="B3LYP/6-31+G(d) (PCM); mPW1PW91/6-31+G(d) (gas phase or PCM)">B3LYP/6-31+G(d)（PCM）、mPW1PW91/6-31+G(d)（気相または PCM）</td>
+<td><a href="https://doi.org/10.1021/acs.joc.6c01828" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Martorano <i>et al.</i>, <i>J. Org. Chem.</i> 2026</a></td>
+</tr>
+</tbody></table></div>
+<ul class="compact-list">
+<li data-ja="原著では、B3LYP と mPW1PW91、Pople 系の基底関数 6 種、気相と PCM(CHCl₃) を組み合わせた 24 条件でパラメーターを決めています。溶液中の計算で、拡散関数か triple-ζ を含む基底関数の成績が良好でした。" data-en="The original paper derived parameters for 24 levels: B3LYP or mPW1PW91, six Pople basis sets, and gas phase or PCM(CHCl₃). In solution, basis sets with diffuse functions or triple-ζ performed well.">原著では、B3LYP と mPW1PW91、Pople 系の基底関数 6 種、気相と PCM(CHCl₃) を組み合わせた 24 条件でパラメーターを決めています。溶液中の計算で、拡散関数か triple-ζ を含む基底関数の成績が良好でした。</li>
+<li data-ja="Martorano らは 36 条件のパラメーターを決め、難しい 32 分子で比べました。多くの条件は標準の条件と同程度か、それより悪い成績でした。明らかに上回ったのは ωB97X-D/6-31+G(d) で遮蔽定数を計算した 3 条件で、M06-2X で最適化した構造は成績が悪くなりました。" data-en="Martorano et al. derived parameters for 36 levels and tested them on 32 difficult molecules. Most levels performed like the standard level or worse. Only the three levels with ωB97X-D/6-31+G(d) shieldings clearly did better; M06-2X geometries performed poorly.">Martorano らは 36 条件のパラメーターを決め、難しい 32 分子で比べました。多くの条件は標準の条件と同程度か、それより悪い成績でした。明らかに上回ったのは ωB97X-D/6-31+G(d) で遮蔽定数を計算した 3 条件で、M06-2X で最適化した構造は成績が悪くなりました。</li>
+<li data-ja="DP4+ App では、8 つの剛直な分子を計算して、自分の計算条件のパラメーターを作ることもできます（Custom DP4+）。ただし、どの条件でも信頼できる結果になるとは限りません（Martorano 2026）。" data-en="DP4+ App can also derive parameters for any level from calculations on eight rigid molecules (Custom DP4+). This does not guarantee that every level gives reliable results (Martorano 2026).">DP4+ App では、8 つの剛直な分子を計算して、自分の計算条件のパラメーターを作ることもできます（Custom DP4+）。ただし、どの条件でも信頼できる結果になるとは限りません（Martorano 2026）。</li>
+<li data-ja="Franco らの比較では、遮蔽定数の計算を気相で行うのは勧められず、PCM と SMD に明確な差はなく、triple-ζ にしても改善しませんでした。" data-en="In the comparison by Franco et al., gas-phase shielding calculations were not advisable, PCM and SMD showed no clear difference, and triple-ζ basis sets brought no improvement.">Franco らの比較では、遮蔽定数の計算を気相で行うのは勧められず、PCM と SMD に明確な差はなく、triple-ζ にしても改善しませんでした。</li>
+</ul>
+</section>
+<section class="content-section reading" id="procedure">
+<h2 data-ja="手順" data-en="Procedure">手順</h2>
+<p><span data-lang="ja">標準の条件で行う場合の手順です（<a href="https://doi.org/10.1021/acs.joc.5b02396" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Grimblat <i>et al.</i>, <i>J. Org. Chem.</i> 2015, 80, 12526</a>、<a href="https://doi.org/10.1039/d1np00030f" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Marcarino <i>et al.</i>, <i>Nat. Prod. Rep.</i> 2022, 39, 58</a>）。</span><template data-lang="en"><span data-lang="en" hidden>The procedure at the standard level (<a href="https://doi.org/10.1021/acs.joc.5b02396" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Grimblat <i>et al.</i>, <i>J. Org. Chem.</i> 2015, 80, 12526</a>; <a href="https://doi.org/10.1039/d1np00030f" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Marcarino <i>et al.</i>, <i>Nat. Prod. Rep.</i> 2022, 39, 58</a>).</span></template></p>
+<ol class="step-list">
+<li><strong class="step-title" data-ja="候補構造を書き出す" data-en="List the candidate structures">候補構造を書き出す</strong><div class="step-body"><p><span data-lang="ja">NOE や <i>J</i> 結合定数で決まらない立体中心の組み合わせをすべて書き出します。</span><template data-lang="en"><span data-lang="en" hidden>List every combination of the stereocenters that NOE and <i>J</i> couplings leave open.</span></template></p></div></li>
+<li><strong class="step-title" data-ja="配座を探索する" data-en="Search for conformers">配座を探索する</strong><div class="step-body"><p data-ja="MMFF などで探索し、最安定から 5 kcal/mol 以内の配座を残します。" data-en="Search with MMFF or similar and keep conformers within 5 kcal/mol of the lowest.">MMFF などで探索し、最安定から 5 kcal/mol 以内の配座を残します。</p></div></li>
+<li><strong class="step-title" data-ja="B3LYP/6-31G(d)で最適化する" data-en="Optimize at B3LYP/6-31G(d)">B3LYP/6-31G(d)で最適化する</strong><div class="step-body"><p data-ja="残した配座をすべて最適化し、重複を除き、振動数計算で極小であることを確かめます。" data-en="Optimize every kept conformer, remove duplicates and confirm minima with a frequency calculation.">残した配座をすべて最適化し、重複を除き、振動数計算で極小であることを確かめます。</p></div></li>
+<li><strong class="step-title" data-ja="存在率のある配座すべてで遮蔽定数を計算する" data-en="Calculate shieldings for every populated conformer">存在率のある配座すべてで遮蔽定数を計算する</strong><div class="step-body"><p data-ja="mPW1PW91/6-31+G(d,p)・PCM で計算します。最安定配座だけでは足りません。TMS も同じ条件で計算します。" data-en="Use mPW1PW91/6-31+G(d,p) with PCM. The lowest conformer alone is not enough. Calculate TMS at the same level.">mPW1PW91/6-31+G(d,p)・PCM で計算します。最安定配座だけでは足りません。TMS も同じ条件で計算します。</p></div></li>
+<li><strong class="step-title" data-ja="DP4+ の表に入力する" data-en="Enter the values in DP4+">DP4+ の表に入力する</strong><div class="step-body"><p><span data-lang="ja">配座ごとの遮蔽定数とエネルギー、実測の化学シフトを、DP4+ の Excel シートか <a href="./software.html#dp4plus">DP4+ App</a> に入れます。sp² と sp³ の核はパラメーターが別なので、指定を間違えないようにします。</span><template data-lang="en"><span data-lang="en" hidden>Enter the shieldings and energies of each conformer and the experimental shifts in the DP4+ Excel sheet or <a href="./software.html#dp4plus">DP4+ App</a>. sp² and sp³ nuclei have separate parameters, so mark them correctly.</span></template></p></div></li>
+<li><strong class="step-title" data-ja="結果を確かめる" data-en="Check the result">結果を確かめる</strong><div class="step-body"><p><span data-lang="ja">誤差の大きい核があれば帰属を見直します。選ばれた候補の配座が NOE・<i>J</i> と矛盾しないかも確かめます。</span><template data-lang="en"><span data-lang="en" hidden>Recheck the assignment of nuclei with large errors, and check that the conformers of the chosen candidate agree with the NOEs and <i>J</i> couplings.</span></template></p></div></li>
+</ol>
+</section>
+<section class="content-section reading" id="many">
+<h2 data-ja="候補が多いとき" data-en="When there are many candidates">候補が多いとき</h2>
+<p><span data-lang="ja">計算時間の大半は構造最適化です。候補が多い場合や配座が多い場合は、MMFF の構造のまま ωB97X-D/6-31+G(d,p)・SMD で遮蔽定数を計算する MM-DP4+ で候補を絞り、上位の候補を標準の DP4+ で比べます。MM-DP4+ の正答率は 90.5% で、計算時間は約 70% 減りました（<a href="https://doi.org/10.1021/acs.jnatprod.3c00566" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Franco <i>et al.</i>, <i>J. Nat. Prod.</i> 2023, 86, 2360</a>）。</span><template data-lang="en"><span data-lang="en" hidden>Most of the computing time goes into geometry optimization. With many candidates or many conformers, screen with MM-DP4+, which calculates ωB97X-D/6-31+G(d,p)/SMD shieldings directly on MMFF geometries, and then compare the top candidates with standard DP4+. MM-DP4+ was correct in 90.5% of cases and cut the computing time by about 70% (<a href="https://doi.org/10.1021/acs.jnatprod.3c00566" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Franco <i>et al.</i>, <i>J. Nat. Prod.</i> 2023, 86, 2360</a>).</span></template></p>
+<ul class="compact-list">
+<li><span data-lang="ja">Obana らは、立体中心が 12 個（4096 通り）ある海洋マクロリドで、まず NOE と MM の配座解析でマクロラクトン部分の配置を決め、モデル化合物の合成で確かめました。残った側鎖の 4 つの候補を DP4+ で比べ、最も確からしい構造を全合成して確定しています（<a href="./cases.html#iriomoteolide">論文の実例</a>）。</span><template data-lang="en"><span data-lang="en" hidden>Obana et al. faced a marine macrolide with 12 stereocenters (4096 possibilities). They first fixed the macrolactone by NOE and MM conformational analysis, confirmed it by synthesizing a model compound, compared the four remaining side-chain candidates by DP4+, and confirmed the most likely structure by total synthesis (<a href="./cases.html#iriomoteolide">Case studies</a>).</span></template></li>
+<li><span data-lang="ja">Saito らは 16 の候補を DP4+ で比べ、1 つの候補が 97.6% でした。配座の選別には GFN2-xTB と M06-2X を使い、DP4+ に使う構造はパラメーターに合わせて B3LYP/6-31G(d) で最適化し直しています（<a href="https://doi.org/10.1021/jacs.5c03026" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Saito <i>et al.</i>, <i>J. Am. Chem. Soc.</i> 2025, 147, 15676</a>）。</span><template data-lang="en"><span data-lang="en" hidden>Saito et al. compared 16 candidates by DP4+, and one received 97.6%. They used GFN2-xTB and M06-2X to select conformers, then reoptimized the structures for DP4+ at B3LYP/6-31G(d) to match the parameters (<a href="https://doi.org/10.1021/jacs.5c03026" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Saito <i>et al.</i>, <i>J. Am. Chem. Soc.</i> 2025, 147, 15676</a>).</span></template></li>
+</ul>
+</section>
+<section class="content-section reading" id="errors">
+<h2 data-ja="よくある誤り" data-en="Common mistakes">よくある誤り</h2>
+<p><span data-lang="ja">Marcarino らは DP4+ を使った論文を調べ、推奨の条件を使っていたのは約 30%、パラメーターのない条件で計算していたのは約 36% だったと報告しています。よくある誤りは次のとおりです（<a href="https://doi.org/10.1039/d1np00030f" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Marcarino <i>et al.</i>, <i>Nat. Prod. Rep.</i> 2022, 39, 58</a>）。</span><template data-lang="en"><span data-lang="en" hidden>Marcarino et al. surveyed papers that used DP4+: about 30% used the recommended level and about 36% used levels with no parameters. Common mistakes (<a href="https://doi.org/10.1039/d1np00030f" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Marcarino <i>et al.</i>, <i>Nat. Prod. Rep.</i> 2022, 39, 58</a>):</span></template></p>
+<ul class="compact-list">
+<li data-ja="パラメーターのない計算条件の化学シフトを、標準の条件のパラメーターで評価している。" data-en="Evaluating shifts from a level with no parameters using the standard-level parameters.">パラメーターのない計算条件の化学シフトを、標準の条件のパラメーターで評価している。</li>
+<li data-ja="配座探索が不十分、または最安定配座だけで計算している。" data-en="An incomplete conformer search, or using only the lowest conformer.">配座探索が不十分、または最安定配座だけで計算している。</li>
+<li data-ja="配座ごとに原子の番号がずれ、違う原子どうしを平均している。" data-en="Atom numbering that differs between conformers, so different atoms are averaged.">配座ごとに原子の番号がずれ、違う原子どうしを平均している。</li>
+<li data-ja="メチル基の 3 つの H のように速く交換する核を平均していない。" data-en="Not averaging rapidly exchanging nuclei, such as the three methyl H atoms.">メチル基の 3 つの H のように速く交換する核を平均していない。</li>
+<li data-ja="帰属の決まっていない CH₂ の 2 つの H を、化学シフトの大小の順に機械的に対応させている。" data-en="Matching the two H atoms of an unassigned CH₂ to the experimental values simply by order of shift.">帰属の決まっていない CH₂ の 2 つの H を、化学シフトの大小の順に機械的に対応させている。</li>
+<li data-ja="振動数を計算しておらず、極小でない構造や重複した配座が混ざっている。" data-en="No frequency calculation, so non-minimum structures or duplicate conformers remain.">振動数を計算しておらず、極小でない構造や重複した配座が混ざっている。</li>
+</ul>
+</section>
+<section class="content-section reading" id="related">
+<h2 data-ja="関連ページ" data-en="Related pages">関連ページ</h2>
+<ul class="compact-list">
+<li><a href="./nmr.html" data-ja="NMR化学シフト" data-en="NMR chemical shifts">NMR化学シフト</a></li>
+<li><a href="./stereochemistry.html" data-ja="立体構造の決め方" data-en="Determining stereochemistry">立体構造の決め方</a></li>
+<li><a href="./j.html"><span data-lang="ja"><i>J</i>結合定数</span><template data-lang="en"><span data-lang="en" hidden><i>J</i> coupling constants</span></template></a></li>
+<li><a href="./cases.html" data-ja="論文の実例で学ぶ" data-en="Case studies">論文の実例で学ぶ</a></li>
+<li><a href="./software.html#dp4plus" data-ja="DP4+ App" data-en="DP4+ App">DP4+ App</a></li>
+</ul>
+</section>
+</div>
+</main>
+<footer><p class="copyright">© 2026 Yosuke Matsuo</p><p data-ja="最終更新：2026年12月5日" data-en="Last updated: December 5, 2026" class="copyright">最終更新：2026年12月5日</p></footer>
+</body>
+</html>
