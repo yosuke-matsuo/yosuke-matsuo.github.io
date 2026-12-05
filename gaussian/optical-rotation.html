@@ -20,8 +20,8 @@
 <meta name="twitter:card" content="summary_large_image"/>
 <meta name="color-scheme" content="light"/>
 <title data-ja="旋光度｜Gaussian入門" data-en="Optical rotation | Gaussian guide">旋光度｜Gaussian入門</title>
-<link rel="stylesheet" href="../styles.css?v=20261205-2"/>
-<script defer src="../app.js?v=20261205-2"></script>
+<link rel="stylesheet" href="../styles.css?v=20261205-3"/>
+<script defer src="../app.js?v=20261205-3"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">本文へ移動</a>
@@ -33,9 +33,9 @@
 <main class="page-shell guide" id="main">
 <div class="page-body">
 <section class="intro"><nav aria-label="パンくずリスト" class="breadcrumb"><a data-ja="Gaussian入門" data-en="Gaussian guide" href="./index.html">Gaussian入門</a> / <a data-ja="計算ガイド" data-en="Calculation guide" href="./workflow.html">計算ガイド</a></nav><h1 data-ja="旋光度" data-en="Optical rotation">旋光度</h1></section>
-<nav aria-label="ページ内" class="section-nav"><a href="#theory" data-ja="何を計算して何と比べるか" data-en="What is calculated and compared">何を計算して何と比べるか</a><a href="#ensemble" data-ja="配座の扱い" data-en="Conformer handling">配座の扱い</a><a href="#procedure" data-ja="手順" data-en="Procedure">手順</a><a href="#conditions" data-ja="論文の計算条件" data-en="Settings from published studies">論文の計算条件</a><a href="#cautions" data-ja="判断するときの注意" data-en="Cautions">判断するときの注意</a></nav>
+<nav aria-label="ページ内" class="section-nav"><a href="#theory" data-ja="比旋光度の計算値と実測値" data-en="Calculated and measured specific rotation">比旋光度の計算値と実測値</a><a href="#ensemble" data-ja="配座の扱い" data-en="Conformer handling">配座の扱い</a><a href="#procedure" data-ja="手順" data-en="Procedure">手順</a><a href="#conditions" data-ja="論文の計算条件" data-en="Settings from published studies">論文の計算条件</a><a href="#cautions" data-ja="判断するときの注意" data-en="Cautions">判断するときの注意</a></nav>
 <section class="content-section reading" id="theory">
-<h2 data-ja="何を計算して何と比べるか" data-en="What is calculated and compared">何を計算して何と比べるか</h2>
+<h2 data-ja="比旋光度の計算値と実測値" data-en="Calculated and measured specific rotation">比旋光度の計算値と実測値</h2>
 <p><span data-lang="ja">GaussianのPolar=OptRotは、指定した波長での比旋光度[α]を計算します。実測の[α]<sub>D</sub>と比べるには、ナトリウムD線の589 nmを指定します。鏡像体どうしでは符号だけが逆になります。</span><template data-lang="en"><span data-lang="en" hidden>Polar=OptRot in Gaussian calculates the specific rotation [α] at the wavelengths you give. To compare with a measured [α]<sub>D</sub>, use 589 nm, the sodium D line. Enantiomers differ only in sign.</span></template></p>
 <p data-ja="柔軟な分子では、配座によって比旋光度の大きさだけでなく符号も変わります。配座ごとに計算し、符号付きの値を存在率で平均してから実測と比べます。" data-en="In flexible molecules the specific rotation changes in magnitude and even in sign between conformers. Calculate each conformer and average the signed values by population before comparing with experiment.">柔軟な分子では、配座によって比旋光度の大きさだけでなく符号も変わります。配座ごとに計算し、符号付きの値を存在率で平均してから実測と比べます。</p>
 </section>
