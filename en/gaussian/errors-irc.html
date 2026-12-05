@@ -21,8 +21,8 @@
 <meta name="twitter:card" content="summary_large_image"/>
 <meta name="color-scheme" content="light"/>
 <title data-ja="IRCエラー｜Gaussian入門" data-en="IRC errors | Gaussian guide">IRC errors | Gaussian guide</title>
-<link rel="stylesheet" href="../../styles.css?v=20261205-13"/>
-<script defer src="../../app.js?v=20261205-13"></script>
+<link rel="stylesheet" href="../../styles.css?v=20261205-14"/>
+<script defer src="../../app.js?v=20261205-14"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">Skip to content</a>
@@ -37,13 +37,13 @@
 <section class="intro"><nav aria-label="Breadcrumb" class="breadcrumb"><a data-ja="Gaussian入門" data-en="Gaussian guide" href="./index.html">Gaussian guide</a> / <a data-ja="Gaussianのエラー対応" data-en="Troubleshooting Gaussian errors" href="./troubleshooting.html">Troubleshooting Gaussian errors</a></nav><h1 data-en="IRC errors" data-ja="IRCエラー">IRC errors</h1></section>
 <section class="content-section reading" id="irc-errors">
 <h2 data-en="Errors during an IRC" data-ja="IRCのエラー">Errors during an IRC</h2>
-<article class="error-entry"><h3 data-en="Corrector iterations do not converge" data-ja="補正の反復（corrector）が収束しない" id="corrector">Corrector iterations do not converge</h3><pre class="error-marker" translate="no" lang="en">Maximum number of corrector steps exceded</pre><p><strong data-en="Cause: " data-ja="原因：">Cause: </strong><span data-en="The path-correction iterations (corrector) did not converge within the iteration limit." data-ja="経路を補正する反復（corrector）が上限内に収束しません。">The path-correction iterations (corrector) did not converge within the iteration limit.</span></p><strong data-en="What to do" data-ja="対処" class="action-label">What to do</strong><ol class="compact-list">
+<article class="error-entry"><h3 data-en="Corrector iterations do not converge" data-ja="補正の反復が収束しない" id="corrector">Corrector iterations do not converge</h3><pre class="error-marker" translate="no" lang="en">Maximum number of corrector steps exceded</pre><p><strong data-en="Cause: " data-ja="原因：">Cause: </strong><span data-en="The path-correction iterations (corrector) did not converge within the iteration limit." data-ja="経路を補正する反復（corrector）が上限の回数までに収束しません。">The path-correction iterations (corrector) did not converge within the iteration limit.</span></p><strong data-en="What to do" data-ja="対処" class="action-label">What to do</strong><ol class="compact-list">
 <li data-en="Check whether an SCF failure or a memory/disk shortage happened first." data-ja="SCFの失敗やメモリ・ディスク不足が先に起きていないかを確認します。">Check whether an SCF failure or a memory/disk shortage happened first.</li>
-<li><span data-lang="en">If this error occurs with the default algorithm (no option, or <code translate="no">IRC=HPC</code>), recompute from the same TS with <code translate="no">IRC=LQA</code>: read the TS Freq .chk with <code translate="no">%oldchk</code> and keep the direction of the original job (input below).</span></li>
-<li><span data-lang="en">Reducing <code translate="no">StepSize</code> (e.g., 10 → 5) can also help; the input below uses <code translate="no">StepSize=5</code>.</span></li>
+<li><span data-lang="en">If this error occurs with the default algorithm (no option, or <code translate="no">IRC=HPC</code>), recompute from the same TS with <code translate="no">IRC=LQA</code>: read the TS Freq <code translate="no">.chk</code> with <code translate="no">%oldchk</code> and keep the direction of the original job (input below).</span></li>
+<li><span data-lang="en">Reducing <code translate="no">StepSize</code> (e.g., 10 → 5) can also help.</span></li>
 </ol></article>
 <article class="error-entry"><h3 data-en="IRC point limit reached" data-ja="IRCの点数の上限に達した" id="irc-maxpoints">IRC point limit reached</h3><pre class="error-marker" translate="no" lang="en">Maximum number of steps reached.</pre><p><strong data-en="Cause: " data-ja="原因：">Cause: </strong><span><span data-lang="en">The IRC ran to <code translate="no">MaxPoints</code> and stopped normally, but the endpoint may not have reached a minimum yet.</span></span></p><strong data-en="What to do" data-ja="対処" class="action-label">What to do</strong><ol class="compact-list">
-<li><span data-lang="en">Look at the endpoint structure. If it is still changing a lot, continue with a larger <code translate="no">MaxPoints</code>: either extend from the stopped IRC .chk with <code translate="no">IRC=(Restart,MaxPoints=N)</code>, or recompute from the TS Freq .chk with a larger <code translate="no">MaxPoints</code> (same form as the input below).</span></li>
+<li><span data-lang="en">Look at the endpoint structure. If it is still changing a lot, continue with a larger <code translate="no">MaxPoints</code>: either extend from the stopped IRC <code translate="no">.chk</code> with <code translate="no">IRC=(Restart,MaxPoints=N)</code>, or recompute from the TS Freq <code translate="no">.chk</code> with a larger <code translate="no">MaxPoints</code> (same form as the input below).</span></li>
 <li data-en="If it looks like the reactant or product, relax the endpoint with Opt Freq and confirm a minimum." data-ja="反応物・生成物らしい構造に達していれば、末端構造をOpt Freqで緩和して極小を確認します。">If it looks like the reactant or product, relax the endpoint with Opt Freq and confirm a minimum.</li>
 </ol></article>
 <article class="error-entry"><h3 data-en="Endpoint Opt step limit" data-ja="末端Optの回数上限" id="endpoint">Endpoint Opt step limit</h3><pre class="error-marker" translate="no" lang="en">Number of steps exceeded,  NStep= 100</pre><p><strong data-en="Cause: " data-ja="原因：">Cause: </strong><span data-en="The optimization from an IRC endpoint stopped at the step limit." data-ja="IRC末端からの構造最適化が回数上限で止まりました。">The optimization from an IRC endpoint stopped at the step limit.</span></p><p><strong data-en="What to do: " data-ja="対処：">What to do: </strong><span data-lang="en">Same as an ordinary Opt (<a href="./errors-opt-scf.html#minimum">Opt step limit</a>).</span></p></article>
@@ -54,7 +54,7 @@
 %chk=ts_irc_fwd_lqa.chk
 #p B3LYP/6-31G(d) SCRF=(SMD,Solvent=Methanol)
  IRC=(RCFC,Forward,LQA,MaxPoints=80,StepSize=5) Geom=AllCheck Guess=Read</pre>
-<p><span data-lang="en">If Reverse failed, change Forward to Reverse and <code translate="no">%chk</code> to <code translate="no">ts_irc_rev_lqa.chk</code>. <code translate="no">Geom=AllCheck</code> reads the title, geometry, charge and multiplicity from the .chk, so omit the title, the charge/multiplicity line and the coordinates. Halving <code translate="no">StepSize</code> doubles the <code translate="no">MaxPoints</code> needed to follow the same path length.</span></p>
+<p><span data-lang="en">If <code translate="no">Reverse</code> failed, change <code translate="no">Forward</code> to <code translate="no">Reverse</code> and <code translate="no">%chk</code> to <code translate="no">ts_irc_rev_lqa.chk</code>. <code translate="no">Geom=AllCheck</code> reads the title, geometry, charge and multiplicity from the <code translate="no">.chk</code>, so omit the title, the charge/multiplicity line and the coordinates. Halving <code translate="no">StepSize</code> doubles the <code translate="no">MaxPoints</code> needed to follow the same path length.</span></p>
 </section>
 <section class="content-section reading" id="related">
 <h2 data-en="Related pages" data-ja="関連ページ">Related pages</h2>

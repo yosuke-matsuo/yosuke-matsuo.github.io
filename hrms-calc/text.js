@@ -68,7 +68,7 @@ cFoundUnread:'実測値の記載がありますが、この計算値と対応づ
   isoMethod:'同位体パターンはNISTの存在比から計算し、同じ整数質量になる同位体の組み合わせを1本のピークにまとめます（m/z は存在比による加重平均）。これらの組み合わせは高分解能では別々のピークとして観測されることがあります。',
   checkMethod:'記載チェックでは、「calcd for」の後の分子式をイオンの組成として m/z を計算し直し、最終桁の丸めの範囲で一致するかを見ます。一致しない場合は、電子の質量の扱いの誤りや、中性分子の分子式のまま計算した可能性を調べます。',
   constants:'使用する同位体と質量を表示',
-  isotopeSource:'同位体質量・存在比',electronSource:'電子質量',atomicWeightSource:'標準原子量（分子量）',paperIntro:'HRMSデータの報告で多い誤り',
+  isotopeSource:'同位体質量・存在比',electronSource:'電子の質量',atomicWeightSource:'標準原子量（分子量）',paperIntro:'HRMSデータの報告で多い誤り',
   accessDate:'データ参照日：2026年11月7日（標準原子量は2026年11月27日）',
   sourceCode:'ソースコード',codeLicense:'HRMS Calcのプログラム：',
   rangeEmpty:'空欄です',rangeInt:'整数で入力してください',rangeBounds:'0〜1000の範囲で入力してください',rangeOrder:'最小が最大より大きくなっています',rangeNone:'少なくとも1つの元素で、最大を1以上にしてください。',

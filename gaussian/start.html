@@ -20,8 +20,8 @@
 <meta name="twitter:card" content="summary_large_image"/>
 <meta name="color-scheme" content="light"/>
 <title data-ja="はじめてのGaussian計算｜Gaussian入門" data-en="Your first Gaussian calculation | Gaussian guide">はじめてのGaussian計算｜Gaussian入門</title>
-<link rel="stylesheet" href="../styles.css?v=20261205-13"/>
-<script defer src="../app.js?v=20261205-13"></script>
+<link rel="stylesheet" href="../styles.css?v=20261205-14"/>
+<script defer src="../app.js?v=20261205-14"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">本文へ移動</a>
@@ -71,7 +71,7 @@
 </section>
 <section class="content-section reading" id="input">
 <h2 data-en="1. Parts of an input file" data-ja="1. 入力ファイルの中身">1. 入力ファイルの中身</h2>
-<p data-en="A Gaussian input is a plain text file (.gjf or .com). It consists of five parts, top to bottom, with one blank line after the route line, after the title and after the coordinates." data-ja="Gaussianの入力は普通のテキストファイルです（拡張子 .gjfまたは .com）。上から順に5つの項目を書きます。空行は、ルート行の後・タイトルの後・座標の後に1行ずつ入れます。">Gaussianの入力は普通のテキストファイルです（拡張子 .gjfまたは .com）。上から順に5つの項目を書きます。空行は、ルート行の後・タイトルの後・座標の後に1行ずつ入れます。</p>
+<p><span data-lang="ja">Gaussianの入力は普通のテキストファイルです（拡張子 <code translate="no">.gjf</code> または <code translate="no">.com</code>）。上から順に5つの項目を書きます。空行は、ルート行の後・タイトルの後・座標の後に1行ずつ入れます。</span><template data-lang="en"><span data-lang="en" hidden>A Gaussian input is a plain text file (<code translate="no">.gjf</code> or <code translate="no">.com</code>). It consists of five parts, top to bottom, with one blank line after the route line, after the title and after the coordinates.</span></template></p>
 <pre class="input-block keep-lines" translate="no" data-lang="ja">%nprocshared=8                                    ← (1) Link 0: コア数・メモリ・chkファイル名
 %mem=16GB
 %chk=catechin_opt_freq.chk
@@ -102,26 +102,26 @@ C   -4.360353  -1.556559  -0.095452
 </tr></thead><tbody>
 <tr>
 <td data-en="(1) Link 0" data-ja="(1) Link 0">(1) Link 0</td>
-<td><span data-lang="ja">%で始まる行。使うコア数（<code translate="no">%nprocshared</code>）、メモリ（<code translate="no">%mem</code>）、チェックポイントファイル名（<code translate="no">%chk</code>）。</span><template data-lang="en"><span data-lang="en" hidden>Lines starting with %: number of cores (%nprocshared), memory (%mem) and checkpoint name (%chk).</span></template></td>
+<td><span data-lang="ja">%で始まる行。使うコア数（<code translate="no">%nprocshared</code>）、メモリ（<code translate="no">%mem</code>）、チェックポイントファイル名（<code translate="no">%chk</code>）。</span><template data-lang="en"><span data-lang="en" hidden>Lines starting with %: number of cores (<code translate="no">%nprocshared</code>), memory (<code translate="no">%mem</code>) and checkpoint name (<code translate="no">%chk</code>).</span></template></td>
 
 </tr>
 <tr>
-<td data-en="(2) Route line" data-ja="(2)ルート行">(2)ルート行</td>
-<td data-en="Line starting with #: method (functional/basis set) and job type (Opt, Freq, ...)." data-ja="# で始まる行。計算方法（汎関数/基底関数）と計算の種類（Opt, Freqなど）。"># で始まる行。計算方法（汎関数/基底関数）と計算の種類（Opt, Freqなど）。</td>
+<td data-en="(2) Route line" data-ja="(2) ルート行">(2) ルート行</td>
+<td><span data-lang="ja"># で始まる行。計算方法（汎関数/基底関数）と計算の種類（<code translate="no">Opt</code>、<code translate="no">Freq</code> など）。</span><template data-lang="en"><span data-lang="en" hidden>Line starting with #: method (functional/basis set) and job type (<code translate="no">Opt</code>, <code translate="no">Freq</code>, ...).</span></template></td>
 
 </tr>
 <tr>
-<td data-en="(3) Title" data-ja="(3)タイトル">(3)タイトル</td>
+<td data-en="(3) Title" data-ja="(3) タイトル">(3) タイトル</td>
 <td data-en="A free-text note; it does not affect the calculation. The Gaussian manual recommends avoiding @ # ! - _ \." data-ja="メモ。計算には影響しません。Gaussianのマニュアルは、@ # ! - _ \ を使わないよう勧めています。">メモ。計算には影響しません。Gaussianのマニュアルは、@ # ! - _ \ を使わないよう勧めています。</td>
 
 </tr>
 <tr>
-<td data-en="(4) Charge and multiplicity" data-ja="(4)電荷 多重度">(4)電荷 多重度</td>
+<td data-en="(4) Charge and multiplicity" data-ja="(4) 電荷 多重度">(4) 電荷 多重度</td>
 <td data-en="Multiplicity is the spin multiplicity (2S+1): 1 with no unpaired electron, 2 with one. Examples: “0 1” for a neutral closed-shell molecule, “1 1” for a closed-shell monocation such as a protonated molecule, “-1 1” for a closed-shell monoanion such as a deprotonated molecule, and “0 2” for a neutral radical (doublet)." data-ja="多重度はスピン多重度（2S+1）で、不対電子がなければ1、1つなら2です。例：中性の閉殻分子は「0 1」、プロトン付加体など閉殻の一価カチオンは「1 1」、脱プロトン体など閉殻の一価アニオンは「-1 1」、中性のラジカル（二重項）は「0 2」。">多重度はスピン多重度（2S+1）で、不対電子がなければ1、1つなら2です。例：中性の閉殻分子は「0 1」、プロトン付加体など閉殻の一価カチオンは「1 1」、脱プロトン体など閉殻の一価アニオンは「-1 1」、中性のラジカル（二重項）は「0 2」。</td>
 
 </tr>
 <tr>
-<td data-en="(5) Coordinates" data-ja="(5)座標">(5)座標</td>
+<td data-en="(5) Coordinates" data-ja="(5) 座標">(5) 座標</td>
 <td data-en="One atom per line: element symbol and x, y, z in Å." data-ja="1行に1原子。元素記号とx, y, z（Å）。">1行に1原子。元素記号とx, y, z（Å）。</td>
 
 </tr>
@@ -184,10 +184,10 @@ H     -4.195289    -3.677126     1.006539
 H     -5.207333     1.107551    -1.576955
 
 </pre>
-<h3 data-en="Building an input for your own molecule" data-ja="自分の分子で作るには">自分の分子で作るには</h3>
+<h3 data-en="Building an input for your own molecule" data-ja="自分の分子での入力作成">自分の分子での入力作成</h3>
 <ol class="step-list">
-<li><strong data-en="Draw the structure in ChemDraw (or the free ReShiki) and save as .mol" data-ja="ChemDraw（無料ならReShiki）で構造式を描き、.molで保存する" class="step-title">ChemDraw（無料ならReShiki）で構造式を描き、.molで保存する</strong><div class="step-body"><p><span data-lang="ja">くさび・破線で立体配置を指定しておきます。ソフトの入手先は<a href="./software.html#chemdraw">計算化学ソフト</a>にあります。</span><template data-lang="en"><span data-lang="en" hidden>Specify stereochemistry with wedge/hash bonds. Download links are on the <a href="./software.html#chemdraw">Computational chemistry software</a> page.</span></template></p></div></li>
-<li><strong data-en="Generate 3D coordinates in Avogadro 2, optimize with MMFF94 and check the stereochemistry" data-ja="Avogadro 2で3D化し、MMFF94で最適化して立体配置を確認する" class="step-title">Avogadro 2で3D化し、MMFF94で最適化して立体配置を確認する</strong><div class="step-body"><p data-en="Open the .mol in Avogadro 2 and add hydrogens if any are missing. Choose the MMFF94 force field, optimize the structure, check that the stereochemistry is correct, and save as .mol2." data-ja="Avogadro 2で .molを開き、水素が足りなければ追加します。力場にMMFF94を選んで構造を最適化し、立体配置が意図どおりかを確認して、.mol2で保存します。">Avogadro 2で .molを開き、水素が足りなければ追加します。力場にMMFF94を選んで構造を最適化し、立体配置が意図どおりかを確認して、.mol2で保存します。</p></div></li>
+<li><strong class="step-title"><span data-lang="ja">ChemDrawやReShikiなどで構造式を描き、<code translate="no">.mol</code> で保存する</span><template data-lang="en"><span data-lang="en" hidden>Draw the structure in ChemDraw, ReShiki or similar software and save as <code translate="no">.mol</code></span></template></strong><div class="step-body"><p><span data-lang="ja">くさび・破線で立体配置を指定しておきます。ソフトの入手先は<a href="./software.html#chemdraw">計算化学ソフト</a>にあります。</span><template data-lang="en"><span data-lang="en" hidden>Specify stereochemistry with wedge/hash bonds. Download links are on the <a href="./software.html#chemdraw">Computational chemistry software</a> page.</span></template></p></div></li>
+<li><strong data-en="Generate 3D coordinates in Avogadro 2, optimize with MMFF94 and check the stereochemistry" data-ja="Avogadro 2で3D化し、MMFF94で最適化して立体配置を確認する" class="step-title">Avogadro 2で3D化し、MMFF94で最適化して立体配置を確認する</strong><div class="step-body"><p><span data-lang="ja">Avogadro 2で <code translate="no">.mol</code> を開き、水素が足りなければ追加します。力場にMMFF94を選んで構造を最適化し、立体配置が意図どおりかを確認して、<code translate="no">.mol2</code> で保存します。</span><template data-lang="en"><span data-lang="en" hidden>Open the <code translate="no">.mol</code> in Avogadro 2 and add hydrogens if any are missing. Choose the MMFF94 force field, optimize the structure, check that the stereochemistry is correct, and save as <code translate="no">.mol2</code>.</span></template></p></div></li>
 <li><strong data-en="Run an MMFF94 conformer search in Spartan" data-ja="SpartanでMMFF94配座探索を行う" class="step-title">SpartanでMMFF94配座探索を行う</strong><div class="step-body"><p><span data-lang="ja">.mol2を読み込み、Calculations → Conformer Distributionを実行します。得られた配座は、<a href="./conformers.html">配座と安定構造</a>の手順でGaussianの計算に使う候補です。最初の練習では最低エネルギーの1配座だけを使います。</span><template data-lang="en"><span data-lang="en" hidden>Load the .mol2 and run Calculations → Conformer Distribution. These conformers are the candidates for the Gaussian calculations in <a href="./conformers.html">Conformers and stable structures</a>. For a first run, use only the lowest-energy one.</span></template></p></div></li>
 <li><strong data-en="Turn it into a Gaussian input" data-ja="Gaussian入力にする" class="step-title">Gaussian入力にする</strong><div class="step-body"><p data-en="Export coordinates from Spartan, or create the input with Input → Gaussian in Avogadro 2; write the job type, functional, basis set and solvent on the route line, and save the .gjf." data-ja="Spartanから座標を書き出すか、Avogadro 2のInput → Gaussianで入力を作り、計算の種類・汎関数・基底関数・溶媒をルート行に書いて .gjfを保存します。">Spartanから座標を書き出すか、Avogadro 2のInput → Gaussianで入力を作り、計算の種類・汎関数・基底関数・溶媒をルート行に書いて .gjfを保存します。</p></div></li>
 </ol>
@@ -225,19 +225,19 @@ sbatch run_g16.sh</pre></template>
  Predicted change in Energy=-9.745202D-09
  Optimization completed.
     -- Stationary point found.</pre>
-<p><span data-lang="ja">「Stationary point found」と出ていれば収束です（通常は4項目すべてがYES。Maximum ForceとRMS Forceが閾値の1/100未満なら、変位がNOでも収束と判定されます）。この表は最適化のサイクルごとに出ます。Opt Freqでは振動数解析の最後にも同じ判定が出るので、そこにも Stationary point found があることを確認します。なければ、虚振動がなくても停留点ではありません（エラー対応の「<a href="./errors-opt-scf.html#freq-check">最適化後の振動数計算で収束していない</a>」）。</span><template data-lang="en"><span data-lang="en" hidden>“Stationary point found” means the optimization has converged (normally all four items are YES; it is also printed when Maximum Force and RMS Force are below 1/100 of their thresholds, whatever the displacements). The table is printed at every optimization cycle. With Opt Freq the test is repeated at the end of the frequency job; check that Stationary point found appears there as well. If it does not, the structure is not a stationary point even if there are no imaginary frequencies (see “<a href="./errors-opt-scf.html#freq-check">Not converged in the frequency job after optimization</a>” in Troubleshooting).</span></template></p></div></li>
+<p><span data-lang="ja">「Stationary point found」と出ていれば収束です（通常は4項目すべてがYES。Maximum ForceとRMS Forceが閾値の1/100未満なら、変位がNOでも収束と判定されます）。この表は最適化のサイクルごとに出ます。Opt Freqでは振動数計算の最後にも同じ判定が出るので、そこにも Stationary point found があることを確認します。なければ、虚振動がなくても停留点ではありません（エラー対応の「<a href="./errors-opt-scf.html#freq-check">最適化後の振動数計算で収束していない</a>」）。</span><template data-lang="en"><span data-lang="en" hidden>“Stationary point found” means the optimization has converged (normally all four items are YES; it is also printed when Maximum Force and RMS Force are below 1/100 of their thresholds, whatever the displacements). The table is printed at every optimization cycle. With Opt Freq the test is repeated at the end of the frequency job; check that Stationary point found appears there as well. If it does not, the structure is not a stationary point even if there are no imaginary frequencies (see “<a href="./errors-opt-scf.html#freq-check">Not converged in the frequency job after optimization</a>” in Troubleshooting).</span></template></p></div></li>
 <li><strong data-en="Imaginary frequencies" data-ja="虚振動がないか" class="step-title">虚振動がないか</strong><div class="step-body"><pre class="input-block keep-lines" translate="no" lang="en"> Frequencies --     28.7801                36.2275                55.1887
  Red. masses --      6.1207                 6.1679                 6.6287</pre>
-<p><span data-lang="ja">虚振動は負の振動数として出力されます。振動数は小さい順に並ぶので、Stationary point found が出ていて最初のFrequencies行の左端の値が正なら、安定構造（エネルギー極小）です。負の値（例：-45.6）が1つでもあれば、その構造はまだ極小ではありません（対処は<a href="./conformers.html#opt">配座と安定構造の「構造最適化と振動数解析」</a>にあります）。</span><template data-lang="en"><span data-lang="en" hidden>Imaginary frequencies are printed as negative values. If Stationary point found is printed and the first value on the first Frequencies line is positive (frequencies are listed in ascending order), the structure is a minimum. Even one negative value (e.g., -45.6) means it is not yet a minimum (see <a href="./conformers.html#opt">Optimization and frequencies in Conformers and stable structures</a>).</span></template></p>
+<p><span data-lang="ja">虚振動は負の振動数として出力されます。振動数は小さい順に並ぶので、Stationary point found が出ていて最初のFrequencies行の左端の値が正なら、安定構造（エネルギー極小）です。負の値（例：-45.6）が1つでもあれば、その構造はまだ極小ではありません（対処は<a href="./conformers.html#opt">配座と安定構造の「構造最適化と振動数計算」</a>にあります）。</span><template data-lang="en"><span data-lang="en" hidden>Imaginary frequencies are printed as negative values. If Stationary point found is printed and the first value on the first Frequencies line is positive (frequencies are listed in ascending order), the structure is a minimum. Even one negative value (e.g., -45.6) means it is not yet a minimum (see <a href="./conformers.html#opt">Optimization and frequencies in Conformers and stable structures</a>).</span></template></p>
 <p data-en="The Freq output also contains thermochemistry. The free energy used for conformer comparison is this line (in hartree; multiply a difference by 627.51 to get kcal/mol):" data-ja="Freqの出力には熱力学量も含まれます。配座比較に使う自由エネルギーは次の行です。単位はhartreeで、差に627.51を掛けるとkcal/molになります。">Freqの出力には熱力学量も含まれます。配座比較に使う自由エネルギーは次の行です。単位はhartreeで、差に627.51を掛けるとkcal/molになります。</p>
 <pre class="input-block keep-lines" translate="no" lang="en"> Sum of electronic and thermal Free Energies=        -1031.108599</pre>
-<p><span data-lang="ja">出力例はこのページのカテキンの計算です。最初の計算では振動数解析の最後に Stationary point found が出なかったため、<code translate="no">Opt=CalcFC Freq</code>（<code translate="no">CalcFC</code> は最初に正確なヘシアンを計算する指定）で計算を続けました。振動数と自由エネルギーは、続けた計算の値です。.chkが残っていれば、FAQが勧める続け方もあります（<a href="./errors-opt-scf.html#freq-check">最適化後の振動数計算で収束していない</a>）。</span><template data-lang="en"><span data-lang="en" hidden>These outputs are from the catechin calculation on this page. In the first job, Stationary point found was not printed at the end of the frequency step, so the optimization was continued with <code translate="no">Opt=CalcFC Freq</code> (<code translate="no">CalcFC</code> computes the exact Hessian at the first step); the frequencies and free energy are from that continued job. If the .chk is still available, you can also continue as recommended in the Gaussian FAQ (<a href="./errors-opt-scf.html#freq-check">Not converged in the frequency job after optimization</a>).</span></template></p></div></li>
+<p><span data-lang="ja">出力例はこのページのカテキンの計算です。最初の計算では振動数計算の最後に Stationary point found が出なかったため、<code translate="no">Opt=CalcFC Freq</code>（<code translate="no">CalcFC</code> は最初に正確なヘシアンを計算する指定）で計算を続けました。振動数と自由エネルギーは、続けた計算の値です。<code translate="no">.chk</code> が残っていれば、GaussianのFAQが勧める続け方もあります（<a href="./errors-opt-scf.html#freq-check">最適化後の振動数計算で収束していない</a>）。</span><template data-lang="en"><span data-lang="en" hidden>These outputs are from the catechin calculation on this page. In the first job, Stationary point found was not printed at the end of the frequency step, so the optimization was continued with <code translate="no">Opt=CalcFC Freq</code> (<code translate="no">CalcFC</code> computes the exact Hessian at the first step); the frequencies and free energy are from that continued job. If the <code translate="no">.chk</code> is still available, you can also continue as recommended in the Gaussian FAQ (<a href="./errors-opt-scf.html#freq-check">Not converged in the frequency job after optimization</a>).</span></template></p></div></li>
 </ol>
 </section>
 <section class="content-section reading" id="errors">
 <h2 data-en="5. Common errors" data-ja="5. よく出るエラー">5. よく出るエラー</h2>
 <div class="table-wrap"><table><thead><tr>
-<th data-en="Text in the output" data-ja="出力の文字列" scope="col">出力の文字列</th>
+<th data-en="Text in the output" data-ja="出力のメッセージ" scope="col">出力のメッセージ</th>
 <th data-en="Meaning" data-ja="意味" scope="col">意味</th>
 <th data-en="What to do" data-ja="対処" scope="col">対処</th></tr></thead><tbody>
 <tr>
@@ -264,8 +264,8 @@ Error termination request processed by link 9999.</pre></td>
 <p data-en="In real work you calculate the several conformers a molecule can adopt. For catechin, combinations of OH orientations and ring shapes give many conformers." data-ja="実際の研究では、分子がとりうる複数の配座を計算します。カテキンでは、OHの向きと環の形の組み合わせで多数の配座があります。">実際の研究では、分子がとりうる複数の配座を計算します。カテキンでは、OHの向きと環の形の組み合わせで多数の配座があります。</p>
 <div class="task-grid">
 
-<a class="feature-card" href="./conformers.html"><h3 data-en="Conformer search → optimization and frequencies → energy comparison" data-ja="配座探索 → 構造最適化・振動数計算 → エネルギー比較">配座探索 → 構造最適化・振動数計算 → エネルギー比較</h3><p data-en="Calculate several conformers under the same conditions and determine their populations." data-ja="複数の配座を同じ条件で計算し、存在率を求めます。">複数の配座を同じ条件で計算し、存在率を求めます。</p></a>
-<a class="feature-card" href="./nmr.html"><h3 data-en="Calculate NMR chemical shifts and compare them with experimental values" data-ja="NMR化学シフトを計算して実測と比べる">NMR化学シフトを計算して実測と比べる</h3><p data-en="Convert calculated shielding constants to chemical shifts with a TMS reference or a calibration equation." data-ja="計算した遮蔽定数を、TMS基準または校正式で化学シフトに換算します。">計算した遮蔽定数を、TMS基準または校正式で化学シフトに換算します。</p></a>
+<a class="feature-card" href="./conformers.html"><h3 data-en="Conformers and stable structures" data-ja="配座と安定構造">配座と安定構造</h3><p data-en="Calculate several conformers under the same conditions and determine their populations." data-ja="複数の配座を同じ条件で計算し、存在率を求めます。">複数の配座を同じ条件で計算し、存在率を求めます。</p></a>
+<a class="feature-card" href="./nmr.html"><h3 data-en="NMR chemical shifts" data-ja="NMR化学シフト">NMR化学シフト</h3><p data-en="Convert calculated shielding constants to chemical shifts with a TMS reference or a calibration equation." data-ja="計算した遮蔽定数を、TMS基準または校正式で化学シフトに換算します。">計算した遮蔽定数を、TMS基準または校正式で化学シフトに換算します。</p></a>
 
 <a class="feature-card" href="./keywords.html"><h3 data-en="Gaussian keyword reference" data-ja="Gaussianキーワード一覧">Gaussianキーワード一覧</h3><p data-en="What route-line and Link 0 keywords mean and when to use them." data-ja="ルート行・Link 0のキーワードの意味と使いどころ。">ルート行・Link 0のキーワードの意味と使いどころ。</p></a>
 </div>

@@ -21,8 +21,8 @@
 <meta name="twitter:card" content="summary_large_image"/>
 <meta name="color-scheme" content="light"/>
 <title data-ja="旋光度｜Gaussian入門" data-en="Optical rotation | Gaussian guide">Optical rotation | Gaussian guide</title>
-<link rel="stylesheet" href="../../styles.css?v=20261205-13"/>
-<script defer src="../../app.js?v=20261205-13"></script>
+<link rel="stylesheet" href="../../styles.css?v=20261205-14"/>
+<script defer src="../../app.js?v=20261205-14"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">Skip to content</a>
@@ -34,11 +34,11 @@
 <main class="page-shell guide" id="main">
 <div class="page-body">
 <section class="intro"><nav aria-label="Breadcrumb" class="breadcrumb"><a data-ja="Gaussian入門" data-en="Gaussian guide" href="./index.html">Gaussian guide</a> / <a data-ja="計算ガイド" data-en="Calculation guide" href="./workflow.html">Calculation guide</a></nav><h1 data-ja="旋光度" data-en="Optical rotation">Optical rotation</h1></section>
-<nav aria-label="On this page" class="section-nav"><a href="#theory" data-ja="比旋光度の計算値と実測値" data-en="Calculated and measured specific rotation">Calculated and measured specific rotation</a><a href="#ensemble" data-ja="配座の扱い" data-en="Conformer handling">Conformer handling</a><a href="#procedure" data-ja="手順" data-en="Procedure">Procedure</a><a href="#conditions" data-ja="論文の計算条件" data-en="Settings from published studies">Settings from published studies</a><a href="#cautions" data-ja="判断するときの注意" data-en="Cautions">Cautions</a></nav>
+<nav aria-label="On this page" class="section-nav"><a href="#theory" data-ja="比旋光度の計算値と実測値" data-en="Calculated and measured specific rotation">Calculated and measured specific rotation</a><a href="#ensemble" data-ja="配座の扱い" data-en="Conformer handling">Conformer handling</a><a href="#procedure" data-ja="手順" data-en="Procedure">Procedure</a><a href="#conditions" data-ja="論文の計算条件" data-en="Settings from published studies">Settings from published studies</a><a href="#cautions" data-ja="判断するときの注意" data-en="Cautions when drawing conclusions">Cautions when drawing conclusions</a></nav>
 <section class="content-section reading" id="theory">
 <h2 data-ja="比旋光度の計算値と実測値" data-en="Calculated and measured specific rotation">Calculated and measured specific rotation</h2>
 <p><span data-lang="en"><code translate="no">Polar=OptRot</code> in Gaussian calculates the specific rotation [α] at the wavelengths you give. To compare with a measured [α]<sub>D</sub>, use 589 nm, the sodium D line. Enantiomers differ only in sign.</span></p>
-<p data-ja="柔軟な分子では、配座によって比旋光度の大きさだけでなく符号も変わります。配座ごとに計算し、符号付きの値を存在率で平均してから実測と比べます。" data-en="In flexible molecules the specific rotation changes in magnitude and even in sign between conformers. Calculate each conformer and average the signed values by population before comparing with experiment.">In flexible molecules the specific rotation changes in magnitude and even in sign between conformers. Calculate each conformer and average the signed values by population before comparing with experiment.</p>
+<p data-ja="柔軟な分子では、配座によって比旋光度の大きさだけでなく符号も変わります。配座ごとに計算し、符号付きの値を存在率で平均してから実測値と比べます。" data-en="In flexible molecules the specific rotation changes in magnitude and even in sign between conformers. Calculate each conformer and average the signed values by population before comparing with experiment.">In flexible molecules the specific rotation changes in magnitude and even in sign between conformers. Calculate each conformer and average the signed values by population before comparing with experiment.</p>
 </section>
 <section class="content-section reading" id="ensemble">
 <h2 data-ja="配座の扱い" data-en="Conformer handling">Conformer handling</h2>
@@ -46,7 +46,7 @@
 <div class="table-wrap"><table><thead><tr>
 <th scope="col" data-ja="使った配座" data-en="Conformers used">Conformers used</th>
 <th scope="col" data-ja="符号が合った数" data-en="Correct sign">Correct sign</th>
-<th scope="col" data-ja="実測との相対的なずれ（平均）" data-en="Mean relative deviation">Mean relative deviation</th>
+<th scope="col" data-ja="実測値との相対的なずれ（平均）" data-en="Mean relative deviation">Mean relative deviation</th>
 </tr></thead><tbody>
 <tr>
 <td data-ja="累積の存在率が99%になるまでの配座" data-en="Conformers up to 99% cumulative population">Conformers up to 99% cumulative population</td>
@@ -64,7 +64,7 @@
 <li data-ja="六員環のD-グルコースでも、約15配座が必要でした。" data-en="Even D-glucose, a six-membered ring, needed about 15 conformers.">Even D-glucose, a six-membered ring, needed about 15 conformers.</li>
 <li data-ja="真の最安定配座を見つけることが最も大事で、そのうえで配座集団全体を使います。独立に配座探索をやり直して結果が変わる場合は、探索を広げます。" data-en="Finding the true lowest conformer matters most; then use the whole ensemble. If an independent repeat of the search changes the result, widen the search.">Finding the true lowest conformer matters most; then use the whole ensemble. If an independent repeat of the search changes the result, widen the search.</li>
 </ul>
-<p data-ja="計算にはTURBOMOLEが使われています。" data-en="The calculations used TURBOMOLE.">The calculations used TURBOMOLE.</p>
+
 <h3 data-ja="参考資料" data-en="References">References</h3>
 <ul class="compact-list reference-list">
 <li><a href="https://doi.org/10.1021/acs.joc.1c02008" target="_blank" rel="noopener noreferrer">Bohle, Seibert &amp; Grimme, <i>J. Org. Chem.</i> 2021</a></li>
@@ -75,14 +75,14 @@
 <ol class="step-list">
 <li><strong class="step-title" data-ja="配座集団を用意する" data-en="Prepare the conformer ensemble">Prepare the conformer ensemble</strong><div class="step-body"><p><span data-lang="en">Prepare conformers optimized with a solvent model, and their populations, as in <a href="./conformers.html">Conformers and stable structures</a>.</span></p></div></li>
 <li><strong class="step-title" data-ja="各配座で比旋光度を計算する" data-en="Calculate the specific rotation of each conformer">Calculate the specific rotation of each conformer</strong><div class="step-body"><p data-ja="下の入力例のように、座標の後に空行、波長の行、空行を続けます。" data-en="As in the inputs below, add a blank line, the wavelength line and another blank line after the coordinates.">As in the inputs below, add a blank line, the wavelength line and another blank line after the coordinates.</p></div></li>
-<li><strong class="step-title" data-ja="符号付きで存在率平均する" data-en="Average the signed values by population">Average the signed values by population</strong><div class="step-body"><p data-ja="出力の[Alpha]の値を配座ごとに読み、存在率を掛けて足します。" data-en="Read the [Alpha] value of each conformer from the output, multiply by its population and sum.">Read the [Alpha] value of each conformer from the output, multiply by its population and sum.</p></div></li>
-<li><strong class="step-title" data-ja="実測と比べる" data-en="Compare with experiment">Compare with experiment</strong><div class="step-body"><p><span data-lang="en">Report the measured value with its temperature, solvent and concentration. If the relative configuration is not known, calculate all stereoisomers and compare (<a href="https://doi.org/10.1021/acs.jnatprod.0c01208" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Pearce <i>et al.</i>, <i>J. Nat. Prod.</i> 2021, 84, 1163</a>).</span></p></div></li>
+<li><strong class="step-title" data-ja="符号付きの値を存在率で平均する" data-en="Average the signed values by population">Average the signed values by population</strong><div class="step-body"><p data-ja="出力の[Alpha]の値を配座ごとに読み、存在率を掛けて足します。" data-en="Read the [Alpha] value of each conformer from the output, multiply by its population and sum.">Read the [Alpha] value of each conformer from the output, multiply by its population and sum.</p></div></li>
+<li><strong class="step-title" data-ja="実測値と比べる" data-en="Compare with experiment">Compare with experiment</strong><div class="step-body"><p><span data-lang="en">Report the measured value with its temperature, solvent and concentration. If the relative configuration is not known, calculate all stereoisomers and compare (<a href="https://doi.org/10.1021/acs.jnatprod.0c01208" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Pearce <i>et al.</i>, <i>J. Nat. Prod.</i> 2021, 84, 1163</a>).</span></p></div></li>
 </ol>
 </section>
 <section class="content-section reading" id="conditions">
 <h2 data-ja="論文の計算条件" data-en="Settings from published studies">Settings from published studies</h2>
 <p data-ja="旋光度は基底関数の影響を強く受けるので、aug-cc-pVDZのような拡散関数を含む基底関数を使います。" data-en="Optical rotation depends strongly on the basis set, so use one with diffuse functions, such as aug-cc-pVDZ.">Optical rotation depends strongly on the basis set, so use one with diffuse functions, such as aug-cc-pVDZ.</p>
-<article class="method-entry"><h3 id="or-cam" data-ja="CAM-B3LYP/aug-cc-pVDZ・PCM(MeOH)" data-en="CAM-B3LYP/aug-cc-pVDZ, PCM(MeOH)">CAM-B3LYP/aug-cc-pVDZ, PCM(MeOH)</h3><p data-ja="Garcinia属のフロログルシノール類の例。ECDと同じ条件で、すべての立体異性体の比旋光度を計算しています。構造はB3LYP/6-31G(d)・PCM(MeOH)。" data-en="Phloroglucinols from Garcinia. The specific rotations of all stereoisomers were calculated at the same level as the ECD. Geometries at B3LYP/6-31G(d), PCM(MeOH).">Phloroglucinols from Garcinia. The specific rotations of all stereoisomers were calculated at the same level as the ECD. Geometries at B3LYP/6-31G(d), PCM(MeOH).</p><pre class="input-block keep-lines" translate="no" data-ja="%chk=or-cam.chk
+<article class="method-entry"><h3 id="or-cam" data-ja="CAM-B3LYP/aug-cc-pVDZ・PCM(MeOH)" data-en="CAM-B3LYP/aug-cc-pVDZ, PCM(MeOH)">CAM-B3LYP/aug-cc-pVDZ, PCM(MeOH)</h3><p><span data-lang="en">Phloroglucinols from <i>Garcinia</i>. The specific rotations of all stereoisomers were calculated at the same level as the ECD. Geometries at B3LYP/6-31G(d), PCM(MeOH).</span></p><pre class="input-block keep-lines" translate="no" data-ja="%chk=or-cam.chk
 #p CAM-B3LYP/Aug-CC-pVDZ Polar=OptRot CPHF=RdFreq
    SCRF=(IEFPCM,Solvent=Methanol)
 
@@ -98,7 +98,7 @@
 
 (title / charge and multiplicity / coordinates / blank line)
 589nm</pre><p><strong data-en="Used in: " data-ja="使用例：">Used in: </strong><a href="https://doi.org/10.1021/acs.jnatprod.0c01208" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Pearce <i>et al.</i>, <i>J. Nat. Prod.</i> 2021, 84, 1163</a></p><p class="muted"><span data-en="Source: " data-ja="出典：">Source: </span><a href="https://doi.org/10.1016/j.cplett.2004.06.011" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Yanai, Tew &amp; Handy, <i>Chem. Phys. Lett.</i> 2004, 393, 51</a> · <a href="https://doi.org/10.1021/jp0105138" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Stephens <i>et al.</i>, <i>J. Phys. Chem. A</i> 2001, 105, 5356</a></p></article>
-<article class="method-entry"><h3 id="or-dz" data-ja="B3LYP/aug-cc-pVDZ・IEFPCM(CHCl₃)" data-en="B3LYP/aug-cc-pVDZ, IEFPCM(CHCl₃)">B3LYP/aug-cc-pVDZ, IEFPCM(CHCl₃)</h3><p data-ja="B3LYPを使う場合の例です。" data-en="An example with B3LYP.">An example with B3LYP.</p><pre class="input-block keep-lines" translate="no" data-ja="%chk=or-dz.chk
+<article class="method-entry"><h3 id="or-dz" data-ja="B3LYP/aug-cc-pVDZ・PCM(CHCl₃)" data-en="B3LYP/aug-cc-pVDZ, PCM(CHCl₃)">B3LYP/aug-cc-pVDZ, PCM(CHCl₃)</h3><pre class="input-block keep-lines" translate="no" data-ja="%chk=or-dz.chk
 #p B3LYP/aug-cc-pVDZ Polar=OptRot CPHF=RdFreq
    SCRF=(IEFPCM,Solvent=Chloroform)
 
@@ -124,7 +124,7 @@
 <ul class="compact-list">
 <li><span data-lang="en">When the magnitude of the specific rotation is small, small changes in the level or in conformer populations can reverse the sign. In such cases do not assign the configuration from the rotation alone; combine it with ECD or other evidence (<a href="https://doi.org/10.1039/C9NP00002J" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Mándi &amp; Kurtán, <i>Nat. Prod. Rep.</i> 2019, 36, 889</a>).</span></li>
 <li data-ja="ジアステレオマーどうしは、計算値の差が十分大きいときだけ区別できます（Bohle 2021）。" data-en="Diastereomers can be distinguished only when their calculated values differ enough (Bohle 2021).">Diastereomers can be distinguished only when their calculated values differ enough (Bohle 2021).</li>
-<li data-ja="計算は単一の分子種を仮定しています。実測溶液で互変異性体やプロトン化状態が混ざる場合は、それらも計算に含めます。" data-en="The calculation assumes a single species. If tautomers or protonation states coexist in the measured solution, include them in the calculation.">The calculation assumes a single species. If tautomers or protonation states coexist in the measured solution, include them in the calculation.</li>
+<li data-ja="計算は単一の分子種を仮定しています。測定溶液で互変異性体やプロトン化状態が混ざる場合は、それらも計算に含めます。" data-en="The calculation assumes a single species. If tautomers or protonation states coexist in the measured solution, include them in the calculation.">The calculation assumes a single species. If tautomers or protonation states coexist in the measured solution, include them in the calculation.</li>
 </ul>
 </section>
 <section class="content-section reading" id="related">

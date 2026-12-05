@@ -20,8 +20,8 @@
 <meta name="twitter:card" content="summary_large_image"/>
 <meta name="color-scheme" content="light"/>
 <title data-ja="Gaussianキーワード一覧｜Gaussian入門" data-en="Gaussian keyword reference | Gaussian guide">Gaussianキーワード一覧｜Gaussian入門</title>
-<link rel="stylesheet" href="../styles.css?v=20261205-13"/>
-<script defer src="../app.js?v=20261205-13"></script>
+<link rel="stylesheet" href="../styles.css?v=20261205-14"/>
+<script defer src="../app.js?v=20261205-14"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">本文へ移動</a>
@@ -38,9 +38,9 @@
 <h2 data-en="Syntax rules" data-ja="書き方の決まり">書き方の決まり</h2>
 <ul class="compact-list">
 <li data-en="Link 0 lines start with % and come before the route line. The route line starts with # and may be wrapped over several lines, with no blank line in between." data-ja="Link 0の行は%で始め、ルート行より前に書きます。ルート行は # で始め、複数行に折り返せます（行の間に空行を入れずに続けて書きます）。">Link 0の行は%で始め、ルート行より前に書きます。ルート行は # で始め、複数行に折り返せます（行の間に空行を入れずに続けて書きます）。</li>
-<li data-en="Keywords are case-insensitive: Opt, opt and OPT are the same." data-ja="大文字・小文字は区別されません。OptとoptとOPTは同じです。">大文字・小文字は区別されません。OptとoptとOPTは同じです。</li>
+<li><span data-lang="ja">大文字・小文字は区別されません。<code translate="no">Opt</code> と <code translate="no">opt</code> と <code translate="no">OPT</code> は同じです。</span><template data-lang="en"><span data-lang="en" hidden>Keywords are case-insensitive: <code translate="no">Opt</code>, <code translate="no">opt</code> and <code translate="no">OPT</code> are the same.</span></template></li>
 <li><span data-lang="ja">オプションが1つなら <code translate="no">Opt=Tight</code>、2つ以上なら <code translate="no">Opt=(TS,CalcFC)</code> のように括弧でくくります。</span><template data-lang="en"><span data-lang="en" hidden>One option: <code translate="no">Opt=Tight</code>. Two or more: wrap in parentheses, <code translate="no">Opt=(TS,CalcFC)</code>.</span></template></li>
-<li data-en="Functional and basis set are joined with a slash: B3LYP/6-31G(d)." data-ja="汎関数と基底関数はB3LYP/6-31G(d)のようにスラッシュでつなぎます。">汎関数と基底関数はB3LYP/6-31G(d)のようにスラッシュでつなぎます。</li>
+<li><span data-lang="ja">汎関数と基底関数は <code translate="no">B3LYP/6-31G(d)</code> のようにスラッシュでつなぎます。</span><template data-lang="en"><span data-lang="en" hidden>Functional and basis set are joined with a slash: <code translate="no">B3LYP/6-31G(d)</code>.</span></template></li>
 <li data-en="Additional input lines written after the coordinates are called cards." data-ja="座標の後に書く追加の入力行を、カード（追加入力）と呼びます。">座標の後に書く追加の入力行を、カード（追加入力）と呼びます。</li>
 </ul>
 <p><span data-lang="ja">すべてのキーワードとオプションは<a href="https://gaussian.com/keywords/" target="_blank" rel="noopener noreferrer">Gaussian公式のキーワード一覧</a>にあります。</span><template data-lang="en"><span data-lang="en" hidden>The complete list is in the <a href="https://gaussian.com/keywords/" target="_blank" rel="noopener noreferrer">official Gaussian keyword reference</a>.</span></template></p>
@@ -89,11 +89,11 @@
 </tr>
 <tr>
 <td><code translate="no">Freq</code></td>
-<td data-en="Frequency analysis: tells a minimum from a TS by the number of imaginary frequencies at the optimized structure, and provides thermochemistry. Use the same settings (functional, basis set, solvent and so on) as the optimization." data-ja="振動数解析。最適化した構造が極小かTSかを虚振動の数で調べます。熱力学量も計算します。最適化と同じ条件（汎関数・基底関数・溶媒など）で計算します。">振動数解析。最適化した構造が極小かTSかを虚振動の数で調べます。熱力学量も計算します。最適化と同じ条件（汎関数・基底関数・溶媒など）で計算します。</td>
+<td data-en="Frequency calculation: tells a minimum from a TS by the number of imaginary frequencies at the optimized structure, and provides thermochemistry. Use the same settings (functional, basis set, solvent and so on) as the optimization." data-ja="振動数計算。最適化した構造が極小かTSかを虚振動の数で調べます。熱力学量も計算します。最適化と同じ条件（汎関数・基底関数・溶媒など）で計算します。">振動数計算。最適化した構造が極小かTSかを虚振動の数で調べます。熱力学量も計算します。最適化と同じ条件（汎関数・基底関数・溶媒など）で計算します。</td>
 </tr>
 <tr>
 <td><code translate="no">Opt Freq</code></td>
-<td data-en="Runs Freq with the same settings at the optimized geometry, immediately after Opt." data-ja="最適化の後に、同じ条件で振動数解析を続けて行います。">最適化の後に、同じ条件で振動数解析を続けて行います。</td>
+<td data-en="Runs Freq with the same settings at the optimized geometry, immediately after Opt." data-ja="最適化の後に、同じ条件で振動数計算を続けて行います。">最適化の後に、同じ条件で振動数計算を続けて行います。</td>
 </tr>
 <tr>
 <td><code translate="no">IRC</code></td>
@@ -112,8 +112,8 @@
 <td><span data-lang="ja">分極率。<code translate="no">Polar=OptRot</code> で旋光度を計算します。</span><template data-lang="en"><span data-lang="en" hidden>Polarizability; <code translate="no">Polar=OptRot</code> gives optical rotation.</span></template></td>
 </tr>
 <tr>
-<td><code translate="no">Opt=ModRedundant</code><br><span class="kw-ex" translate="no">1 12 S 10 0.1</span></td>
-<td data-en="Relaxed scan: add a line such as “1 12 S 10 0.1” (distance between atoms 1 and 12, ten steps of 0.1 Å) after the coordinates. The other coordinates are optimized at each step, giving an energy profile. The Scan keyword is a rigid scan without optimization." data-ja="緩和走査。座標の後に「1 12 S 10 0.1」（原子1–12の距離を0.1 Å ずつ10回）のように書き、各点でほかの座標を最適化してエネルギー曲線を描きます。Scanキーワードは各点を最適化しない剛体走査です。">緩和走査。座標の後に「1 12 S 10 0.1」（原子1–12の距離を0.1 Å ずつ10回）のように書き、各点でほかの座標を最適化してエネルギー曲線を描きます。Scanキーワードは各点を最適化しない剛体走査です。</td>
+<td><code translate="no">Opt=ModRedundant</code><br><span class="kw-ex" translate="no">B 1 12 S 10 0.1</span></td>
+<td><span data-lang="ja">緩和走査。座標の後に「B 1 12 S 10 0.1」（原子1–12の距離を0.1 Å ずつ10回）のように書き、各点でほかの座標を最適化してエネルギー曲線を描きます。<code translate="no">Scan</code> キーワードは各点を最適化しない剛体走査です。</span><template data-lang="en"><span data-lang="en" hidden>Relaxed scan: add a line such as “B 1 12 S 10 0.1” (distance between atoms 1 and 12, ten steps of 0.1 Å) after the coordinates. The other coordinates are optimized at each step, giving an energy profile. The <code translate="no">Scan</code> keyword is a rigid scan without optimization.</span></template></td>
 </tr>
 <tr>
 <td><code translate="no">Stable</code></td>
@@ -189,7 +189,7 @@
 </tr>
 <tr>
 <td><code translate="no">SCF=Tight</code></td>
-<td data-en="Uses the standard tight SCF convergence criteria; the default in Gaussian 16 (sometimes written out in published inputs)." data-ja="SCFを標準の厳しい収束条件で計算します。Gaussian 16では既定です（文献の入力には明示されていることがあります）。">SCFを標準の厳しい収束条件で計算します。Gaussian 16では既定です（文献の入力には明示されていることがあります）。</td>
+<td data-en="Uses tight SCF convergence criteria; the default in Gaussian 16 and sometimes written out in published inputs." data-ja="SCFを厳しい収束条件で計算します。Gaussian 16では既定で、文献の入力には明示されていることがあります。">SCFを厳しい収束条件で計算します。Gaussian 16では既定で、文献の入力には明示されていることがあります。</td>
 </tr>
 <tr>
 <td><code translate="no">SCF=MaxCycle=N</code></td>
