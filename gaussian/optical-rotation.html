@@ -36,34 +36,34 @@
 <nav aria-label="ページ内" class="section-nav"><a href="#theory" data-ja="比旋光度の計算値と実測値" data-en="Calculated and measured specific rotation">比旋光度の計算値と実測値</a><a href="#ensemble" data-ja="配座の扱い" data-en="Conformer handling">配座の扱い</a><a href="#procedure" data-ja="手順" data-en="Procedure">手順</a><a href="#conditions" data-ja="論文の計算条件" data-en="Settings from published studies">論文の計算条件</a><a href="#cautions" data-ja="判断するときの注意" data-en="Cautions">判断するときの注意</a></nav>
 <section class="content-section reading" id="theory">
 <h2 data-ja="比旋光度の計算値と実測値" data-en="Calculated and measured specific rotation">比旋光度の計算値と実測値</h2>
-<p><span data-lang="ja">Gaussian の Polar=OptRot は、指定した波長での比旋光度 [α] を計算します。実測の [α]<sub>D</sub> と比べるには、ナトリウム D 線の 589 nm を指定します。鏡像体どうしでは符号だけが逆になります。</span><template data-lang="en"><span data-lang="en" hidden>Polar=OptRot in Gaussian calculates the specific rotation [α] at the wavelengths you give. To compare with a measured [α]<sub>D</sub>, use 589 nm, the sodium D line. Enantiomers differ only in sign.</span></template></p>
+<p><span data-lang="ja">GaussianのPolar=OptRotは、指定した波長での比旋光度[α]を計算します。実測の[α]<sub>D</sub>と比べるには、ナトリウムD線の589 nmを指定します。鏡像体どうしでは符号だけが逆になります。</span><template data-lang="en"><span data-lang="en" hidden>Polar=OptRot in Gaussian calculates the specific rotation [α] at the wavelengths you give. To compare with a measured [α]<sub>D</sub>, use 589 nm, the sodium D line. Enantiomers differ only in sign.</span></template></p>
 <p data-ja="柔軟な分子では、配座によって比旋光度の大きさだけでなく符号も変わります。配座ごとに計算し、符号付きの値を存在率で平均してから実測と比べます。" data-en="In flexible molecules the specific rotation changes in magnitude and even in sign between conformers. Calculate each conformer and average the signed values by population before comparing with experiment.">柔軟な分子では、配座によって比旋光度の大きさだけでなく符号も変わります。配座ごとに計算し、符号付きの値を存在率で平均してから実測と比べます。</p>
 </section>
 <section class="content-section reading" id="ensemble">
 <h2 data-ja="配座の扱い" data-en="Conformer handling">配座の扱い</h2>
-<p data-ja="Bohle らは、薬剤 28 分子の比旋光度を、自動化した配座探索（CREST）と段階的な DFT 計算（CENSO）で計算しました。" data-en="Bohle et al. calculated the specific rotations of 28 drug molecules with an automated conformer search (CREST) followed by stepwise DFT calculations (CENSO).">Bohle らは、薬剤 28 分子の比旋光度を、自動化した配座探索（CREST）と段階的な DFT 計算（CENSO）で計算しました。</p>
+<p data-ja="Bohleらは、薬剤28分子の比旋光度を、自動化した配座探索（CREST）と段階的なDFT計算（CENSO）で計算しました。" data-en="Bohle et al. calculated the specific rotations of 28 drug molecules with an automated conformer search (CREST) followed by stepwise DFT calculations (CENSO).">Bohleらは、薬剤28分子の比旋光度を、自動化した配座探索（CREST）と段階的なDFT計算（CENSO）で計算しました。</p>
 <div class="table-wrap"><table><thead><tr>
 <th scope="col" data-ja="使った配座" data-en="Conformers used">使った配座</th>
 <th scope="col" data-ja="符号が合った数" data-en="Correct sign">符号が合った数</th>
 <th scope="col" data-ja="実測との相対的なずれ（平均）" data-en="Mean relative deviation">実測との相対的なずれ（平均）</th>
 </tr></thead><tbody>
 <tr>
-<td data-ja="累積の存在率が 99% になるまでの配座" data-en="Conformers up to 99% cumulative population">累積の存在率が 99% になるまでの配座</td>
+<td data-ja="累積の存在率が99%になるまでの配座" data-en="Conformers up to 99% cumulative population">累積の存在率が99%になるまでの配座</td>
 <td>28/28</td>
 <td>72%</td>
 </tr>
 <tr>
-<td data-ja="最安定の 1 配座だけ" data-en="Lowest conformer only">最安定の 1 配座だけ</td>
+<td data-ja="最安定の1配座だけ" data-en="Lowest conformer only">最安定の1配座だけ</td>
 <td>23/28</td>
 <td>337%</td>
 </tr>
 </tbody></table></div>
 <ul class="compact-list">
 <li data-ja="精度を最も左右したのは、溶媒が配座の存在比に与える影響でした。旋光度そのものの計算条件（基底関数を大きくする、混成汎関数にする）を変えても結果はほとんど変わりませんでした。" data-en="The largest factor was the effect of the solvent on conformer populations. Changing the level for the rotation itself (a larger basis set or a hybrid functional) hardly changed the results.">精度を最も左右したのは、溶媒が配座の存在比に与える影響でした。旋光度そのものの計算条件（基底関数を大きくする、混成汎関数にする）を変えても結果はほとんど変わりませんでした。</li>
-<li data-ja="六員環の D-グルコースでも、約 15 配座が必要でした。" data-en="Even D-glucose, a six-membered ring, needed about 15 conformers.">六員環の D-グルコースでも、約 15 配座が必要でした。</li>
+<li data-ja="六員環のD-グルコースでも、約15配座が必要でした。" data-en="Even D-glucose, a six-membered ring, needed about 15 conformers.">六員環のD-グルコースでも、約15配座が必要でした。</li>
 <li data-ja="真の最安定配座を見つけることが最も大事で、そのうえで配座集団全体を使います。独立に配座探索をやり直して結果が変わる場合は、探索を広げます。" data-en="Finding the true lowest conformer matters most; then use the whole ensemble. If an independent repeat of the search changes the result, widen the search.">真の最安定配座を見つけることが最も大事で、そのうえで配座集団全体を使います。独立に配座探索をやり直して結果が変わる場合は、探索を広げます。</li>
 </ul>
-<p data-ja="計算には TURBOMOLE が使われています。" data-en="The calculations used TURBOMOLE.">計算には TURBOMOLE が使われています。</p>
+<p data-ja="計算にはTURBOMOLEが使われています。" data-en="The calculations used TURBOMOLE.">計算にはTURBOMOLEが使われています。</p>
 <h3 data-ja="参考資料" data-en="References">参考資料</h3>
 <ul class="compact-list reference-list">
 <li><a href="https://doi.org/10.1021/acs.joc.1c02008" target="_blank" rel="noopener noreferrer">Bohle, Seibert &amp; Grimme, <i>J. Org. Chem.</i> 2021</a></li>
@@ -74,14 +74,14 @@
 <ol class="step-list">
 <li><strong class="step-title" data-ja="配座集団を用意する" data-en="Prepare the conformer ensemble">配座集団を用意する</strong><div class="step-body"><p><span data-lang="ja"><a href="./conformers.html">配座と安定構造</a>の手順で、溶媒モデルを含めて最適化した配座と存在率を用意します。</span><template data-lang="en"><span data-lang="en" hidden>Prepare conformers optimized with a solvent model, and their populations, as in <a href="./conformers.html">Conformers and stable structures</a>.</span></template></p></div></li>
 <li><strong class="step-title" data-ja="各配座で比旋光度を計算する" data-en="Calculate the specific rotation of each conformer">各配座で比旋光度を計算する</strong><div class="step-body"><p data-ja="下の入力例のように、座標の後に空行、波長の行、空行を続けます。" data-en="As in the inputs below, add a blank line, the wavelength line and another blank line after the coordinates.">下の入力例のように、座標の後に空行、波長の行、空行を続けます。</p></div></li>
-<li><strong class="step-title" data-ja="符号付きで存在率平均する" data-en="Average the signed values by population">符号付きで存在率平均する</strong><div class="step-body"><p data-ja="出力の [Alpha] の値を配座ごとに読み、存在率を掛けて足します。" data-en="Read the [Alpha] value of each conformer from the output, multiply by its population and sum.">出力の [Alpha] の値を配座ごとに読み、存在率を掛けて足します。</p></div></li>
+<li><strong class="step-title" data-ja="符号付きで存在率平均する" data-en="Average the signed values by population">符号付きで存在率平均する</strong><div class="step-body"><p data-ja="出力の[Alpha]の値を配座ごとに読み、存在率を掛けて足します。" data-en="Read the [Alpha] value of each conformer from the output, multiply by its population and sum.">出力の[Alpha]の値を配座ごとに読み、存在率を掛けて足します。</p></div></li>
 <li><strong class="step-title" data-ja="実測と比べる" data-en="Compare with experiment">実測と比べる</strong><div class="step-body"><p><span data-lang="ja">実測値は温度・溶媒・濃度と一緒に示します。相対配置が決まっていない場合は、すべての立体異性体を計算して比べます（<a href="https://doi.org/10.1021/acs.jnatprod.0c01208" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Pearce <i>et al.</i>, <i>J. Nat. Prod.</i> 2021, 84, 1163</a>）。</span><template data-lang="en"><span data-lang="en" hidden>Report the measured value with its temperature, solvent and concentration. If the relative configuration is not known, calculate all stereoisomers and compare (<a href="https://doi.org/10.1021/acs.jnatprod.0c01208" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Pearce <i>et al.</i>, <i>J. Nat. Prod.</i> 2021, 84, 1163</a>).</span></template></p></div></li>
 </ol>
 </section>
 <section class="content-section reading" id="conditions">
 <h2 data-ja="論文の計算条件" data-en="Settings from published studies">論文の計算条件</h2>
-<p data-ja="旋光度は基底関数の影響を強く受けるので、aug-cc-pVDZ のような拡散関数を含む基底関数を使います。" data-en="Optical rotation depends strongly on the basis set, so use one with diffuse functions, such as aug-cc-pVDZ.">旋光度は基底関数の影響を強く受けるので、aug-cc-pVDZ のような拡散関数を含む基底関数を使います。</p>
-<article class="method-entry"><h3 id="or-cam" data-ja="CAM-B3LYP/aug-cc-pVDZ・PCM(MeOH)" data-en="CAM-B3LYP/aug-cc-pVDZ, PCM(MeOH)">CAM-B3LYP/aug-cc-pVDZ・PCM(MeOH)</h3><p data-ja="Garcinia 属のフロログルシノール類の例。ECD と同じ条件で、すべての立体異性体の比旋光度を計算しています。構造は B3LYP/6-31G(d)・PCM(MeOH)。" data-en="Phloroglucinols from Garcinia. The specific rotations of all stereoisomers were calculated at the same level as the ECD. Geometries at B3LYP/6-31G(d), PCM(MeOH).">Garcinia 属のフロログルシノール類の例。ECD と同じ条件で、すべての立体異性体の比旋光度を計算しています。構造は B3LYP/6-31G(d)・PCM(MeOH)。</p><pre class="input-block keep-lines" translate="no" data-ja="%chk=or-cam.chk
+<p data-ja="旋光度は基底関数の影響を強く受けるので、aug-cc-pVDZのような拡散関数を含む基底関数を使います。" data-en="Optical rotation depends strongly on the basis set, so use one with diffuse functions, such as aug-cc-pVDZ.">旋光度は基底関数の影響を強く受けるので、aug-cc-pVDZのような拡散関数を含む基底関数を使います。</p>
+<article class="method-entry"><h3 id="or-cam" data-ja="CAM-B3LYP/aug-cc-pVDZ・PCM(MeOH)" data-en="CAM-B3LYP/aug-cc-pVDZ, PCM(MeOH)">CAM-B3LYP/aug-cc-pVDZ・PCM(MeOH)</h3><p data-ja="Garcinia属のフロログルシノール類の例。ECDと同じ条件で、すべての立体異性体の比旋光度を計算しています。構造はB3LYP/6-31G(d)・PCM(MeOH)。" data-en="Phloroglucinols from Garcinia. The specific rotations of all stereoisomers were calculated at the same level as the ECD. Geometries at B3LYP/6-31G(d), PCM(MeOH).">Garcinia属のフロログルシノール類の例。ECDと同じ条件で、すべての立体異性体の比旋光度を計算しています。構造はB3LYP/6-31G(d)・PCM(MeOH)。</p><pre class="input-block keep-lines" translate="no" data-ja="%chk=or-cam.chk
 #p CAM-B3LYP/Aug-CC-pVDZ Polar=OptRot CPHF=RdFreq
    SCRF=(IEFPCM,Solvent=Methanol)
 
@@ -97,7 +97,7 @@
 
 （タイトル・電荷と多重度・座標・空行）
 589nm</pre><p><strong data-en="Used in: " data-ja="使用例：">使用例：</strong><a href="https://doi.org/10.1021/acs.jnatprod.0c01208" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Pearce <i>et al.</i>, <i>J. Nat. Prod.</i> 2021, 84, 1163</a></p><p class="muted"><span data-en="Source: " data-ja="出典：">出典：</span><a href="https://doi.org/10.1016/j.cplett.2004.06.011" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Yanai, Tew &amp; Handy, <i>Chem. Phys. Lett.</i> 2004, 393, 51</a> · <a href="https://doi.org/10.1021/jp0105138" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Stephens <i>et al.</i>, <i>J. Phys. Chem. A</i> 2001, 105, 5356</a></p></article>
-<article class="method-entry"><h3 id="or-dz" data-ja="B3LYP/aug-cc-pVDZ・IEFPCM(CHCl₃)" data-en="B3LYP/aug-cc-pVDZ, IEFPCM(CHCl₃)">B3LYP/aug-cc-pVDZ・IEFPCM(CHCl₃)</h3><p data-ja="B3LYP を使う場合の例です。" data-en="An example with B3LYP.">B3LYP を使う場合の例です。</p><pre class="input-block keep-lines" translate="no" data-ja="%chk=or-dz.chk
+<article class="method-entry"><h3 id="or-dz" data-ja="B3LYP/aug-cc-pVDZ・IEFPCM(CHCl₃)" data-en="B3LYP/aug-cc-pVDZ, IEFPCM(CHCl₃)">B3LYP/aug-cc-pVDZ・IEFPCM(CHCl₃)</h3><p data-ja="B3LYPを使う場合の例です。" data-en="An example with B3LYP.">B3LYPを使う場合の例です。</p><pre class="input-block keep-lines" translate="no" data-ja="%chk=or-dz.chk
 #p B3LYP/aug-cc-pVDZ Polar=OptRot CPHF=RdFreq
    SCRF=(IEFPCM,Solvent=Chloroform)
 
@@ -121,7 +121,7 @@
 <section class="content-section reading" id="cautions">
 <h2 data-ja="判断するときの注意" data-en="Cautions when drawing conclusions">判断するときの注意</h2>
 <ul class="compact-list">
-<li><span data-lang="ja">比旋光度の絶対値が小さいと、計算条件や配座の存在率のわずかな違いで符号が変わります。このような場合は旋光度だけで絶対配置を決めず、ECD などと組み合わせます（<a href="https://doi.org/10.1039/C9NP00002J" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Mándi &amp; Kurtán, <i>Nat. Prod. Rep.</i> 2019, 36, 889</a>）。</span><template data-lang="en"><span data-lang="en" hidden>When the magnitude of the specific rotation is small, small changes in the level or in conformer populations can reverse the sign. In such cases do not assign the configuration from the rotation alone; combine it with ECD or other evidence (<a href="https://doi.org/10.1039/C9NP00002J" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Mándi &amp; Kurtán, <i>Nat. Prod. Rep.</i> 2019, 36, 889</a>).</span></template></li>
+<li><span data-lang="ja">比旋光度の絶対値が小さいと、計算条件や配座の存在率のわずかな違いで符号が変わります。このような場合は旋光度だけで絶対配置を決めず、ECDなどと組み合わせます（<a href="https://doi.org/10.1039/C9NP00002J" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Mándi &amp; Kurtán, <i>Nat. Prod. Rep.</i> 2019, 36, 889</a>）。</span><template data-lang="en"><span data-lang="en" hidden>When the magnitude of the specific rotation is small, small changes in the level or in conformer populations can reverse the sign. In such cases do not assign the configuration from the rotation alone; combine it with ECD or other evidence (<a href="https://doi.org/10.1039/C9NP00002J" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Mándi &amp; Kurtán, <i>Nat. Prod. Rep.</i> 2019, 36, 889</a>).</span></template></li>
 <li data-ja="ジアステレオマーどうしは、計算値の差が十分大きいときだけ区別できます（Bohle 2021）。" data-en="Diastereomers can be distinguished only when their calculated values differ enough (Bohle 2021).">ジアステレオマーどうしは、計算値の差が十分大きいときだけ区別できます（Bohle 2021）。</li>
 <li data-ja="計算は単一の分子種を仮定しています。実測溶液で互変異性体やプロトン化状態が混ざる場合は、それらも計算に含めます。" data-en="The calculation assumes a single species. If tautomers or protonation states coexist in the measured solution, include them in the calculation.">計算は単一の分子種を仮定しています。実測溶液で互変異性体やプロトン化状態が混ざる場合は、それらも計算に含めます。</li>
 </ul>
