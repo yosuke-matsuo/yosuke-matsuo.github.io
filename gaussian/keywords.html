@@ -20,8 +20,8 @@
 <meta name="twitter:card" content="summary_large_image"/>
 <meta name="color-scheme" content="light"/>
 <title data-ja="Gaussianキーワード一覧｜Gaussian入門" data-en="Gaussian keyword reference | Gaussian guide">Gaussianキーワード一覧｜Gaussian入門</title>
-<link rel="stylesheet" href="../styles.css?v=20261205-7"/>
-<script defer src="../app.js?v=20261205-7"></script>
+<link rel="stylesheet" href="../styles.css?v=20261205-8"/>
+<script defer src="../app.js?v=20261205-8"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">本文へ移動</a>
@@ -33,13 +33,13 @@
 <main class="page-shell guide" id="main">
 <div class="page-body">
 <section class="intro"><nav aria-label="パンくずリスト" class="breadcrumb"><a data-ja="Gaussian入門" data-en="Gaussian guide" href="./index.html">Gaussian入門</a></nav><h1 data-en="Gaussian keyword reference" data-ja="Gaussianキーワード一覧">Gaussianキーワード一覧</h1></section>
-<nav aria-label="ページ内" class="section-nav"><a href="#how" data-ja="書き方の決まり" data-en="Syntax rules">書き方の決まり</a><a href="#link0" data-ja="Link 0（%で始まる行）" data-en="Link 0 (% lines)">Link 0（%で始まる行）</a><a href="#jobs" data-ja="計算の種類" data-en="Job types">計算の種類</a><a href="#opt-opts" data-ja="Optのオプション" data-en="Opt options">Optのオプション</a><a href="#scf-conv" data-ja="SCF・精度・収束" data-en="SCF, accuracy and convergence">SCF・精度・収束</a><a href="#method" data-ja="計算方法・基底関数・溶媒" data-en="Method, basis set and solvent">計算方法・基底関数・溶媒</a><a href="#solvent" data-ja="溶媒モデル（SCRF）" data-en="Solvent models (SCRF)">溶媒モデル（SCRF）</a><a href="#property" data-ja="物性計算のオプション" data-en="Property options">物性計算のオプション</a><a href="#irc-opts" data-ja="IRCのオプション" data-en="IRC options">IRCのオプション</a><a href="#output" data-ja="出力の詳しさ・その他" data-en="Output level and other keywords">出力の詳しさ・その他</a></nav>
+<nav aria-label="ページ内" class="section-nav"><a href="#how" data-ja="書き方の決まり" data-en="Syntax rules">書き方の決まり</a><a href="#link0" data-ja="Link 0（%で始まる行）" data-en="Link 0 (% lines)">Link 0（%で始まる行）</a><a href="#jobs" data-ja="計算の種類" data-en="Job types">計算の種類</a><a href="#opt-opts" data-ja="Optのオプション" data-en="Opt options">Optのオプション</a><a href="#scf-conv" data-ja="SCF・精度・収束" data-en="SCF, accuracy and convergence">SCF・精度・収束</a><a href="#method" data-ja="計算方法・基底関数・溶媒" data-en="Method, basis set and solvent">計算方法・基底関数・溶媒</a><a href="#solvent"><span data-lang="ja">溶媒モデル（<code translate="no">SCRF</code>）</span><template data-lang="en"><span data-lang="en" hidden>Solvent models (SCRF)</span></template></a><a href="#property" data-ja="物性計算のオプション" data-en="Property options">物性計算のオプション</a><a href="#irc-opts" data-ja="IRCのオプション" data-en="IRC options">IRCのオプション</a><a href="#output" data-ja="出力の詳しさ・その他" data-en="Output level and other keywords">出力の詳しさ・その他</a></nav>
 <section class="content-section reading" id="how">
 <h2 data-en="Syntax rules" data-ja="書き方の決まり">書き方の決まり</h2>
 <ul class="compact-list">
 <li data-en="Link 0 lines start with % and come before the route line. The route line starts with # and may be wrapped over several lines, with no blank line in between." data-ja="Link 0の行は%で始め、ルート行より前に書きます。ルート行は # で始め、複数行に折り返せます（行の間に空行を入れずに続けて書きます）。">Link 0の行は%で始め、ルート行より前に書きます。ルート行は # で始め、複数行に折り返せます（行の間に空行を入れずに続けて書きます）。</li>
 <li data-en="Keywords are case-insensitive: Opt, opt and OPT are the same." data-ja="大文字・小文字は区別されません。OptとoptとOPTは同じです。">大文字・小文字は区別されません。OptとoptとOPTは同じです。</li>
-<li data-en="One option: Opt=Tight. Two or more: wrap in parentheses, Opt=(TS,CalcFC)." data-ja="オプションが1つなら Opt=Tight、2つ以上なら Opt=(TS,CalcFC) のように括弧でくくります。">オプションが1つなら Opt=Tight、2つ以上なら Opt=(TS,CalcFC) のように括弧でくくります。</li>
+<li><span data-lang="ja">オプションが1つなら <code translate="no">Opt=Tight</code>、2つ以上なら <code translate="no">Opt=(TS,CalcFC)</code> のように括弧でくくります。</span><template data-lang="en"><span data-lang="en" hidden>One option: <code translate="no">Opt=Tight</code>. Two or more: wrap in parentheses, <code translate="no">Opt=(TS,CalcFC)</code>.</span></template></li>
 <li data-en="Functional and basis set are joined with a slash: B3LYP/6-31G(d)." data-ja="汎関数と基底関数はB3LYP/6-31G(d)のようにスラッシュでつなぎます。">汎関数と基底関数はB3LYP/6-31G(d)のようにスラッシュでつなぎます。</li>
 <li data-en="Additional input lines written after the coordinates are called cards." data-ja="座標の後に書く追加の入力行を、カード（追加入力）と呼びます。">座標の後に書く追加の入力行を、カード（追加入力）と呼びます。</li>
 </ul>
@@ -101,7 +101,7 @@
 </tr>
 <tr>
 <td><code translate="no">NMR</code></td>
-<td data-en="Computes nuclear shieldings. Spin–spin couplings are computed only with options such as NMR=SpinSpin." data-ja="核磁気遮蔽定数を計算します。スピン結合定数は NMR=SpinSpin などを指定したときに計算します。">核磁気遮蔽定数を計算します。スピン結合定数は NMR=SpinSpin などを指定したときに計算します。</td>
+<td><span data-lang="ja">核磁気遮蔽定数を計算します。スピン結合定数は <code translate="no">NMR=SpinSpin</code> などを指定したときに計算します。</span><template data-lang="en"><span data-lang="en" hidden>Computes nuclear shieldings. Spin–spin couplings are computed only with options such as <code translate="no">NMR=SpinSpin</code>.</span></template></td>
 </tr>
 <tr>
 <td><code translate="no">TD</code><br><span class="kw-ex" translate="no">TD=(Singlets,NStates=50)</span></td>
@@ -109,7 +109,7 @@
 </tr>
 <tr>
 <td><code translate="no">Polar</code><br><span class="kw-ex" translate="no">Polar=OptRot CPHF=RdFreq</span></td>
-<td data-en="Polarizability; Polar=OptRot gives optical rotation." data-ja="分極率。Polar=OptRot で旋光度を計算します。">分極率。Polar=OptRot で旋光度を計算します。</td>
+<td><span data-lang="ja">分極率。<code translate="no">Polar=OptRot</code> で旋光度を計算します。</span><template data-lang="en"><span data-lang="en" hidden>Polarizability; <code translate="no">Polar=OptRot</code> gives optical rotation.</span></template></td>
 </tr>
 <tr>
 <td><code translate="no">Opt=ModRedundant</code><br><span class="kw-ex" translate="no">1 12 S 10 0.1</span></td>
@@ -145,7 +145,7 @@
 </tr>
 <tr>
 <td><code translate="no">Opt=ReadFC</code></td>
-<td data-en="Reads the Hessian from %chk (or %oldchk)." data-ja="%chk（または %oldchk）のヘシアンを読み込んで使います。">%chk（または %oldchk）のヘシアンを読み込んで使います。</td>
+<td><span data-lang="ja"><code translate="no">%chk</code>（または <code translate="no">%oldchk</code>）のヘシアンを読み込んで使います。</span><template data-lang="en"><span data-lang="en" hidden>Reads the Hessian from <code translate="no">%chk</code> (or <code translate="no">%oldchk</code>).</span></template></td>
 </tr>
 <tr>
 <td><code translate="no">Opt=MaxCycles=N</code></td>
@@ -173,7 +173,7 @@
 </tr>
 <tr>
 <td><code translate="no">Opt=Restart</code></td>
-<td data-en="Restarts an optimization from the results stored in %chk." data-ja="%chk の途中結果から最適化を再開します。">%chk の途中結果から最適化を再開します。</td>
+<td><span data-lang="ja"><code translate="no">%chk</code> の途中結果から最適化を再開します。</span><template data-lang="en"><span data-lang="en" hidden>Restarts an optimization from the results stored in <code translate="no">%chk</code>.</span></template></td>
 </tr>
 </tbody></table></div>
 </section>
@@ -201,11 +201,11 @@
 </tr>
 <tr>
 <td><code translate="no">Integral=NoBasisTransform</code></td>
-<td><span data-lang="ja">一般化縮約の基底関数を、原始関数を減らすために変換する処理を止めます。Gen でs関数を明示する<i>J</i>計算などで使います。</span><template data-lang="en"><span data-lang="en" hidden>Turns off the transformation of generally contracted basis functions that reduces the number of primitives; used for <i>J</i> calculations with explicit s functions via Gen.</span></template></td>
+<td><span data-lang="ja">一般化縮約の基底関数を、原始関数を減らすために変換する処理を止めます。<code translate="no">Gen</code> でs関数を明示する<i>J</i>計算などで使います。</span><template data-lang="en"><span data-lang="en" hidden>Turns off the transformation of generally contracted basis functions that reduces the number of primitives; used for <i>J</i> calculations with explicit s functions via <code translate="no">Gen</code>.</span></template></td>
 </tr>
 <tr>
 <td><code translate="no">Guess=Read</code></td>
-<td data-en="Uses the wavefunction in %chk (or %oldchk) as the initial guess; used to continue from a similar structure." data-ja="%chk（または %oldchk）の波動関数を初期推測に使います。似た構造の続きを計算するときに使います。">%chk（または %oldchk）の波動関数を初期推測に使います。似た構造の続きを計算するときに使います。</td>
+<td><span data-lang="ja"><code translate="no">%chk</code>（または <code translate="no">%oldchk</code>）の波動関数を初期推測に使います。似た構造の続きを計算するときに使います。</span><template data-lang="en"><span data-lang="en" hidden>Uses the wavefunction in <code translate="no">%chk</code> (or <code translate="no">%oldchk</code>) as the initial guess; used to continue from a similar structure.</span></template></td>
 </tr>
 <tr>
 <td><code translate="no">Guess=Mix</code></td>
@@ -221,7 +221,7 @@
 </tr>
 <tr>
 <td><code translate="no">Restart</code></td>
-<td data-en="Restarts an interrupted job from a saved read-write file (%rwf), e.g., frequencies or NMR. Use Opt=Restart to continue an optimization and IRC=Restart to continue an IRC." data-ja="中断した計算を、保存しておいたread-writeファイル（%rwf）から再開します（振動数・NMRなど）。最適化の続きは Opt=Restart、IRCの続きは IRC=Restart を使います。">中断した計算を、保存しておいたread-writeファイル（%rwf）から再開します（振動数・NMRなど）。最適化の続きは Opt=Restart、IRCの続きは IRC=Restart を使います。</td>
+<td><span data-lang="ja">中断した計算を、保存しておいたread-writeファイル（<code translate="no">%rwf</code>）から再開します（振動数・NMRなど）。最適化の続きは <code translate="no">Opt=Restart</code>、IRCの続きは <code translate="no">IRC=Restart</code> を使います。</span><template data-lang="en"><span data-lang="en" hidden>Restarts an interrupted job from a saved read-write file (%rwf), e.g., frequencies or NMR. Use <code translate="no">Opt=Restart</code> to continue an optimization and <code translate="no">IRC=Restart</code> to continue an IRC.</span></template></td>
 </tr>
 </tbody></table></div>
 </section>
@@ -241,11 +241,11 @@
 </tr>
 <tr>
 <td><code translate="no">Gen / GenECP</code></td>
-<td data-en="Specifies basis sets per element; cards of the form “element 0 / basis / ****” follow the coordinates. GenECP adds effective core potentials." data-ja="元素ごとに基底関数を指定します。座標の後に「元素0 / 基底名 / ****」の形でカードを書きます。GenECP は有効内殻ポテンシャル付き。">元素ごとに基底関数を指定します。座標の後に「元素0 / 基底名 / ****」の形でカードを書きます。GenECP は有効内殻ポテンシャル付き。</td>
+<td><span data-lang="ja">元素ごとに基底関数を指定します。座標の後に「元素0 / 基底名 / ****」の形でカードを書きます。<code translate="no">GenECP</code> は有効内殻ポテンシャル付き。</span><template data-lang="en"><span data-lang="en" hidden>Specifies basis sets per element; cards of the form “element 0 / basis / ****” follow the coordinates. <code translate="no">GenECP</code> adds effective core potentials.</span></template></td>
 </tr>
 <tr>
 <td><code translate="no">EmpiricalDispersion=GD3BJ</code></td>
-<td data-en="Empirical dispersion correction; add to functionals such as B3LYP. M06-type functionals have no GD3BJ parameters; use GD3 for them. wB97XD already includes a dispersion correction, so do not add one." data-ja="分散力（弱い引力）の経験的補正。B3LYPなどに加えます。M06系には GD3BJ のパラメーターがなく、加える場合は GD3 を使います。wB97XD は分散力補正を含むので、加えません。">分散力（弱い引力）の経験的補正。B3LYPなどに加えます。M06系には GD3BJ のパラメーターがなく、加える場合は GD3 を使います。wB97XD は分散力補正を含むので、加えません。</td>
+<td><span data-lang="ja">分散力（弱い引力）の経験的補正。B3LYPなどに加えます。M06系には <code translate="no">GD3BJ</code> のパラメーターがなく、加える場合は <code translate="no">GD3</code> を使います。<code translate="no">wB97XD</code> は分散力補正を含むので、加えません。</span><template data-lang="en"><span data-lang="en" hidden>Empirical dispersion correction; add to functionals such as B3LYP. M06-type functionals have no <code translate="no">GD3BJ</code> parameters; use <code translate="no">GD3</code> for them. <code translate="no">wB97XD</code> already includes a dispersion correction, so do not add one.</span></template></td>
 </tr>
 <tr>
 <td><code translate="no">SCRF=(SMD,Solvent=Methanol)</code></td>
@@ -262,8 +262,8 @@
 </tbody></table></div>
 </section>
 <section class="content-section reading" id="solvent">
-<h2 data-en="Solvent models (SCRF)" data-ja="溶媒モデル（SCRF）">溶媒モデル（SCRF）</h2>
-<p data-en="SCRF treats the solvent as a continuous dielectric (polarizable continuum model, PCM). PCM has several variants; in Gaussian, SCRF=PCM, and SCRF with no model given, run IEFPCM. Without Solvent=, the solvent is water." data-ja="SCRF は溶媒を連続した誘電体で近似します（分極連続体モデル、PCM）。PCMにはいくつかの方式があり、Gaussianでは SCRF=PCM も、方式を書かない SCRF もIEFPCMで計算されます。Solvent= を省くと水になります。">SCRF は溶媒を連続した誘電体で近似します（分極連続体モデル、PCM）。PCMにはいくつかの方式があり、Gaussianでは SCRF=PCM も、方式を書かない SCRF もIEFPCMで計算されます。Solvent= を省くと水になります。</p>
+<h2><span data-lang="ja">溶媒モデル（<code translate="no">SCRF</code>）</span><template data-lang="en"><span data-lang="en" hidden>Solvent models (SCRF)</span></template></h2>
+<p><span data-lang="ja"><code translate="no">SCRF</code> は溶媒を連続した誘電体で近似します（分極連続体モデル、PCM）。PCMにはいくつかの方式があり、Gaussianでは <code translate="no">SCRF=PCM</code> も、方式を書かない <code translate="no">SCRF</code> もIEFPCMで計算されます。Solvent= を省くと水になります。</span><template data-lang="en"><span data-lang="en" hidden><code translate="no">SCRF</code> treats the solvent as a continuous dielectric (polarizable continuum model, PCM). PCM has several variants; in Gaussian, <code translate="no">SCRF=PCM</code>, and <code translate="no">SCRF</code> with no model given, run IEFPCM. Without Solvent=, the solvent is water.</span></template></p>
 <div class="table-wrap"><table><thead><tr>
 <th data-en="Keyword" data-ja="キーワード" scope="col">キーワード</th>
 <th data-en="Model" data-ja="モデル" scope="col">モデル</th>
@@ -290,7 +290,7 @@
 <li data-en="Geometry optimizations and NMR or ECD calculations of natural products use either IEFPCM or SMD. To compare solvation free energies, use SMD." data-ja="天然物の構造最適化やNMR・ECDの計算では、IEFPCMとSMDのどちらも使われています。溶媒和自由エネルギーを比べるときはSMDを使います。">天然物の構造最適化やNMR・ECDの計算では、IEFPCMとSMDのどちらも使われています。溶媒和自由エネルギーを比べるときはSMDを使います。</li>
 <li data-en="PCM is the name of the model family, so in papers write the variant (IEFPCM, CPCM, SMD), the solvent and the Gaussian version." data-ja="PCMはモデル全体の呼び名なので、論文には方式（IEFPCM・CPCM・SMD）、溶媒、Gaussianの版を書きます。">PCMはモデル全体の呼び名なので、論文には方式（IEFPCM・CPCM・SMD）、溶媒、Gaussianの版を書きます。</li>
 </ul>
-<p class="note"><span data-lang="ja">出典：<a href="https://gaussian.com/scrf/" target="_blank" rel="noopener noreferrer">Gaussian 16マニュアル（SCRF）</a></span><template data-lang="en"><span data-lang="en" hidden>Source: <a href="https://gaussian.com/scrf/" target="_blank" rel="noopener noreferrer">Gaussian 16 manual (SCRF)</a></span></template></p>
+<p class="note"><span data-lang="ja">出典：<a href="https://gaussian.com/scrf/" target="_blank" rel="noopener noreferrer">Gaussian 16マニュアル（<code translate="no">SCRF</code>）</a></span><template data-lang="en"><span data-lang="en" hidden>Source: <a href="https://gaussian.com/scrf/" target="_blank" rel="noopener noreferrer">Gaussian 16 manual (SCRF)</a></span></template></p>
 </section>
 <section class="content-section reading" id="property">
 <h2 data-en="Property options" data-ja="物性計算のオプション">物性計算のオプション</h2>
@@ -316,7 +316,7 @@
 </tr>
 <tr>
 <td><code translate="no">NMR=(FCOnly,ReadAtoms)</code></td>
-<td><span data-lang="ja">ReadAtoms は SpinSpin か FCOnly と一緒に指定し、<i>J</i>を計算する原子を限定します。座標の後に atoms=H のような行を書きます。</span><template data-lang="en"><span data-lang="en" hidden>ReadAtoms is given together with SpinSpin or FCOnly and restricts which atoms are included in the <i>J</i> calculation; a line such as atoms=H follows the coordinates.</span></template></td>
+<td><span data-lang="ja"><code translate="no">ReadAtoms</code> は <code translate="no">SpinSpin</code> か <code translate="no">FCOnly</code> と一緒に指定し、<i>J</i>を計算する原子を限定します。座標の後に <code translate="no">atoms=H</code> のような行を書きます。</span><template data-lang="en"><span data-lang="en" hidden><code translate="no">ReadAtoms</code> is given together with <code translate="no">SpinSpin</code> or <code translate="no">FCOnly</code> and restricts which atoms are included in the <i>J</i> calculation; a line such as <code translate="no">atoms=H</code> follows the coordinates.</span></template></td>
 </tr>
 <tr>
 <td><code translate="no">TD=(NStates=N)</code></td>
@@ -336,7 +336,7 @@
 </tr>
 <tr>
 <td><code translate="no">IOp(...)</code></td>
-<td><span data-lang="ja">内部オプションの直接指定。文献の手順を再現するときに出てきます（例：<i>J</i>計算の基底拡張 IOp(3/10=1100000)）。</span><template data-lang="en"><span data-lang="en" hidden>Direct control of internal options; appears when reproducing literature protocols (e.g., basis augmentation for <i>J</i>, IOp(3/10=1100000)).</span></template></td>
+<td><span data-lang="ja">内部オプションの直接指定。文献の手順を再現するときに出てきます（例：<i>J</i>計算の基底拡張 <code translate="no">IOp(3/10=1100000)</code>）。</span><template data-lang="en"><span data-lang="en" hidden>Direct control of internal options; appears when reproducing literature protocols (e.g., basis augmentation for <i>J</i>, <code translate="no">IOp(3/10=1100000)</code>).</span></template></td>
 </tr>
 </tbody></table></div>
 </section>
@@ -352,7 +352,7 @@
 </tr>
 <tr>
 <td><code translate="no">IRC=CalcFC / RCFC</code></td>
-<td data-en="Computes the initial Hessian (CalcFC) or reads it from the Freq %chk or %oldchk (RCFC)." data-ja="出発点のヘシアンを計算する（CalcFC）か、Freqの %chk（または %oldchk）から読む（RCFC）かを指定します。">出発点のヘシアンを計算する（CalcFC）か、Freqの %chk（または %oldchk）から読む（RCFC）かを指定します。</td>
+<td><span data-lang="ja">出発点のヘシアンを計算する（<code translate="no">CalcFC</code>）か、Freqの <code translate="no">%chk</code>（または <code translate="no">%oldchk</code>）から読む（<code translate="no">RCFC</code>）かを指定します。</span><template data-lang="en"><span data-lang="en" hidden>Computes the initial Hessian (CalcFC) or reads it from the Freq <code translate="no">%chk</code> or <code translate="no">%oldchk</code> (RCFC).</span></template></td>
 </tr>
 <tr>
 <td><code translate="no">IRC=MaxPoints=N</code></td>
@@ -372,7 +372,7 @@
 </tr>
 <tr>
 <td><code translate="no">IRC=Restart</code></td>
-<td data-en="Continues a stopped IRC from %chk." data-ja="途中で止まったIRCを %chk から続けます。">途中で止まったIRCを %chk から続けます。</td>
+<td><span data-lang="ja">途中で止まったIRCを <code translate="no">%chk</code> から続けます。</span><template data-lang="en"><span data-lang="en" hidden>Continues a stopped IRC from <code translate="no">%chk</code>.</span></template></td>
 </tr>
 </tbody></table></div>
 </section>
@@ -384,11 +384,11 @@
 </tr></thead><tbody>
 <tr>
 <td><code translate="no">#n / # / #p / #t</code></td>
-<td data-en="Output verbosity: #n (or #) is the default; #p also prints the run time of each link (the individual programs that make up Gaussian, such as l101.exe) and the progress of SCF convergence; #t gives minimal output." data-ja="出力の詳しさ。#n（または #）が標準、#p は各リンク（Gaussianを構成する個々のプログラム、l101.exe など）の実行時間やSCFの収束の経過も出力、#t は最小限。">出力の詳しさ。#n（または #）が標準、#p は各リンク（Gaussianを構成する個々のプログラム、l101.exe など）の実行時間やSCFの収束の経過も出力、#t は最小限。</td>
+<td><span data-lang="ja">出力の詳しさ。<code translate="no">#n</code>（または <code translate="no">#</code>）が標準、<code translate="no">#p</code> は各リンク（Gaussianを構成する個々のプログラム、<code translate="no">l101.exe</code> など）の実行時間やSCFの収束の経過も出力、<code translate="no">#t</code> は最小限。</span><template data-lang="en"><span data-lang="en" hidden>Output verbosity: <code translate="no">#n</code> (or <code translate="no">#</code>) is the default; <code translate="no">#p</code> also prints the run time of each link (the individual programs that make up Gaussian, such as <code translate="no">l101.exe</code>) and the progress of SCF convergence; <code translate="no">#t</code> gives minimal output.</span></template></td>
 </tr>
 <tr>
 <td><code translate="no">NoSymm</code></td>
-<td data-en="Keeps the molecule in the input orientation instead of reorienting it (Symmetry=None turns off the use of symmetry completely)." data-ja="分子の向きを変えず、入力の向きのまま計算します（対称性の利用を完全に止めるのは Symmetry=None）。">分子の向きを変えず、入力の向きのまま計算します（対称性の利用を完全に止めるのは Symmetry=None）。</td>
+<td><span data-lang="ja">分子の向きを変えず、入力の向きのまま計算します（対称性の利用を完全に止めるのは <code translate="no">Symmetry=None</code>）。</span><template data-lang="en"><span data-lang="en" hidden>Keeps the molecule in the input orientation instead of reorienting it (<code translate="no">Symmetry=None</code> turns off the use of symmetry completely).</span></template></td>
 </tr>
 <tr>
 <td><code translate="no">Symmetry=Loose</code></td>
@@ -400,7 +400,7 @@
 </tr>
 <tr>
 <td><code translate="no">Punch</code></td>
-<td data-en="Writes the selected information to a separate file (fort.7 on UNIX)." data-ja="指定した情報を別のファイル（UNIXでは fort.7）に書き出します。">指定した情報を別のファイル（UNIXでは fort.7）に書き出します。</td>
+<td><span data-lang="ja">指定した情報を別のファイル（UNIXでは <code translate="no">fort.7</code>）に書き出します。</span><template data-lang="en"><span data-lang="en" hidden>Writes the selected information to a separate file (<code translate="no">fort.7</code> on UNIX).</span></template></td>
 </tr>
 </tbody></table></div>
 </section>
