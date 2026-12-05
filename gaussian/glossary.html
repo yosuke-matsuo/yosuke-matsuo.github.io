@@ -20,8 +20,8 @@
 <meta name="twitter:card" content="summary_large_image"/>
 <meta name="color-scheme" content="light"/>
 <title data-ja="用語集｜Gaussian入門" data-en="Glossary | Gaussian guide">用語集｜Gaussian入門</title>
-<link rel="stylesheet" href="../styles.css?v=20261205-1"/>
-<script defer src="../app.js?v=20261205-1"></script>
+<link rel="stylesheet" href="../styles.css?v=20261205-2"/>
+<script defer src="../app.js?v=20261205-2"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">本文へ移動</a>
@@ -50,11 +50,11 @@
 </tr>
 <tr>
 <td data-en=".chk (checkpoint)" data-ja=".chk（チェックポイント）">.chk（チェックポイント）</td>
-<td data-en="A binary file that stores the results of a job (geometry, wavefunction and so on). Set with %chk=name; read from another job with %oldchk." data-ja="計算の結果（構造・波動関数など）を保存するバイナリファイル。%chk=名前 で指定し、%oldchk で別の計算から読み込めます。">計算の結果（構造・波動関数など）を保存するバイナリファイル。%chk=名前 で指定し、%oldchk で別の計算から読み込めます。</td>
+<td data-en="A binary file that stores the results of a job (geometry, wavefunction and so on). Set with %chk=name; read from another job with %oldchk." data-ja="計算の結果（構造・波動関数など）を保存するバイナリファイル。%chk=名前 で指定し、%oldchkで別の計算から読み込めます。">計算の結果（構造・波動関数など）を保存するバイナリファイル。%chk=名前 で指定し、%oldchkで別の計算から読み込めます。</td>
 </tr>
 <tr>
 <td data-en=".fchk (formchk)" data-ja=".fchk（formchk）">.fchk（formchk）</td>
-<td data-en="A text version of the .chk file, made with formchk name.chk. It can be opened in viewers such as GaussView and moved to other computers." data-ja=".chkをテキストに変換したファイル。formchk 名前.chk で作ります。GaussViewなどの表示ソフトで開け、ほかのコンピューターにも持っていけます。">.chkをテキストに変換したファイル。formchk 名前.chk で作ります。GaussViewなどの表示ソフトで開け、ほかのコンピューターにも持っていけます。</td>
+<td data-en="A text version of the .chk file, made with formchk name.chk. It can be opened in viewers such as GaussView and moved to other computers." data-ja=".chkをテキストに変換したファイル。formchk名前.chkで作ります。GaussViewなどの表示ソフトで開け、ほかのコンピューターにも持っていけます。">.chkをテキストに変換したファイル。formchk名前.chkで作ります。GaussViewなどの表示ソフトで開け、ほかのコンピューターにも持っていけます。</td>
 </tr>
 </tbody></table></div>
 </section>
@@ -66,7 +66,7 @@
 </tr></thead><tbody>
 <tr>
 <td data-en="Opt (geometry optimization)" data-ja="Opt（構造最適化）">Opt（構造最適化）</td>
-<td data-en="Moves atoms step by step to find a structure where the forces are nearly zero: a minimum by default, or a transition state (TS) with Opt=TS." data-ja="原子の位置を少しずつ動かし、力がほぼゼロになる構造を探します。既定では極小を、Opt=TS では遷移状態（TS）を探します。">原子の位置を少しずつ動かし、力がほぼゼロになる構造を探します。既定では極小を、Opt=TS では遷移状態（TS）を探します。</td>
+<td data-en="Moves atoms step by step to find a structure where the forces are nearly zero: a minimum by default, or a transition state (TS) with Opt=TS." data-ja="原子の位置を少しずつ動かし、力がほぼゼロになる構造を探します。既定では極小を、Opt=TSでは遷移状態（TS）を探します。">原子の位置を少しずつ動かし、力がほぼゼロになる構造を探します。既定では極小を、Opt=TSでは遷移状態（TS）を探します。</td>
 </tr>
 <tr>
 <td data-en="Freq (frequency analysis)" data-ja="Freq（振動数解析）">Freq（振動数解析）</td>
@@ -78,7 +78,7 @@
 </tr>
 <tr>
 <td data-en="TS search (Opt=TS)" data-ja="TS探索（Opt=TS）">TS探索（Opt=TS）</td>
-<td data-en="A TS (transition state) is the top of a reaction barrier (first-order saddle point); Opt=TS searches for it. CalcFC is often used." data-ja="TS（遷移状態）は反応の障壁の頂点（一次の鞍点）で、Opt=TS で探します。CalcFC をよく使います。">TS（遷移状態）は反応の障壁の頂点（一次の鞍点）で、Opt=TS で探します。CalcFC をよく使います。</td>
+<td data-en="A TS (transition state) is the top of a reaction barrier (first-order saddle point); Opt=TS searches for it. CalcFC is often used." data-ja="TS（遷移状態）は反応の障壁の頂点（一次の鞍点）で、Opt=TSで探します。CalcFCをよく使います。">TS（遷移状態）は反応の障壁の頂点（一次の鞍点）で、Opt=TSで探します。CalcFCをよく使います。</td>
 </tr>
 <tr>
 <td data-en="IRC (intrinsic reaction coordinate)" data-ja="IRC（固有反応座標）">IRC（固有反応座標）</td>
@@ -102,7 +102,7 @@
 </tr></thead><tbody>
 <tr>
 <td data-en="Route line" data-ja="ルート行">ルート行</td>
-<td data-en="The line of the input that starts with #. Specifies the method (functional/basis set) and job type (Opt, Freq, NMR, ...)." data-ja="入力の # で始まる行。計算方法（汎関数/基底関数）と計算の種類（Opt, Freq, NMR など）を指定します。">入力の # で始まる行。計算方法（汎関数/基底関数）と計算の種類（Opt, Freq, NMR など）を指定します。</td>
+<td data-en="The line of the input that starts with #. Specifies the method (functional/basis set) and job type (Opt, Freq, NMR, ...)." data-ja="入力の # で始まる行。計算方法（汎関数/基底関数）と計算の種類（Opt, Freq, NMRなど）を指定します。">入力の # で始まる行。計算方法（汎関数/基底関数）と計算の種類（Opt, Freq, NMRなど）を指定します。</td>
 </tr>
 <tr>
 <td data-en="DFT (density functional theory)" data-ja="DFT（密度汎関数理論、密度汎関数法）">DFT（密度汎関数理論、密度汎関数法）</td>
@@ -110,31 +110,31 @@
 </tr>
 <tr>
 <td data-en="Functional" data-ja="汎関数">汎関数</td>
-<td data-en="The approximation for electron exchange and correlation in DFT. Specified by names such as B3LYP, M06-2X and ωB97X-D (written M062X and wB97XD on the route line)." data-ja="DFTで電子の交換と相関を近似する式。B3LYP, M06-2X, ωB97X-D などの名前で指定します（ルート行では M062X、wB97XD と書きます）。">DFTで電子の交換と相関を近似する式。B3LYP, M06-2X, ωB97X-D などの名前で指定します（ルート行では M062X、wB97XD と書きます）。</td>
+<td data-en="The approximation for electron exchange and correlation in DFT. Specified by names such as B3LYP, M06-2X and ωB97X-D (written M062X and wB97XD on the route line)." data-ja="DFTで電子の交換と相関を近似する式。B3LYP, M06-2X, ωB97X-Dなどの名前で指定します（ルート行ではM062X、wB97XDと書きます）。">DFTで電子の交換と相関を近似する式。B3LYP, M06-2X, ωB97X-Dなどの名前で指定します（ルート行ではM062X、wB97XDと書きます）。</td>
 </tr>
 <tr>
 <td data-en="Basis set" data-ja="基底関数">基底関数</td>
-<td data-en="The set of functions that represent the molecular orbitals: 6-31G(d), 6-311+G(d,p), def2-TZVP, ... (def2-TZVP is written Def2TZVP on the route line). Larger sets generally give higher accuracy and take longer to compute." data-ja="分子軌道を表す関数の組。6-31G(d), 6-311+G(d,p), def2-TZVP など（ルート行では def2-TZVP を Def2TZVP と書きます）。大きいほど一般に精度が上がり、計算は重くなります。">分子軌道を表す関数の組。6-31G(d), 6-311+G(d,p), def2-TZVP など（ルート行では def2-TZVP を Def2TZVP と書きます）。大きいほど一般に精度が上がり、計算は重くなります。</td>
+<td data-en="The set of functions that represent the molecular orbitals: 6-31G(d), 6-311+G(d,p), def2-TZVP, ... (def2-TZVP is written Def2TZVP on the route line). Larger sets generally give higher accuracy and take longer to compute." data-ja="分子軌道を表す関数の組。6-31G(d), 6-311+G(d,p), def2-TZVPなど（ルート行ではdef2-TZVPをDef2TZVPと書きます）。大きいほど一般に精度が上がり、計算は重くなります。">分子軌道を表す関数の組。6-31G(d), 6-311+G(d,p), def2-TZVPなど（ルート行ではdef2-TZVPをDef2TZVPと書きます）。大きいほど一般に精度が上がり、計算は重くなります。</td>
 </tr>
 <tr>
 <td data-en="Dispersion correction (D3)" data-ja="分散力補正（D3）">分散力補正（D3）</td>
-<td data-en="A correction that adds weak attractive (dispersion) interactions to DFT, specified as, e.g., EmpiricalDispersion=GD3BJ. Needed for conformer energy differences and intermolecular interactions." data-ja="弱い引力（分散力）をDFTに足す補正で、EmpiricalDispersion=GD3BJ のように指定します。配座のエネルギー差や分子間相互作用の計算で必要になります。">弱い引力（分散力）をDFTに足す補正で、EmpiricalDispersion=GD3BJ のように指定します。配座のエネルギー差や分子間相互作用の計算で必要になります。</td>
+<td data-en="A correction that adds weak attractive (dispersion) interactions to DFT, specified as, e.g., EmpiricalDispersion=GD3BJ. Needed for conformer energy differences and intermolecular interactions." data-ja="弱い引力（分散力）をDFTに足す補正で、EmpiricalDispersion=GD3BJのように指定します。配座のエネルギー差や分子間相互作用の計算で必要になります。">弱い引力（分散力）をDFTに足す補正で、EmpiricalDispersion=GD3BJのように指定します。配座のエネルギー差や分子間相互作用の計算で必要になります。</td>
 </tr>
 <tr>
 <td data-en="Solvent model (IEFPCM, SMD)" data-ja="溶媒モデル（IEFPCM, SMD）">溶媒モデル（IEFPCM, SMD）</td>
-<td><span data-lang="ja">溶媒の影響を連続体として近似します。SCRF=(SMD,Solvent=Methanol) のように指定します。方式の違いは<a href="./keywords.html#solvent">溶媒モデル</a>にあります。</span><template data-lang="en"><span data-lang="en" hidden>Approximates the solvent as a continuum. Specified as, e.g., SCRF=(SMD,Solvent=Methanol). See <a href="./keywords.html#solvent">solvent models</a> for the variants.</span></template></td>
+<td><span data-lang="ja">溶媒の影響を連続体として近似します。SCRF=(SMD,Solvent=Methanol)のように指定します。方式の違いは<a href="./keywords.html#solvent">溶媒モデル</a>にあります。</span><template data-lang="en"><span data-lang="en" hidden>Approximates the solvent as a continuum. Specified as, e.g., SCRF=(SMD,Solvent=Methanol). See <a href="./keywords.html#solvent">solvent models</a> for the variants.</span></template></td>
 </tr>
 <tr>
 <td data-en="Charge and multiplicity" data-ja="電荷・多重度">電荷・多重度</td>
-<td><span data-lang="ja">分子全体の電荷と、スピン多重度（2<i>S</i>+1）。例：中性の閉殻分子は 0 1、閉殻の一価アニオンは -1 1、中性の二重項ラジカルは 0 2。</span><template data-lang="en"><span data-lang="en" hidden>Total charge and spin multiplicity (2<i>S</i>+1). Examples: neutral closed-shell 0 1; closed-shell monoanion -1 1; neutral doublet radical 0 2.</span></template></td>
+<td><span data-lang="ja">分子全体の電荷と、スピン多重度（2<i>S</i>+1）。例：中性の閉殻分子は0 1、閉殻の一価アニオンは-1 1、中性の二重項ラジカルは0 2。</span><template data-lang="en"><span data-lang="en" hidden>Total charge and spin multiplicity (2<i>S</i>+1). Examples: neutral closed-shell 0 1; closed-shell monoanion -1 1; neutral doublet radical 0 2.</span></template></td>
 </tr>
 <tr>
 <td data-en="SCF" data-ja="SCF">SCF</td>
-<td data-en="The iterative calculation of the electronic structure at one geometry. If it does not converge, the output shows Convergence failure." data-ja="1つの構造で電子状態を求める反復計算。収束しないと Convergence failure と出力されます。">1つの構造で電子状態を求める反復計算。収束しないと Convergence failure と出力されます。</td>
+<td data-en="The iterative calculation of the electronic structure at one geometry. If it does not converge, the output shows Convergence failure." data-ja="1つの構造で電子状態を求める反復計算。収束しないとConvergence failureと出力されます。">1つの構造で電子状態を求める反復計算。収束しないとConvergence failureと出力されます。</td>
 </tr>
 <tr>
 <td data-en="Hessian / CalcFC" data-ja="ヘシアン（ヘッセ行列）/ CalcFC">ヘシアン（ヘッセ行列）/ CalcFC</td>
-<td data-en="Second derivatives of the energy (force constants). Used to choose optimization steps; vibrational frequencies are also obtained from it. CalcFC computes it exactly at the first cycle." data-ja="エネルギーの二階微分（力の定数）。最適化のステップを決めるのに使い、振動数もここから求めます。CalcFC は最初のサイクルでこれを正確に計算する指定です。">エネルギーの二階微分（力の定数）。最適化のステップを決めるのに使い、振動数もここから求めます。CalcFC は最初のサイクルでこれを正確に計算する指定です。</td>
+<td data-en="Second derivatives of the energy (force constants). Used to choose optimization steps; vibrational frequencies are also obtained from it. CalcFC computes it exactly at the first cycle." data-ja="エネルギーの二階微分（力の定数）。最適化のステップを決めるのに使い、振動数もここから求めます。CalcFCは最初のサイクルでこれを正確に計算する指定です。">エネルギーの二階微分（力の定数）。最適化のステップを決めるのに使い、振動数もここから求めます。CalcFCは最初のサイクルでこれを正確に計算する指定です。</td>
 </tr>
 <tr>
 <td data-en="MM (molecular mechanics) / MMFF" data-ja="MM（分子力学）/ MMFF">MM（分子力学）/ MMFF</td>
@@ -158,19 +158,19 @@
 </tr>
 <tr>
 <td data-en="Stationary point found" data-ja="Stationary point found">Stationary point found</td>
-<td data-en="Shows that the optimization converged to a stationary point (a structure where the forces are nearly zero: a minimum or a saddle point). With Opt Freq the test is repeated in the Freq step; if it is not printed there, the structure is not a stationary point." data-ja="最適化が収束し、停留点（力がほぼゼロの構造。極小や鞍点）に着いたことを示す出力。Opt Freq では Freq の部分でも判定し直し、そこで出なければ停留点ではありません。">最適化が収束し、停留点（力がほぼゼロの構造。極小や鞍点）に着いたことを示す出力。Opt Freq では Freq の部分でも判定し直し、そこで出なければ停留点ではありません。</td>
+<td data-en="Shows that the optimization converged to a stationary point (a structure where the forces are nearly zero: a minimum or a saddle point). With Opt Freq the test is repeated in the Freq step; if it is not printed there, the structure is not a stationary point." data-ja="最適化が収束し、停留点（力がほぼゼロの構造。極小や鞍点）に着いたことを示す出力。Opt FreqではFreqの部分でも判定し直し、そこで出なければ停留点ではありません。">最適化が収束し、停留点（力がほぼゼロの構造。極小や鞍点）に着いたことを示す出力。Opt FreqではFreqの部分でも判定し直し、そこで出なければ停留点ではありません。</td>
 </tr>
 <tr>
 <td data-en="Imaginary frequency" data-ja="虚振動">虚振動</td>
 <td data-en="A frequency reported as a negative number; moving the structure along this mode lowers the energy. A minimum has none; a TS has exactly one." data-ja="負の値で出力される振動数。その方向に構造を動かすとエネルギーが下がることを意味します。安定構造にはなく、TSには1つだけあります。">負の値で出力される振動数。その方向に構造を動かすとエネルギーが下がることを意味します。安定構造にはなく、TSには1つだけあります。</td>
 </tr>
 <tr>
-<td><span data-lang="ja"><i>E</i> と <i>G</i></span><template data-lang="en"><span data-lang="en" hidden><i>E</i> and <i>G</i></span></template></td>
-<td><span data-lang="ja"><i>E</i>（SCF Done の値）は電子エネルギー、<i>G</i>（Sum of electronic and thermal Free Energies）はGibbs自由エネルギー。</span><template data-lang="en"><span data-lang="en" hidden><i>E</i> (the SCF Done value) is the electronic energy; <i>G</i> (Sum of electronic and thermal Free Energies) is the Gibbs free energy.</span></template></td>
+<td><span data-lang="ja"><i>E</i>と<i>G</i></span><template data-lang="en"><span data-lang="en" hidden><i>E</i> and <i>G</i></span></template></td>
+<td><span data-lang="ja"><i>E</i>（SCF Doneの値）は電子エネルギー、<i>G</i>（Sum of electronic and thermal Free Energies）はGibbs自由エネルギー。</span><template data-lang="en"><span data-lang="en" hidden><i>E</i> (the SCF Done value) is the electronic energy; <i>G</i> (Sum of electronic and thermal Free Energies) is the Gibbs free energy.</span></template></td>
 </tr>
 <tr>
 <td data-en="Boltzmann distribution" data-ja="ボルツマン分布">ボルツマン分布</td>
-<td><span data-lang="ja">各配座の存在率をエネルギー（通常は <i>G</i>）の差から求める式。<i>p</i><sub><i>i</i></sub> ∝ exp(−Δ<i>G</i><sub><i>i</i></sub>/<i>RT</i>)。物性はこの重みで平均します。</span><template data-lang="en"><span data-lang="en" hidden>Gives conformer populations from energy differences (usually <i>G</i>): <i>p</i><sub><i>i</i></sub> ∝ exp(−Δ<i>G</i><sub><i>i</i></sub>/<i>RT</i>). Properties are averaged with these weights.</span></template></td>
+<td><span data-lang="ja">各配座の存在率をエネルギー（通常は<i>G</i>）の差から求める式。<i>p</i><sub><i>i</i></sub> ∝ exp(−Δ<i>G</i><sub><i>i</i></sub>/<i>RT</i>)。物性はこの重みで平均します。</span><template data-lang="en"><span data-lang="en" hidden>Gives conformer populations from energy differences (usually <i>G</i>): <i>p</i><sub><i>i</i></sub> ∝ exp(−Δ<i>G</i><sub><i>i</i></sub>/<i>RT</i>). Properties are averaged with these weights.</span></template></td>
 </tr>
 <tr>
 <td data-en="DP4+" data-ja="DP4+">DP4+</td>

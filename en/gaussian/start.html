@@ -21,8 +21,8 @@
 <meta name="twitter:card" content="summary_large_image"/>
 <meta name="color-scheme" content="light"/>
 <title data-ja="はじめてのGaussian計算｜Gaussian入門" data-en="Your first Gaussian calculation | Gaussian guide">Your first Gaussian calculation | Gaussian guide</title>
-<link rel="stylesheet" href="../../styles.css?v=20261205-1"/>
-<script defer src="../../app.js?v=20261205-1"></script>
+<link rel="stylesheet" href="../../styles.css?v=20261205-2"/>
+<script defer src="../../app.js?v=20261205-2"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">Skip to content</a>
@@ -64,7 +64,7 @@
 </section>
 <section class="content-section reading" id="input">
 <h2 data-en="1. Parts of an input file" data-ja="1. 入力ファイルの中身">1. Parts of an input file</h2>
-<p data-en="A Gaussian input is a plain text file (.gjf or .com). It consists of five parts, top to bottom, with one blank line after the route line, after the title and after the coordinates." data-ja="Gaussianの入力は普通のテキストファイルです（拡張子 .gjf または .com）。上から順に5つの項目を書きます。空行は、ルート行の後・タイトルの後・座標の後に1行ずつ入れます。">A Gaussian input is a plain text file (.gjf or .com). It consists of five parts, top to bottom, with one blank line after the route line, after the title and after the coordinates.</p>
+<p data-en="A Gaussian input is a plain text file (.gjf or .com). It consists of five parts, top to bottom, with one blank line after the route line, after the title and after the coordinates." data-ja="Gaussianの入力は普通のテキストファイルです（拡張子 .gjfまたは .com）。上から順に5つの項目を書きます。空行は、ルート行の後・タイトルの後・座標の後に1行ずつ入れます。">A Gaussian input is a plain text file (.gjf or .com). It consists of five parts, top to bottom, with one blank line after the route line, after the title and after the coordinates.</p>
 <pre class="input-block keep-lines" translate="no" data-lang="en">%nprocshared=8                                    ← (1) Link 0: cores, memory, checkpoint name
 %mem=16GB
 %chk=catechin_opt_freq.chk
@@ -88,29 +88,29 @@ C   -4.360353  -1.556559  -0.095452
 
 </tr>
 <tr>
-<td data-en="(2) Route line" data-ja="(2) ルート行">(2) Route line</td>
-<td data-en="Line starting with #: method (functional/basis set) and job type (Opt, Freq, ...)." data-ja="#で始まる行。計算方法（汎関数/基底関数）と計算の種類（Opt, Freq など）。">Line starting with #: method (functional/basis set) and job type (Opt, Freq, ...).</td>
+<td data-en="(2) Route line" data-ja="(2)ルート行">(2) Route line</td>
+<td data-en="Line starting with #: method (functional/basis set) and job type (Opt, Freq, ...)." data-ja="#で始まる行。計算方法（汎関数/基底関数）と計算の種類（Opt, Freqなど）。">Line starting with #: method (functional/basis set) and job type (Opt, Freq, ...).</td>
 
 </tr>
 <tr>
-<td data-en="(3) Title" data-ja="(3) タイトル">(3) Title</td>
-<td data-en="A free-text note; it does not affect the calculation. The Gaussian manual recommends avoiding @ # ! - _ \." data-ja="メモ。計算には影響しません。Gaussian のマニュアルは、@ # ! - _ \ を使わないよう勧めています。">A free-text note; it does not affect the calculation. The Gaussian manual recommends avoiding @ # ! - _ \.</td>
+<td data-en="(3) Title" data-ja="(3)タイトル">(3) Title</td>
+<td data-en="A free-text note; it does not affect the calculation. The Gaussian manual recommends avoiding @ # ! - _ \." data-ja="メモ。計算には影響しません。Gaussianのマニュアルは、@ # ! - _ \ を使わないよう勧めています。">A free-text note; it does not affect the calculation. The Gaussian manual recommends avoiding @ # ! - _ \.</td>
 
 </tr>
 <tr>
-<td data-en="(4) Charge and multiplicity" data-ja="(4) 電荷 多重度">(4) Charge and multiplicity</td>
+<td data-en="(4) Charge and multiplicity" data-ja="(4)電荷 多重度">(4) Charge and multiplicity</td>
 <td data-en="Multiplicity is the spin multiplicity (2S+1): 1 with no unpaired electron, 2 with one. Examples: “0 1” for a neutral closed-shell molecule, “1 1” for a closed-shell monocation such as a protonated molecule, “-1 1” for a closed-shell monoanion such as a deprotonated molecule, and “0 2” for a neutral radical (doublet)." data-ja="多重度はスピン多重度（2S+1）で、不対電子がなければ1、1つなら2です。例：中性の閉殻分子は「0 1」、プロトン付加体など閉殻の一価カチオンは「1 1」、脱プロトン体など閉殻の一価アニオンは「-1 1」、中性のラジカル（二重項）は「0 2」。">Multiplicity is the spin multiplicity (2S+1): 1 with no unpaired electron, 2 with one. Examples: “0 1” for a neutral closed-shell molecule, “1 1” for a closed-shell monocation such as a protonated molecule, “-1 1” for a closed-shell monoanion such as a deprotonated molecule, and “0 2” for a neutral radical (doublet).</td>
 
 </tr>
 <tr>
-<td data-en="(5) Coordinates" data-ja="(5) 座標">(5) Coordinates</td>
+<td data-en="(5) Coordinates" data-ja="(5)座標">(5) Coordinates</td>
 <td data-en="One atom per line: element symbol and x, y, z in Å." data-ja="1行に1原子。元素記号とx, y, z（Å）。">One atom per line: element symbol and x, y, z in Å.</td>
 
 </tr>
 </tbody></table></div>
 <h3 data-en="Reading the route line" data-ja="ルート行の読み方">Reading the route line</h3>
 <ul class="compact-list">
-<li data-en="#p: output verbosity. #n (or #) is the default; #p also prints the run time of each link (the individual programs that make up Gaussian, such as l101.exe) and the progress of SCF convergence; #t gives minimal output." data-ja="#p：出力の詳しさ。#n（または #）が標準、#p は各リンク（Gaussian を構成する個々のプログラム、l101.exe など）の実行時間や SCF の収束の経過も出力、#t は最小限。">#p: output verbosity. #n (or #) is the default; #p also prints the run time of each link (the individual programs that make up Gaussian, such as l101.exe) and the progress of SCF convergence; #t gives minimal output.</li>
+<li data-en="#p: output verbosity. #n (or #) is the default; #p also prints the run time of each link (the individual programs that make up Gaussian, such as l101.exe) and the progress of SCF convergence; #t gives minimal output." data-ja="#p：出力の詳しさ。#n（または #）が標準、#pは各リンク（Gaussianを構成する個々のプログラム、l101.exeなど）の実行時間やSCFの収束の経過も出力、#tは最小限。">#p: output verbosity. #n (or #) is the default; #p also prints the run time of each link (the individual programs that make up Gaussian, such as l101.exe) and the progress of SCF convergence; #t gives minimal output.</li>
 <li data-en="B3LYP: the functional; how electron exchange and correlation are approximated." data-ja="B3LYP：汎関数。電子の交換と相関の近似の仕方です。">B3LYP: the functional; how electron exchange and correlation are approximated.</li>
 <li data-en="6-31G(d): the basis set; the set of functions used to represent the molecular orbitals." data-ja="6-31G(d)：基底関数。分子軌道を表す関数の組です。">6-31G(d): the basis set; the set of functions used to represent the molecular orbitals.</li>
 <li data-en="Opt Freq: optimize the geometry, then compute vibrational frequencies at the same geometry." data-ja="Opt Freq：構造を最適化してから、同じ構造で振動数を計算します。">Opt Freq: optimize the geometry, then compute vibrational frequencies at the same geometry.</li>
@@ -120,7 +120,7 @@ C   -4.360353  -1.556559  -0.095452
 <section class="content-section reading" id="example">
 <h2 data-en="2. Input for (+)-catechin" data-ja="2. (+)-カテキンの入力">2. Input for (+)-catechin</h2>
 <p><span data-lang="en">The input below is a minimal first test that runs as is (gas phase, B3LYP/6-31G(d)). For research calculations, add a solvent model and a dispersion correction as needed. The coordinates are the lowest-energy conformer from a Spartan'24 MMFF94 conformer search of (2<i>R</i>,3<i>S</i>)-(+)-catechin.</span></p>
-<figure class="structure-figure structure-figure-3d"><img src="../../gaussian/assets/catechin-3d.webp" width="1000" height="462" alt="3D structure of (+)-catechin drawn from the input coordinates" data-ja="入力例の座標から描いた (+)-カテキンの立体構造" data-en="3D structure of (+)-catechin drawn from the input coordinates" loading="lazy" decoding="async"/><figcaption><span data-lang="en">The input coordinates drawn with CYLview26</span></figcaption></figure>
+<figure class="structure-figure structure-figure-3d"><img src="../../gaussian/assets/catechin-3d.webp" width="1000" height="462" alt="3D structure of (+)-catechin drawn from the input coordinates" data-ja="入力例の座標から描いた(+)-カテキンの立体構造" data-en="3D structure of (+)-catechin drawn from the input coordinates" loading="lazy" decoding="async"/><figcaption><span data-lang="en">The input coordinates drawn with CYLview26</span></figcaption></figure>
 <pre class="input-block keep-lines" translate="no" lang="en">%nprocshared=8
 %mem=16GB
 %chk=catechin_opt_freq.chk
@@ -168,10 +168,10 @@ H     -5.207333     1.107551    -1.576955
 </pre>
 <h3 data-en="Building an input for your own molecule" data-ja="自分の分子で作るには">Building an input for your own molecule</h3>
 <ol class="step-list">
-<li><strong data-en="Draw the structure in ChemDraw (or the free ReShiki) and save as .mol" data-ja="ChemDraw（無料ならReShiki）で構造式を描き、.mol で保存する" class="step-title">Draw the structure in ChemDraw (or the free ReShiki) and save as .mol</strong><div class="step-body"><p><span data-lang="en">Specify stereochemistry with wedge/hash bonds. Download links are on the <a href="./software.html#chemdraw">Computational chemistry software</a> page.</span></p></div></li>
-<li><strong data-en="Generate 3D coordinates in Avogadro 2, optimize with MMFF94 and check the stereochemistry" data-ja="Avogadro 2 で3D化し、MMFF94 で最適化して立体配置を確認する" class="step-title">Generate 3D coordinates in Avogadro 2, optimize with MMFF94 and check the stereochemistry</strong><div class="step-body"><p data-en="Open the .mol in Avogadro 2 and add hydrogens if any are missing. Choose the MMFF94 force field, optimize the structure, check that the stereochemistry is correct, and save as .mol2." data-ja="Avogadro 2 で .mol を開き、水素が足りなければ追加します。力場に MMFF94 を選んで構造を最適化し、立体配置が意図どおりかを確認して、.mol2 で保存します。">Open the .mol in Avogadro 2 and add hydrogens if any are missing. Choose the MMFF94 force field, optimize the structure, check that the stereochemistry is correct, and save as .mol2.</p></div></li>
+<li><strong data-en="Draw the structure in ChemDraw (or the free ReShiki) and save as .mol" data-ja="ChemDraw（無料ならReShiki）で構造式を描き、.molで保存する" class="step-title">Draw the structure in ChemDraw (or the free ReShiki) and save as .mol</strong><div class="step-body"><p><span data-lang="en">Specify stereochemistry with wedge/hash bonds. Download links are on the <a href="./software.html#chemdraw">Computational chemistry software</a> page.</span></p></div></li>
+<li><strong data-en="Generate 3D coordinates in Avogadro 2, optimize with MMFF94 and check the stereochemistry" data-ja="Avogadro 2で3D化し、MMFF94で最適化して立体配置を確認する" class="step-title">Generate 3D coordinates in Avogadro 2, optimize with MMFF94 and check the stereochemistry</strong><div class="step-body"><p data-en="Open the .mol in Avogadro 2 and add hydrogens if any are missing. Choose the MMFF94 force field, optimize the structure, check that the stereochemistry is correct, and save as .mol2." data-ja="Avogadro 2で .molを開き、水素が足りなければ追加します。力場にMMFF94を選んで構造を最適化し、立体配置が意図どおりかを確認して、.mol2で保存します。">Open the .mol in Avogadro 2 and add hydrogens if any are missing. Choose the MMFF94 force field, optimize the structure, check that the stereochemistry is correct, and save as .mol2.</p></div></li>
 <li><strong data-en="Run an MMFF94 conformer search in Spartan" data-ja="SpartanでMMFF94配座探索を行う" class="step-title">Run an MMFF94 conformer search in Spartan</strong><div class="step-body"><p><span data-lang="en">Load the .mol2 and run Calculations → Conformer Distribution. These conformers are the candidates for the Gaussian calculations in <a href="./conformers.html">Conformers and stable structures</a>. For a first run, use only the lowest-energy one.</span></p></div></li>
-<li><strong data-en="Turn it into a Gaussian input" data-ja="Gaussian入力にする" class="step-title">Turn it into a Gaussian input</strong><div class="step-body"><p data-en="Export coordinates from Spartan, or create the input with Input → Gaussian in Avogadro 2; write the job type, functional, basis set and solvent on the route line, and save the .gjf." data-ja="Spartan から座標を書き出すか、Avogadro 2 の Input → Gaussian で入力を作り、計算の種類・汎関数・基底関数・溶媒をルート行に書いて .gjf を保存します。">Export coordinates from Spartan, or create the input with Input → Gaussian in Avogadro 2; write the job type, functional, basis set and solvent on the route line, and save the .gjf.</p></div></li>
+<li><strong data-en="Turn it into a Gaussian input" data-ja="Gaussian入力にする" class="step-title">Turn it into a Gaussian input</strong><div class="step-body"><p data-en="Export coordinates from Spartan, or create the input with Input → Gaussian in Avogadro 2; write the job type, functional, basis set and solvent on the route line, and save the .gjf." data-ja="Spartanから座標を書き出すか、Avogadro 2のInput → Gaussianで入力を作り、計算の種類・汎関数・基底関数・溶媒をルート行に書いて .gjfを保存します。">Export coordinates from Spartan, or create the input with Input → Gaussian in Avogadro 2; write the job type, functional, basis set and solvent on the route line, and save the .gjf.</p></div></li>
 </ol>
 </section>
 <section class="content-section reading" id="run">
@@ -183,14 +183,14 @@ g16 catechin_opt_freq.gjf
 # With a job scheduler (e.g. Slurm), submit the job as your machine's documentation describes
 # (run_g16.sh is a job script prepared for that machine)
 sbatch run_g16.sh</pre>
-<p data-en="The output is written to catechin_opt_freq.log (.out on some systems). On shared machines, set %nprocshared and %mem to match that machine&#x27;s limits." data-ja="出力は catechin_opt_freq.log（環境により .out）に書き出されます。共用計算機では %nprocshared と %mem の値をその計算機の規定に合わせます（RCCS の g16sub は、投入時の割り当てに合わせてこれらを設定します）。">The output is written to catechin_opt_freq.log (.out on some systems). On shared machines, set %nprocshared and %mem to match that machine&#x27;s limits.</p>
+<p data-en="The output is written to catechin_opt_freq.log (.out on some systems). On shared machines, set %nprocshared and %mem to match that machine&#x27;s limits." data-ja="出力はcatechin_opt_freq.log（環境により .out）に書き出されます。共用計算機では%nprocsharedと%memの値をその計算機の規定に合わせます（RCCSのg16subは、投入時の割り当てに合わせてこれらを設定します）。">The output is written to catechin_opt_freq.log (.out on some systems). On shared machines, set %nprocshared and %mem to match that machine&#x27;s limits.</p>
 </section>
 <section class="content-section reading" id="output">
 <h2 data-en="4. Checking the output" data-ja="4. 出力の確認">4. Checking the output</h2>
 <p data-en="Three places tell you whether the job succeeded. Find them with your text editor&#x27;s search." data-ja="成功したかどうかは次の3か所で分かります。テキストエディターの検索機能で探します。">Three places tell you whether the job succeeded. Find them with your text editor&#x27;s search.</p>
 <ol class="step-list">
-<li><strong data-en="Normal termination at the end" data-ja="末尾に Normal termination があるか" class="step-title">Normal termination at the end</strong><div class="step-body"><pre class="input-block keep-lines" translate="no" lang="en"> Normal termination of Gaussian 16 at ...</pre>
-<p data-en="With Opt Freq the frequency job follows the optimization, so this line appears twice. If you see Error termination instead, the cause is printed a few lines above it. When an optimization stops at its step limit, however, the output ends with Error termination request processed by link 9999. and the cause, Number of steps exceeded, is printed much earlier." data-ja="Opt Freq では最適化の後に振動数計算が続くので、この行は2回出ます。代わりに Error termination があれば、その数行上に原因が書かれています。ただし、最適化が回数の上限で止まったときは、末尾が Error termination request processed by link 9999. になり、原因の Number of steps exceeded はずっと上にあります。">With Opt Freq the frequency job follows the optimization, so this line appears twice. If you see Error termination instead, the cause is printed a few lines above it. When an optimization stops at its step limit, however, the output ends with Error termination request processed by link 9999. and the cause, Number of steps exceeded, is printed much earlier.</p></div></li>
+<li><strong data-en="Normal termination at the end" data-ja="末尾にNormal terminationがあるか" class="step-title">Normal termination at the end</strong><div class="step-body"><pre class="input-block keep-lines" translate="no" lang="en"> Normal termination of Gaussian 16 at ...</pre>
+<p data-en="With Opt Freq the frequency job follows the optimization, so this line appears twice. If you see Error termination instead, the cause is printed a few lines above it. When an optimization stops at its step limit, however, the output ends with Error termination request processed by link 9999. and the cause, Number of steps exceeded, is printed much earlier." data-ja="Opt Freqでは最適化の後に振動数計算が続くので、この行は2回出ます。代わりにError terminationがあれば、その数行上に原因が書かれています。ただし、最適化が回数の上限で止まったときは、末尾がError termination request processed by link 9999. になり、原因のNumber of steps exceededはずっと上にあります。">With Opt Freq the frequency job follows the optimization, so this line appears twice. If you see Error termination instead, the cause is printed a few lines above it. When an optimization stops at its step limit, however, the output ends with Error termination request processed by link 9999. and the cause, Number of steps exceeded, is printed much earlier.</p></div></li>
 <li><strong data-en="Optimization convergence" data-ja="最適化が収束したか" class="step-title">Optimization convergence</strong><div class="step-body"><pre class="input-block keep-lines" translate="no" lang="en">         Item               Value     Threshold  Converged?
  Maximum Force            0.000017     0.000450     YES
  RMS     Force            0.000004     0.000300     YES
@@ -203,7 +203,7 @@ sbatch run_g16.sh</pre>
 <li><strong data-en="Imaginary frequencies" data-ja="虚振動がないか" class="step-title">Imaginary frequencies</strong><div class="step-body"><pre class="input-block keep-lines" translate="no" lang="en"> Frequencies --     28.7801                36.2275                55.1887
  Red. masses --      6.1207                 6.1679                 6.6287</pre>
 <p><span data-lang="en">Imaginary frequencies are printed as negative values. If Stationary point found is printed and the first value on the first Frequencies line is positive (frequencies are listed in ascending order), the structure is a minimum. Even one negative value (e.g., -45.6) means it is not yet a minimum (see <a href="./conformers.html#opt">Optimization and frequencies in Conformers and stable structures</a>).</span></p>
-<p data-en="The Freq output also contains thermochemistry. The free energy used for conformer comparison is this line (in hartree; multiply a difference by 627.51 to get kcal/mol):" data-ja="Freqの出力には熱力学量も含まれます。配座比較に使う自由エネルギーは次の行です。単位は hartree で、差に 627.51 を掛けると kcal/mol になります。">The Freq output also contains thermochemistry. The free energy used for conformer comparison is this line (in hartree; multiply a difference by 627.51 to get kcal/mol):</p>
+<p data-en="The Freq output also contains thermochemistry. The free energy used for conformer comparison is this line (in hartree; multiply a difference by 627.51 to get kcal/mol):" data-ja="Freqの出力には熱力学量も含まれます。配座比較に使う自由エネルギーは次の行です。単位はhartreeで、差に627.51を掛けるとkcal/molになります。">The Freq output also contains thermochemistry. The free energy used for conformer comparison is this line (in hartree; multiply a difference by 627.51 to get kcal/mol):</p>
 <pre class="input-block keep-lines" translate="no" lang="en"> Sum of electronic and thermal Free Energies=        -1031.108599</pre>
 <p><span data-lang="en">These outputs are from the catechin calculation on this page. In the first job, Stationary point found was not printed at the end of the frequency step, so the optimization was continued with Opt=CalcFC Freq (CalcFC computes the exact Hessian at the first step); the frequencies and free energy are from that continued job. If the .chk is still available, you can also continue as recommended in the Gaussian FAQ (<a href="./errors-opt-scf.html#freq-check">Not converged in the frequency job after optimization</a>).</span></p></div></li>
 </ol>
@@ -217,7 +217,7 @@ sbatch run_g16.sh</pre>
 <tr>
 <td><pre class="input-block" translate="no" lang="en">Error termination via Lnk1e in .../l101.exe</pre></td>
 <td data-en="Input format error; the job stops before any calculation." data-ja="入力の書式エラー。計算が始まる前に止まります。">Input format error; the job stops before any calculation.</td>
-<td data-en="Check the blank lines, the charge/multiplicity line and the coordinate columns. A misspelled keyword on the route line makes the job stop in l1.exe." data-ja="空行の位置、電荷・多重度の行、座標の列数を確認します。ルート行の綴りの誤りは l1.exe で止まります。">Check the blank lines, the charge/multiplicity line and the coordinate columns. A misspelled keyword on the route line makes the job stop in l1.exe.</td>
+<td data-en="Check the blank lines, the charge/multiplicity line and the coordinate columns. A misspelled keyword on the route line makes the job stop in l1.exe." data-ja="空行の位置、電荷・多重度の行、座標の列数を確認します。ルート行の綴りの誤りはl1.exeで止まります。">Check the blank lines, the charge/multiplicity line and the coordinate columns. A misspelled keyword on the route line makes the job stop in l1.exe.</td>
 </tr>
 <tr>
 <td><pre class="input-block" translate="no" lang="en">Convergence failure -- run terminated.</pre></td>
