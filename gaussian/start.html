@@ -20,8 +20,8 @@
 <meta name="twitter:card" content="summary_large_image"/>
 <meta name="color-scheme" content="light"/>
 <title data-ja="はじめてのGaussian計算｜Gaussian入門" data-en="Your first Gaussian calculation | Gaussian guide">はじめてのGaussian計算｜Gaussian入門</title>
-<link rel="stylesheet" href="../styles.css?v=20261205-6"/>
-<script defer src="../app.js?v=20261205-6"></script>
+<link rel="stylesheet" href="../styles.css?v=20261205-7"/>
+<script defer src="../app.js?v=20261205-7"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">本文へ移動</a>
@@ -107,7 +107,7 @@ C   -4.360353  -1.556559  -0.095452
 </tr>
 <tr>
 <td data-en="(2) Route line" data-ja="(2)ルート行">(2)ルート行</td>
-<td data-en="Line starting with #: method (functional/basis set) and job type (Opt, Freq, ...)." data-ja="#で始まる行。計算方法（汎関数/基底関数）と計算の種類（Opt, Freqなど）。">#で始まる行。計算方法（汎関数/基底関数）と計算の種類（Opt, Freqなど）。</td>
+<td data-en="Line starting with #: method (functional/basis set) and job type (Opt, Freq, ...)." data-ja="# で始まる行。計算方法（汎関数/基底関数）と計算の種類（Opt, Freqなど）。"># で始まる行。計算方法（汎関数/基底関数）と計算の種類（Opt, Freqなど）。</td>
 
 </tr>
 <tr>
@@ -128,7 +128,7 @@ C   -4.360353  -1.556559  -0.095452
 </tbody></table></div>
 <h3 data-en="Reading the route line" data-ja="ルート行の読み方">ルート行の読み方</h3>
 <ul class="compact-list">
-<li data-en="#p: output verbosity. #n (or #) is the default; #p also prints the run time of each link (the individual programs that make up Gaussian, such as l101.exe) and the progress of SCF convergence; #t gives minimal output." data-ja="#p：出力の詳しさ。#n（または #）が標準、#pは各リンク（Gaussianを構成する個々のプログラム、l101.exeなど）の実行時間やSCFの収束の経過も出力、#tは最小限。">#p：出力の詳しさ。#n（または #）が標準、#pは各リンク（Gaussianを構成する個々のプログラム、l101.exeなど）の実行時間やSCFの収束の経過も出力、#tは最小限。</li>
+<li data-en="#p: output verbosity. #n (or #) is the default; #p also prints the run time of each link (the individual programs that make up Gaussian, such as l101.exe) and the progress of SCF convergence; #t gives minimal output." data-ja="#p：出力の詳しさ。#n（または #）が標準、#p は各リンク（Gaussianを構成する個々のプログラム、l101.exe など）の実行時間やSCFの収束の経過も出力、#t は最小限。">#p：出力の詳しさ。#n（または #）が標準、#p は各リンク（Gaussianを構成する個々のプログラム、l101.exe など）の実行時間やSCFの収束の経過も出力、#t は最小限。</li>
 <li data-en="B3LYP: the functional; how electron exchange and correlation are approximated." data-ja="B3LYP：汎関数。電子の交換と相関の近似の仕方です。">B3LYP：汎関数。電子の交換と相関の近似の仕方です。</li>
 <li data-en="6-31G(d): the basis set; the set of functions used to represent the molecular orbitals." data-ja="6-31G(d)：基底関数。分子軌道を表す関数の組です。">6-31G(d)：基底関数。分子軌道を表す関数の組です。</li>
 <li data-en="Opt Freq: optimize the geometry, then compute vibrational frequencies at the same geometry." data-ja="Opt Freq：構造を最適化してから、同じ構造で振動数を計算します。">Opt Freq：構造を最適化してから、同じ構造で振動数を計算します。</li>
@@ -209,14 +209,14 @@ g16 catechin_opt_freq.gjf
 # With a job scheduler (e.g. Slurm), submit the job as your machine's documentation describes
 # (run_g16.sh is a job script prepared for that machine)
 sbatch run_g16.sh</pre></template>
-<p data-en="The output is written to catechin_opt_freq.log (.out on some systems). On shared machines, set %nprocshared and %mem to match that machine&#x27;s limits." data-ja="出力はcatechin_opt_freq.log（環境により .out）に書き出されます。共用計算機では%nprocsharedと%memの値をその計算機の規定に合わせます（RCCSのg16subは、投入時の割り当てに合わせてこれらを設定します）。">出力はcatechin_opt_freq.log（環境により .out）に書き出されます。共用計算機では%nprocsharedと%memの値をその計算機の規定に合わせます（RCCSのg16subは、投入時の割り当てに合わせてこれらを設定します）。</p>
+<p data-en="The output is written to catechin_opt_freq.log (.out on some systems). On shared machines, set %nprocshared and %mem to match that machine&#x27;s limits." data-ja="出力は catechin_opt_freq.log（環境により .out）に書き出されます。共用計算機では %nprocshared と %mem の値をその計算機の規定に合わせます（RCCSの g16sub は、投入時の割り当てに合わせてこれらを設定します）。">出力は catechin_opt_freq.log（環境により .out）に書き出されます。共用計算機では %nprocshared と %mem の値をその計算機の規定に合わせます（RCCSの g16sub は、投入時の割り当てに合わせてこれらを設定します）。</p>
 </section>
 <section class="content-section reading" id="output">
 <h2 data-en="4. Checking the output" data-ja="4. 出力の確認">4. 出力の確認</h2>
 <p data-en="Three places tell you whether the job succeeded. Find them with your text editor&#x27;s search." data-ja="成功したかどうかは次の3か所で分かります。テキストエディターの検索機能で探します。">成功したかどうかは次の3か所で分かります。テキストエディターの検索機能で探します。</p>
 <ol class="step-list">
-<li><strong data-en="Normal termination at the end" data-ja="末尾にNormal terminationがあるか" class="step-title">末尾にNormal terminationがあるか</strong><div class="step-body"><pre class="input-block keep-lines" translate="no" lang="en"> Normal termination of Gaussian 16 at ...</pre>
-<p data-en="With Opt Freq the frequency job follows the optimization, so this line appears twice. If you see Error termination instead, the cause is printed a few lines above it. When an optimization stops at its step limit, however, the output ends with Error termination request processed by link 9999. and the cause, Number of steps exceeded, is printed much earlier." data-ja="Opt Freqでは最適化の後に振動数計算が続くので、この行は2回出ます。代わりにError terminationがあれば、その数行上に原因が書かれています。ただし、最適化が回数の上限で止まったときは、末尾がError termination request processed by link 9999. になり、原因のNumber of steps exceededはずっと上にあります。">Opt Freqでは最適化の後に振動数計算が続くので、この行は2回出ます。代わりにError terminationがあれば、その数行上に原因が書かれています。ただし、最適化が回数の上限で止まったときは、末尾がError termination request processed by link 9999. になり、原因のNumber of steps exceededはずっと上にあります。</p></div></li>
+<li><strong data-en="Normal termination at the end" data-ja="末尾に Normal termination があるか" class="step-title">末尾に Normal termination があるか</strong><div class="step-body"><pre class="input-block keep-lines" translate="no" lang="en"> Normal termination of Gaussian 16 at ...</pre>
+<p data-en="With Opt Freq the frequency job follows the optimization, so this line appears twice. If you see Error termination instead, the cause is printed a few lines above it. When an optimization stops at its step limit, however, the output ends with Error termination request processed by link 9999. and the cause, Number of steps exceeded, is printed much earlier." data-ja="Opt Freqでは最適化の後に振動数計算が続くので、この行は2回出ます。代わりに Error termination があれば、その数行上に原因が書かれています。ただし、最適化が回数の上限で止まったときは、末尾が Error termination request processed by link 9999. になり、原因の Number of steps exceeded はずっと上にあります。">Opt Freqでは最適化の後に振動数計算が続くので、この行は2回出ます。代わりに Error termination があれば、その数行上に原因が書かれています。ただし、最適化が回数の上限で止まったときは、末尾が Error termination request processed by link 9999. になり、原因の Number of steps exceeded はずっと上にあります。</p></div></li>
 <li><strong data-en="Optimization convergence" data-ja="最適化が収束したか" class="step-title">最適化が収束したか</strong><div class="step-body"><pre class="input-block keep-lines" translate="no" lang="en">         Item               Value     Threshold  Converged?
  Maximum Force            0.000017     0.000450     YES
  RMS     Force            0.000004     0.000300     YES
@@ -225,13 +225,13 @@ sbatch run_g16.sh</pre></template>
  Predicted change in Energy=-9.745202D-09
  Optimization completed.
     -- Stationary point found.</pre>
-<p><span data-lang="ja">「Stationary point found」と出ていれば収束です（通常は4項目すべてがYES。Maximum ForceとRMS Forceが閾値の1/100未満なら、変位がNOでも収束と判定されます）。この表は最適化のサイクルごとに出ます。Opt Freqでは振動数解析の最後にも同じ判定が出るので、そこにもStationary point foundがあることを確認します。なければ、虚振動がなくても停留点ではありません（エラー対応の「<a href="./errors-opt-scf.html#freq-check">最適化後の振動数計算で収束していない</a>」）。</span><template data-lang="en"><span data-lang="en" hidden>“Stationary point found” means the optimization has converged (normally all four items are YES; it is also printed when Maximum Force and RMS Force are below 1/100 of their thresholds, whatever the displacements). The table is printed at every optimization cycle. With Opt Freq the test is repeated at the end of the frequency job; check that Stationary point found appears there as well. If it does not, the structure is not a stationary point even if there are no imaginary frequencies (see “<a href="./errors-opt-scf.html#freq-check">Not converged in the frequency job after optimization</a>” in Troubleshooting).</span></template></p></div></li>
+<p><span data-lang="ja">「Stationary point found」と出ていれば収束です（通常は4項目すべてがYES。Maximum ForceとRMS Forceが閾値の1/100未満なら、変位がNOでも収束と判定されます）。この表は最適化のサイクルごとに出ます。Opt Freqでは振動数解析の最後にも同じ判定が出るので、そこにも Stationary point found があることを確認します。なければ、虚振動がなくても停留点ではありません（エラー対応の「<a href="./errors-opt-scf.html#freq-check">最適化後の振動数計算で収束していない</a>」）。</span><template data-lang="en"><span data-lang="en" hidden>“Stationary point found” means the optimization has converged (normally all four items are YES; it is also printed when Maximum Force and RMS Force are below 1/100 of their thresholds, whatever the displacements). The table is printed at every optimization cycle. With Opt Freq the test is repeated at the end of the frequency job; check that Stationary point found appears there as well. If it does not, the structure is not a stationary point even if there are no imaginary frequencies (see “<a href="./errors-opt-scf.html#freq-check">Not converged in the frequency job after optimization</a>” in Troubleshooting).</span></template></p></div></li>
 <li><strong data-en="Imaginary frequencies" data-ja="虚振動がないか" class="step-title">虚振動がないか</strong><div class="step-body"><pre class="input-block keep-lines" translate="no" lang="en"> Frequencies --     28.7801                36.2275                55.1887
  Red. masses --      6.1207                 6.1679                 6.6287</pre>
-<p><span data-lang="ja">虚振動は負の振動数として出力されます。振動数は小さい順に並ぶので、Stationary point foundが出ていて最初のFrequencies行の左端の値が正なら、安定構造（エネルギー極小）です。負の値（例：-45.6）が1つでもあれば、その構造はまだ極小ではありません（対処は<a href="./conformers.html#opt">配座と安定構造の「構造最適化と振動数解析」</a>にあります）。</span><template data-lang="en"><span data-lang="en" hidden>Imaginary frequencies are printed as negative values. If Stationary point found is printed and the first value on the first Frequencies line is positive (frequencies are listed in ascending order), the structure is a minimum. Even one negative value (e.g., -45.6) means it is not yet a minimum (see <a href="./conformers.html#opt">Optimization and frequencies in Conformers and stable structures</a>).</span></template></p>
+<p><span data-lang="ja">虚振動は負の振動数として出力されます。振動数は小さい順に並ぶので、Stationary point found が出ていて最初のFrequencies行の左端の値が正なら、安定構造（エネルギー極小）です。負の値（例：-45.6）が1つでもあれば、その構造はまだ極小ではありません（対処は<a href="./conformers.html#opt">配座と安定構造の「構造最適化と振動数解析」</a>にあります）。</span><template data-lang="en"><span data-lang="en" hidden>Imaginary frequencies are printed as negative values. If Stationary point found is printed and the first value on the first Frequencies line is positive (frequencies are listed in ascending order), the structure is a minimum. Even one negative value (e.g., -45.6) means it is not yet a minimum (see <a href="./conformers.html#opt">Optimization and frequencies in Conformers and stable structures</a>).</span></template></p>
 <p data-en="The Freq output also contains thermochemistry. The free energy used for conformer comparison is this line (in hartree; multiply a difference by 627.51 to get kcal/mol):" data-ja="Freqの出力には熱力学量も含まれます。配座比較に使う自由エネルギーは次の行です。単位はhartreeで、差に627.51を掛けるとkcal/molになります。">Freqの出力には熱力学量も含まれます。配座比較に使う自由エネルギーは次の行です。単位はhartreeで、差に627.51を掛けるとkcal/molになります。</p>
 <pre class="input-block keep-lines" translate="no" lang="en"> Sum of electronic and thermal Free Energies=        -1031.108599</pre>
-<p><span data-lang="ja">出力例はこのページのカテキンの計算です。最初の計算では振動数解析の最後にStationary point foundが出なかったため、Opt=CalcFC Freq（CalcFCは最初に正確なヘシアンを計算する指定）で計算を続けました。振動数と自由エネルギーは、続けた計算の値です。.chkが残っていれば、FAQが勧める続け方もあります（<a href="./errors-opt-scf.html#freq-check">最適化後の振動数計算で収束していない</a>）。</span><template data-lang="en"><span data-lang="en" hidden>These outputs are from the catechin calculation on this page. In the first job, Stationary point found was not printed at the end of the frequency step, so the optimization was continued with Opt=CalcFC Freq (CalcFC computes the exact Hessian at the first step); the frequencies and free energy are from that continued job. If the .chk is still available, you can also continue as recommended in the Gaussian FAQ (<a href="./errors-opt-scf.html#freq-check">Not converged in the frequency job after optimization</a>).</span></template></p></div></li>
+<p><span data-lang="ja">出力例はこのページのカテキンの計算です。最初の計算では振動数解析の最後に Stationary point found が出なかったため、Opt=CalcFC Freq（CalcFC は最初に正確なヘシアンを計算する指定）で計算を続けました。振動数と自由エネルギーは、続けた計算の値です。.chkが残っていれば、FAQが勧める続け方もあります（<a href="./errors-opt-scf.html#freq-check">最適化後の振動数計算で収束していない</a>）。</span><template data-lang="en"><span data-lang="en" hidden>These outputs are from the catechin calculation on this page. In the first job, Stationary point found was not printed at the end of the frequency step, so the optimization was continued with Opt=CalcFC Freq (CalcFC computes the exact Hessian at the first step); the frequencies and free energy are from that continued job. If the .chk is still available, you can also continue as recommended in the Gaussian FAQ (<a href="./errors-opt-scf.html#freq-check">Not converged in the frequency job after optimization</a>).</span></template></p></div></li>
 </ol>
 </section>
 <section class="content-section reading" id="errors">
@@ -243,12 +243,12 @@ sbatch run_g16.sh</pre></template>
 <tr>
 <td><pre class="input-block" translate="no" lang="en">Error termination via Lnk1e in .../l101.exe</pre></td>
 <td data-en="Input format error; the job stops before any calculation." data-ja="入力の書式エラー。計算が始まる前に止まります。">入力の書式エラー。計算が始まる前に止まります。</td>
-<td data-en="Check the blank lines, the charge/multiplicity line and the coordinate columns. A misspelled keyword on the route line makes the job stop in l1.exe." data-ja="空行の位置、電荷・多重度の行、座標の列数を確認します。ルート行の綴りの誤りはl1.exeで止まります。">空行の位置、電荷・多重度の行、座標の列数を確認します。ルート行の綴りの誤りはl1.exeで止まります。</td>
+<td data-en="Check the blank lines, the charge/multiplicity line and the coordinate columns. A misspelled keyword on the route line makes the job stop in l1.exe." data-ja="空行の位置、電荷・多重度の行、座標の列数を確認します。ルート行の綴りの誤りは l1.exe で止まります。">空行の位置、電荷・多重度の行、座標の列数を確認します。ルート行の綴りの誤りは l1.exe で止まります。</td>
 </tr>
 <tr>
 <td><pre class="input-block" translate="no" lang="en">Convergence failure -- run terminated.</pre></td>
 <td data-en="The SCF (the iterative calculation of the electronic structure) did not converge." data-ja="SCF（電子状態の反復計算）が収束しませんでした。">SCF（電子状態の反復計算）が収束しませんでした。</td>
-<td><p><span data-lang="ja">電荷・多重度と構造を確認し、ルート行にSCF=XQCを足して再実行します。<a href="./errors-opt-scf.html#scf">詳しく</a></span><template data-lang="en"><span data-lang="en" hidden>Check charge/multiplicity and the structure, add SCF=XQC to the route line and rerun. <a href="./errors-opt-scf.html#scf">Details</a></span></template></p></td>
+<td><p><span data-lang="ja">電荷・多重度と構造を確認し、ルート行に SCF=XQC を足して再実行します。<a href="./errors-opt-scf.html#scf">詳しく</a></span><template data-lang="en"><span data-lang="en" hidden>Check charge/multiplicity and the structure, add SCF=XQC to the route line and rerun. <a href="./errors-opt-scf.html#scf">Details</a></span></template></p></td>
 </tr>
 <tr>
 <td><pre class="input-block" translate="no" lang="en">Number of steps exceeded,  NStep= ...
