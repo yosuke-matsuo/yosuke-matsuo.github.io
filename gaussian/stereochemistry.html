@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<meta name="description" content="天然物などの相対配置と絶対配置を、NMR・ECD・旋光度の計算と実測の比較で決める流れと、各方法の限界。" data-ja="天然物などの相対配置と絶対配置を、NMR・ECD・旋光度の計算と実測の比較で決める流れと、各方法の限界。" data-en="How to determine the relative and absolute configuration of natural products and other compounds by comparing calculated and measured NMR, ECD and optical rotation, and the limits of each method."/>
+<link rel="canonical" href="https://yosuke-matsuo.github.io/gaussian/stereochemistry.html"/>
+<link rel="alternate" hreflang="ja" href="https://yosuke-matsuo.github.io/gaussian/stereochemistry.html"/>
+<link rel="alternate" hreflang="en" href="https://yosuke-matsuo.github.io/en/gaussian/stereochemistry.html"/>
+<link rel="alternate" hreflang="x-default" href="https://yosuke-matsuo.github.io/gaussian/stereochemistry.html"/>
+<meta property="og:type" content="website"/>
+<meta property="og:site_name" content="Yosuke Matsuo（松尾洋介）"/>
+<meta property="og:title" content="立体構造の決め方｜Gaussian入門"/>
+<meta property="og:description" content="天然物などの相対配置と絶対配置を、NMR・ECD・旋光度の計算と実測の比較で決める流れと、各方法の限界。" data-ja="天然物などの相対配置と絶対配置を、NMR・ECD・旋光度の計算と実測の比較で決める流れと、各方法の限界。" data-en="How to determine the relative and absolute configuration of natural products and other compounds by comparing calculated and measured NMR, ECD and optical rotation, and the limits of each method."/>
+<meta property="og:url" content="https://yosuke-matsuo.github.io/gaussian/stereochemistry.html"/>
+<meta property="og:locale" content="ja_JP"/>
+<meta property="og:image" content="https://yosuke-matsuo.github.io/images/og-image.png"/>
+<meta property="og:image:width" content="1200"/>
+<meta property="og:image:height" content="630"/>
+<meta name="twitter:card" content="summary_large_image"/>
+<meta name="color-scheme" content="light"/>
+<title data-ja="立体構造の決め方｜Gaussian入門" data-en="Determining stereochemistry | Gaussian guide">立体構造の決め方｜Gaussian入門</title>
+<link rel="stylesheet" href="../styles.css?v=20261205-1"/>
+<script defer src="../app.js?v=20261205-1"></script>
+</head>
+<body>
+<a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">本文へ移動</a>
+<header class="site-header">
+<a class="brand" href="./index.html" data-ja="Gaussian入門" data-en="Gaussian guide">Gaussian入門</a>
+<a class="home-link" href="./index.html" data-ja="← Gaussian入門トップ" data-en="← Gaussian guide home">← Gaussian入門トップ</a>
+<div class="language-switch" role="group" aria-label="言語"><button type="button" data-language="ja" lang="ja" aria-pressed="true">日本語</button><button type="button" data-language="en" lang="en" aria-pressed="false">English</button></div>
+</header>
+<main class="page-shell guide" id="main">
+<div class="page-body">
+<section class="intro"><nav aria-label="パンくずリスト" class="breadcrumb"><a data-ja="Gaussian入門" data-en="Gaussian guide" href="./index.html">Gaussian入門</a> / <a data-ja="計算ガイド" data-en="Calculation guide" href="./workflow.html">計算ガイド</a></nav><h1 data-ja="立体構造の決め方" data-en="Determining stereochemistry">立体構造の決め方</h1></section>
+<nav aria-label="ページ内" class="section-nav"><a href="#overview" data-ja="全体の流れ" data-en="Overview">全体の流れ</a><a href="#order" data-ja="進める順序" data-en="Order of work">進める順序</a><a href="#limits" data-ja="各方法の限界" data-en="Limits of each method">各方法の限界</a><a href="#pages" data-ja="関連する計算のページ" data-en="Calculation pages">関連する計算のページ</a></nav>
+<section class="content-section reading" id="overview">
+<h2 data-ja="全体の流れ" data-en="Overview">全体の流れ</h2>
+<p data-ja="平面構造（原子のつながり）が決まったあと、立体配置は 2 段階で決めます。立体中心どうしの向きの関係である相対配置と、鏡像体のどちらかを示す絶対配置です。計算は、候補構造ごとに NMR やキロプティカルスペクトルを予測し、どの候補が実測に合うかを判断するために使います。" data-en="Once the planar structure (atom connectivity) is known, the configuration is determined in two stages: the relative configuration, which relates the stereocenters to one another, and the absolute configuration, which tells the two enantiomers apart. Calculations predict NMR or chiroptical spectra for each candidate structure so that you can judge which candidate matches the experiment.">平面構造（原子のつながり）が決まったあと、立体配置は 2 段階で決めます。立体中心どうしの向きの関係である相対配置と、鏡像体のどちらかを示す絶対配置です。計算は、候補構造ごとに NMR やキロプティカルスペクトルを予測し、どの候補が実測に合うかを判断するために使います。</p>
+<div class="table-wrap"><table><thead><tr>
+<th scope="col" data-ja="決めるもの" data-en="What is determined">決めるもの</th>
+<th scope="col" data-ja="主な実測データ" data-en="Main experimental data">主な実測データ</th>
+<th scope="col" data-ja="計算して比べるもの" data-en="What is calculated and compared">計算して比べるもの</th>
+<th scope="col" data-ja="ページ" data-en="Pages">ページ</th>
+</tr></thead><tbody>
+<tr>
+<td data-ja="相対配置" data-en="Relative configuration">相対配置</td>
+<td><span data-lang="ja">NOE・ROESY、<i>J</i> 結合定数、¹H・¹³C 化学シフト</span><template data-lang="en"><span data-lang="en" hidden>NOE/ROESY, <i>J</i> couplings, ¹H and ¹³C chemical shifts</span></template></td>
+<td><span data-lang="ja">化学シフト、<i>J</i> 結合定数、配座</span><template data-lang="en"><span data-lang="en" hidden>Chemical shifts, <i>J</i> couplings, conformers</span></template></td>
+<td><a href="./nmr.html"><span data-ja="NMR化学シフト" data-en="NMR chemical shifts">NMR化学シフト</span></a> · <a href="./dp4.html">DP4+</a> · <a href="./j.html"><i>J</i></a></td>
+</tr>
+<tr>
+<td data-ja="絶対配置" data-en="Absolute configuration">絶対配置</td>
+<td data-ja="ECD・UV スペクトル、比旋光度" data-en="ECD and UV spectra, specific rotation">ECD・UV スペクトル、比旋光度</td>
+<td data-ja="ECD の曲線、比旋光度" data-en="ECD curves, specific rotation">ECD の曲線、比旋光度</td>
+<td><a href="./ecd.html"><span data-ja="ECD・UV" data-en="ECD and UV">ECD・UV</span></a> · <a href="./optical-rotation.html"><span data-ja="旋光度" data-en="Optical rotation">旋光度</span></a></td>
+</tr>
+</tbody></table></div>
+<p data-ja="単結晶 X 線構造解析（絶対配置は Flack パラメーターで判断）や全合成で決められる場合は、それが最も直接的な証拠です。計算は、結晶が得られないときや、合成する候補を絞るときに役立ちます。" data-en="When single-crystal X-ray analysis (absolute configuration judged by the Flack parameter) or total synthesis is possible, it gives the most direct evidence. Calculations help when no crystal is available or when the candidates to synthesize need to be narrowed down.">単結晶 X 線構造解析（絶対配置は Flack パラメーターで判断）や全合成で決められる場合は、それが最も直接的な証拠です。計算は、結晶が得られないときや、合成する候補を絞るときに役立ちます。</p>
+</section>
+<section class="content-section reading" id="order">
+<h2 data-ja="進める順序" data-en="Order of work">進める順序</h2>
+<ol class="step-list">
+<li><strong class="step-title" data-ja="候補構造をすべて書き出す" data-en="List all candidate structures">候補構造をすべて書き出す</strong><div class="step-body"><p><span data-lang="ja">立体中心が <i>n</i> 個あれば、立体異性体は最大 2<sup><i>n</i></sup> 通り（鏡像体の組を 1 つと数えると 2<sup><i>n</i>−1</sup> 通り）です。立体中心が 12 個のマクロリドでは 4096 通りになりました（<a href="./cases.html#iriomoteolide">iriomoteolide</a>）。</span><template data-lang="en"><span data-lang="en" hidden>With <i>n</i> stereocenters there are up to 2<sup><i>n</i></sup> stereoisomers (2<sup><i>n</i>−1</sup> if each pair of enantiomers counts once). A macrolide with 12 stereocenters had 4096 (<a href="./cases.html#iriomoteolide">iriomoteolide</a>).</span></template></p></div></li>
+<li><strong class="step-title" data-ja="実測で絞る" data-en="Narrow down with experimental data">実測で絞る</strong><div class="step-body"><p><span data-lang="ja">NOE や <i>J</i> 結合定数で決まる部分を先に決めます。計算する候補が減るほど、計算の結論もはっきりします。</span><template data-lang="en"><span data-lang="en" hidden>Fix what NOE and <i>J</i> couplings can decide first. The fewer candidates you calculate, the clearer the conclusion.</span></template></p></div></li>
+<li><strong class="step-title" data-ja="相対配置を計算で比べる" data-en="Compare relative configurations by calculation">相対配置を計算で比べる</strong><div class="step-body"><p><span data-lang="ja">残ったジアステレオマーの化学シフトを計算し、<a href="./dp4.html">DP4+</a> などで比べます。</span><template data-lang="en"><span data-lang="en" hidden>Calculate the chemical shifts of the remaining diastereomers and compare them with <a href="./dp4.html">DP4+</a> or similar.</span></template></p></div></li>
+<li><strong class="step-title" data-ja="絶対配置を計算で決める" data-en="Assign the absolute configuration by calculation">絶対配置を計算で決める</strong><div class="step-body"><p><span data-lang="ja">相対配置が決まった構造の一方の鏡像体で ECD や比旋光度を計算し、実測と比べます。相対配置が決められない場合は、すべての立体異性体を計算して比べる方法もあります（<a href="./cases.html#garcinia">フロログルシノール類</a>）。</span><template data-lang="en"><span data-lang="en" hidden>Calculate the ECD or specific rotation of one enantiomer of the structure with the established relative configuration and compare with experiment. If the relative configuration cannot be fixed, calculate all stereoisomers and compare (<a href="./cases.html#garcinia">phloroglucinols</a>).</span></template></p></div></li>
+<li><strong class="step-title" data-ja="別の証拠と合わせる" data-en="Combine with other evidence">別の証拠と合わせる</strong><div class="step-body"><p><span data-lang="ja">計算した配座が NOE・<i>J</i> と矛盾しないかを確かめ、可能なら X 線、合成、生合成の知見と合わせて結論を出します。</span><template data-lang="en"><span data-lang="en" hidden>Check that the calculated conformers agree with the NOEs and <i>J</i> couplings, and where possible combine the result with X-ray, synthesis or biosynthetic evidence.</span></template></p></div></li>
+</ol>
+</section>
+<section class="content-section reading" id="limits">
+<h2 data-ja="各方法の限界" data-en="Limits of each method">各方法の限界</h2>
+<ul class="compact-list">
+<li data-ja="化学シフト：候補どうしの差が小さいと区別しにくく、¹H と ¹³C で結論が分かれることがあります。DP4+ の確率は、計算条件に合ったパラメーターを使い、正しい構造が候補に入っているときだけ意味があります。" data-en="Chemical shifts: candidates with small differences are hard to distinguish, and ¹H and ¹³C can point to different candidates. DP4+ probabilities are meaningful only with parameters matching the level of theory and when the correct structure is among the candidates.">化学シフト：候補どうしの差が小さいと区別しにくく、¹H と ¹³C で結論が分かれることがあります。DP4+ の確率は、計算条件に合ったパラメーターを使い、正しい構造が候補に入っているときだけ意味があります。</li>
+<li data-ja="ECD：配座の存在率が変わると曲線が大きく変わることがあります。発色団から離れた立体中心は、曲線にほとんど影響しないことがあります。" data-en="ECD: the curve can change a lot when conformer populations change, and stereocenters far from the chromophore may barely affect it.">ECD：配座の存在率が変わると曲線が大きく変わることがあります。発色団から離れた立体中心は、曲線にほとんど影響しないことがあります。</li>
+<li><span data-lang="ja">旋光度：値が小さいと、計算条件や配座で符号が変わりやすく、これだけで絶対配置を決めることは勧められていません（<a href="https://doi.org/10.1039/C9NP00002J" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Mándi &amp; Kurtán, <i>Nat. Prod. Rep.</i> 2019, 36, 889</a>）。</span><template data-lang="en"><span data-lang="en" hidden>Optical rotation: small values change sign easily with the level or the conformers, so assigning the configuration from the rotation alone is not recommended (<a href="https://doi.org/10.1039/C9NP00002J" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Mándi &amp; Kurtán, <i>Nat. Prod. Rep.</i> 2019, 36, 889</a>).</span></template></li>
+<li><span data-lang="ja">発色団の違う既知化合物と実測 ECD の形を比べる方法は誤りやすく、絶対配置が改訂された例があります（<a href="./cases.html#chelocardin">chelocardin</a>）。</span><template data-lang="en"><span data-lang="en" hidden>Comparing the measured ECD with that of a known compound with a different chromophore is error-prone; a configuration assigned this way has been revised (<a href="./cases.html#chelocardin">chelocardin</a>).</span></template></li>
+</ul>
+<h3 data-ja="参考資料" data-en="References">参考資料</h3>
+<ul class="compact-list reference-list">
+<li><a href="https://doi.org/10.1039/C9NP00002J" target="_blank" rel="noopener noreferrer">Mándi &amp; Kurtán, <i>Nat. Prod. Rep.</i> 2019, 36, 889</a> <span data-ja="（OR・ECD・VCDによる天然物の構造決定の総説）" data-en="— review of OR/ECD/VCD in natural-product structure elucidation">（OR・ECD・VCDによる天然物の構造決定の総説）</span></li>
+<li><a href="https://doi.org/10.1039/C9NP00018F" target="_blank" rel="noopener noreferrer">Grauso <i>et al.</i>, <i>Nat. Prod. Rep.</i> 2019, 36, 1005</a> <span data-ja="（キロプティカル物性の計算の総説）" data-en="— review of chiroptical calculations">（キロプティカル物性の計算の総説）</span></li>
+<li><a href="https://doi.org/10.1039/d1np00030f" target="_blank" rel="noopener noreferrer">Marcarino <i>et al.</i>, <i>Nat. Prod. Rep.</i> 2022, 39, 58</a> <span data-ja="（DP4+の使われ方の総説）" data-en="— review of how DP4+ is used">（DP4+の使われ方の総説）</span></li>
+</ul>
+</section>
+<section class="content-section reading" id="pages">
+<h2 data-ja="関連する計算のページ" data-en="Calculation pages">関連する計算のページ</h2>
+<div class="task-grid">
+<a class="feature-card" href="./nmr.html"><h3 data-ja="NMR化学シフト" data-en="NMR chemical shifts">NMR化学シフト</h3><p data-ja="遮蔽定数の計算から化学シフトへの換算までの手順と計算条件。" data-en="From shielding constants to chemical shifts: procedure and settings.">遮蔽定数の計算から化学シフトへの換算までの手順と計算条件。</p></a>
+<a class="feature-card" href="./dp4.html"><h3 data-ja="DP4+で異性体を比べる" data-en="Comparing isomers with DP4+">DP4+で異性体を比べる</h3><p data-ja="計算した化学シフトで立体異性体を確率で比べる方法。" data-en="Comparing stereoisomers by probability from calculated shifts.">計算した化学シフトで立体異性体を確率で比べる方法。</p></a>
+<a class="feature-card" href="./j.html"><h3><span data-lang="ja"><i>J</i>結合定数</span><template data-lang="en"><span data-lang="en" hidden><i>J</i> coupling constants</span></template></h3><p><span data-lang="ja"><i>J</i>結合定数の計算条件と文献例。</span><template data-lang="en"><span data-lang="en" hidden>Settings and examples for <i>J</i> couplings.</span></template></p></a>
+<a class="feature-card" href="./ecd.html"><h3 data-ja="ECD・UV" data-en="ECD and UV spectra">ECD・UV</h3><p data-ja="TD-DFTによるECD・UVの計算と実測との比べ方。" data-en="ECD and UV with TD-DFT and comparison with experiment.">TD-DFTによるECD・UVの計算と実測との比べ方。</p></a>
+<a class="feature-card" href="./optical-rotation.html"><h3 data-ja="旋光度" data-en="Optical rotation">旋光度</h3><p data-ja="比旋光度の計算と配座の扱い。" data-en="Specific rotation and conformer handling.">比旋光度の計算と配座の扱い。</p></a>
+<a class="feature-card" href="./cases.html"><h3 data-ja="論文の実例で学ぶ" data-en="Case studies">論文の実例で学ぶ</h3><p data-ja="天然物の構造決定・構造改訂の論文で、計算をどう使ったか。" data-en="How calculations were used in natural-product structure determinations and revisions.">天然物の構造決定・構造改訂の論文で、計算をどう使ったか。</p></a>
+</div>
+</section>
+</div>
+</main>
+<footer><p class="copyright">© 2026 Yosuke Matsuo</p><p data-ja="最終更新：2026年12月5日" data-en="Last updated: December 5, 2026" class="copyright">最終更新：2026年12月5日</p></footer>
+</body>
+</html>

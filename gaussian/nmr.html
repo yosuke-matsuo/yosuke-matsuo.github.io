@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
-<meta name="description" content="GaussianのNMR計算で化学シフトを求める方法（TMS基準・校正式）と計算条件、文献の条件。" data-ja="GaussianのNMR計算で化学シフトを求める方法（TMS基準・校正式）と計算条件、文献の条件。" data-en="Chemical shifts from Gaussian NMR calculations (TMS reference or calibration equation), calculation settings and literature conditions."/>
+<meta name="description" content="GIAO法による遮蔽定数の計算から化学シフトへの換算までの手順、計算条件、論文の条件一覧。" data-ja="GIAO法による遮蔽定数の計算から化学シフトへの換算までの手順、計算条件、論文の条件一覧。" data-en="From GIAO shielding calculations to chemical shifts: procedure, calculation settings and settings in published studies."/>
 <link rel="canonical" href="https://yosuke-matsuo.github.io/gaussian/nmr.html"/>
 <link rel="alternate" hreflang="ja" href="https://yosuke-matsuo.github.io/gaussian/nmr.html"/>
 <link rel="alternate" hreflang="en" href="https://yosuke-matsuo.github.io/en/gaussian/nmr.html"/>
@@ -11,7 +11,7 @@
 <meta property="og:type" content="website"/>
 <meta property="og:site_name" content="Yosuke Matsuo（松尾洋介）"/>
 <meta property="og:title" content="NMR化学シフト｜Gaussian入門"/>
-<meta property="og:description" content="GaussianのNMR計算で化学シフトを求める方法（TMS基準・校正式）と計算条件、文献の条件。" data-ja="GaussianのNMR計算で化学シフトを求める方法（TMS基準・校正式）と計算条件、文献の条件。" data-en="Chemical shifts from Gaussian NMR calculations (TMS reference or calibration equation), calculation settings and literature conditions."/>
+<meta property="og:description" content="GIAO法による遮蔽定数の計算から化学シフトへの換算までの手順、計算条件、論文の条件一覧。" data-ja="GIAO法による遮蔽定数の計算から化学シフトへの換算までの手順、計算条件、論文の条件一覧。" data-en="From GIAO shielding calculations to chemical shifts: procedure, calculation settings and settings in published studies."/>
 <meta property="og:url" content="https://yosuke-matsuo.github.io/gaussian/nmr.html"/>
 <meta property="og:locale" content="ja_JP"/>
 <meta property="og:image" content="https://yosuke-matsuo.github.io/images/og-image.png"/>
@@ -20,8 +20,8 @@
 <meta name="twitter:card" content="summary_large_image"/>
 <meta name="color-scheme" content="light"/>
 <title data-ja="NMR化学シフト｜Gaussian入門" data-en="NMR chemical shifts | Gaussian guide">NMR化学シフト｜Gaussian入門</title>
-<link rel="stylesheet" href="../styles.css?v=20261204-18"/>
-<script defer src="../app.js?v=20261204-18"></script>
+<link rel="stylesheet" href="../styles.css?v=20261205-1"/>
+<script defer src="../app.js?v=20261205-1"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">本文へ移動</a>
@@ -32,8 +32,8 @@
 </header>
 <main class="page-shell guide" id="main">
 <div class="page-body">
-<section class="intro"><nav aria-label="パンくずリスト" class="breadcrumb"><a data-ja="Gaussian入門" data-en="Gaussian guide" href="./index.html">Gaussian入門</a> / <a data-ja="計算ガイド" data-en="Calculation guide" href="./workflow.html">計算ガイド</a></nav><h1 data-en="NMR chemical shifts" data-ja="NMR化学シフト">NMR化学シフト</h1></section>
-<nav aria-label="ページ内" class="section-nav"><a href="#theory" data-ja="遮蔽定数と化学シフト" data-en="Shielding constants and chemical shifts">遮蔽定数と化学シフト</a><a href="#procedure" data-ja="手順" data-en="Procedure">手順</a><a href="#conditions" data-ja="計算条件：NMR計算（GIAO法）" data-en="Calculation settings: NMR (GIAO)">計算条件：NMR計算（GIAO法）</a><a href="#calibration" data-ja="実測との比較" data-en="Comparison with experiment">実測との比較</a><a href="#nmr-hehre"><span data-lang="ja">Hehreらの¹³C補正法（2019）</span><template data-lang="en"><span data-lang="en" hidden>¹³C correction protocol of Hehre <i>et al.</i> (2019)</span></template></a><a href="#examples" data-ja="文献の条件一覧" data-en="Conditions in the literature">文献の条件一覧</a></nav>
+<section class="intro"><nav aria-label="パンくずリスト" class="breadcrumb"><a data-ja="Gaussian入門" data-en="Gaussian guide" href="./index.html">Gaussian入門</a> / <a data-ja="計算ガイド" data-en="Calculation guide" href="./workflow.html">計算ガイド</a></nav><h1 data-ja="NMR化学シフト" data-en="NMR chemical shifts">NMR化学シフト</h1></section>
+<nav aria-label="ページ内" class="section-nav"><a href="#theory" data-ja="遮蔽定数と化学シフト" data-en="Shielding constants and chemical shifts">遮蔽定数と化学シフト</a><a href="#procedure" data-ja="手順" data-en="Procedure">手順</a><a href="#conditions" data-ja="計算条件：NMR計算（GIAO法）" data-en="Calculation settings: NMR (GIAO)">計算条件：NMR計算（GIAO法）</a><a href="#calibration" data-ja="実測との比較" data-en="Comparison with experiment">実測との比較</a><a href="#nmr-hehre"><span data-lang="ja">Hehreらの¹³C補正法（2019）</span><template data-lang="en"><span data-lang="en" hidden>¹³C correction protocol of Hehre <i>et al.</i> (2019)</span></template></a><a href="#examples" data-ja="論文の条件一覧" data-en="Settings in published studies">論文の条件一覧</a></nav>
 <section class="content-section reading" id="theory">
 <h2 data-en="Shielding constants and chemical shifts" data-ja="遮蔽定数と化学シフト">遮蔽定数と化学シフト</h2>
 <p data-en="Gaussian&#x27;s NMR keyword (GIAO method) gives the shielding constant σ (ppm; Isotropic in the output) of each nucleus. The chemical shift δ is obtained from σ in one of two ways." data-ja="Gaussianの NMR キーワード（GIAO法）が出すのは各核の遮蔽定数σ（ppm、出力の Isotropic の値）です。化学シフトδは、σから次のどちらかで求めます。">Gaussianの NMR キーワード（GIAO法）が出すのは各核の遮蔽定数σ（ppm、出力の Isotropic の値）です。化学シフトδは、σから次のどちらかで求めます。</p>
@@ -53,26 +53,26 @@
 </ul>
 </section>
 <section class="content-section reading" id="procedure">
-<h2 data-en="Procedure" data-ja="手順">手順</h2>
+<h2 data-ja="手順" data-en="Procedure">手順</h2>
 <ol class="step-list">
-<li><strong data-en="Prepare the conformer set" data-ja="配座集合を用意する" class="step-title">配座集合を用意する</strong><div class="step-body"><p><span data-lang="ja"><a href="./conformers.html">配座と安定構造</a>の手順で、存在率つきの配座集合を作ります。</span><template data-lang="en"><span data-lang="en" hidden>Build a conformer set with populations as described in <a href="./conformers.html">Conformers and stable structures</a>.</span></template></p></div></li>
-<li><strong data-en="Run an NMR calculation on each conformer" data-ja="各配座でNMR計算を行う" class="step-title">各配座でNMR計算を行う</strong><div class="step-body"><p data-en="Pick one of the settings below and use it for every conformer." data-ja="下の計算条件から1つ選び、全配座に同じ条件を使います。">下の計算条件から1つ選び、全配座に同じ条件を使います。</p></div></li>
-<li><strong data-en="Average σ over conformers and convert to δ" data-ja="遮蔽σを配座平均し、δに変換する" class="step-title">遮蔽σを配座平均し、δに変換する</strong><div class="step-body"><p data-en="Use the TMS reference or a calibration equation. Average nuclei that give one signal in the experiment, such as the three H of a methyl group." data-ja="TMS参照または校正式で換算します。メチル基の3つのHのように、実測で1本のシグナルになる核は平均します。">TMS参照または校正式で換算します。メチル基の3つのHのように、実測で1本のシグナルになる核は平均します。</p></div></li>
-<li><strong data-en="Compare each candidate with experiment" data-ja="候補構造ごとに実測と比べる" class="step-title">候補構造ごとに実測と比べる</strong><div class="step-body"><p><span data-lang="ja">¹H と ¹³C に分けて、平均絶対誤差（MAE）と二乗平均平方根誤差（RMSE）を比べます。DP4+ を使う場合は、計算条件に対応した統計パラメーターを選びます。</span><template data-lang="en"><span data-lang="en" hidden>Compare the mean absolute error (MAE) and root-mean-square error (RMSE) separately for ¹H and ¹³C. For DP4+, choose the statistical parameters that match the calculation level.</span></template></p></div></li>
+<li><strong class="step-title" data-ja="配座集合を用意する" data-en="Prepare the conformer ensemble">配座集合を用意する</strong><div class="step-body"><p><span data-lang="ja"><a href="./conformers.html">配座と安定構造</a>の手順で、存在率つきの配座集合を作ります。MM の探索では最安定から 5 kcal/mol 以内を残し、DFT で最適化して重複を除き、振動数計算で極小であることを確かめます。</span><template data-lang="en"><span data-lang="en" hidden>Build a conformer ensemble with populations as in <a href="./conformers.html">Conformers and stable structures</a>. Keep conformers within 5 kcal/mol in the MM search, optimize them with DFT, remove duplicates and confirm minima by a frequency calculation.</span></template></p></div></li>
+<li><strong class="step-title" data-ja="各配座でNMR計算を行う" data-en="Run the NMR calculation for each conformer">各配座でNMR計算を行う</strong><div class="step-body"><p data-ja="下の計算条件から 1 つ選び、存在率のある配座すべてに同じ条件を使います。TMS 参照で換算する場合は TMS も同じ条件で計算します。" data-en="Choose one of the settings below and use it for every populated conformer. If you convert with a TMS reference, calculate TMS at the same level.">下の計算条件から 1 つ選び、存在率のある配座すべてに同じ条件を使います。TMS 参照で換算する場合は TMS も同じ条件で計算します。</p></div></li>
+<li><strong class="step-title" data-ja="遮蔽σを配座平均し、δに変換する" data-en="Average the shieldings σ over conformers and convert to δ">遮蔽σを配座平均し、δに変換する</strong><div class="step-body"><p data-ja="TMS参照または校正式で換算します。メチル基の3つのHのように、実測で1本のシグナルになる核は平均します。配座ごとに原子の番号がそろっているかも確かめます。" data-en="Convert with a TMS reference or a calibration line. Average nuclei that give a single experimental signal, such as the three H atoms of a methyl group. Check that atom numbering is the same in every conformer.">TMS参照または校正式で換算します。メチル基の3つのHのように、実測で1本のシグナルになる核は平均します。配座ごとに原子の番号がそろっているかも確かめます。</p></div></li>
+<li><strong class="step-title" data-ja="候補構造ごとに実測と比べる" data-en="Compare each candidate structure with experiment">候補構造ごとに実測と比べる</strong><div class="step-body"><p><span data-lang="ja">¹H と ¹³C に分けて、平均絶対誤差（MAE）と二乗平均平方根誤差（RMSE）を比べます。ジアステレオマーの候補を確率で比べるには <a href="./dp4.html">DP4+</a> を使い、計算条件に対応した統計パラメーターを選びます。</span><template data-lang="en"><span data-lang="en" hidden>Compare the mean absolute error (MAE) and root-mean-square error (RMSE) separately for ¹H and ¹³C. To compare diastereomeric candidates by probability, use <a href="./dp4.html">DP4+</a> with the statistical parameters for your level of theory.</span></template></p></div></li>
 </ol>
 </section>
 <section class="content-section reading" id="conditions">
-<h2 data-en="Calculation settings: NMR (GIAO)" data-ja="計算条件：NMR計算（GIAO法）">計算条件：NMR計算（GIAO法）</h2>
-<article class="method-entry"><h3 data-en="mPW1PW91/6-31+G(d,p), IEFPCM(CHCl₃)" data-ja="mPW1PW91/6-31+G(d,p)・IEFPCM(CHCl₃)" id="nmr-mpw">mPW1PW91/6-31+G(d,p)・IEFPCM(CHCl₃)</h3><p data-en="A combination widely used for natural products, with B3LYP/6-31G(d) geometries. The level that gave the best DP4+ results in the original paper." data-ja="天然物でよく使われる組み合わせ。構造は B3LYP/6-31G(d)。DP4+ の原著で最もよい結果が得られた条件です。">天然物でよく使われる組み合わせ。構造は B3LYP/6-31G(d)。DP4+ の原著で最もよい結果が得られた条件です。</p><pre class="input-block keep-lines" translate="no" lang="en">%chk=nmr-mpw.chk
+<h2 data-ja="計算条件：NMR計算（GIAO法）" data-en="Calculation settings: NMR (GIAO)">計算条件：NMR計算（GIAO法）</h2>
+<article class="method-entry"><h3 id="nmr-mpw" data-ja="mPW1PW91/6-31+G(d,p)・IEFPCM(CHCl₃)" data-en="mPW1PW91/6-31+G(d,p), IEFPCM(CHCl₃)">mPW1PW91/6-31+G(d,p)・IEFPCM(CHCl₃)</h3><p data-ja="天然物でよく使われる組み合わせ。構造は B3LYP/6-31G(d)。DP4+ の原著で最もよい結果が得られた条件で、DP4+ の標準の条件です。" data-en="A combination widely used for natural products, with geometries at B3LYP/6-31G(d). It gave the best results in the original DP4+ paper and is the standard DP4+ level.">天然物でよく使われる組み合わせ。構造は B3LYP/6-31G(d)。DP4+ の原著で最もよい結果が得られた条件で、DP4+ の標準の条件です。</p><pre class="input-block keep-lines" translate="no" lang="en">%chk=nmr-mpw.chk
 #p mPW1PW91/6-31+G(d,p) NMR=GIAO
-   SCRF=(IEFPCM,Solvent=Chloroform)</pre><p><strong data-en="Used in: " data-ja="使用例：">使用例：</strong><a href="https://doi.org/10.1021/acs.orglett.4c01642" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Cuadrado <i>et al.</i>, <i>Org. Lett.</i> 2024</a> · <a href="https://doi.org/10.1039/d3ra04688e" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Le <i>et al.</i>, <i>RSC Adv.</i> 2023, 13, 31811</a> · <a href="https://doi.org/10.1021/acs.jnatprod.5c00578" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Zhang <i>et al.</i>, <i>J. Nat. Prod.</i> 2025, 88, 2325</a></p><p class="muted"><span data-en="Source: " data-ja="出典：">出典：</span><a href="https://doi.org/10.1063/1.475428" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Adamo &amp; Barone, <i>J. Chem. Phys.</i> 1998, 108, 664</a></p></article>
-<article class="method-entry"><h3 data-en="PBE0/6-311+G(2d,p), SMD(CHCl₃)" data-ja="PBE0/6-311+G(2d,p)・SMD(CHCl₃)" id="nmr-pbe0">PBE0/6-311+G(2d,p)・SMD(CHCl₃)</h3><p data-en="Geometries at B3LYP/6-31+G(d,p). PBE0 is written PBE1PBE in Gaussian. The papers cited use ¹³C δ = (187.3123 − σ)/1.0533 and ¹H δ = (31.7532 − σ)/1.0958 (CHESHIRE values, determined with SMD(CHCl₃) shieldings)." data-ja="構造は B3LYP/6-31+G(d,p)。GaussianではPBE0を PBE1PBE と書きます。使用例の論文は校正式 ¹³C δ = (187.3123 − σ)/1.0533、¹H δ = (31.7532 − σ)/1.0958 を使っています（CHESHIREの値で、SMD(CHCl₃)の遮蔽で決められたもの）。">構造は B3LYP/6-31+G(d,p)。GaussianではPBE0を PBE1PBE と書きます。使用例の論文は校正式 ¹³C δ = (187.3123 − σ)/1.0533、¹H δ = (31.7532 − σ)/1.0958 を使っています（CHESHIREの値で、SMD(CHCl₃)の遮蔽で決められたもの）。</p><pre class="input-block keep-lines" translate="no" lang="en">%chk=nmr-pbe0.chk
+   SCRF=(IEFPCM,Solvent=Chloroform)</pre><p><strong data-en="Used in: " data-ja="使用例：">使用例：</strong><a href="https://doi.org/10.1021/jacs.4c11714" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Obana <i>et al.</i>, <i>J. Am. Chem. Soc.</i> 2024, 146, 29836</a> · <a href="https://doi.org/10.1021/acs.orglett.4c01642" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Cuadrado <i>et al.</i>, <i>Org. Lett.</i> 2024</a></p><p class="muted"><span data-en="Source: " data-ja="出典：">出典：</span><a href="https://doi.org/10.1063/1.475428" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Adamo &amp; Barone, <i>J. Chem. Phys.</i> 1998, 108, 664</a> · <a href="https://doi.org/10.1021/acs.joc.5b02396" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Grimblat <i>et al.</i>, <i>J. Org. Chem.</i> 2015, 80, 12526</a></p></article>
+<article class="method-entry"><h3 id="nmr-wb97xd" data-ja="ωB97X-D/6-31+G(d)・IEFPCM(CHCl₃)" data-en="ωB97X-D/6-31+G(d), IEFPCM(CHCl₃)">ωB97X-D/6-31+G(d)・IEFPCM(CHCl₃)</h3><p><span data-lang="ja">長距離補正と分散力補正を含む汎関数。2026 年に DP4+ のパラメーターが決められた条件の中で最も成績がよく、構造は B3LYP/6-31+G(d)・PCM で最適化します（<a href="./dp4.html#levels">DP4+の計算条件</a>）。Obana 2024 では、ωB97X-D/6-31+G(d,p) と PCM・SMD でも同じ結論になることを確かめています。</span><template data-lang="en"><span data-lang="en" hidden>A functional with long-range and dispersion corrections. It performed best among the levels given DP4+ parameters in 2026, with geometries optimized at B3LYP/6-31+G(d) with PCM (<a href="./dp4.html#levels">DP4+ levels</a>). Obana 2024 confirmed the same conclusion with ωB97X-D/6-31+G(d,p) and PCM or SMD.</span></template></p><pre class="input-block keep-lines" translate="no" lang="en">%chk=nmr-wb97xd.chk
+#p wB97XD/6-31+G(d) NMR=GIAO
+   SCRF=(IEFPCM,Solvent=Chloroform)</pre><p><strong data-en="Used in: " data-ja="使用例：">使用例：</strong><a href="https://doi.org/10.1021/acs.joc.6c01828" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Martorano <i>et al.</i>, <i>J. Org. Chem.</i> 2026</a> · <a href="https://doi.org/10.1021/jacs.4c11714" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Obana <i>et al.</i>, <i>J. Am. Chem. Soc.</i> 2024, 146, 29836</a></p><p class="muted"><span data-en="Source: " data-ja="出典：">出典：</span><a href="https://doi.org/10.1039/B810189B" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Chai &amp; Head-Gordon, <i>Phys. Chem. Chem. Phys.</i> 2008, 10, 6615</a></p></article>
+<article class="method-entry"><h3 id="nmr-pbe0" data-ja="PBE0/6-311+G(2d,p)・PCM(CHCl₃)" data-en="PBE0/6-311+G(2d,p), PCM(CHCl₃)">PBE0/6-311+G(2d,p)・PCM(CHCl₃)</h3><p data-ja="構造は B3LYP/6-31+G(d,p)。GaussianではPBE0を PBE1PBE と書きます。使用例の論文は、CHESHIRE の校正式 ¹³C δ = (187.3123 − σ)/1.0533、¹H δ = (31.7532 − σ)/1.0958 を使っています。この係数は SMD(CHCl₃) の遮蔽で決められたもので、論文では PCM の遮蔽に適用しています。" data-en="Geometries at B3LYP/6-31+G(d,p). PBE0 is written PBE1PBE in Gaussian. The papers cited use the CHESHIRE calibration ¹³C δ = (187.3123 − σ)/1.0533 and ¹H δ = (31.7532 − σ)/1.0958. These coefficients were determined with SMD(CHCl₃) shieldings; the papers applied them to PCM shieldings.">構造は B3LYP/6-31+G(d,p)。GaussianではPBE0を PBE1PBE と書きます。使用例の論文は、CHESHIRE の校正式 ¹³C δ = (187.3123 − σ)/1.0533、¹H δ = (31.7532 − σ)/1.0958 を使っています。この係数は SMD(CHCl₃) の遮蔽で決められたもので、論文では PCM の遮蔽に適用しています。</p><pre class="input-block keep-lines" translate="no" lang="en">%chk=nmr-pbe0.chk
 #p PBE1PBE/6-311+G(2d,p) NMR=GIAO
-   SCRF=(SMD,Solvent=Chloroform)</pre><p><strong data-en="Used in: " data-ja="使用例：">使用例：</strong><a href="https://doi.org/10.1021/acs.orglett.1c02537" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Li <i>et al.</i>, <i>Org. Lett.</i> 2021, 23, 7134</a> · <a href="https://doi.org/10.1021/acs.jnatprod.2c00796" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Grauso <i>et al.</i>, <i>J. Nat. Prod.</i> 2022, 85, 2468</a></p><p class="muted"><span data-en="Source: " data-ja="出典：">出典：</span><a href="https://doi.org/10.1063/1.478522" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Adamo &amp; Barone, <i>J. Chem. Phys.</i> 1999, 110, 6158</a></p></article>
-<article class="method-entry"><h3 data-en="ωB97X-D/6-31G(d,p), IEFPCM(CHCl₃)" data-ja="ωB97X-D/6-31G(d,p)・IEFPCM(CHCl₃)" id="nmr-wb97xd">ωB97X-D/6-31G(d,p)・IEFPCM(CHCl₃)</h3><p data-en="A functional with long-range and dispersion corrections, evaluated against the ¹³C shifts of an oxime." data-ja="長距離補正と分散力補正を含む汎関数。オキシムの¹³C比較で評価されました。">長距離補正と分散力補正を含む汎関数。オキシムの¹³C比較で評価されました。</p><pre class="input-block keep-lines" translate="no" lang="en">%chk=nmr-wb97xd.chk
-#p wB97XD/6-31G(d,p) NMR=GIAO
-   SCRF=(IEFPCM,Solvent=Chloroform)</pre><p><strong data-en="Used in: " data-ja="使用例：">使用例：</strong><a href="https://doi.org/10.1039/d3ra04688e" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Le <i>et al.</i>, <i>RSC Adv.</i> 2023, 13, 31811</a></p><p class="muted"><span data-en="Source: " data-ja="出典：">出典：</span><a href="https://doi.org/10.1039/B810189B" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Chai &amp; Head-Gordon, <i>Phys. Chem. Chem. Phys.</i> 2008, 10, 6615</a></p></article>
-<article class="method-entry"><h3 data-en="B3LYP/6-31G(d) (for practice)" data-ja="B3LYP/6-31G(d)（練習用）" id="nmr-b3">B3LYP/6-31G(d)（練習用）</h3><p data-en="The cheapest option, for practice and checking the workflow." data-ja="最も軽い条件で、手順の確認や練習に使います。">最も軽い条件で、手順の確認や練習に使います。</p><pre class="input-block keep-lines" translate="no" lang="en">%chk=nmr-b3.chk
+   SCRF=(IEFPCM,Solvent=Chloroform)</pre><p><strong data-en="Used in: " data-ja="使用例：">使用例：</strong><a href="https://doi.org/10.1021/acs.orglett.1c02537" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Li <i>et al.</i>, <i>Org. Lett.</i> 2021, 23, 7134</a> · <a href="https://doi.org/10.1021/acs.jnatprod.2c00796" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Grauso <i>et al.</i>, <i>J. Nat. Prod.</i> 2022, 85, 2468</a></p><p class="muted"><span data-en="Source: " data-ja="出典：">出典：</span><a href="https://doi.org/10.1063/1.478522" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Adamo &amp; Barone, <i>J. Chem. Phys.</i> 1999, 110, 6158</a></p></article>
+<article class="method-entry"><h3 id="nmr-b3" data-ja="B3LYP/6-31G(d)（練習用）" data-en="B3LYP/6-31G(d) (for practice)">B3LYP/6-31G(d)（練習用）</h3><p data-ja="最も軽い条件で、手順の確認や練習に使います。" data-en="The lightest level, for checking the procedure and for practice.">最も軽い条件で、手順の確認や練習に使います。</p><pre class="input-block keep-lines" translate="no" lang="en">%chk=nmr-b3.chk
 #p B3LYP/6-31G(d) NMR=GIAO</pre><p class="muted"><span data-en="Source: " data-ja="出典：">出典：</span><a href="https://doi.org/10.1063/1.464913" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Becke, <i>J. Chem. Phys.</i> 1993, 98, 5648</a></p></article>
 </section>
 <section class="content-section reading" id="calibration">
@@ -139,59 +139,76 @@
 </ul>
 </section>
 <section class="content-section reading" id="examples">
-<h2 data-en="Conditions in the literature" data-ja="文献の条件一覧">文献の条件一覧</h2>
+<h2 data-ja="論文の条件一覧" data-en="Settings in published studies">論文の条件一覧</h2>
 <div class="table-wrap"><table><thead><tr>
-<th data-en="Shielding" data-ja="遮蔽" scope="col">遮蔽</th>
-<th data-en="Solvent" data-ja="溶媒" scope="col">溶媒</th>
-<th data-en="Geometry" data-ja="構造" scope="col">構造</th>
-<th data-en="Compounds" data-ja="対象" scope="col">対象</th>
-<th data-en="Averaging / correction" data-ja="平均・補正" scope="col">平均・補正</th>
-<th data-en="Ref." data-ja="文献" scope="col">文献</th>
+<th scope="col" data-ja="遮蔽" data-en="Shielding">遮蔽</th>
+<th scope="col" data-ja="溶媒" data-en="Solvent">溶媒</th>
+<th scope="col" data-ja="構造" data-en="Geometry">構造</th>
+<th scope="col" data-ja="対象" data-en="Target">対象</th>
+<th scope="col" data-ja="平均・補正" data-en="Averaging and correction">平均・補正</th>
+<th scope="col" data-ja="文献" data-en="Reference">文献</th>
 </tr></thead><tbody>
 <tr>
 <td>mPW1PW91/6-31+G(d,p)</td>
 <td>PCM(CHCl₃)</td>
 <td>B3LYP/6-31G(d)</td>
-<td data-en="flexible natural product" data-ja="柔軟な天然物">柔軟な天然物</td>
-<td data-en="MMFF94 search, TMS reference, DP4+" data-ja="MMFF94探索、TMS参照、DP4+">MMFF94探索、TMS参照、DP4+</td>
+<td data-ja="海洋マクロリド" data-en="Marine macrolide">海洋マクロリド</td>
+<td data-ja="MMFF94s探索、累積存在率95%までの配座、TMS参照、DP4+" data-en="MMFF94s search, conformers up to 95% cumulative population, TMS reference, DP4+">MMFF94s探索、累積存在率95%までの配座、TMS参照、DP4+</td>
+<td><a href="https://doi.org/10.1021/jacs.4c11714" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Obana <i>et al.</i>, <i>J. Am. Chem. Soc.</i> 2024, 146, 29836</a></td>
+</tr>
+<tr>
+<td>mPW1PW91/6-31+G(d,p)</td>
+<td data-ja="未記載" data-en="Not stated">未記載</td>
+<td data-ja="M06-2X/6-31G(d)（DP4+にはB3LYP/6-31G(d)）" data-en="M06-2X/6-31G(d) (B3LYP/6-31G(d) for DP4+)">M06-2X/6-31G(d)（DP4+にはB3LYP/6-31G(d)）</td>
+<td data-ja="放線菌のマクロラクタム" data-en="Streptomyces macrolactam">放線菌のマクロラクタム</td>
+<td data-ja="OPLS4探索、GFN2-xTBで選別、TMS参照、DP4+（16候補）" data-en="OPLS4 search, GFN2-xTB filtering, TMS reference, DP4+ (16 candidates)">OPLS4探索、GFN2-xTBで選別、TMS参照、DP4+（16候補）</td>
+<td><a href="https://doi.org/10.1021/jacs.5c03026" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Saito <i>et al.</i>, <i>J. Am. Chem. Soc.</i> 2025, 147, 15676</a></td>
+</tr>
+<tr>
+<td>mPW1PW91/6-31+G(d,p)</td>
+<td>PCM(CHCl₃)</td>
+<td>B3LYP/6-31G(d)</td>
+<td data-ja="柔軟な天然物" data-en="Flexible natural products">柔軟な天然物</td>
+<td data-ja="MMFF94探索、TMS参照、DP4+" data-en="MMFF94 search, TMS reference, DP4+">MMFF94探索、TMS参照、DP4+</td>
 <td><a href="https://doi.org/10.1021/acs.orglett.4c01642" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Cuadrado <i>et al.</i>, <i>Org. Lett.</i> 2024</a></td>
 </tr>
 <tr>
-<td>mPW1PW91/6-31+G(d,p)</td>
-<td data-en="not reported" data-ja="未記載">未記載</td>
-<td>M06-2X/def2-SVP</td>
-<td data-en="cytochalasins" data-ja="サイトカラシン">サイトカラシン</td>
-<td data-en="Spartan search, Boltzmann average, DP4+" data-ja="Spartan探索、ボルツマン平均、DP4+">Spartan探索、ボルツマン平均、DP4+</td>
-<td><a href="https://doi.org/10.1021/acs.joc.3c01515" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Shi <i>et al.</i>, <i>J. Org. Chem.</i> 2023</a></td>
+<td>PBE0/6-311+G(2d,p)</td>
+<td>PCM(CHCl₃)</td>
+<td>B3LYP/6-31+G(d,p)</td>
+<td data-ja="ジアリールヘプタノイド" data-en="Diarylheptanoids">ジアリールヘプタノイド</td>
+<td data-ja="MD探索、CHESHIREの校正式、253 Kで存在率平均、DP4+" data-en="MD search, CHESHIRE calibration, populations at 253 K, DP4+">MD探索、CHESHIREの校正式、253 Kで存在率平均、DP4+</td>
+<td><a href="https://doi.org/10.1021/acs.orglett.1c02537" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Li <i>et al.</i>, <i>Org. Lett.</i> 2021, 23, 7134</a></td>
 </tr>
 <tr>
-<td>mPW1PW91/6-31+G(d,p)</td>
-<td>SMD(MeOH)</td>
-<td>B3LYP-D3BJ/6-31G(d)/SMD</td>
-<td data-en="sesquiterpenoids" data-ja="セスキテルペノイド">セスキテルペノイド</td>
-<td><span data-lang="ja">6-311+G(d,p) SP + 熱補正、&gt;2%配座、δ = σ<sub>ref</sub> − σ</span><template data-lang="en"><span data-lang="en" hidden>6-311+G(d,p) SP + thermal correction, &gt;2% conformers, δ = σ<sub>ref</sub> − σ</span></template></td>
-<td><a href="https://doi.org/10.1007/s13659-020-00248-y" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Su <i>et al.</i>, <i>Nat. Prod. Bioprospect.</i> 2020</a></td>
+<td>mPW1PW91/6-311+G(2d,p)</td>
+<td data-ja="気相" data-en="Gas phase">気相</td>
+<td>B3LYP/6-31+G(d,p)</td>
+<td data-ja="テトラサイクリン系抗生物質" data-en="Tetracycline-type antibiotic">テトラサイクリン系抗生物質</td>
+<td data-ja="溶媒ごとの校正式、DP4+、ECDと併用" data-en="Solvent-specific calibration, DP4+, combined with ECD">溶媒ごとの校正式、DP4+、ECDと併用</td>
+<td><a href="https://doi.org/10.1002/anie.202306437" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Sikandar <i>et al.</i>, <i>Angew. Chem. Int. Ed.</i> 2023, 62, e202306437</a></td>
 </tr>
 <tr>
 <td>ωB97X-D/6-31G(d) + DU8+</td>
-<td data-en="not reported" data-ja="未記載">未記載</td>
+<td data-ja="未記載" data-en="Not stated">未記載</td>
 <td>B3LYP/6-31G(d)</td>
-<td data-en="oxo-bridged natural products" data-ja="酸素架橋天然物">酸素架橋天然物</td>
-<td data-en="dedicated ¹³C correction (DU8+)" data-ja="専用¹³C補正（DU8+）">専用¹³C補正（DU8+）</td>
+<td data-ja="酸素架橋天然物" data-en="Oxygen-bridged natural products">酸素架橋天然物</td>
+<td data-ja="専用¹³C補正（DU8+）" data-en="Dedicated ¹³C correction (DU8+)">専用¹³C補正（DU8+）</td>
 <td><a href="https://doi.org/10.1002/anie.201902777" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Kutateladze <i>et al.</i>, <i>Angew. Chem. Int. Ed.</i> 2019</a></td>
 </tr>
 </tbody></table></div>
 </section>
 <section class="content-section reading" id="related">
-<h2 data-en="Related pages" data-ja="関連ページ">関連ページ</h2>
+<h2 data-ja="関連ページ" data-en="Related pages">関連ページ</h2>
 <ul class="compact-list">
+<li><a href="./dp4.html" data-ja="DP4+で異性体を比べる" data-en="Comparing isomers with DP4+">DP4+で異性体を比べる</a></li>
 <li><a href="./j.html"><span data-lang="ja"><i>J</i>結合定数</span><template data-lang="en"><span data-lang="en" hidden><i>J</i> coupling constants</span></template></a></li>
-
+<li><a href="./stereochemistry.html" data-ja="立体構造の決め方" data-en="Determining stereochemistry">立体構造の決め方</a></li>
 <li><a href="./software.html#dp4plus" data-ja="DP4+ App" data-en="DP4+ App">DP4+ App</a></li>
 </ul>
 </section>
 </div>
 </main>
-<footer><p class="copyright">© 2026 Yosuke Matsuo</p><p data-ja="最終更新：2026年12月4日" data-en="Last updated: December 4, 2026" class="copyright">最終更新：2026年12月4日</p></footer>
+<footer><p class="copyright">© 2026 Yosuke Matsuo</p><p data-ja="最終更新：2026年12月5日" data-en="Last updated: December 5, 2026" class="copyright">最終更新：2026年12月5日</p></footer>
 </body>
 </html>
