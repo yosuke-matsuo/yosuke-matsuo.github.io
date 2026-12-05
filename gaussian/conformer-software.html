@@ -20,8 +20,8 @@
 <meta name="twitter:card" content="summary_large_image"/>
 <meta name="color-scheme" content="light"/>
 <title data-ja="配座探索ソフト｜Gaussian入門" data-en="Conformer search software | Gaussian guide">配座探索ソフト｜Gaussian入門</title>
-<link rel="stylesheet" href="../styles.css?v=20261205-3"/>
-<script defer src="../app.js?v=20261205-3"></script>
+<link rel="stylesheet" href="../styles.css?v=20261205-4"/>
+<script defer src="../app.js?v=20261205-4"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">本文へ移動</a>
@@ -33,7 +33,7 @@
 <main class="page-shell guide" id="main">
 <div class="page-body">
 <section class="intro"><nav aria-label="パンくずリスト" class="breadcrumb"><a data-ja="Gaussian入門" data-en="Gaussian guide" href="./index.html">Gaussian入門</a> / <a data-ja="計算化学ソフト" data-en="Computational chemistry software" href="./software.html">計算化学ソフト</a></nav><h1 data-en="Conformer search software" data-ja="配座探索ソフト">配座探索ソフト</h1><p class="lead" data-ja="天然物などの構造決定で、DFT計算の前の配座探索に使うソフト。" data-en="Software for conformer searches before DFT calculations in the structure determination of natural products and other molecules.">天然物などの構造決定で、DFT計算の前の配座探索に使うソフト。</p></section>
-<nav aria-label="ページ内" class="section-nav"><a href="#cs-commercial" data-ja="有償" data-en="Commercial">有償</a><a href="#cs-free" data-ja="無料" data-en="Free">無料</a><a href="#cs-macrocycle" data-ja="大環状化合物" data-en="Macrocycles">大環状化合物</a><a href="#cs-wrappers" data-ja="ワークフロー" data-en="Workflows">ワークフロー</a><a href="#cs-reviews" data-ja="比較・総説" data-en="Reviews">比較・総説</a></nav>
+<nav aria-label="ページ内" class="section-nav"><a href="#cs-commercial" data-ja="有償" data-en="Commercial">有償</a><a href="#cs-free" data-ja="無料" data-en="Free">無料</a><a href="#cs-wrappers" data-ja="ワークフロー" data-en="Workflows">ワークフロー</a><a href="#cs-reviews" data-ja="比較・総説" data-en="Reviews">比較・総説</a></nav>
 <section class="content-section reading" id="cs-commercial">
 <h2 data-en="Commercial software" data-ja="有償のソフト">有償のソフト</h2>
 <div class="table-wrap"><table><thead><tr>
@@ -54,7 +54,7 @@
 </tr>
 <tr>
 <td><span id="macromodel"><span data-lang="ja"><a href="https://www.schrodinger.com/ja/platform/products/macromodel/" target="_blank" rel="noopener noreferrer"><strong>MacroModel</strong></a></span><template data-lang="en"><span data-lang="en" hidden><a href="https://www.schrodinger.com/platform/products/macromodel/" target="_blank" rel="noopener noreferrer"><strong>MacroModel</strong></a></span></template></span><br><span class="sw" lang="en" translate="no">Schrödinger, LLC</span></td>
-<td data-en="Monte Carlo multiple minimum (MCMM), low-mode search and their combination (MTLMOD), with a dedicated macrocycle search." data-ja="モンテカルロ多重極小法（MCMM）、低モード探索とその組み合わせ（MTLMOD）。大環状用の探索もある。">モンテカルロ多重極小法（MCMM）、低モード探索とその組み合わせ（MTLMOD）。大環状用の探索もある。</td>
+<td><span data-lang="ja">モンテカルロ多重極小法（MCMM）、低モード探索とその組み合わせ（MTLMOD）。大環状用の探索（MD/LLMOD）もある。大環状44個の比較では、MD/LLMODが最安定配座を最も効率よく見つけ、設定を強化したMCMM・MTLMODはX線構造の配座を最もよく再現した（<a href="https://doi.org/10.1007/s10822-020-00277-2" target="_blank" rel="noopener noreferrer">Olanders <i>et al.</i>, <i>J. Comput.-Aided Mol. Des.</i> 2020</a>）。</span><template data-lang="en"><span data-lang="en" hidden>Monte Carlo multiple minimum (MCMM), low-mode search and their combination (MTLMOD), with a dedicated macrocycle search (MD/LLMOD). In a comparison on 44 macrocycles, MD/LLMOD was the most efficient at finding the global minimum, and MCMM and MTLMOD with enhanced settings reproduced the X-ray conformations most accurately (<a href="https://doi.org/10.1007/s10822-020-00277-2" target="_blank" rel="noopener noreferrer">Olanders <i>et al.</i>, <i>J. Comput.-Aided Mol. Des.</i> 2020</a>).</span></template></td>
 <td data-en="Force fields such as MM2, MM3, AMBER, MMFF and OPLS; GB/SA solvent model." data-ja="MM2・MM3・AMBER・MMFF・OPLSなどの力場。GB/SA溶媒モデル。">MM2・MM3・AMBER・MMFF・OPLSなどの力場。GB/SA溶媒モデル。</td>
 <td data-en="GUI (Maestro) / command line" data-ja="GUI（Maestro）／コマンド">GUI（Maestro）／コマンド</td>
 <td data-en="Commercial" data-ja="有償">有償</td>
@@ -138,14 +138,6 @@
 </tr>
 </tbody></table></div>
 </section>
-<section class="content-section reading" id="cs-macrocycle">
-<h2 data-en="Macrocycles and cyclic peptides" data-ja="大環状化合物・環状ペプチド">大環状化合物・環状ペプチド</h2>
-<p data-en="Macrocyclic natural products and cyclic peptides cannot be sampled by rotating torsions alone while keeping the ring closed, so dedicated methods are used." data-ja="大環状の天然物や環状ペプチドは、ねじれ角を回すだけでは環を閉じたまま動かせないので、専用の方法を使います。">大環状の天然物や環状ペプチドは、ねじれ角を回すだけでは環を閉じたまま動かせないので、専用の方法を使います。</p>
-<ul>
-<li><span data-lang="ja">大環状44個の比較では、MacroModelのMD/LLMODが最安定配座を見つけるのに最も有効で、一般的なMCMM・MTLMODも設定を工夫すればX線構造の環配座をよく再現した（<a href="https://doi.org/10.1007/s10822-020-00277-2" target="_blank" rel="noopener noreferrer">Olanders <i>et al.</i>, <i>J. Comput.-Aided Mol. Des.</i> 2020</a>）。</span><template data-lang="en"><span data-lang="en" hidden>In a comparison on 44 macrocycles, MD/LLMOD in MacroModel was the most effective at finding the global minimum, and the general MCMM and MTLMOD methods also reproduced X-ray ring conformations well with suitable settings (<a href="https://doi.org/10.1007/s10822-020-00277-2" target="_blank" rel="noopener noreferrer">Olanders <i>et al.</i>, <i>J. Comput.-Aided Mol. Des.</i> 2020</a>).</span></template></li>
-<li><span data-lang="ja">環状ペプチドでは、NOEから得た距離を入れて配座を作る方法がある（<a href="https://doi.org/10.1021/acs.jcim.1c01165" target="_blank" rel="noopener noreferrer">Wang <i>et al.</i>, <i>J. Chem. Inf. Model.</i> 2022</a>）。</span><template data-lang="en"><span data-lang="en" hidden>For cyclic peptides, conformers can be generated with distances from NOE data (<a href="https://doi.org/10.1021/acs.jcim.1c01165" target="_blank" rel="noopener noreferrer">Wang <i>et al.</i>, <i>J. Chem. Inf. Model.</i> 2022</a>).</span></template></li>
-</ul>
-</section>
 <section class="content-section reading" id="cs-wrappers">
 <h2 data-en="Workflows that call other search software" data-ja="ほかのソフトで探索するワークフロー">ほかのソフトで探索するワークフロー</h2>
 <div class="table-wrap"><table><thead><tr>
@@ -170,7 +162,6 @@
 <td><a href="https://doi.org/10.1039/D0SC00442A" target="_blank" rel="noopener noreferrer">Howarth <i>et al.</i>, <i>Chem. Sci.</i> 2020</a> · <a href="https://doi.org/10.1039/D1SC04406K" target="_blank" rel="noopener noreferrer">Howarth &amp; Goodman, <i>Chem. Sci.</i> 2022</a></td>
 </tr>
 </tbody></table></div>
-<p><span data-lang="ja"><a href="./software.html#censo">CENSO</a>とCONFPASS（<a href="https://doi.org/10.1021/acs.jcim.3c00649" target="_blank" rel="noopener noreferrer">Lam &amp; Goodman, <i>J. Chem. Inf. Model.</i> 2023</a>）は、探索した配座の集合を絞り込むソフトで、探索はしません。</span><template data-lang="en"><span data-lang="en" hidden><a href="./software.html#censo">CENSO</a> and CONFPASS (<a href="https://doi.org/10.1021/acs.jcim.3c00649" target="_blank" rel="noopener noreferrer">Lam &amp; Goodman, <i>J. Chem. Inf. Model.</i> 2023</a>) refine conformer ensembles that have already been generated; they do not search.</span></template></p>
 </section>
 
 <section class="content-section reading" id="cs-reviews">
