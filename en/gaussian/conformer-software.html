@@ -21,8 +21,8 @@
 <meta name="twitter:card" content="summary_large_image"/>
 <meta name="color-scheme" content="light"/>
 <title data-ja="配座探索ソフト｜Gaussian入門" data-en="Conformer search software | Gaussian guide">Conformer search software | Gaussian guide</title>
-<link rel="stylesheet" href="../../styles.css?v=20261205-13"/>
-<script defer src="../../app.js?v=20261205-13"></script>
+<link rel="stylesheet" href="../../styles.css?v=20261205-14"/>
+<script defer src="../../app.js?v=20261205-14"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">Skip to content</a>
@@ -42,7 +42,6 @@
 <th data-en="Search method" data-ja="探索の方法" scope="col">Search method</th>
 <th data-en="Energy model" data-ja="エネルギーモデル" scope="col">Energy model</th>
 <th data-en="Interface" data-ja="操作" scope="col">Interface</th>
-<th data-en="Cost" data-ja="費用" scope="col">Cost</th>
 <th data-en="References" data-ja="文献" scope="col">References</th>
 </tr></thead><tbody>
 <tr>
@@ -50,7 +49,6 @@
 <td data-en="Chooses automatically between a systematic search and a Monte Carlo search, whichever needs fewer trials. Rings are moved by Osawa wags and six-membered ring flips." data-ja="系統的探索とモンテカルロ探索のうち、試行の少ないほうを自動で選ぶ。環はOsawaのwagと6員環の反転で動かす。">Chooses automatically between a systematic search and a Monte Carlo search, whichever needs fewer trials. Rings are moved by Osawa wags and six-membered ring flips.</td>
 <td data-en="Molecular mechanics (MMFF, default); semi-empirical methods and DFT can also be selected." data-ja="分子力学（MMFF、既定）のほか、半経験的法やDFTも選べる。">Molecular mechanics (MMFF, default); semi-empirical methods and DFT can also be selected.</td>
 <td data-en="GUI (Windows, macOS, Linux)" data-ja="GUI（Windows・macOS・Linux）">GUI (Windows, macOS, Linux)</td>
-<td data-en="Commercial" data-ja="有償">Commercial</td>
 <td><a href="https://downloads.wavefun.com/FAQ/Conformational_Searching.html" target="_blank" rel="noopener noreferrer">Wavefunction FAQ: Conformational Searching</a></td>
 </tr>
 <tr>
@@ -58,7 +56,6 @@
 <td data-en="Monte Carlo multiple minimum (MCMM), low-mode search and their combination (MTLMOD), with a dedicated macrocycle search (MD/LLMOD)." data-ja="モンテカルロ多重極小法（MCMM）、低モード探索とその組み合わせ（MTLMOD）。大環状用の探索（MD/LLMOD）もある。">Monte Carlo multiple minimum (MCMM), low-mode search and their combination (MTLMOD), with a dedicated macrocycle search (MD/LLMOD).</td>
 <td data-en="Force fields such as MM2, MM3, AMBER, MMFF and OPLS; GB/SA solvent model." data-ja="MM2・MM3・AMBER・MMFF・OPLSなどの力場。GB/SA溶媒モデル。">Force fields such as MM2, MM3, AMBER, MMFF and OPLS; GB/SA solvent model.</td>
 <td data-en="GUI (Maestro) / command line" data-ja="GUI（Maestro）／コマンド">GUI (Maestro) / command line</td>
-<td data-en="Commercial" data-ja="有償">Commercial</td>
 <td><a href="https://doi.org/10.1002/jcc.540110405" target="_blank" rel="noopener noreferrer">Mohamadi <i>et al.</i>, <i>J. Comput. Chem.</i> 1990</a> · <a href="https://doi.org/10.1021/ja00194a035" target="_blank" rel="noopener noreferrer">Chang <i>et al.</i>, <i>J. Am. Chem. Soc.</i> 1989</a> · <a href="https://doi.org/10.1021/ja952478m" target="_blank" rel="noopener noreferrer">Kolossváry &amp; Guida, <i>J. Am. Chem. Soc.</i> 1996</a></td>
 </tr>
 <tr>
@@ -66,7 +63,6 @@
 <td data-en="Changes rings by Corner Flap and Edge Flip and side chains by Stepwise Rotation, starting from the most stable structures." data-ja="環はCorner FlapとEdge Flip、側鎖はStepwise Rotationで構造を変え、安定な構造から順に探す。">Changes rings by Corner Flap and Edge Flip and side chains by Stepwise Rotation, starting from the most stable structures.</td>
 <td data-en="Force fields (e.g., MMFF94s); GB/SA solvent model. Can also search with Gaussian." data-ja="分子力場（MMFF94sなど）。GB/SA溶媒モデル。Gaussianを呼び出して探索することもできる。">Force fields (e.g., MMFF94s); GB/SA solvent model. Can also search with Gaussian.</td>
 <td data-en="GUI / command line (Windows, macOS, Linux)" data-ja="GUI／コマンド（Windows・macOS・Linux）">GUI / command line (Windows, macOS, Linux)</td>
-<td data-en="Commercial" data-ja="有償">Commercial</td>
 <td><a href="https://doi.org/10.1021/ja00206a046" target="_blank" rel="noopener noreferrer">Goto &amp; Osawa, <i>J. Am. Chem. Soc.</i> 1989</a></td>
 </tr>
 <tr>
@@ -74,7 +70,6 @@
 <td data-en="Random moves of heavy atoms and random rotation of selected bonds; flexible rings of eight or more atoms are handled by Ringmaker, which cuts, rotates and re-closes a ring bond." data-ja="重原子を乱数で動かす探索と、選んだ結合を乱数で回す探索。8員環以上の柔らかい環は、環の結合を1本切って回し閉じ直すRingmaker法で扱う。">Random moves of heavy atoms and random rotation of selected bonds; flexible rings of eight or more atoms are handled by Ringmaker, which cuts, rotates and re-closes a ring bond.</td>
 <td data-en="Force fields (MMFF94 by default, MMX, MM3)" data-ja="分子力場（MMFF94（既定）・MMX・MM3）">Force fields (MMFF94 by default, MMX, MM3)</td>
 <td data-en="GUI (add-on module for GaussView 6)" data-ja="GUI（GaussView 6の追加モジュール）">GUI (add-on module for GaussView 6)</td>
-<td data-en="Commercial" data-ja="有償">Commercial</td>
 <td><a href="https://gaussian.com/gv6gmmx/" target="_blank" rel="noopener noreferrer">GaussView 6: GMMX Conformer Search</a></td>
 </tr>
 </tbody></table></div>
@@ -122,8 +117,8 @@
 <td><a href="https://doi.org/10.1186/1758-2946-3-8" target="_blank" rel="noopener noreferrer">O'Boyle <i>et al.</i>, <i>J. Cheminform.</i> 2011</a></td>
 </tr>
 <tr>
-<td><span id="avogadro"><a href="https://avogadro.cc/" target="_blank" rel="noopener noreferrer"><strong>Avogadro</strong></a></span><br><span class="sw" lang="en" translate="no">The OpenChemistry / Avogadro Teams</span></td>
-<td data-en="Systematic, weighted rotor and genetic-algorithm searches through Open Babel; systematic searches become slow with many rotatable bonds." data-ja="Open Babelを使った系統的探索・重み付き回転子探索・遺伝的アルゴリズム。回転できる結合が多いと、系統的探索は時間がかかる。">Systematic, weighted rotor and genetic-algorithm searches through Open Babel; systematic searches become slow with many rotatable bonds.</td>
+<td><span id="avogadro"><a href="https://avogadro.cc/" target="_blank" rel="noopener noreferrer"><strong>Avogadro 2</strong></a></span><br><span class="sw" lang="en" translate="no">The OpenChemistry / Avogadro Teams</span></td>
+<td data-en="Systematic, weighted rotor and genetic-algorithm searches through Open Babel." data-ja="Open Babelを使った系統的探索・重み付き回転子探索・遺伝的アルゴリズム。">Systematic, weighted rotor and genetic-algorithm searches through Open Babel.</td>
 <td data-en="Open Babel force fields (GAFF or MMFF94 for organic molecules, per the Avogadro 2 documentation)" data-ja="Open Babelの力場（Avogadro 2の説明では、有機分子にはGAFFかMMFF94）">Open Babel force fields (GAFF or MMFF94 for organic molecules, per the Avogadro 2 documentation)</td>
 <td data-en="GUI" data-ja="GUI">GUI</td>
 <td data-en="Free, open source" data-ja="無料・オープンソース">Free, open source</td>
@@ -131,7 +126,7 @@
 </tr>
 <tr>
 <td><span id="molclus"><a href="http://www.keinsci.com/research/molclus.html" target="_blank" rel="noopener noreferrer"><strong>Molclus</strong></a></span><br><span class="sw" lang="en" translate="no">Tian Lu</span></td>
-<td data-en="Builds initial structures from bond rotation or MD trajectories, optimizes them with external programs, removes duplicates and sorts by energy; the bundled gentor does not handle ring conformations." data-ja="結合の回転やMDの軌跡から初期構造を作り、外部プログラムで最適化して重複を除き、エネルギー順に並べる。付属のgentorは環の配座に対応しない。">Builds initial structures from bond rotation or MD trajectories, optimizes them with external programs, removes duplicates and sorts by energy; the bundled gentor does not handle ring conformations.</td>
+<td><span data-lang="en">Builds initial structures from bond rotation or MD trajectories, optimizes them with external programs, removes duplicates and sorts by energy; the bundled <code translate="no">gentor</code> does not handle ring conformations.</span></td>
 <td data-en="External programs (Gaussian, ORCA, MOPAC, xtb and others)" data-ja="外部プログラム（Gaussian・ORCA・MOPAC・xtbなど）">External programs (Gaussian, ORCA, MOPAC, xtb and others)</td>
 <td data-en="Command line (Windows, Linux)" data-ja="コマンド（Windows・Linux）">Command line (Windows, Linux)</td>
 <td data-en="Free (closed source)" data-ja="無料（ソースは非公開）">Free (closed source)</td>
@@ -143,7 +138,7 @@
 <h2 data-en="Workflows that call other search software" data-ja="ほかのソフトで探索するワークフロー">Workflows that call other search software</h2>
 <div class="table-wrap"><table><thead><tr>
 <th data-en="Software" data-ja="ソフト" scope="col">Software</th>
-<th data-en="What it does" data-ja="何ができるか" scope="col">What it does</th>
+<th data-en="Function" data-ja="機能" scope="col">Function</th>
 <th data-en="Search done by" data-ja="探索に使うソフト" scope="col">Search done by</th>
 <th data-en="Cost" data-ja="費用" scope="col">Cost</th>
 <th data-en="References" data-ja="文献" scope="col">References</th>
