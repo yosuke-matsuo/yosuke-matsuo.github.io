@@ -170,7 +170,7 @@
 </tr>
 <tr>
 <td data-en="Boltzmann distribution" data-ja="ボルツマン分布">ボルツマン分布</td>
-<td><span data-lang="ja">各配座の存在率をエネルギー（通常は<i>G</i>）の差から求める式。<i>p</i><sub><i>i</i></sub> ∝ exp(−Δ<i>G</i><sub><i>i</i></sub>/<i>RT</i>)。物性はこの重みで平均します。</span><template data-lang="en"><span data-lang="en" hidden>Gives conformer populations from energy differences (usually <i>G</i>): <i>p</i><sub><i>i</i></sub> ∝ exp(−Δ<i>G</i><sub><i>i</i></sub>/<i>RT</i>). Properties are averaged with these weights.</span></template></td>
+<td><span data-lang="ja">各配座の存在率をエネルギー（通常は<i>G</i>）の差から求める式。<i>p</i><sub><i>i</i></sub> = exp(−Δ<i>G</i><sub><i>i</i></sub>/<i>RT</i>) / Σ<sub><i>j</i></sub> exp(−Δ<i>G</i><sub><i>j</i></sub>/<i>RT</i>)（Δ<i>G</i><sub><i>i</i></sub>は最も安定な配座との差）。物性はこの重みで平均します。</span><template data-lang="en"><span data-lang="en" hidden>Gives conformer populations from energy differences (usually <i>G</i>): <i>p</i><sub><i>i</i></sub> = exp(−Δ<i>G</i><sub><i>i</i></sub>/<i>RT</i>) / Σ<sub><i>j</i></sub> exp(−Δ<i>G</i><sub><i>j</i></sub>/<i>RT</i>), where Δ<i>G</i><sub><i>i</i></sub> is relative to the most stable conformer. Properties are averaged with these weights.</span></template></td>
 </tr>
 <tr>
 <td data-en="DP4+" data-ja="DP4+">DP4+</td>
