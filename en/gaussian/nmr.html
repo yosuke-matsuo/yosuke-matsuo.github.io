@@ -21,8 +21,8 @@
 <meta name="twitter:card" content="summary_large_image"/>
 <meta name="color-scheme" content="light"/>
 <title data-ja="NMR化学シフト｜Gaussian入門" data-en="NMR chemical shifts | Gaussian guide">NMR chemical shifts | Gaussian guide</title>
-<link rel="stylesheet" href="../../styles.css?v=20261206-5"/>
-<script defer src="../../app.js?v=20261206-5"></script>
+<link rel="stylesheet" href="../../styles.css?v=20261206-6"/>
+<script defer src="../../app.js?v=20261206-6"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">Skip to content</a>
@@ -129,7 +129,7 @@
 </tbody></table></div>
 <pre class="input-block keep-lines" translate="no" lang="en">%chk=nmr-hehre.chk
 #p wB97XD/6-31G(d) NMR=GIAO</pre>
-<p><span data-lang="en">The ωB97X-V/dual-basis [6-311G(d)] calculation in step 5 is a Spartan method not available in Gaussian. This route line is only the shielding calculation of step 6. The correction δ<sub>corr</sub> = Scale × δ<sub>u</sub> + Σ[<i>X</i><sub>0</sub> + <i>X</i><sub>1</sub>(<i>R</i> − <i>L</i>) + <i>X</i><sub>2</sub>(<i>R</i> − <i>L</i>)²] and its coefficient tables are in SI Section C; you apply them to each conformer yourself (δ<sub>u</sub> is the uncorrected shift).</span></p>
+<p><span data-lang="en">The ωB97X-V/dual-basis [6-311G(d)] calculation in step 5 is a Spartan method not available in Gaussian. This route line is only the shielding calculation of step 6. The correction δ<sub>corr</sub> = Scale × δ<sub>u</sub> + Σ[<i>X</i><sub>0</sub> + <i>X</i><sub>1</sub>(<i>R</i> − <i>L</i>) + <i>X</i><sub>2</sub>(<i>R</i> − <i>L</i>)²] and its coefficient tables are in SI Section C; you apply them to each conformer yourself (δ<sub>u</sub> is the uncorrected shift). Σ runs over the bonds to the carbon; <i>R</i> is the bond length and <i>L</i> the reference bond length for each element. There are four coefficient sets, one for each number of atoms bonded to the carbon (4, 3, 2 or 1), each consisting of Scale and <i>X</i><sub>0</sub>–<i>X</i><sub>2</sub> for each neighboring atom (H, C, N, O, F, Si, P, S, Cl, Br), 47 parameters in total. They were fitted to experimental shifts of about 2000 molecules that are rigid or dominated by one conformer; with the correction, ωB97X-D/6-31G* gives a mean absolute error of 1.5 ppm and an RMS error of 2.0 ppm.</span></p>
 <h3 data-en="References" data-ja="参考資料">References</h3>
 <ul class="compact-list reference-list">
 <li><a href="https://doi.org/10.1021/acs.jnatprod.9b00603" target="_blank" rel="noopener noreferrer">Hehre <i>et al.</i>, <i>J. Nat. Prod.</i> 2019, 82, 2299</a></li>

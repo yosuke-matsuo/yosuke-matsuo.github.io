@@ -20,8 +20,8 @@
 <meta name="twitter:card" content="summary_large_image"/>
 <meta name="color-scheme" content="light"/>
 <title data-ja="NMR化学シフト｜Gaussian入門" data-en="NMR chemical shifts | Gaussian guide">NMR化学シフト｜Gaussian入門</title>
-<link rel="stylesheet" href="../styles.css?v=20261206-5"/>
-<script defer src="../app.js?v=20261206-5"></script>
+<link rel="stylesheet" href="../styles.css?v=20261206-6"/>
+<script defer src="../app.js?v=20261206-6"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">本文へ移動</a>
@@ -128,7 +128,7 @@
 </tbody></table></div>
 <pre class="input-block keep-lines" translate="no" lang="en">%chk=nmr-hehre.chk
 #p wB97XD/6-31G(d) NMR=GIAO</pre>
-<p><span data-lang="ja">工程5のωB97X-Vと二重基底[6-311G(d)]はSpartanの方法で、Gaussianにはありません。このルート行は工程6の遮蔽定数の計算だけです。補正式δ<sub>corr</sub> = Scale × δ<sub>u</sub> + Σ[<i>X</i><sub>0</sub> + <i>X</i><sub>1</sub>(<i>R</i> − <i>L</i>) + <i>X</i><sub>2</sub>(<i>R</i> − <i>L</i>)²]と係数表はSIのSection Cにあり、各配座に自分で適用します（δ<sub>u</sub>は未補正の化学シフト）。</span><template data-lang="en"><span data-lang="en" hidden>The ωB97X-V/dual-basis [6-311G(d)] calculation in step 5 is a Spartan method not available in Gaussian. This route line is only the shielding calculation of step 6. The correction δ<sub>corr</sub> = Scale × δ<sub>u</sub> + Σ[<i>X</i><sub>0</sub> + <i>X</i><sub>1</sub>(<i>R</i> − <i>L</i>) + <i>X</i><sub>2</sub>(<i>R</i> − <i>L</i>)²] and its coefficient tables are in SI Section C; you apply them to each conformer yourself (δ<sub>u</sub> is the uncorrected shift).</span></template></p>
+<p><span data-lang="ja">工程5のωB97X-Vと二重基底[6-311G(d)]はSpartanの方法で、Gaussianにはありません。このルート行は工程6の遮蔽定数の計算だけです。補正式δ<sub>corr</sub> = Scale × δ<sub>u</sub> + Σ[<i>X</i><sub>0</sub> + <i>X</i><sub>1</sub>(<i>R</i> − <i>L</i>) + <i>X</i><sub>2</sub>(<i>R</i> − <i>L</i>)²]と係数表はSIのSection Cにあり、各配座に自分で適用します（δ<sub>u</sub>は未補正の化学シフト）。Σは炭素の各結合についての和で、<i>R</i>は結合長、<i>L</i>は元素ごとの基準の結合長です。係数は炭素につながる原子の数（4・3・2・1）ごとに4組あり、それぞれScaleと、隣の原子（H、C、N、O、F、Si、P、S、Cl、Br）ごとの<i>X</i><sub>0</sub>〜<i>X</i><sub>2</sub>からなります（計47個）。剛直か1つの配座が支配的な約2000分子の実測値で決められ、この補正でωB97X-D/6-31G*の平均絶対誤差は1.5 ppm、RMS誤差は2.0 ppmになります。</span><template data-lang="en"><span data-lang="en" hidden>The ωB97X-V/dual-basis [6-311G(d)] calculation in step 5 is a Spartan method not available in Gaussian. This route line is only the shielding calculation of step 6. The correction δ<sub>corr</sub> = Scale × δ<sub>u</sub> + Σ[<i>X</i><sub>0</sub> + <i>X</i><sub>1</sub>(<i>R</i> − <i>L</i>) + <i>X</i><sub>2</sub>(<i>R</i> − <i>L</i>)²] and its coefficient tables are in SI Section C; you apply them to each conformer yourself (δ<sub>u</sub> is the uncorrected shift). Σ runs over the bonds to the carbon; <i>R</i> is the bond length and <i>L</i> the reference bond length for each element. There are four coefficient sets, one for each number of atoms bonded to the carbon (4, 3, 2 or 1), each consisting of Scale and <i>X</i><sub>0</sub>–<i>X</i><sub>2</sub> for each neighboring atom (H, C, N, O, F, Si, P, S, Cl, Br), 47 parameters in total. They were fitted to experimental shifts of about 2000 molecules that are rigid or dominated by one conformer; with the correction, ωB97X-D/6-31G* gives a mean absolute error of 1.5 ppm and an RMS error of 2.0 ppm.</span></template></p>
 <h3 data-en="References" data-ja="参考資料">参考資料</h3>
 <ul class="compact-list reference-list">
 <li><a href="https://doi.org/10.1021/acs.jnatprod.9b00603" target="_blank" rel="noopener noreferrer">Hehre <i>et al.</i>, <i>J. Nat. Prod.</i> 2019, 82, 2299</a></li>
