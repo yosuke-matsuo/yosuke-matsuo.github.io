@@ -21,8 +21,8 @@
 <meta name="twitter:card" content="summary_large_image"/>
 <meta name="color-scheme" content="light"/>
 <title data-ja="DP4+による異性体の比較｜Gaussian入門" data-en="Comparing isomers with DP4+ | Gaussian guide">Comparing isomers with DP4+ | Gaussian guide</title>
-<link rel="stylesheet" href="../../styles.css?v=20261206-4"/>
-<script defer src="../../app.js?v=20261206-4"></script>
+<link rel="stylesheet" href="../../styles.css?v=20261206-5"/>
+<script defer src="../../app.js?v=20261206-5"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">Skip to content</a>
@@ -86,7 +86,7 @@
 <li><strong class="step-title" data-ja="候補構造を書き出す" data-en="List the candidate structures">List the candidate structures</strong><div class="step-body"><p><span data-lang="en">List every combination of the stereocenters that NOE and <i>J</i> couplings leave open.</span></p></div></li>
 <li><strong class="step-title" data-ja="配座を探索する" data-en="Search for conformers">Search for conformers</strong><div class="step-body"><p><span data-lang="en">Search with MMFF or similar and keep conformers within a set window of the lowest (e.g., 5 kcal/mol) (<a href="./conformers.html">Conformers and stable structures</a>).</span></p></div></li>
 <li><strong class="step-title" data-ja="B3LYP/6-31G(d)で最適化する" data-en="Optimize at B3LYP/6-31G(d)">Optimize at B3LYP/6-31G(d)</strong><div class="step-body"><p data-ja="残した配座をすべて最適化し、重複を除き、振動数計算で極小であることを確かめます。" data-en="Optimize every kept conformer, remove duplicates and confirm minima with a frequency calculation.">Optimize every kept conformer, remove duplicates and confirm minima with a frequency calculation.</p></div></li>
-<li><strong class="step-title" data-ja="存在率のある配座すべてで遮蔽定数を計算する" data-en="Calculate shieldings for every populated conformer">Calculate shieldings for every populated conformer</strong><div class="step-body"><p data-ja="mPW1PW91/6-31+G(d,p)・PCMで計算します。TMSも同じ条件で計算します。" data-en="Use mPW1PW91/6-31+G(d,p) with PCM. Calculate TMS at the same level.">Use mPW1PW91/6-31+G(d,p) with PCM. Calculate TMS at the same level.</p></div></li>
+<li><strong class="step-title" data-ja="各配座で遮蔽定数を計算する" data-en="Calculate shieldings for each conformer">Calculate shieldings for each conformer</strong><div class="step-body"><p data-ja="存在率が無視できない配座（例：1%以上）すべてを、mPW1PW91/6-31+G(d,p)・PCMで計算します。TMSも同じ条件で計算します。" data-en="Calculate every conformer with a non-negligible population (e.g., 1% or more) at mPW1PW91/6-31+G(d,p) with PCM. Calculate TMS at the same level.">Calculate every conformer with a non-negligible population (e.g., 1% or more) at mPW1PW91/6-31+G(d,p) with PCM. Calculate TMS at the same level.</p></div></li>
 <li><strong class="step-title" data-ja="DP4+の表に入力する" data-en="Enter the values in DP4+">Enter the values in DP4+</strong><div class="step-body"><p><span data-lang="en">Enter the shieldings and energies of each conformer and the experimental shifts in the DP4+ Excel sheet or <a href="./software.html#dp4plus">DP4+ App</a>. sp² and sp³ nuclei have separate parameters, so enter them separately.</span></p></div></li>
 <li><strong class="step-title" data-ja="結果を確かめる" data-en="Check the result">Check the result</strong><div class="step-body"><p><span data-lang="en">Recheck the assignment of nuclei with large errors, and check that the conformers of the chosen candidate agree with the NOEs and <i>J</i> couplings.</span></p></div></li>
 </ol>

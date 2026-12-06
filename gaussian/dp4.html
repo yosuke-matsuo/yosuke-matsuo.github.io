@@ -20,8 +20,8 @@
 <meta name="twitter:card" content="summary_large_image"/>
 <meta name="color-scheme" content="light"/>
 <title data-ja="DP4+による異性体の比較｜Gaussian入門" data-en="Comparing isomers with DP4+ | Gaussian guide">DP4+による異性体の比較｜Gaussian入門</title>
-<link rel="stylesheet" href="../styles.css?v=20261206-4"/>
-<script defer src="../app.js?v=20261206-4"></script>
+<link rel="stylesheet" href="../styles.css?v=20261206-5"/>
+<script defer src="../app.js?v=20261206-5"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">本文へ移動</a>
@@ -85,7 +85,7 @@
 <li><strong class="step-title" data-ja="候補構造を書き出す" data-en="List the candidate structures">候補構造を書き出す</strong><div class="step-body"><p><span data-lang="ja">NOEや<i>J</i>結合定数で決まらない立体中心の組み合わせをすべて書き出します。</span><template data-lang="en"><span data-lang="en" hidden>List every combination of the stereocenters that NOE and <i>J</i> couplings leave open.</span></template></p></div></li>
 <li><strong class="step-title" data-ja="配座を探索する" data-en="Search for conformers">配座を探索する</strong><div class="step-body"><p><span data-lang="ja">MMFFなどで探索し、最安定から一定の範囲（例：5 kcal/mol以内）の配座を残します（<a href="./conformers.html">配座と安定構造</a>）。</span><template data-lang="en"><span data-lang="en" hidden>Search with MMFF or similar and keep conformers within a set window of the lowest (e.g., 5 kcal/mol) (<a href="./conformers.html">Conformers and stable structures</a>).</span></template></p></div></li>
 <li><strong class="step-title" data-ja="B3LYP/6-31G(d)で最適化する" data-en="Optimize at B3LYP/6-31G(d)">B3LYP/6-31G(d)で最適化する</strong><div class="step-body"><p data-ja="残した配座をすべて最適化し、重複を除き、振動数計算で極小であることを確かめます。" data-en="Optimize every kept conformer, remove duplicates and confirm minima with a frequency calculation.">残した配座をすべて最適化し、重複を除き、振動数計算で極小であることを確かめます。</p></div></li>
-<li><strong class="step-title" data-ja="存在率のある配座すべてで遮蔽定数を計算する" data-en="Calculate shieldings for every populated conformer">存在率のある配座すべてで遮蔽定数を計算する</strong><div class="step-body"><p data-ja="mPW1PW91/6-31+G(d,p)・PCMで計算します。TMSも同じ条件で計算します。" data-en="Use mPW1PW91/6-31+G(d,p) with PCM. Calculate TMS at the same level.">mPW1PW91/6-31+G(d,p)・PCMで計算します。TMSも同じ条件で計算します。</p></div></li>
+<li><strong class="step-title" data-ja="各配座で遮蔽定数を計算する" data-en="Calculate shieldings for each conformer">各配座で遮蔽定数を計算する</strong><div class="step-body"><p data-ja="存在率が無視できない配座（例：1%以上）すべてを、mPW1PW91/6-31+G(d,p)・PCMで計算します。TMSも同じ条件で計算します。" data-en="Calculate every conformer with a non-negligible population (e.g., 1% or more) at mPW1PW91/6-31+G(d,p) with PCM. Calculate TMS at the same level.">存在率が無視できない配座（例：1%以上）すべてを、mPW1PW91/6-31+G(d,p)・PCMで計算します。TMSも同じ条件で計算します。</p></div></li>
 <li><strong class="step-title" data-ja="DP4+の表に入力する" data-en="Enter the values in DP4+">DP4+の表に入力する</strong><div class="step-body"><p><span data-lang="ja">配座ごとの遮蔽定数とエネルギー、化学シフトの実測値を、DP4+のExcelシートか<a href="./software.html#dp4plus">DP4+ App</a>に入れます。sp²とsp³の核はパラメーターが別なので、区別して入力します。</span><template data-lang="en"><span data-lang="en" hidden>Enter the shieldings and energies of each conformer and the experimental shifts in the DP4+ Excel sheet or <a href="./software.html#dp4plus">DP4+ App</a>. sp² and sp³ nuclei have separate parameters, so enter them separately.</span></template></p></div></li>
 <li><strong class="step-title" data-ja="結果を確かめる" data-en="Check the result">結果を確かめる</strong><div class="step-body"><p><span data-lang="ja">誤差の大きい核があれば帰属を見直します。選ばれた候補の配座がNOE・<i>J</i>と矛盾しないかも確かめます。</span><template data-lang="en"><span data-lang="en" hidden>Recheck the assignment of nuclei with large errors, and check that the conformers of the chosen candidate agree with the NOEs and <i>J</i> couplings.</span></template></p></div></li>
 </ol>
