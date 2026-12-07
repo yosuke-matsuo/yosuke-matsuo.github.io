@@ -20,8 +20,8 @@
 <meta name="twitter:card" content="summary_large_image"/>
 <meta name="color-scheme" content="light"/>
 <title data-ja="用語集｜Gaussian入門" data-en="Glossary | Gaussian guide">用語集｜Gaussian入門</title>
-<link rel="stylesheet" href="../styles.css?v=20261207-7"/>
-<script defer src="../app.js?v=20261207-7"></script>
+<link rel="stylesheet" href="../styles.css?v=20261207-8"/>
+<script defer src="../app.js?v=20261207-8"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">本文へ移動</a>
@@ -86,7 +86,7 @@
 </tr>
 <tr>
 <td data-en="NMR (GIAO)" data-ja="NMR（GIAO）">NMR（GIAO）</td>
-<td><span data-lang="ja">核の遮蔽定数<i>σ</i>を計算します。化学シフト<i>δ</i>は参照物質との差や校正式で求めます。</span><template data-lang="en"><span data-lang="en" hidden>Computes nuclear shielding constants <i>σ</i>. Chemical shifts <i>δ</i> are obtained relative to a reference compound or from a calibration equation.</span></template></td>
+<td><span data-lang="ja">核磁気共鳴（NMR）の計算。核の遮蔽定数<i>σ</i>を計算し、化学シフト<i>δ</i>は参照物質との差や校正式で求めます。GIAOはgauge-independent atomic orbitalの略です。</span><template data-lang="en"><span data-lang="en" hidden>Nuclear magnetic resonance. Computes nuclear shielding constants <i>σ</i>; chemical shifts <i>δ</i> are obtained relative to a reference compound or from a calibration equation. GIAO stands for gauge-independent atomic orbital.</span></template></td>
 </tr>
 <tr>
 <td data-en="TD (excited-state calculation)" data-ja="TD（励起状態の計算）">TD（励起状態の計算）</td>
@@ -122,7 +122,7 @@
 </tr>
 <tr>
 <td data-en="Solvent model (IEFPCM, SMD)" data-ja="溶媒モデル（IEFPCM, SMD）">溶媒モデル（IEFPCM, SMD）</td>
-<td><span data-lang="ja">溶媒を連続体として近似します。<code translate="no">SCRF=(SMD,Solvent=Methanol)</code> のように指定します。方式の違いは<a href="./keywords.html#solvent">溶媒モデル</a>にあります。</span><template data-lang="en"><span data-lang="en" hidden>Approximates the solvent as a continuum. Specified as, e.g., <code translate="no">SCRF=(SMD,Solvent=Methanol)</code>. See <a href="./keywords.html#solvent">solvent models</a> for the variants.</span></template></td>
+<td><span data-lang="ja">溶媒を連続体として近似します（PCMは分極連続体モデル、SMDは溶質の電子密度に基づく溶媒和モデル）。<code translate="no">SCRF=(SMD,Solvent=Methanol)</code> のように指定します。方式の違いは<a href="./keywords.html#solvent">溶媒モデル</a>にあります。</span><template data-lang="en"><span data-lang="en" hidden>Approximates the solvent as a continuum (PCM: polarizable continuum model; SMD: solvation model based on solute electron density). Specified as, e.g., <code translate="no">SCRF=(SMD,Solvent=Methanol)</code>. See <a href="./keywords.html#solvent">solvent models</a> for the variants.</span></template></td>
 </tr>
 <tr>
 <td data-en="Charge and multiplicity" data-ja="電荷・多重度">電荷・多重度</td>
@@ -130,7 +130,7 @@
 </tr>
 <tr>
 <td data-en="SCF" data-ja="SCF">SCF</td>
-<td data-en="The iterative calculation of the electronic structure at one geometry. If it does not converge, the output shows Convergence failure." data-ja="1つの構造で電子状態を求める反復計算。収束しないと Convergence failure と出力されます。">1つの構造で電子状態を求める反復計算。収束しないと Convergence failure と出力されます。</td>
+<td data-en="Self-consistent field: the iterative calculation of the electronic structure at one geometry. If it does not converge, the output shows Convergence failure." data-ja="self-consistent field（自己無撞着場）。1つの構造で電子状態を求める反復計算。収束しないと Convergence failure と出力されます。">self-consistent field（自己無撞着場）。1つの構造で電子状態を求める反復計算。収束しないと Convergence failure と出力されます。</td>
 </tr>
 <tr>
 <td><span data-lang="ja">ヘシアン（ヘッセ行列）/ <code translate="no">CalcFC</code></span><template data-lang="en"><span data-lang="en" hidden>Hessian / <code translate="no">CalcFC</code></span></template></td>
@@ -187,6 +187,6 @@
 </section>
 </div>
 </main>
-<footer><p class="copyright">© 2026 Yosuke Matsuo</p><p data-ja="最終更新：2026年12月6日" data-en="Last updated: December 6, 2026" class="copyright">最終更新：2026年12月6日</p></footer>
+<footer><p class="copyright">© 2026 Yosuke Matsuo</p><p data-ja="最終更新：2026年12月7日" data-en="Last updated: December 7, 2026" class="copyright">最終更新：2026年12月7日</p></footer>
 </body>
 </html>

@@ -21,8 +21,8 @@
 <meta name="twitter:card" content="summary_large_image"/>
 <meta name="color-scheme" content="light"/>
 <title data-ja="NMR化学シフト｜Gaussian入門" data-en="NMR chemical shifts | Gaussian guide">NMR chemical shifts | Gaussian guide</title>
-<link rel="stylesheet" href="../../styles.css?v=20261207-7"/>
-<script defer src="../../app.js?v=20261207-7"></script>
+<link rel="stylesheet" href="../../styles.css?v=20261207-8"/>
+<script defer src="../../app.js?v=20261207-8"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">Skip to content</a>
@@ -37,14 +37,14 @@
 <nav aria-label="On this page" class="section-nav"><a href="#theory" data-ja="遮蔽定数と化学シフト" data-en="Shielding constants and chemical shifts">Shielding constants and chemical shifts</a><a href="#procedure" data-ja="手順" data-en="Procedure">Procedure</a><a href="#conditions" data-ja="計算条件：GIAO法のNMR計算" data-en="Calculation settings: GIAO NMR">Calculation settings: GIAO NMR</a><a href="#calibration" data-ja="実測値との比較" data-en="Comparison with experiment">Comparison with experiment</a><a href="#nmr-hehre"><span data-lang="en">¹³C correction protocol of Hehre <i>et al.</i></span></a><a href="#examples" data-ja="論文の条件一覧" data-en="Settings in published studies">Settings in published studies</a></nav>
 <section class="content-section reading" id="theory">
 <h2 data-en="Shielding constants and chemical shifts" data-ja="遮蔽定数と化学シフト">Shielding constants and chemical shifts</h2>
-<p><span data-lang="en">Gaussian&#x27;s <code translate="no">NMR</code> keyword (GIAO method) gives the shielding constant σ (ppm; Isotropic in the output) of each nucleus. The chemical shift δ is obtained from σ in one of two ways.</span></p>
+<p><span data-lang="en">For NMR (nuclear magnetic resonance), Gaussian&#x27;s <code translate="no">NMR</code> keyword (GIAO, gauge-independent atomic orbital method) gives the shielding constant σ (ppm; Isotropic in the output) of each nucleus. The chemical shift δ is obtained from σ in one of two ways.</span></p>
 <ul class="compact-list">
-<li><span data-lang="en">TMS reference: δ = σ<sub>ref</sub> − σ, with σ<sub>ref</sub> of TMS computed under the same conditions.</span></li>
+<li><span data-lang="en">TMS (tetramethylsilane) reference: δ = σ<sub>ref</sub> − σ, with σ<sub>ref</sub> of TMS computed under the same conditions.</span></li>
 <li><span data-lang="en">Calibration equation: δ = (<i>b</i> − σ)/<i>m</i> from a regression over many molecules. The coefficients depend on nucleus, functional, basis set, solvent and geometry-optimization level (e.g., <a href="http://cheshirenmr.info/" target="_blank" rel="noopener noreferrer" lang="en" translate="no">CHESHIRE</a>).</span></li>
 </ul>
 <p data-en="For flexible molecules, compute σ for each conformer, average by population, then convert to δ. This assumes conformer exchange is fast on the NMR time scale." data-ja="柔軟な分子では、配座ごとにσを計算し、存在率で平均してからδに変換します。配座の交換がNMRの時間尺度より速いと考えたときの平均です。">For flexible molecules, compute σ for each conformer, average by population, then convert to δ. This assumes conformer exchange is fast on the NMR time scale.</p>
 <h3 data-en="Two forms of the calibration equation" data-ja="校正式の2つの形">Two forms of the calibration equation</h3>
-<p><span data-lang="en">Calibration equations are given in one of two forms, depending on the source: δ = (<i>b</i> − σ)/<i>m</i> (e.g., the SI of Bally &amp; Rablen 2011; <i>m</i> is positive) or σ = <i>m</i>δ + <i>b</i> (CHESHIRE tables; <i>m</i> is negative). For example, for ¹H at WP04/cc-pVDZ in chloroform (σ = 31.844 − 1.0205δ), <i>m</i> = 1.0205 in the first form and <i>m</i> = −1.0205 in the second. Because the sign of <i>m</i> is opposite in the two forms, use each set of coefficients with the equation form given in its source.</span></p>
+<p><span data-lang="en">Calibration equations are given in one of two forms, depending on the source: δ = (<i>b</i> − σ)/<i>m</i> (e.g., the Supporting Information of Bally &amp; Rablen 2011; <i>m</i> is positive) or σ = <i>m</i>δ + <i>b</i> (CHESHIRE tables; <i>m</i> is negative). For example, for ¹H at WP04/cc-pVDZ in chloroform (σ = 31.844 − 1.0205δ), <i>m</i> = 1.0205 in the first form and <i>m</i> = −1.0205 in the second. Because the sign of <i>m</i> is opposite in the two forms, use each set of coefficients with the equation form given in its source.</span></p>
 <h3 data-en="References" data-ja="参考資料">References</h3>
 <ul class="compact-list reference-list">
 <li><a href="https://doi.org/10.1021/cr200106v" target="_blank" rel="noopener noreferrer">Lodewyk <i>et al.</i>, <i>Chem. Rev.</i> 2012, 112, 1839</a><span data-en=" (review)" data-ja="（総説）"> (review)</span></li>
