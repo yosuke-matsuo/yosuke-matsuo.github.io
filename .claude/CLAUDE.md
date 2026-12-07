@@ -27,7 +27,7 @@
 - Gaussian入門（gaussian/）は Gaussian の計算の基礎・計算条件・エラー対応と計算化学ソフトのページ。未公開のソフトへの言及と実例ファイルへのリンクは載せない。
 - 英語版 en/*.html（index・research・publications・tools）と en/gaussian/*.html は `python3 _dev/build_en.py` で日本語のページから作る。手で編集しない。個人ページを変更したら実行する（テストで一致を確認）。日英のページは hreflang で対にし、言語ボタンはもう一方のページへ移る。?lang= の古いリンクも対応するページへ移す。404 はページ内で切り替える。
 - 外部リンクは target="_blank" rel="noopener noreferrer"。
-- 個人ページ（404 を含む）を変更したら、styles.css・app.js の版番号（?v=日付-番号）を全ページで同じ新しい値にし、フッターの最終更新日も全ページ同じ日付に更新する（テストで確認）。
+- 個人ページ（404 を含む）を変更したら、styles.css・app.js の版番号（?v=日付-番号）を全ページで同じ新しい値にする。最終更新日は内容を変えたページだけ、sitemap.xml の lastmod を更新してから `python3 _dev/set_footer_dates.py` でフッターに反映する（版番号だけの変更では日付を変えない。404 はサイトマップにないのでフッターを直接直す。テストで確認）。
 - 業績ページの画像は width・height に実寸、先頭以外は loading="lazy"、decoding="async"。画像の文字が読めなくなる圧縮はしない。
 - 画面の作り（[anthropics/skills の frontend-design](https://github.com/anthropics/skills/blob/main/skills/frontend-design/SKILL.md) のうちこのサイトに合う部分）：
   - 番号・罫線・枠・ラベルは内容の構造を表すときだけ使う（番号は手順や年表など順番のある内容だけ）。中身が1行の節に大きな見出しと余白を付けない。

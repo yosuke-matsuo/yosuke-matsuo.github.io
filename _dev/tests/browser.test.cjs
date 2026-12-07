@@ -353,8 +353,11 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     const refs = pages.flatMap(f => [...fs.readFileSync(path.join(root, f), 'utf8').matchAll(/(?:href|src)="(?:\.\.\/|\.?\/)(?:styles\.css|app\.js)(\?v=[\w-]+)?"/g)].map(m => m[1] || 'none'));
     const vs = new Set(refs);
     ok(refs.length === 2 * pages.length && vs.size === 1 && !vs.has('none'), `personal pages load styles.css and app.js with one version (${[...vs]}, ${refs.length})`);
-    const feet = new Set(pages.map(f => /<footer>[\s\S]*?<\/footer>/.exec(fs.readFileSync(path.join(root, f), 'utf8'))[0]));
-    ok(feet.size === 1 && [...feet][0].includes('最終更新'), 'every personal page has the same footer with the last update');
+    const feet = pages.map(f => /<footer>[\s\S]*?<\/footer>/.exec(fs.readFileSync(path.join(root, f), 'utf8'))[0]);
+    const footDate = /最終更新：\d{4}年\d{1,2}月\d{1,2}日/g;
+    ok(new Set(feet.map(t => t.replace(footDate, '最終更新：DATE').replace(/Last updated: [A-Z][a-z]+ \d{1,2}, \d{4}/, 'Last updated: DATE'))).size === 1 && feet.every(t => (t.match(footDate) || []).length === 2), 'every personal page has the same footer with its own last update date');
+    let datesSync = true; try { require('child_process').execFileSync('python3', [path.join(root, '_dev', 'set_footer_dates.py'), '--check'], { stdio: 'pipe' }); } catch (e) { datesSync = false; }
+    ok(datesSync, 'footer dates match sitemap lastmod (python3 _dev/set_footer_dates.py --check)');
     for (const [f, type] of [['index.html', 'Person'], ['hrms-calc/index.html', 'WebApplication']]) {
       const m = /<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(fs.readFileSync(path.join(root, f), 'utf8'));
       let d = null; try { d = JSON.parse(m[1]); } catch (e) {}
