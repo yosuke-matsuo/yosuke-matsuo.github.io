@@ -89,6 +89,11 @@ footer { display: flex; justify-content: space-between; align-items: center; gap
 .home-hero .profile-links { margin-top: 1rem; }
 .about-mail img { display: block; margin: .4rem 0; user-select: none; -webkit-user-drag: none; pointer-events: none; }
 
+.home-hero + .home-section { margin-top: 1rem; }
+.home-section { padding: 1rem 0; border-top: 1px solid var(--line); }
+.content-section.home-section > h2 { margin-bottom: .2rem; padding-bottom: 0; border-bottom: 0; font-size: 1.1rem; }
+.reading.home-section > p:only-of-type { max-width: none; margin-bottom: 0; }
+
 /* ---------- publications ---------- */
 .pub-card { margin: 0; padding: 1.4rem 0; border-top: 1px solid #e2e6dd; }
 .pub-cite { margin: 0 0 .5rem; font-size: .92rem; line-height: 1.6; }
@@ -132,7 +137,7 @@ body.lb-open { overflow: hidden; }
 .guide .compact-list, .callout-list { padding-left: 1.25rem; }
 .guide .compact-list li, .callout-list li { margin-bottom: .35rem; }
 .guide .reading > .compact-list, .guide .error-entry, .guide .method-entry, .step-list, .check-list, .callout { max-width: 820px; }
-:lang(ja) .reading > p, :lang(ja) .reading > ul, :lang(ja) .reading > ol, .guide:lang(ja) .reading > .compact-list, .guide:lang(ja) .error-entry, .guide:lang(ja) .method-entry, :lang(ja) .step-list, :lang(ja) .check-list, :lang(ja) .callout { max-width: none; }
+:lang(ja) .reading > p, :lang(ja) .reading > ul, :lang(ja) .reading > ol, .guide:lang(ja) .reading > .compact-list, :lang(ja) .step-list, :lang(ja) .check-list, :lang(ja) .callout, :lang(ja) .method-entry > p, :lang(ja) .error-entry > p, :lang(ja) .pub-desc, :lang(ja) .pub-contrib { max-width: 45em; }
 .task-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: .8rem; }
 .feature-card { display: block; padding: .9rem 1rem; border: 1px solid var(--line); border-radius: .3rem; background: #fff; color: var(--text); text-decoration: none; }
 .feature-card:hover { border-color: var(--header); color: var(--text); }
