@@ -21,8 +21,8 @@
 <meta name="twitter:card" content="summary_large_image"/>
 <meta name="color-scheme" content="light"/>
 <title data-ja="ECD・UV｜Gaussian入門" data-en="ECD and UV spectra | Gaussian guide">ECD and UV spectra | Gaussian guide</title>
-<link rel="stylesheet" href="../../styles.css?v=20261207-3"/>
-<script defer src="../../app.js?v=20261207-3"></script>
+<link rel="stylesheet" href="../../styles.css?v=20261207-4"/>
+<script defer src="../../app.js?v=20261207-4"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">Skip to content</a>
@@ -56,43 +56,49 @@
 </section>
 <section class="content-section reading" id="choose">
 <h2 data-ja="計算条件の選び方" data-en="Choosing the calculation settings">Choosing the calculation settings</h2>
-<p data-ja="総説・指針で勧められている条件です。条件を変えても結論が変わらないことを確かめます。" data-en="Settings recommended in reviews and guidelines. Check that the conclusion does not change with the level.">Settings recommended in reviews and guidelines. Check that the conclusion does not change with the level.</p>
+<p data-ja="各行の出典の総説で勧められている条件です。条件を変えても結論が変わらないことを確かめます。" data-en="Settings recommended in the reviews cited in each row. Check that the conclusion does not change with the level.">Settings recommended in the reviews cited in each row. Check that the conclusion does not change with the level.</p>
 <div class="table-wrap"><table><thead><tr>
 <th scope="col" data-ja="工程" data-en="Step">Step</th>
 <th scope="col" data-ja="勧められている条件" data-en="Recommended">Recommended</th>
 <th scope="col" data-ja="避けたい条件" data-en="Avoid">Avoid</th>
+<th scope="col" data-ja="出典" data-en="Sources">Sources</th>
 </tr></thead><tbody>
 <tr>
 <td data-ja="構造最適化" data-en="Geometry optimization">Geometry optimization</td>
-<td data-ja="分散力補正つきの汎関数（例：B3LYP-D3(BJ)）、def2-SVP以上の基底関数、溶媒モデル" data-en="Dispersion-corrected functional (e.g., B3LYP-D3(BJ)), def2-SVP or larger, solvent model">Dispersion-corrected functional (e.g., B3LYP-D3(BJ)), def2-SVP or larger, solvent model</td>
+<td data-ja="必要に応じて分散力補正を加えた汎関数（例：B3LYP-D3(BJ)）、def2-SVP・def2-TZVPなどの基底関数、溶媒モデル" data-en="A functional with dispersion correction where needed (e.g., B3LYP-D3(BJ)), a basis set such as def2-SVP or def2-TZVP, a solvent model">A functional with dispersion correction where needed (e.g., B3LYP-D3(BJ)), a basis set such as def2-SVP or def2-TZVP, a solvent model</td>
 <td data-ja="B3LYP/6-31G(d)・気相だけで配座の存在率を出す" data-en="Populations from gas-phase B3LYP/6-31G(d) alone">Populations from gas-phase B3LYP/6-31G(d) alone</td>
+<td><span class="nowrap">Pescitelli &amp; Bruhn 2016</span><br><span class="nowrap">Mándi &amp; Kurtán 2019</span><br><span class="nowrap">Grauso <i>et al.</i> 2019</span></td>
 </tr>
 <tr>
 <td data-ja="配座のエネルギー" data-en="Conformer energies">Conformer energies</td>
-<td data-ja="大きめの基底関数と溶媒モデルでのシングルポイント計算。Gibbs自由エネルギーを使う場合は低い振動数の扱いに注意" data-en="Single points with a larger basis set and solvent model; with Gibbs energies, watch the treatment of low frequencies">Single points with a larger basis set and solvent model; with Gibbs energies, watch the treatment of low frequencies</td>
-<td data-ja="MMのエネルギーで存在率を決める" data-en="Populations from MM energies">Populations from MM energies</td>
+<td data-ja="大きめの基底関数と溶媒モデルでのシングルポイント計算。MMは配座探索に使い、存在率はDFTのエネルギーで出す。Gibbs自由エネルギーを使う場合は低い振動の寄与を補正する" data-en="Single points with a larger basis set and a solvent model. Use MM for the conformer search and take populations from DFT energies. With Gibbs energies, correct the contribution of low-frequency vibrations">Single points with a larger basis set and a solvent model. Use MM for the conformer search and take populations from DFT energies. With Gibbs energies, correct the contribution of low-frequency vibrations</td>
+<td data-ja="" data-en=""></td>
+<td><span class="nowrap">Pescitelli &amp; Bruhn 2016</span><br><span class="nowrap">Mándi &amp; Kurtán 2019</span><br><span class="nowrap">Grauso <i>et al.</i> 2019</span></td>
 </tr>
 <tr>
 <td data-ja="TD-DFTの汎関数" data-en="TD-DFT functional">TD-DFT functional</td>
 <td data-ja="混成型と長距離補正型を両方試す" data-en="Try both hybrid and range-separated functionals">Try both hybrid and range-separated functionals</td>
 <td data-ja="1種類だけで結論を出す。電荷移動を含む遷移にB3LYPだけを使う" data-en="Concluding from one functional; B3LYP alone for charge-transfer transitions">Concluding from one functional; B3LYP alone for charge-transfer transitions</td>
+<td><span class="nowrap">Pescitelli &amp; Bruhn 2016</span><br><span class="nowrap">Mándi &amp; Kurtán 2019</span></td>
 </tr>
 <tr>
 <td data-ja="TD-DFTの基底関数" data-en="TD-DFT basis set">TD-DFT basis set</td>
 <td data-ja="def2-SVP、def2-TZVPなど。陰イオンやリュードベリ型の遷移には拡散関数を加える" data-en="def2-SVP, def2-TZVP, etc.; add diffuse functions for anions and Rydberg-type transitions">def2-SVP, def2-TZVP, etc.; add diffuse functions for anions and Rydberg-type transitions</td>
 <td data-ja="" data-en=""></td>
+<td><span class="nowrap">Pescitelli &amp; Bruhn 2016</span></td>
 </tr>
 <tr>
 <td data-ja="溶媒" data-en="Solvent">Solvent</td>
-<td data-ja="測定と同じ溶媒の連続誘電体モデル（PCM・SMD）を全工程で使う" data-en="A continuum model (PCM or SMD) of the measurement solvent in every step">A continuum model (PCM or SMD) of the measurement solvent in every step</td>
+<td data-ja="連続誘電体モデル（PCM・SMD）。少なくとも配座のエネルギーの計算に入れる（全計算に入れるとする総説もある）" data-en="A continuum model (PCM or SMD), at least in the conformer energy calculations (one review includes it in all calculations)">A continuum model (PCM or SMD), at least in the conformer energy calculations (one review includes it in all calculations)</td>
 <td data-ja="" data-en=""></td>
+<td><span class="nowrap">Pescitelli &amp; Bruhn 2016</span><br><span class="nowrap">Mándi &amp; Kurtán 2019</span><br><span class="nowrap">Grauso <i>et al.</i> 2019</span></td>
 </tr>
 </tbody></table></div>
 <h3 data-ja="参考資料" data-en="References">References</h3>
 <ul class="compact-list reference-list">
-<li><a href="https://doi.org/10.1002/chir.22600" target="_blank" rel="noopener noreferrer">Pescitelli &amp; Bruhn, <i>Chirality</i> 2016, 28, 466</a><span data-ja="（ECD計算の指針）" data-en="— guidelines for ECD calculations">— guidelines for ECD calculations</span></li>
-<li><a href="https://doi.org/10.1039/C9NP00002J" target="_blank" rel="noopener noreferrer">Mándi &amp; Kurtán, <i>Nat. Prod. Rep.</i> 2019, 36, 889</a><span data-ja="（OR・ECD・VCDによる天然物の構造決定の総説）" data-en="— review of OR/ECD/VCD in natural-product structure elucidation">— review of OR/ECD/VCD in natural-product structure elucidation</span></li>
-<li><a href="https://doi.org/10.1039/C9NP00018F" target="_blank" rel="noopener noreferrer">Grauso <i>et al.</i>, <i>Nat. Prod. Rep.</i> 2019, 36, 1005</a><span data-ja="（キロプティカル物性の計算の総説）" data-en="— review of chiroptical calculations">— review of chiroptical calculations</span></li>
+<li><a href="https://doi.org/10.1002/chir.22600" target="_blank" rel="noopener noreferrer">Pescitelli &amp; Bruhn, <i>Chirality</i> 2016, 28, 466</a><span data-ja="（ECD計算の指針）" data-en=" (guidelines for ECD calculations)"> (guidelines for ECD calculations)</span></li>
+<li><a href="https://doi.org/10.1039/C9NP00002J" target="_blank" rel="noopener noreferrer">Mándi &amp; Kurtán, <i>Nat. Prod. Rep.</i> 2019, 36, 889</a><span data-ja="（OR・ECD・VCDによる天然物の構造決定の総説）" data-en=" (review of OR/ECD/VCD in natural-product structure elucidation)"> (review of OR/ECD/VCD in natural-product structure elucidation)</span></li>
+<li><a href="https://doi.org/10.1039/C9NP00018F" target="_blank" rel="noopener noreferrer">Grauso <i>et al.</i>, <i>Nat. Prod. Rep.</i> 2019, 36, 1005</a><span data-ja="（キロプティカル物性の計算の総説）" data-en=" (review of chiroptical calculations)"> (review of chiroptical calculations)</span></li>
 </ul>
 </section>
 <section class="content-section reading" id="conditions">
@@ -129,7 +135,7 @@
 <p><span data-lang="en">The equations are given under <a href="#equations">Curve equations</a> below. <a href="./software.html#specdis">SpecDis</a> and similar programs can do this.</span></p>
 <h3 data-ja="参考資料" data-en="References">References</h3>
 <ul class="compact-list reference-list">
-<li><a href="https://doi.org/10.1002/chir.22138" target="_blank" rel="noopener noreferrer">Bruhn <i>et al.</i>, <i>Chirality</i> 2013, 25, 243</a><span data-ja="（SpecDis、類似度）" data-en="— SpecDis, similarity factor">— SpecDis, similarity factor</span></li>
+<li><a href="https://doi.org/10.1002/chir.22138" target="_blank" rel="noopener noreferrer">Bruhn <i>et al.</i>, <i>Chirality</i> 2013, 25, 243</a><span data-ja="（SpecDis、類似度）" data-en=" (SpecDis, similarity factor)"> (SpecDis, similarity factor)</span></li>
 <li><a href="https://doi.org/10.1039/C9NP00018F" target="_blank" rel="noopener noreferrer">Grauso <i>et al.</i>, <i>Nat. Prod. Rep.</i> 2019, 36, 1005</a></li>
 </ul>
 </section>
@@ -166,7 +172,7 @@
 <ul class="compact-list reference-list">
 <li><a href="https://gaussian.com/td/" target="_blank" rel="noopener noreferrer" data-ja="Gaussian公式：TD" data-en="Gaussian: TD">Gaussian: TD</a></li>
 <li><a href="https://doi.org/10.1002/chir.20733" target="_blank" rel="noopener noreferrer">Stephens &amp; Harada, <i>Chirality</i> 2010, 22, 229</a></li>
-<li><a href="https://doi.org/10.1002/chir.22138" target="_blank" rel="noopener noreferrer">Bruhn <i>et al.</i>, <i>Chirality</i> 2013, 25, 243</a><span data-en="— SpecDis" data-ja="（SpecDis）">— SpecDis</span></li>
+<li><a href="https://doi.org/10.1002/chir.22138" target="_blank" rel="noopener noreferrer">Bruhn <i>et al.</i>, <i>Chirality</i> 2013, 25, 243</a><span data-en=" (SpecDis)" data-ja="（SpecDis）"> (SpecDis)</span></li>
 <li><a href="https://s5405ceb7c180225f.jimcontent.com/download/version/1507403398/module/10950503395/name/Manual_V171.pdf#page=13" target="_blank" rel="noopener noreferrer" data-ja="SpecDis公式：マニュアル（式と幅の規約）" data-en="SpecDis: manual (equations and width conventions)">SpecDis: manual (equations and width conventions)</a></li>
 </ul>
 </section>
