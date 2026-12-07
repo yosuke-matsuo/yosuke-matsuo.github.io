@@ -20,8 +20,8 @@
 <meta name="twitter:card" content="summary_large_image"/>
 <meta name="color-scheme" content="light"/>
 <title data-ja="ECD・UV｜Gaussian入門" data-en="ECD and UV spectra | Gaussian guide">ECD・UV｜Gaussian入門</title>
-<link rel="stylesheet" href="../styles.css?v=20261207-2"/>
-<script defer src="../app.js?v=20261207-2"></script>
+<link rel="stylesheet" href="../styles.css?v=20261207-3"/>
+<script defer src="../app.js?v=20261207-3"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">本文へ移動</a>
@@ -146,12 +146,10 @@
 <section class="content-section reading" id="equations">
 <h2 data-en="Curve equations" data-ja="曲線の式">曲線の式</h2>
 <p><span data-lang="ja">各配座cの各遷移iを、その励起エネルギー<i>E</i><sub>ci</sub>の位置でガウス関数に広げ、重み<i>w</i><sub>c</sub>（<a href="./conformers.html#population">存在率と重みの式</a>）を掛けて足し合わせます。</span><template data-lang="en"><span data-lang="en" hidden>Each transition i of each conformer c is broadened with a Gaussian function at its excitation energy <i>E</i><sub>ci</sub>, weighted by <i>w</i><sub>c</sub> (see <a href="./conformers.html#population">Population and weight equations</a>), and summed.</span></template></p>
-<pre class="input-block keep-lines" translate="no" lang="en">K_ci(E) = exp[−((E − E_ci)/σ_E)²] / (σ_E √π)
-
-Δε(E) = (1/22.96) Σ_c w_c Σ_i E_ci R_ci K_ci(E)      (ECD)
-ε(E)  = 28700     Σ_c w_c Σ_i f_ci      K_ci(E)      (UV)
-
-HWHH = σ_E √ln2,   FWHM = 2 HWHH,   E(eV) = 1239.84 / λ(nm)</pre>
+<p class="equation"><i>K</i><sub>ci</sub>(<i>E</i>) = exp[−((<i>E</i> − <i>E</i><sub>ci</sub>)/σ<sub><i>E</i></sub>)<sup>2</sup>] / (σ<sub><i>E</i></sub>√π)</p>
+<p class="equation">Δε(<i>E</i>) = (1/22.96) ∑<sub>c</sub> <i>w</i><sub>c</sub> ∑<sub>i</sub> <i>E</i><sub>ci</sub> <i>R</i><sub>ci</sub> <i>K</i><sub>ci</sub>(<i>E</i>)<span data-ja="（ECD）" data-en=" (ECD)">（ECD）</span></p>
+<p class="equation">ε(<i>E</i>) = 28700 ∑<sub>c</sub> <i>w</i><sub>c</sub> ∑<sub>i</sub> <i>f</i><sub>ci</sub> <i>K</i><sub>ci</sub>(<i>E</i>)<span data-ja="（UV）" data-en=" (UV)">（UV）</span></p>
+<p class="equation">HWHH = σ<sub><i>E</i></sub>√(ln 2),&emsp;FWHM = 2 HWHH,&emsp;<i>E</i>(eV) = 1239.84/λ(nm)</p>
 <ul class="compact-list">
 <li><span data-lang="ja"><i>E</i>, <i>E</i><sub>ci</sub>, σ<sub><i>E</i></sub>はeV、<i>R</i><sub>ci</sub>はGaussian出力の回転強度（10⁻⁴⁰ cgs）、<i>f</i><sub>ci</sub>は振動子強度。ΔεとεはL mol⁻¹ cm⁻¹。</span><template data-lang="en"><span data-lang="en" hidden><i>E</i>, <i>E</i><sub>ci</sub> and σ<sub><i>E</i></sub> in eV; <i>R</i><sub>ci</sub> is the rotatory strength from Gaussian output (10⁻⁴⁰ cgs); <i>f</i><sub>ci</sub> is the oscillator strength. Δε and ε in L mol⁻¹ cm⁻¹.</span></template></li>
 <li><span data-lang="ja">σ<sub><i>E</i></sub>は高さが最大値の1/eになる半幅です。例：σ<sub><i>E</i></sub> = 0.16 eVは半値半幅（HWHH）≈ 0.133 eV（半値全幅 ≈ 0.27 eV）。</span><template data-lang="en"><span data-lang="en" hidden>σ<sub><i>E</i></sub> is the half-width at 1/e of the maximum; e.g., σ<sub><i>E</i></sub> = 0.16 eV corresponds to a half-width at half-height (HWHH) of ≈ 0.133 eV (FWHM ≈ 0.27 eV).</span></template></li>
@@ -161,7 +159,7 @@ HWHH = σ_E √ln2,   FWHM = 2 HWHH,   E(eV) = 1239.84 / λ(nm)</pre>
 <h3 data-en="Comparing with experimental data" data-ja="実測データとの比較">実測データとの比較</h3>
 <ul class="compact-list">
 <li data-en="Put the experimental data in two columns, wavelength (nm) and intensity, with intensities converted to Δε or ε (L mol⁻¹ cm⁻¹)." data-ja="実測データは波長（nm）と強度の2列にまとめ、強度はΔεまたはε（L mol⁻¹ cm⁻¹）に換算しておきます。">実測データは波長（nm）と強度の2列にまとめ、強度はΔεまたはε（L mol⁻¹ cm⁻¹）に換算しておきます。</li>
-<li data-en="Convert data measured in mdeg or absorbance using the concentration and path length (Δε = θ(mdeg) / (32980 × c × l), ε = A / (c × l), with c in mol/L and l in cm)." data-ja="mdegや吸光度で測ったデータは、濃度と光路長から換算します（Δε = θ(mdeg) / (32980 × c × l)、ε = A / (c × l)。cはmol/L、lはcm）。">mdegや吸光度で測ったデータは、濃度と光路長から換算します（Δε = θ(mdeg) / (32980 × c × l)、ε = A / (c × l)。cはmol/L、lはcm）。</li>
+<li><span data-lang="ja">mdegや吸光度で測ったデータは、濃度と光路長から換算します（Δε = θ(mdeg)/(32980 × <i>c</i> × <i>l</i>)、ε = <i>A</i>/(<i>c</i> × <i>l</i>)。<i>c</i>はmol/L、<i>l</i>はcm）。</span><template data-lang="en"><span data-lang="en" hidden>Convert data measured in mdeg or absorbance using the concentration and path length (Δε = θ(mdeg)/(32980 × <i>c</i> × <i>l</i>), ε = <i>A</i>/(<i>c</i> × <i>l</i>), with <i>c</i> in mol/L and <i>l</i> in cm).</span></template></li>
 </ul>
 <h3 data-en="References" data-ja="参考資料">参考資料</h3>
 <ul class="compact-list reference-list">
