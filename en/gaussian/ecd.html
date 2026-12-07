@@ -4,7 +4,7 @@
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
-<meta name="description" content="How to calculate ECD and UV spectra with TD-DFT: procedure, choice of settings, settings from published studies and comparison with experiment." data-ja="TD-DFTによるECD・UVスペクトルの計算手順、計算条件の選び方、論文の計算条件、実測スペクトルとの比べ方。" data-en="How to calculate ECD and UV spectra with TD-DFT: procedure, choice of settings, settings from published studies and comparison with experiment."/>
+<meta name="description" content="How to calculate electronic circular dichroism (ECD) and UV–vis absorption spectra with TD-DFT: procedure, choice of settings, settings from published studies and comparison with experiment." data-ja="TD-DFTによるECD（電子円二色性）・UV（紫外可視吸収）スペクトルの計算手順、計算条件の選び方、論文の計算条件、実測スペクトルとの比べ方。" data-en="How to calculate electronic circular dichroism (ECD) and UV–vis absorption spectra with TD-DFT: procedure, choice of settings, settings from published studies and comparison with experiment."/>
 <link rel="canonical" href="https://yosuke-matsuo.github.io/en/gaussian/ecd.html"/>
 <link rel="alternate" hreflang="ja" href="https://yosuke-matsuo.github.io/gaussian/ecd.html"/>
 <link rel="alternate" hreflang="en" href="https://yosuke-matsuo.github.io/en/gaussian/ecd.html"/>
@@ -12,7 +12,7 @@
 <meta property="og:type" content="website"/>
 <meta property="og:site_name" content="Yosuke Matsuo"/>
 <meta property="og:title" content="ECD and UV spectra | Gaussian guide"/>
-<meta property="og:description" content="How to calculate ECD and UV spectra with TD-DFT: procedure, choice of settings, settings from published studies and comparison with experiment." data-ja="TD-DFTによるECD・UVスペクトルの計算手順、計算条件の選び方、論文の計算条件、実測スペクトルとの比べ方。" data-en="How to calculate ECD and UV spectra with TD-DFT: procedure, choice of settings, settings from published studies and comparison with experiment."/>
+<meta property="og:description" content="How to calculate electronic circular dichroism (ECD) and UV–vis absorption spectra with TD-DFT: procedure, choice of settings, settings from published studies and comparison with experiment." data-ja="TD-DFTによるECD（電子円二色性）・UV（紫外可視吸収）スペクトルの計算手順、計算条件の選び方、論文の計算条件、実測スペクトルとの比べ方。" data-en="How to calculate electronic circular dichroism (ECD) and UV–vis absorption spectra with TD-DFT: procedure, choice of settings, settings from published studies and comparison with experiment."/>
 <meta property="og:url" content="https://yosuke-matsuo.github.io/en/gaussian/ecd.html"/>
 <meta property="og:locale" content="en_US"/>
 <meta property="og:image" content="https://yosuke-matsuo.github.io/images/og-image.png"/>
@@ -21,8 +21,8 @@
 <meta name="twitter:card" content="summary_large_image"/>
 <meta name="color-scheme" content="light"/>
 <title data-ja="ECD・UV｜Gaussian入門" data-en="ECD and UV spectra | Gaussian guide">ECD and UV spectra | Gaussian guide</title>
-<link rel="stylesheet" href="../../styles.css?v=20261207-7"/>
-<script defer src="../../app.js?v=20261207-7"></script>
+<link rel="stylesheet" href="../../styles.css?v=20261207-8"/>
+<script defer src="../../app.js?v=20261207-8"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">Skip to content</a>
@@ -37,7 +37,7 @@
 <nav aria-label="On this page" class="section-nav"><a href="#theory" data-ja="回転強度とECDスペクトル" data-en="Rotatory strengths and ECD spectra">Rotatory strengths and ECD spectra</a><a href="#procedure" data-ja="手順" data-en="Procedure">Procedure</a><a href="#choose" data-ja="計算条件の選び方" data-en="Choosing the calculation settings">Choosing the calculation settings</a><a href="#conditions" data-ja="論文の計算条件" data-en="Settings from published studies">Settings from published studies</a><a href="#curves" data-ja="曲線の作り方と比べ方" data-en="Building and comparing the curves">Building and comparing the curves</a><a href="#equations" data-ja="曲線の式" data-en="Curve equations">Curve equations</a></nav>
 <section class="content-section reading" id="theory">
 <h2 data-ja="回転強度とECDスペクトル" data-en="Rotatory strengths and ECD spectra">Rotatory strengths and ECD spectra</h2>
-<p><span data-lang="en">TD-DFT (e.g., <code translate="no">TD=(NStates=30)</code> on the route line) gives, for each excited state, the excitation energy, the oscillator strength (for UV) and the rotatory strength (for ECD). Each transition is broadened with a Gaussian function, summed into a curve per conformer, and averaged by population for comparison with experiment.</span></p>
+<p><span data-lang="en">TD-DFT (time-dependent density functional theory; e.g., <code translate="no">TD=(NStates=30)</code> on the route line) gives, for each excited state, the excitation energy, the oscillator strength (for UV–vis absorption) and the rotatory strength (for electronic circular dichroism, ECD). Each transition is broadened with a Gaussian function, summed into a curve per conformer, and averaged by population for comparison with experiment.</span></p>
 <p data-ja="鏡像体どうしではECDの曲線の符号が逆になり、UVは同じです。片方の鏡像体で計算し、実測スペクトルと同じ形なら計算した立体配置、符号が逆なら鏡像体と判断します。相対配置が違う候補（ジアステレオマー）は、それぞれ計算します。" data-en="Enantiomers have ECD curves of opposite sign and identical UV spectra. Calculate one enantiomer: if the curve matches the experiment, the sample has the calculated configuration; if it is inverted, the sample is the enantiomer. Candidates with a different relative configuration (diastereomers) are each calculated separately.">Enantiomers have ECD curves of opposite sign and identical UV spectra. Calculate one enantiomer: if the curve matches the experiment, the sample has the calculated configuration; if it is inverted, the sample is the enantiomer. Candidates with a different relative configuration (diastereomers) are each calculated separately.</p>
 <ul class="compact-list">
 <li data-ja="励起状態の数（NStates）は、計算した最も高い励起状態の波長が比べる範囲の短波長端より短くなるだけ必要です。既定は3なので、天然物では数を指定します。芳香環の多い分子（ポリフェノールなど）は励起状態が密に並ぶので、大きめの数（例：50〜100）を使います。" data-en="NStates needs to be large enough that the highest computed state lies at a shorter wavelength than the short end of the compared range. The default is 3, so set the number for natural products; molecules with many aromatic rings (e.g., polyphenols) have closely spaced excited states, so a larger number (e.g., 50–100) is used.">NStates needs to be large enough that the highest computed state lies at a shorter wavelength than the short end of the compared range. The default is 3, so set the number for natural products; molecules with many aromatic rings (e.g., polyphenols) have closely spaced excited states, so a larger number (e.g., 50–100) is used.</li>
@@ -97,7 +97,7 @@
 <h3 data-ja="参考資料" data-en="References">References</h3>
 <ul class="compact-list reference-list">
 <li><a href="https://doi.org/10.1002/chir.22600" target="_blank" rel="noopener noreferrer">Pescitelli &amp; Bruhn, <i>Chirality</i> 2016, 28, 466</a><span data-ja="（ECD計算の指針）" data-en=" (guidelines for ECD calculations)"> (guidelines for ECD calculations)</span></li>
-<li><a href="https://doi.org/10.1039/C9NP00002J" target="_blank" rel="noopener noreferrer">Mándi &amp; Kurtán, <i>Nat. Prod. Rep.</i> 2019, 36, 889</a><span data-ja="（OR・ECD・VCDによる天然物の構造決定の総説）" data-en=" (review of OR/ECD/VCD in natural-product structure elucidation)"> (review of OR/ECD/VCD in natural-product structure elucidation)</span></li>
+<li><a href="https://doi.org/10.1039/C9NP00002J" target="_blank" rel="noopener noreferrer">Mándi &amp; Kurtán, <i>Nat. Prod. Rep.</i> 2019, 36, 889</a><span data-ja="（旋光度・ECD・振動円二色性による天然物の構造決定の総説）" data-en=" (review of optical rotation, ECD and vibrational circular dichroism in natural-product structure elucidation)"> (review of optical rotation, ECD and vibrational circular dichroism in natural-product structure elucidation)</span></li>
 <li><a href="https://doi.org/10.1039/C9NP00018F" target="_blank" rel="noopener noreferrer">Grauso <i>et al.</i>, <i>Nat. Prod. Rep.</i> 2019, 36, 1005</a><span data-ja="（キロプティカル物性の計算の総説）" data-en=" (review of chiroptical calculations)"> (review of chiroptical calculations)</span></li>
 </ul>
 </section>

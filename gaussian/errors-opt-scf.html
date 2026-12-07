@@ -20,8 +20,8 @@
 <meta name="twitter:card" content="summary_large_image"/>
 <meta name="color-scheme" content="light"/>
 <title data-ja="構造最適化・SCFのエラー｜Gaussian入門" data-en="Optimization and SCF errors | Gaussian guide">構造最適化・SCFのエラー｜Gaussian入門</title>
-<link rel="stylesheet" href="../styles.css?v=20261207-7"/>
-<script defer src="../app.js?v=20261207-7"></script>
+<link rel="stylesheet" href="../styles.css?v=20261207-8"/>
+<script defer src="../app.js?v=20261207-8"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">本文へ移動</a>
@@ -62,7 +62,7 @@ Error in internal coordinate system.</pre><p><strong data-en="Cause: " data-ja="
 </section>
 <section class="content-section reading" id="scf">
 <h2 data-en="SCF convergence failure" data-ja="SCFの収束失敗">SCFの収束失敗</h2>
-<article class="error-entry"><h3 data-en="SCF does not converge" data-ja="SCFが収束しない" id="scf-body">SCFが収束しない</h3><pre class="error-marker" translate="no" lang="en">Convergence failure -- run terminated.</pre><p><strong data-en="Cause: " data-ja="原因：">原因：</strong><span data-en="The iterative calculation of the electronic structure (SCF) at one geometry did not converge." data-ja="1つの構造の電子状態を求める反復計算（SCF）が収束しません。">1つの構造の電子状態を求める反復計算（SCF）が収束しません。</span></p><strong data-en="What to do" data-ja="対処" class="action-label">対処</strong><ol class="compact-list">
+<article class="error-entry"><h3 data-en="SCF does not converge" data-ja="SCFが収束しない" id="scf-body">SCFが収束しない</h3><pre class="error-marker" translate="no" lang="en">Convergence failure -- run terminated.</pre><p><strong data-en="Cause: " data-ja="原因：">原因：</strong><span data-en="The iterative calculation of the electronic structure (SCF, self-consistent field) at one geometry did not converge." data-ja="1つの構造の電子状態を求める反復計算（SCF：self-consistent field）が収束しません。">1つの構造の電子状態を求める反復計算（SCF：self-consistent field）が収束しません。</span></p><strong data-en="What to do" data-ja="対処" class="action-label">対処</strong><ol class="compact-list">
 <li data-en="Check the charge/multiplicity and look for atom clashes or abnormal bond lengths." data-ja="電荷・多重度の誤りと、原子の衝突や異常な結合距離がないかを確認します。">電荷・多重度の誤りと、原子の衝突や異常な結合距離がないかを確認します。</li>
 <li><span data-lang="ja">問題がなければ、ルート行に <code translate="no">SCF=XQC</code> を加えて再実行します（通常の方法で収束しないとき、二次収束法を追加で行います）。</span><template data-lang="en"><span data-lang="en" hidden>If those are fine, add <code translate="no">SCF=XQC</code> to the route line and rerun (adds quadratically convergent steps when the usual method fails).</span></template></li>
 <li><span data-lang="ja"><code translate="no">SCF=XQC</code> でも失敗するなら、収束した近い構造の <code translate="no">.chk</code> から <code translate="no">Guess=Read</code> で初期推測を読みます。開殻一重項を非制限法で計算している場合は <code translate="no">Guess=Mix</code> も試します。</span><template data-lang="en"><span data-lang="en" hidden>If <code translate="no">SCF=XQC</code> also fails, read the initial guess from the <code translate="no">.chk</code> of a nearby converged structure with <code translate="no">Guess=Read</code>. For an open-shell singlet with an unrestricted method, also try <code translate="no">Guess=Mix</code>.</span></template></li>
