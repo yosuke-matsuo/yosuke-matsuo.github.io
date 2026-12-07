@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
-<meta name="description" content="DP4+による立体異性体の比較：考え方、計算条件とパラメーター、手順、候補が多いときの絞り込み、よくある誤り。" data-ja="DP4+による立体異性体の比較：考え方、計算条件とパラメーター、手順、候補が多いときの絞り込み、よくある誤り。" data-en="Comparing stereoisomers with DP4+: the idea, levels of theory and parameters, procedure, screening many candidates and common mistakes."/>
+<meta name="description" content="DP4+による立体異性体の比較：考え方、計算条件とパラメーター、手順、候補が多いときの絞り込み、論文で指摘されている問題。" data-ja="DP4+による立体異性体の比較：考え方、計算条件とパラメーター、手順、候補が多いときの絞り込み、論文で指摘されている問題。" data-en="Comparing stereoisomers with DP4+: the idea, levels of theory and parameters, procedure, screening many candidates and problems pointed out in the literature."/>
 <link rel="canonical" href="https://yosuke-matsuo.github.io/gaussian/dp4.html"/>
 <link rel="alternate" hreflang="ja" href="https://yosuke-matsuo.github.io/gaussian/dp4.html"/>
 <link rel="alternate" hreflang="en" href="https://yosuke-matsuo.github.io/en/gaussian/dp4.html"/>
@@ -11,7 +11,7 @@
 <meta property="og:type" content="website"/>
 <meta property="og:site_name" content="Yosuke Matsuo（松尾洋介）"/>
 <meta property="og:title" content="DP4+による異性体の比較｜Gaussian入門"/>
-<meta property="og:description" content="DP4+による立体異性体の比較：考え方、計算条件とパラメーター、手順、候補が多いときの絞り込み、よくある誤り。" data-ja="DP4+による立体異性体の比較：考え方、計算条件とパラメーター、手順、候補が多いときの絞り込み、よくある誤り。" data-en="Comparing stereoisomers with DP4+: the idea, levels of theory and parameters, procedure, screening many candidates and common mistakes."/>
+<meta property="og:description" content="DP4+による立体異性体の比較：考え方、計算条件とパラメーター、手順、候補が多いときの絞り込み、論文で指摘されている問題。" data-ja="DP4+による立体異性体の比較：考え方、計算条件とパラメーター、手順、候補が多いときの絞り込み、論文で指摘されている問題。" data-en="Comparing stereoisomers with DP4+: the idea, levels of theory and parameters, procedure, screening many candidates and problems pointed out in the literature."/>
 <meta property="og:url" content="https://yosuke-matsuo.github.io/gaussian/dp4.html"/>
 <meta property="og:locale" content="ja_JP"/>
 <meta property="og:image" content="https://yosuke-matsuo.github.io/images/og-image.png"/>
@@ -20,8 +20,8 @@
 <meta name="twitter:card" content="summary_large_image"/>
 <meta name="color-scheme" content="light"/>
 <title data-ja="DP4+による異性体の比較｜Gaussian入門" data-en="Comparing isomers with DP4+ | Gaussian guide">DP4+による異性体の比較｜Gaussian入門</title>
-<link rel="stylesheet" href="../styles.css?v=20261207-5"/>
-<script defer src="../app.js?v=20261207-5"></script>
+<link rel="stylesheet" href="../styles.css?v=20261207-6"/>
+<script defer src="../app.js?v=20261207-6"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">本文へ移動</a>
@@ -33,7 +33,7 @@
 <main class="page-shell guide" id="main">
 <div class="page-body">
 <section class="intro"><nav aria-label="パンくずリスト" class="breadcrumb"><a data-ja="Gaussian入門" data-en="Gaussian guide" href="./index.html">Gaussian入門</a> / <a data-ja="計算ガイド" data-en="Calculation guide" href="./workflow.html">計算ガイド</a></nav><h1 data-ja="DP4+による異性体の比較" data-en="Comparing isomers with DP4+">DP4+による異性体の比較</h1></section>
-<nav aria-label="ページ内" class="section-nav"><a href="#idea" data-ja="考え方" data-en="The idea">考え方</a><a href="#levels" data-ja="計算条件とパラメーター" data-en="Levels of theory and parameters">計算条件とパラメーター</a><a href="#procedure" data-ja="手順" data-en="Procedure">手順</a><a href="#many" data-ja="候補が多いとき" data-en="When there are many candidates">候補が多いとき</a><a href="#errors" data-ja="よくある誤り" data-en="Common mistakes">よくある誤り</a></nav>
+<nav aria-label="ページ内" class="section-nav"><a href="#idea" data-ja="考え方" data-en="The idea">考え方</a><a href="#levels" data-ja="計算条件とパラメーター" data-en="Levels of theory and parameters">計算条件とパラメーター</a><a href="#procedure" data-ja="手順" data-en="Procedure">手順</a><a href="#many" data-ja="候補が多いとき" data-en="When there are many candidates">候補が多いとき</a><a href="#errors" data-ja="論文で指摘されている問題" data-en="Problems pointed out in the literature">論文で指摘されている問題</a></nav>
 <section class="content-section reading" id="idea">
 <h2 data-ja="考え方" data-en="The idea">考え方</h2>
 <p><span data-lang="ja">DP4+は、候補構造ごとに計算した¹H・¹³C化学シフトを実測値と比べ、どの候補が正しいかを確率で示す方法です。計算値と実測値のずれが一定の統計分布に従うと仮定し、各候補でそのずれが起こる確からしさを比べます。DP4（<a href="https://doi.org/10.1021/ja105035r" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Smith &amp; Goodman, <i>J. Am. Chem. Soc.</i> 2010, 132, 12946</a>）を改良したもので、DP4との違いは、構造をDFTで最適化することと、回帰直線で補正した化学シフト（scaled）と、補正していない化学シフト（unscaled、TMSを基準にした値）の両方を使うことです（<a href="https://doi.org/10.1021/acs.joc.5b02396" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Grimblat <i>et al.</i>, <i>J. Org. Chem.</i> 2015, 80, 12526</a>）。</span><template data-lang="en"><span data-lang="en" hidden>DP4+ compares the ¹H and ¹³C chemical shifts calculated for each candidate structure with the experimental values and expresses which candidate is correct as a probability. It assumes that the calculated-minus-experimental errors follow a known statistical distribution and compares how likely the observed errors are for each candidate. It improves on DP4 (<a href="https://doi.org/10.1021/ja105035r" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Smith &amp; Goodman, <i>J. Am. Chem. Soc.</i> 2010, 132, 12946</a>) by using DFT-optimized geometries and by using both scaled shifts (corrected with a regression line) and unscaled shifts (referenced to TMS) (<a href="https://doi.org/10.1021/acs.joc.5b02396" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Grimblat <i>et al.</i>, <i>J. Org. Chem.</i> 2015, 80, 12526</a>).</span></template></p>
@@ -99,8 +99,8 @@
 </ul>
 </section>
 <section class="content-section reading" id="errors">
-<h2 data-ja="よくある誤り" data-en="Common mistakes">よくある誤り</h2>
-<p><span data-lang="ja">MarcarinoらはDP4+を使った論文を調べ、推奨の条件を使っていたのは約30%、パラメーターのない条件で計算していたのは約36%だったと報告しています。よくある誤りは次のとおりです（<a href="https://doi.org/10.1039/d1np00030f" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Marcarino <i>et al.</i>, <i>Nat. Prod. Rep.</i> 2022, 39, 58</a>）。</span><template data-lang="en"><span data-lang="en" hidden>Marcarino <i>et al.</i> surveyed papers that used DP4+: about 30% used the recommended level and about 36% used levels with no parameters. Common mistakes (<a href="https://doi.org/10.1039/d1np00030f" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Marcarino <i>et al.</i>, <i>Nat. Prod. Rep.</i> 2022, 39, 58</a>):</span></template></p>
+<h2 data-ja="論文で指摘されている問題" data-en="Problems pointed out in the literature">論文で指摘されている問題</h2>
+<p><span data-lang="ja">MarcarinoらはDP4+を使った論文を調べ、推奨の条件を使っていたのは約30%、パラメーターのない条件で計算していたのは約36%だったと報告しています。指摘されている点は次のとおりです（<a href="https://doi.org/10.1039/d1np00030f" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Marcarino <i>et al.</i>, <i>Nat. Prod. Rep.</i> 2022, 39, 58</a>）。</span><template data-lang="en"><span data-lang="en" hidden>Marcarino <i>et al.</i> surveyed papers that used DP4+: about 30% used the recommended level and about 36% used levels with no parameters. The points raised are (<a href="https://doi.org/10.1039/d1np00030f" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Marcarino <i>et al.</i>, <i>Nat. Prod. Rep.</i> 2022, 39, 58</a>):</span></template></p>
 <ul class="compact-list">
 <li data-ja="パラメーターのない計算条件の化学シフトを、標準の条件のパラメーターで評価している。" data-en="Evaluating shifts from a level with no parameters using the standard-level parameters.">パラメーターのない計算条件の化学シフトを、標準の条件のパラメーターで評価している。</li>
 <li data-ja="配座探索が不十分、または最安定配座だけで計算している。" data-en="An incomplete conformer search, or using only the lowest conformer.">配座探索が不十分、または最安定配座だけで計算している。</li>
