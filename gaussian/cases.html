@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
-<meta name="description" content="天然物の構造決定・構造改訂の論文で、NMR・DP4+・ECD・旋光度の計算をどう使ったかの実例。" data-ja="天然物の構造決定・構造改訂の論文で、NMR・DP4+・ECD・旋光度の計算をどう使ったかの実例。" data-en="How NMR, DP4+, ECD and optical-rotation calculations were used in papers on natural-product structure determination and revision."/>
+<meta name="description" content="天然物の構造決定・構造訂正の論文で、NMR・DP4+・ECD・旋光度の計算をどう使ったかの実例。" data-ja="天然物の構造決定・構造訂正の論文で、NMR・DP4+・ECD・旋光度の計算をどう使ったかの実例。" data-en="How NMR, DP4+, ECD and optical-rotation calculations were used in papers on natural-product structure determination and revision."/>
 <link rel="canonical" href="https://yosuke-matsuo.github.io/gaussian/cases.html"/>
 <link rel="alternate" hreflang="ja" href="https://yosuke-matsuo.github.io/gaussian/cases.html"/>
 <link rel="alternate" hreflang="en" href="https://yosuke-matsuo.github.io/en/gaussian/cases.html"/>
@@ -11,7 +11,7 @@
 <meta property="og:type" content="website"/>
 <meta property="og:site_name" content="Yosuke Matsuo（松尾洋介）"/>
 <meta property="og:title" content="論文の実例｜Gaussian入門"/>
-<meta property="og:description" content="天然物の構造決定・構造改訂の論文で、NMR・DP4+・ECD・旋光度の計算をどう使ったかの実例。" data-ja="天然物の構造決定・構造改訂の論文で、NMR・DP4+・ECD・旋光度の計算をどう使ったかの実例。" data-en="How NMR, DP4+, ECD and optical-rotation calculations were used in papers on natural-product structure determination and revision."/>
+<meta property="og:description" content="天然物の構造決定・構造訂正の論文で、NMR・DP4+・ECD・旋光度の計算をどう使ったかの実例。" data-ja="天然物の構造決定・構造訂正の論文で、NMR・DP4+・ECD・旋光度の計算をどう使ったかの実例。" data-en="How NMR, DP4+, ECD and optical-rotation calculations were used in papers on natural-product structure determination and revision."/>
 <meta property="og:url" content="https://yosuke-matsuo.github.io/gaussian/cases.html"/>
 <meta property="og:locale" content="ja_JP"/>
 <meta property="og:image" content="https://yosuke-matsuo.github.io/images/og-image.png"/>
@@ -20,8 +20,8 @@
 <meta name="twitter:card" content="summary_large_image"/>
 <meta name="color-scheme" content="light"/>
 <title data-ja="論文の実例｜Gaussian入門" data-en="Case studies | Gaussian guide">論文の実例｜Gaussian入門</title>
-<link rel="stylesheet" href="../styles.css?v=20261207-5"/>
-<script defer src="../app.js?v=20261207-5"></script>
+<link rel="stylesheet" href="../styles.css?v=20261207-6"/>
+<script defer src="../app.js?v=20261207-6"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">本文へ移動</a>
@@ -35,7 +35,7 @@
 <section class="intro"><nav aria-label="パンくずリスト" class="breadcrumb"><a data-ja="Gaussian入門" data-en="Gaussian guide" href="./index.html">Gaussian入門</a> / <a data-ja="計算ガイド" data-en="Calculation guide" href="./workflow.html">計算ガイド</a></nav><h1 data-ja="論文の実例" data-en="Case studies">論文の実例</h1></section>
 <nav aria-label="ページ内" class="section-nav"><a href="#iriomoteolide" data-ja="iriomoteolide-1a" data-en="Iriomoteolide-1a">iriomoteolide-1a</a><a href="#chelocardin" data-ja="chelocardin" data-en="Chelocardin">chelocardin</a><a href="#streptolactam" data-ja="streptolactam D" data-en="Streptolactam D">streptolactam D</a><a href="#zosterabisphenone" data-ja="zosterabisphenone類" data-en="Zosterabisphenones">zosterabisphenone類</a><a href="#garcinia" data-ja="フロログルシノール類" data-en="Phloroglucinols">フロログルシノール類</a></nav>
 <section class="content-section reading" id="iriomoteolide">
-<h2 data-ja="iriomoteolide-1a：NMR・DP4+・全合成による構造改訂" data-en="Iriomoteolide-1a: a structure revision by NMR, DP4+ and total synthesis">iriomoteolide-1a：NMR・DP4+・全合成による構造改訂</h2>
+<h2 data-ja="iriomoteolide-1a：NMR・DP4+・全合成による構造訂正" data-en="Iriomoteolide-1a: a structure revision by NMR, DP4+ and total synthesis">iriomoteolide-1a：NMR・DP4+・全合成による構造訂正</h2>
 <p data-ja="海洋マクロリドiriomoteolide-1aは、提案構造の全合成品が天然物と一致せず、10年以上、正しい構造が分かっていませんでした。立体中心は12個（4096通り）あります。" data-en="The marine macrolide iriomoteolide-1a had no confirmed structure for more than a decade after the synthetic proposed structure failed to match the natural product. It has 12 stereocenters (4096 possibilities).">海洋マクロリドiriomoteolide-1aは、提案構造の全合成品が天然物と一致せず、10年以上、正しい構造が分かっていませんでした。立体中心は12個（4096通り）あります。</p>
 <ul class="compact-list">
 <li data-ja="NOEとMMの配座解析でマクロラクトン部分の配置を決め直し、モデル化合物の合成で確かめました。" data-en="The macrolactone configuration was reassigned by NOE and MM conformational analysis and confirmed by synthesizing a model compound.">NOEとMMの配座解析でマクロラクトン部分の配置を決め直し、モデル化合物の合成で確かめました。</li>
@@ -45,7 +45,7 @@
 <p class="muted"><span data-en="Paper: " data-ja="論文：">論文：</span><a href="https://doi.org/10.1021/jacs.4c11714" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Obana <i>et al.</i>, <i>J. Am. Chem. Soc.</i> 2024, 146, 29836</a></p>
 </section>
 <section class="content-section reading" id="chelocardin">
-<h2 data-ja="chelocardin：ECDの比較の誤りと改訂" data-en="Chelocardin: a mistaken ECD comparison and its revision">chelocardin：ECDの比較の誤りと改訂</h2>
+<h2 data-ja="chelocardin：ECDの比較による帰属と構造訂正" data-en="Chelocardin: an assignment by ECD comparison and its structure revision">chelocardin：ECDの比較による帰属と構造訂正</h2>
 <p data-ja="テトラサイクリン系抗生物質chelocardinの絶対配置は、1970年代に、発色団の異なる4-epi-anhydrotetracyclineとECDを比べて決められていました。2つのスペクトルは重ならず、350 nmより長波長では符号が逆でした。タンパク質との共結晶のX線構造から疑問が生じ、改めて調べられました。" data-en="The absolute configuration of the tetracycline-type antibiotic chelocardin was assigned in the 1970s by comparing its ECD with that of 4-epi-anhydrotetracycline, which has a different chromophore. The spectra did not superimpose and had opposite signs above 350 nm. A protein co-crystal X-ray structure raised doubts and led to a new study.">テトラサイクリン系抗生物質chelocardinの絶対配置は、1970年代に、発色団の異なる4-epi-anhydrotetracyclineとECDを比べて決められていました。2つのスペクトルは重ならず、350 nmより長波長では符号が逆でした。タンパク質との共結晶のX線構造から疑問が生じ、改めて調べられました。</p>
 <ul class="compact-list">
 <li data-ja="C-12aのエピマーとの比較では、¹Hと¹³Cを合わせたDP4+は99%を超えましたが、¹³Cだけでは曖昧か、逆の候補を支持しました。" data-en="In comparing the C-12a epimers, DP4+ with ¹H and ¹³C combined exceeded 99%, but ¹³C alone was ambiguous or favored the other candidate.">C-12aのエピマーとの比較では、¹Hと¹³Cを合わせたDP4+は99%を超えましたが、¹³Cだけでは曖昧か、逆の候補を支持しました。</li>

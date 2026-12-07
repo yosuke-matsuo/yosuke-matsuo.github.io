@@ -21,8 +21,8 @@
 <meta name="twitter:card" content="summary_large_image"/>
 <meta name="color-scheme" content="light"/>
 <title data-ja="ECD・UV｜Gaussian入門" data-en="ECD and UV spectra | Gaussian guide">ECD and UV spectra | Gaussian guide</title>
-<link rel="stylesheet" href="../../styles.css?v=20261207-5"/>
-<script defer src="../../app.js?v=20261207-5"></script>
+<link rel="stylesheet" href="../../styles.css?v=20261207-6"/>
+<script defer src="../../app.js?v=20261207-6"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">Skip to content</a>
@@ -116,7 +116,7 @@
 <article class="method-entry"><h3 id="td-apfd" data-ja="APFD/6-311+G(2d,p)・PCM(MeOH)" data-en="APFD/6-311+G(2d,p), PCM(MeOH)">APFD/6-311+G(2d,p), PCM(MeOH)</h3><p data-ja="ジフェナジン系天然物の例。CONFLEX（MMFF）で5 kcal/mol以内の配座を探索し、B3LYP/6-31G(d)で最適化したあと、3 kcal/mol以内の配座を50状態で計算しています。σ = 0.16 eV。" data-en="Diphenazine natural products. Conformers within 5 kcal/mol from CONFLEX (MMFF) were optimized at B3LYP/6-31G(d), and those within 3 kcal/mol were calculated with 50 states; σ = 0.16 eV.">Diphenazine natural products. Conformers within 5 kcal/mol from CONFLEX (MMFF) were optimized at B3LYP/6-31G(d), and those within 3 kcal/mol were calculated with 50 states; σ = 0.16 eV.</p><pre class="input-block keep-lines" translate="no" lang="en">%chk=td-apfd.chk
 #p APFD/6-311+G(2d,p) TD=(NStates=50)
    SCRF=(IEFPCM,Solvent=Methanol)</pre><p><strong data-en="Used in: " data-ja="使用例：">Used in: </strong><a href="https://doi.org/10.1021/acs.jnatprod.3c00306" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Zhuang <i>et al.</i>, <i>J. Nat. Prod.</i> 2023</a></p><p class="muted"><span data-en="Source: " data-ja="出典：">Source: </span><a href="https://doi.org/10.1021/ct300778e" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Austin <i>et al.</i>, <i>J. Chem. Theory Comput.</i> 2012, 8, 4989</a><span data-ja="（APFD）" data-en=" (APFD)"> (APFD)</span></p></article>
-<article class="method-entry"><h3 id="td-multi" data-ja="汎関数を変えて比べた例：B3LYP・BH&amp;HLYP・CAM-B3LYP・PBE0/def2-TZVP・PCM(MeOH)" data-en="Comparing functionals: B3LYP, BH&amp;HLYP, CAM-B3LYP, PBE0/def2-TZVP, PCM(MeOH)">Comparing functionals: B3LYP, BH&amp;HLYP, CAM-B3LYP, PBE0/def2-TZVP, PCM(MeOH)</h3><p><span data-lang="en">The revision of the absolute configuration of chelocardin. Geometries were optimized at three levels, and ECD was calculated with B3LYP, BH&amp;HLYP, CAM-B3LYP and PBE0. BH&amp;HLYP is written <code translate="no">BHandHLYP</code> in Gaussian.</span></p><pre class="input-block keep-lines" translate="no" lang="en">%chk=td-bhh.chk
+<article class="method-entry"><h3 id="td-multi" data-ja="汎関数を変えて比べた例：B3LYP・BH&amp;HLYP・CAM-B3LYP・PBE0/def2-TZVP・PCM(MeOH)" data-en="Comparing functionals: B3LYP, BH&amp;HLYP, CAM-B3LYP, PBE0/def2-TZVP, PCM(MeOH)">Comparing functionals: B3LYP, BH&amp;HLYP, CAM-B3LYP, PBE0/def2-TZVP, PCM(MeOH)</h3><p><span data-lang="en">The structure revision (absolute configuration) of chelocardin. Geometries were optimized at three levels, and ECD was calculated with B3LYP, BH&amp;HLYP, CAM-B3LYP and PBE0. BH&amp;HLYP is written <code translate="no">BHandHLYP</code> in Gaussian.</span></p><pre class="input-block keep-lines" translate="no" lang="en">%chk=td-bhh.chk
 #p BHandHLYP/Def2TZVP TD=(NStates=50)
    SCRF=(IEFPCM,Solvent=Methanol)</pre><p><strong data-en="Used in: " data-ja="使用例：">Used in: </strong><a href="https://doi.org/10.1002/anie.202306437" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Sikandar <i>et al.</i>, <i>Angew. Chem. Int. Ed.</i> 2023, 62, e202306437</a></p></article>
 </section>
@@ -131,7 +131,7 @@
 <ul class="compact-list">
 <li data-ja="一致は全波長範囲で判断し、SpecDisの類似度（similarity factor）などの数値も示します。" data-en="Judge the agreement over the whole wavelength range and report a number such as the SpecDis similarity factor.">Judge the agreement over the whole wavelength range and report a number such as the SpecDis similarity factor.</li>
 <li data-ja="σ・UVシフト・強度の倍率を自由に調整すると、鏡像体の曲線にも実測スペクトルを合わせられることがあります。鏡像体（符号を反転した曲線）との一致度も比べます（Grauso 2019）。" data-en="If σ, the UV shift and the intensity scale are adjusted freely, the experiment can sometimes be fitted by the enantiomer&#x27;s curve as well. Also compare the agreement with the enantiomer (the inverted curve) (Grauso 2019).">If σ, the UV shift and the intensity scale are adjusted freely, the experiment can sometimes be fitted by the enantiomer&#x27;s curve as well. Also compare the agreement with the enantiomer (the inverted curve) (Grauso 2019).</li>
-<li><span data-lang="en">Configurations assigned by comparison with the measured ECD of a known compound with a different chromophore have later been revised (chelocardin, revised in 2023 by X-ray and TD-DFT; <a href="./cases.html#chelocardin">Case studies</a>).</span></li>
+<li><span data-lang="en">Configurations assigned by comparison with the measured ECD of a known compound with a different chromophore have later been corrected by structure revision (chelocardin, revised in 2023 by X-ray and TD-DFT; <a href="./cases.html#chelocardin">Case studies</a>).</span></li>
 </ul>
 <p><span data-lang="en">The equations are given under <a href="#equations">Curve equations</a> below. <a href="./software.html#specdis">SpecDis</a> and similar programs can do this.</span></p>
 <h3 data-ja="参考資料" data-en="References">References</h3>

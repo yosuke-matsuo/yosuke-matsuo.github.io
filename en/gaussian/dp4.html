@@ -4,7 +4,7 @@
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
-<meta name="description" content="Comparing stereoisomers with DP4+: the idea, levels of theory and parameters, procedure, screening many candidates and common mistakes." data-ja="DP4+による立体異性体の比較：考え方、計算条件とパラメーター、手順、候補が多いときの絞り込み、よくある誤り。" data-en="Comparing stereoisomers with DP4+: the idea, levels of theory and parameters, procedure, screening many candidates and common mistakes."/>
+<meta name="description" content="Comparing stereoisomers with DP4+: the idea, levels of theory and parameters, procedure, screening many candidates and problems pointed out in the literature." data-ja="DP4+による立体異性体の比較：考え方、計算条件とパラメーター、手順、候補が多いときの絞り込み、論文で指摘されている問題。" data-en="Comparing stereoisomers with DP4+: the idea, levels of theory and parameters, procedure, screening many candidates and problems pointed out in the literature."/>
 <link rel="canonical" href="https://yosuke-matsuo.github.io/en/gaussian/dp4.html"/>
 <link rel="alternate" hreflang="ja" href="https://yosuke-matsuo.github.io/gaussian/dp4.html"/>
 <link rel="alternate" hreflang="en" href="https://yosuke-matsuo.github.io/en/gaussian/dp4.html"/>
@@ -12,7 +12,7 @@
 <meta property="og:type" content="website"/>
 <meta property="og:site_name" content="Yosuke Matsuo"/>
 <meta property="og:title" content="Comparing isomers with DP4+ | Gaussian guide"/>
-<meta property="og:description" content="Comparing stereoisomers with DP4+: the idea, levels of theory and parameters, procedure, screening many candidates and common mistakes." data-ja="DP4+による立体異性体の比較：考え方、計算条件とパラメーター、手順、候補が多いときの絞り込み、よくある誤り。" data-en="Comparing stereoisomers with DP4+: the idea, levels of theory and parameters, procedure, screening many candidates and common mistakes."/>
+<meta property="og:description" content="Comparing stereoisomers with DP4+: the idea, levels of theory and parameters, procedure, screening many candidates and problems pointed out in the literature." data-ja="DP4+による立体異性体の比較：考え方、計算条件とパラメーター、手順、候補が多いときの絞り込み、論文で指摘されている問題。" data-en="Comparing stereoisomers with DP4+: the idea, levels of theory and parameters, procedure, screening many candidates and problems pointed out in the literature."/>
 <meta property="og:url" content="https://yosuke-matsuo.github.io/en/gaussian/dp4.html"/>
 <meta property="og:locale" content="en_US"/>
 <meta property="og:image" content="https://yosuke-matsuo.github.io/images/og-image.png"/>
@@ -21,8 +21,8 @@
 <meta name="twitter:card" content="summary_large_image"/>
 <meta name="color-scheme" content="light"/>
 <title data-ja="DP4+による異性体の比較｜Gaussian入門" data-en="Comparing isomers with DP4+ | Gaussian guide">Comparing isomers with DP4+ | Gaussian guide</title>
-<link rel="stylesheet" href="../../styles.css?v=20261207-5"/>
-<script defer src="../../app.js?v=20261207-5"></script>
+<link rel="stylesheet" href="../../styles.css?v=20261207-6"/>
+<script defer src="../../app.js?v=20261207-6"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">Skip to content</a>
@@ -34,7 +34,7 @@
 <main class="page-shell guide" id="main">
 <div class="page-body">
 <section class="intro"><nav aria-label="Breadcrumb" class="breadcrumb"><a data-ja="Gaussian入門" data-en="Gaussian guide" href="./index.html">Gaussian guide</a> / <a data-ja="計算ガイド" data-en="Calculation guide" href="./workflow.html">Calculation guide</a></nav><h1 data-ja="DP4+による異性体の比較" data-en="Comparing isomers with DP4+">Comparing isomers with DP4+</h1></section>
-<nav aria-label="On this page" class="section-nav"><a href="#idea" data-ja="考え方" data-en="The idea">The idea</a><a href="#levels" data-ja="計算条件とパラメーター" data-en="Levels of theory and parameters">Levels of theory and parameters</a><a href="#procedure" data-ja="手順" data-en="Procedure">Procedure</a><a href="#many" data-ja="候補が多いとき" data-en="When there are many candidates">When there are many candidates</a><a href="#errors" data-ja="よくある誤り" data-en="Common mistakes">Common mistakes</a></nav>
+<nav aria-label="On this page" class="section-nav"><a href="#idea" data-ja="考え方" data-en="The idea">The idea</a><a href="#levels" data-ja="計算条件とパラメーター" data-en="Levels of theory and parameters">Levels of theory and parameters</a><a href="#procedure" data-ja="手順" data-en="Procedure">Procedure</a><a href="#many" data-ja="候補が多いとき" data-en="When there are many candidates">When there are many candidates</a><a href="#errors" data-ja="論文で指摘されている問題" data-en="Problems pointed out in the literature">Problems pointed out in the literature</a></nav>
 <section class="content-section reading" id="idea">
 <h2 data-ja="考え方" data-en="The idea">The idea</h2>
 <p><span data-lang="en">DP4+ compares the ¹H and ¹³C chemical shifts calculated for each candidate structure with the experimental values and expresses which candidate is correct as a probability. It assumes that the calculated-minus-experimental errors follow a known statistical distribution and compares how likely the observed errors are for each candidate. It improves on DP4 (<a href="https://doi.org/10.1021/ja105035r" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Smith &amp; Goodman, <i>J. Am. Chem. Soc.</i> 2010, 132, 12946</a>) by using DFT-optimized geometries and by using both scaled shifts (corrected with a regression line) and unscaled shifts (referenced to TMS) (<a href="https://doi.org/10.1021/acs.joc.5b02396" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Grimblat <i>et al.</i>, <i>J. Org. Chem.</i> 2015, 80, 12526</a>).</span></p>
@@ -100,8 +100,8 @@
 </ul>
 </section>
 <section class="content-section reading" id="errors">
-<h2 data-ja="よくある誤り" data-en="Common mistakes">Common mistakes</h2>
-<p><span data-lang="en">Marcarino <i>et al.</i> surveyed papers that used DP4+: about 30% used the recommended level and about 36% used levels with no parameters. Common mistakes (<a href="https://doi.org/10.1039/d1np00030f" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Marcarino <i>et al.</i>, <i>Nat. Prod. Rep.</i> 2022, 39, 58</a>):</span></p>
+<h2 data-ja="論文で指摘されている問題" data-en="Problems pointed out in the literature">Problems pointed out in the literature</h2>
+<p><span data-lang="en">Marcarino <i>et al.</i> surveyed papers that used DP4+: about 30% used the recommended level and about 36% used levels with no parameters. The points raised are (<a href="https://doi.org/10.1039/d1np00030f" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Marcarino <i>et al.</i>, <i>Nat. Prod. Rep.</i> 2022, 39, 58</a>):</span></p>
 <ul class="compact-list">
 <li data-ja="パラメーターのない計算条件の化学シフトを、標準の条件のパラメーターで評価している。" data-en="Evaluating shifts from a level with no parameters using the standard-level parameters.">Evaluating shifts from a level with no parameters using the standard-level parameters.</li>
 <li data-ja="配座探索が不十分、または最安定配座だけで計算している。" data-en="An incomplete conformer search, or using only the lowest conformer.">An incomplete conformer search, or using only the lowest conformer.</li>
