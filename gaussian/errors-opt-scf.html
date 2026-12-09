@@ -20,8 +20,8 @@
 <meta name="twitter:card" content="summary_large_image"/>
 <meta name="color-scheme" content="light"/>
 <title data-ja="構造最適化・SCFのエラー｜Gaussian入門" data-en="Optimization and SCF errors | Gaussian guide">構造最適化・SCFのエラー｜Gaussian入門</title>
-<link rel="stylesheet" href="../styles.css?v=20261209-4"/>
-<script defer src="../app.js?v=20261209-4"></script>
+<link rel="stylesheet" href="../styles.css?v=20261209-5"/>
+<script defer src="../app.js?v=20261209-5"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">本文へ移動</a>
@@ -71,7 +71,7 @@ Error in internal coordinate system.</pre><p><strong data-en="Cause: " data-ja="
 <pre class="input-block keep-lines" translate="no" lang="en">%chk=opt_scf.chk
 #p B3LYP/6-31G(d) SCRF=(SMD,Solvent=Methanol)
  SCF=(XQC,MaxCycle=512) Opt Freq</pre>
-<p><span data-lang="ja"><code translate="no">MaxCycle=512</code> はSCFの反復回数の上限を増やす指定です（既定は64）。<code translate="no">SCF=XQC</code> では、通常の方法で32回（<code translate="no">MaxConventionalCycles</code> で変更）までに収束しなければ、二次収束法の反復を追加します。</span><template data-lang="en"><span data-lang="en" hidden><code translate="no">MaxCycle=512</code> raises the SCF iteration limit (default 64). With <code translate="no">SCF=XQC</code>, quadratically convergent steps are added if the usual method has not converged in 32 cycles (set with <code translate="no">MaxConventionalCycles</code>).</span></template></p>
+<p><span data-lang="ja"><code translate="no">MaxCycle=512</code> はSCFの反復回数の上限を増やす指定です（既定は128）。<code translate="no">SCF=XQC</code> では、通常の方法で32回（<code translate="no">MaxConventionalCycles</code> で変更）までに収束しなければ、二次収束法の反復を追加します。</span><template data-lang="en"><span data-lang="en" hidden><code translate="no">MaxCycle=512</code> raises the SCF iteration limit (default 128). With <code translate="no">SCF=XQC</code>, quadratically convergent steps are added if the usual method has not converged in 32 cycles (set with <code translate="no">MaxConventionalCycles</code>).</span></template></p>
 <p class="note"><span data-lang="ja">入力の残りの書き方は<a href="./start.html#input">入力ファイルの中身</a>、キーワードの意味は<a href="./keywords.html">キーワード一覧</a>にあります。汎関数・基底関数・溶媒・分散力補正は元の計算に合わせます。</span><template data-lang="en"><span data-lang="en" hidden>For the rest of the input, see <a href="./start.html#input">Parts of an input file</a>; for what each keyword does, see the <a href="./keywords.html">keyword reference</a>. Match the functional, basis set, solvent and dispersion correction of the original job.</span></template></p>
 </section>
 <section class="content-section reading" id="related">
