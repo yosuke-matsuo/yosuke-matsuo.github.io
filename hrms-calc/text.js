@@ -23,7 +23,7 @@ export const strings={
   haloNote:'Br・Cl の同位体の組み合わせごとの値です。ほかの元素は存在比が最も高い同位体で計算し、強度は Br・Cl の存在比だけから求めています（¹³C などを含む同位体パターンとは少し違います）。',
   found:'実測 m/z',tolerance:'許容誤差 ±',
   rangeHelp:'中性分子 M の原子数の範囲（最小〜最大）を元素ごとに指定します。使わない元素は最大を 0 にします。付加する原子（H・Na など）は含めません。',
-  moreElements:'その他の元素（金属・希土類など）',search:'候補を検索',cancel:'検索を中止',
+  moreElements:'そのほかの元素（金属・希土類など）',search:'候補を検索',cancel:'検索を中止',
   candidateNote:'許容誤差に入る組成を、誤差の小さい順に表示します。',
   filterTitle:'候補の絞り込み（任意）',
   filterDbe:'DBE が0以上の整数になる組成だけ',
@@ -84,7 +84,7 @@ cFoundUnread:'実測値の記載がありますが、この計算値と対応づ
   errorSearch:'実測 m/z と許容誤差を確認してください（ppm は 0 以上、100万未満）。',
   errorLines:'一度に入力できるのは1000行までです。',
   errorGeneric:'計算できませんでした。入力を確認してください。',
-  brandSub:'（HRMS精密質量計算ツール）',title:'HRMS Calc（HRMS精密質量計算ツール）',toolsPage:'ツール',
+  brandSub:'（精密質量計算ツール）',title:'HRMS Calc（精密質量計算ツール）',toolsPage:'ツール',
   metaDescription:'電子の質量を考慮してHRMSの精密質量（m/z）を計算するブラウザー用ツール。分子式候補の検索、一括計算、同位体パターン、論文・SIの記載文の作成とチェック。'},
  en:{skip:'Skip to content',
   privacy:'Everything runs in your browser; nothing you enter is sent anywhere.',
@@ -168,7 +168,7 @@ cFoundUnread:'A measured value is given, but it could not be matched to this cal
   errorSearch:'Check the measured m/z and the tolerance (ppm must be at least 0 and below one million).',
   errorLines:'Up to 1000 lines can be entered at once.',
   errorGeneric:'The calculation failed. Check your input.',
-  brandSub:' (HRMS Exact Mass Calculator)',title:'HRMS Calc (HRMS Exact Mass Calculator)',toolsPage:'Tools',
+  brandSub:' (Exact Mass Calculator)',title:'HRMS Calc (Exact Mass Calculator)',toolsPage:'Tools',
   metaDescription:'A browser tool that calculates exact masses (m/z) for HRMS, taking the electron mass into account. Candidate formulas, batch calculation, isotope patterns, and writing and checking HRMS statements for papers and SI.'}
 };
 

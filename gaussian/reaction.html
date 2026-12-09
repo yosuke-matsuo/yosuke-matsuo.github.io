@@ -20,8 +20,8 @@
 <meta name="twitter:card" content="summary_large_image"/>
 <meta name="color-scheme" content="light"/>
 <title data-ja="遷移状態と反応経路（TS・IRC）｜Gaussian入門" data-en="Transition states and reaction paths (TS/IRC) | Gaussian guide">遷移状態と反応経路（TS・IRC）｜Gaussian入門</title>
-<link rel="stylesheet" href="../styles.css?v=20261207-8"/>
-<script defer src="../app.js?v=20261207-8"></script>
+<link rel="stylesheet" href="../styles.css?v=20261209-1"/>
+<script defer src="../app.js?v=20261209-1"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">本文へ移動</a>
@@ -36,7 +36,7 @@
 <nav aria-label="ページ内" class="section-nav"><a href="#theory" data-ja="遷移状態の探し方" data-en="Finding a transition state">遷移状態の探し方</a><a href="#guess" data-ja="TS候補の準備" data-en="Prepare a TS guess">TS候補の準備</a><a href="#tsopt" data-ja="TS探索" data-en="TS search">TS探索</a><a href="#freq" data-ja="振動数計算で確認" data-en="Check with a frequency calculation">振動数計算で確認</a><a href="#irc" data-ja="IRCによる反応経路の確認" data-en="Checking the reaction path with IRC">IRCによる反応経路の確認</a><a href="#conditions" data-ja="計算条件：遷移状態" data-en="Calculation settings: transition states">計算条件：遷移状態</a><a href="#conditions-irc" data-ja="計算条件：IRC" data-en="Calculation settings: IRC">計算条件：IRC</a><a href="#recovery" data-ja="TS再探索の手順" data-en="Retrying a TS search">TS再探索の手順</a></nav>
 <section class="content-section reading" id="theory">
 <h2 data-en="Finding a transition state" data-ja="遷移状態の探し方">遷移状態の探し方</h2>
-<p data-en="A transition state (TS) is the top of a reaction barrier: a maximum along the reaction direction and a minimum in every other direction (a first-order saddle point). A frequency calculation (Freq) gives exactly one imaginary frequency whose motion corresponds to the bond changes of the reaction." data-ja="遷移状態（TS）は反応の障壁の頂点で、反応方向にだけエネルギーが極大、他のすべての方向に極小の点（一次の鞍点）です。振動数計算（Freq）を行うと虚振動がちょうど1つ現れ、その動きが反応の結合変化に対応します。">遷移状態（TS）は反応の障壁の頂点で、反応方向にだけエネルギーが極大、他のすべての方向に極小の点（一次の鞍点）です。振動数計算（Freq）を行うと虚振動がちょうど1つ現れ、その動きが反応の結合変化に対応します。</p>
+<p data-en="A transition state (TS) is the top of a reaction barrier: a maximum along the reaction direction and a minimum in every other direction (a first-order saddle point). A frequency calculation (Freq) gives exactly one imaginary frequency whose motion corresponds to the bond changes of the reaction." data-ja="遷移状態（TS）は反応の障壁の頂点で、反応方向にだけエネルギーが極大、ほかのすべての方向に極小の点（一次の鞍点）です。振動数計算（Freq）を行うと虚振動がちょうど1つ現れ、その動きが反応の結合変化に対応します。">遷移状態（TS）は反応の障壁の頂点で、反応方向にだけエネルギーが極大、ほかのすべての方向に極小の点（一次の鞍点）です。振動数計算（Freq）を行うと虚振動がちょうど1つ現れ、その動きが反応の結合変化に対応します。</p>
 <div class="table-wrap"><table><thead><tr>
 <th data-en="Method" data-ja="方法" scope="col">方法</th>
 <th data-en="Structures needed" data-ja="必要な構造" scope="col">必要な構造</th>
@@ -66,7 +66,7 @@
 </section>
 <section class="content-section reading" id="guess">
 <h2 data-en="Prepare a TS guess" data-ja="TS候補の準備">TS候補の準備</h2>
-<p data-en="Set the distance of each bond that forms or breaks to an intermediate value (e.g., 2.0–2.2 Å for C–C formation), freeze it and relax everything else with Opt." data-ja="形成・切断する結合の距離を中間的な値（例：C–C形成なら2.0〜2.2 Å）にし、その距離を固定して他の自由度をOptで緩和します。">形成・切断する結合の距離を中間的な値（例：C–C形成なら2.0〜2.2 Å）にし、その距離を固定して他の自由度をOptで緩和します。</p>
+<p data-en="Set the distance of each bond that forms or breaks to an intermediate value (e.g., 2.0–2.2 Å for C–C formation), freeze it and relax everything else with Opt." data-ja="形成・切断する結合の距離を中間的な値（例：C–C形成なら2.0〜2.2 Å）にし、その距離を固定してほかの自由度をOptで緩和します。">形成・切断する結合の距離を中間的な値（例：C–C形成なら2.0〜2.2 Å）にし、その距離を固定してほかの自由度をOptで緩和します。</p>
 <pre class="input-block keep-lines" translate="no" data-ja="#p B3LYP/6-31G(d) Opt=ModRedundant
 
 （タイトル、空行、電荷と多重度、座標、空行のあとに次の行）
@@ -132,7 +132,7 @@ B 1 12 F</pre>
 <article class="method-entry"><h3 id="ts-direct"><span data-lang="ja">直接TS探索（<code translate="no">Opt=TS</code>）</span><template data-lang="en"><span data-lang="en" hidden>Direct TS (Opt=TS)</span></template></h3><p><span data-lang="ja">良い候補構造がある場合の標準形。構造が往復する場合は <code translate="no">MaxStep</code> を小さくします（例：<code translate="no">MaxStep=5</code>。単位は0.01 Bohrまたは0.01 rad、既定は30）。</span><template data-lang="en"><span data-lang="en" hidden>The standard form when a good TS guess exists. If the structure oscillates, reduce <code translate="no">MaxStep</code> (e.g., <code translate="no">MaxStep=5</code>; in units of 0.01 Bohr or 0.01 rad; default 30).</span></template></p><pre class="input-block keep-lines" translate="no" lang="en">%chk=ts-direct.chk
 #p M062X/6-31+G(d,p) Opt=(TS,CalcFC,Tight)
    SCRF=(SMD,Solvent=Acetonitrile)</pre><p class="muted"><span data-en="See: " data-ja="参考：">参考：</span><a href="https://gaussian.com/opt/" target="_blank" rel="noopener noreferrer" data-ja="Gaussian公式：Opt" data-en="Gaussian: Opt">Gaussian公式：Opt</a></p></article>
-<article class="method-entry"><h3 data-en="QST2" data-ja="QST2" id="ts-qst2">QST2</h3><p><span data-lang="ja">反応物と生成物の2構造から探します。原子の順序を完全に一致させ、それぞれタイトル・電荷多重度・座標のブロックを続けて書きます。<code translate="no">Opt=TS</code> は重ねて書きません。</span><template data-lang="en"><span data-lang="en" hidden>Searches from reactant and product. Atom order must match exactly; write a title/charge-multiplicity/coordinate block for each. Do not also write <code translate="no">Opt=TS</code>.</span></template></p><pre class="input-block keep-lines" translate="no" data-ja="%chk=ts-qst2.chk
+<article class="method-entry"><h3 data-en="QST2" data-ja="QST2" id="ts-qst2">QST2</h3><p><span data-lang="ja">反応物と生成物の2構造から探します。原子の順序を完全に一致させ、それぞれタイトル・電荷多重度・座標のブロックを続けて書きます。<code translate="no">Opt=TS</code> は重ねて書きません。</span><template data-lang="en"><span data-lang="en" hidden>Searches from reactant and product. Atom order must match exactly; write a title/charge-multiplicity/coordinate block for each. Do not add <code translate="no">Opt=TS</code>.</span></template></p><pre class="input-block keep-lines" translate="no" data-ja="%chk=ts-qst2.chk
 #p M062X/6-31+G(d,p) Opt=(QST2,CalcFC,Tight)
    SCRF=(SMD,Solvent=Acetonitrile)
 
@@ -236,6 +236,6 @@ product
 </section>
 </div>
 </main>
-<footer><p class="copyright">© 2026 Yosuke Matsuo</p><p data-ja="最終更新：2026年12月7日" data-en="Last updated: December 7, 2026" class="copyright">最終更新：2026年12月7日</p></footer>
+<footer><p class="copyright">© 2026 Yosuke Matsuo</p><p data-ja="最終更新：2026年12月9日" data-en="Last updated: December 9, 2026" class="copyright">最終更新：2026年12月9日</p></footer>
 </body>
 </html>

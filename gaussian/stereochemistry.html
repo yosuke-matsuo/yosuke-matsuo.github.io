@@ -20,8 +20,8 @@
 <meta name="twitter:card" content="summary_large_image"/>
 <meta name="color-scheme" content="light"/>
 <title data-ja="立体構造の決め方｜Gaussian入門" data-en="Determining stereochemistry | Gaussian guide">立体構造の決め方｜Gaussian入門</title>
-<link rel="stylesheet" href="../styles.css?v=20261207-8"/>
-<script defer src="../app.js?v=20261207-8"></script>
+<link rel="stylesheet" href="../styles.css?v=20261209-1"/>
+<script defer src="../app.js?v=20261209-1"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">本文へ移動</a>
@@ -61,7 +61,7 @@
 <section class="content-section reading" id="order">
 <h2 data-ja="進める順序" data-en="Order of work">進める順序</h2>
 <ol class="step-list">
-<li><strong class="step-title" data-ja="候補構造をすべて書き出す" data-en="List all candidate structures">候補構造をすべて書き出す</strong><div class="step-body"><p><span data-lang="ja">立体中心が<i>n</i>個あれば、立体異性体は最大2<sup><i>n</i></sup>通り（鏡像体の組を1つと数えると2<sup><i>n</i>−1</sup>通り）です。立体中心が12個のマクロリドでは4096通りあります（<a href="./cases.html#iriomoteolide">iriomoteolide</a>）。</span><template data-lang="en"><span data-lang="en" hidden>With <i>n</i> stereocenters there are up to 2<sup><i>n</i></sup> stereoisomers (2<sup><i>n</i>−1</sup> if each pair of enantiomers counts once). A macrolide with 12 stereocenters had 4096 (<a href="./cases.html#iriomoteolide">iriomoteolide</a>).</span></template></p></div></li>
+<li><strong class="step-title" data-ja="候補構造をすべて書き出す" data-en="List all candidate structures">候補構造をすべて書き出す</strong><div class="step-body"><p><span data-lang="ja">立体中心が<i>n</i>個あれば、立体異性体は最大2<sup><i>n</i></sup>通り（鏡像体の組を1つと数えると2<sup><i>n</i>−1</sup>通り）です。立体中心が12個のマクロリドでは4096通りあります（<a href="./cases.html#iriomoteolide">iriomoteolide</a>）。</span><template data-lang="en"><span data-lang="en" hidden>With <i>n</i> stereocenters there are up to 2<sup><i>n</i></sup> stereoisomers (2<sup><i>n</i>−1</sup> if each pair of enantiomers counts once). A macrolide with 12 stereocenters had 4096 stereoisomers (<a href="./cases.html#iriomoteolide">iriomoteolide</a>).</span></template></p></div></li>
 <li><strong class="step-title" data-ja="実測データで絞る" data-en="Narrow down with experimental data">実測データで絞る</strong><div class="step-body"><p><span data-lang="ja">NOEや<i>J</i>結合定数で決まる部分を先に決め、計算する候補を減らします。</span><template data-lang="en"><span data-lang="en" hidden>Fix what NOE and <i>J</i> couplings can decide first, to reduce the candidates to calculate.</span></template></p></div></li>
 <li><strong class="step-title" data-ja="相対配置を計算で比べる" data-en="Compare relative configurations by calculation">相対配置を計算で比べる</strong><div class="step-body"><p><span data-lang="ja">残ったジアステレオマーの化学シフトを計算し、<a href="./dp4.html">DP4+</a>などで比べます。</span><template data-lang="en"><span data-lang="en" hidden>Calculate the chemical shifts of the remaining diastereomers and compare them with <a href="./dp4.html">DP4+</a> or similar.</span></template></p></div></li>
 <li><strong class="step-title" data-ja="絶対配置を計算で決める" data-en="Assign the absolute configuration by calculation">絶対配置を計算で決める</strong><div class="step-body"><p><span data-lang="ja">相対配置が決まった構造の一方の鏡像体でECDや比旋光度を計算し、実測スペクトル・実測値と比べます。相対配置が決められない場合は、すべての立体異性体を計算して比べる方法もあります（<a href="./cases.html#garcinia">フロログルシノール類</a>）。</span><template data-lang="en"><span data-lang="en" hidden>Calculate the ECD or specific rotation of one enantiomer of the structure with the established relative configuration and compare with experiment. If the relative configuration cannot be fixed, calculate all stereoisomers and compare (<a href="./cases.html#garcinia">phloroglucinols</a>).</span></template></p></div></li>
@@ -72,7 +72,7 @@
 <h2 data-ja="各方法の限界" data-en="Limits of each method">各方法の限界</h2>
 <ul class="compact-list">
 <li data-ja="化学シフト：候補どうしの差が小さいと区別しにくく、¹Hと¹³Cで結論が分かれることがあります。DP4+の確率は、計算条件に合ったパラメーターを使い、正しい構造が候補に入っているときだけ意味があります。" data-en="Chemical shifts: candidates with small differences are hard to distinguish, and ¹H and ¹³C can point to different candidates. DP4+ probabilities are meaningful only with parameters matching the level of theory and when the correct structure is among the candidates.">化学シフト：候補どうしの差が小さいと区別しにくく、¹Hと¹³Cで結論が分かれることがあります。DP4+の確率は、計算条件に合ったパラメーターを使い、正しい構造が候補に入っているときだけ意味があります。</li>
-<li data-ja="ECD：配座の存在率が変わると曲線が大きく変わることがあります。発色団から離れた立体中心は、曲線にほとんど影響しないことがあります。" data-en="ECD: the curve can change a lot when conformer populations change, and stereocenters far from the chromophore may barely affect it.">ECD：配座の存在率が変わると曲線が大きく変わることがあります。発色団から離れた立体中心は、曲線にほとんど影響しないことがあります。</li>
+<li data-ja="ECD：配座の存在率が変わると曲線が大きく変わることがあります。発色団から離れた立体中心は、曲線にほとんど影響しないことがあります。" data-en="ECD: the curve can change substantially when conformer populations change, and stereocenters far from the chromophore may barely affect it.">ECD：配座の存在率が変わると曲線が大きく変わることがあります。発色団から離れた立体中心は、曲線にほとんど影響しないことがあります。</li>
 <li><span data-lang="ja">旋光度：値が小さいと、計算条件や配座で符号が変わりやすく、これだけで絶対配置を決めることは勧められていません（<a href="https://doi.org/10.1039/C9NP00002J" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Mándi &amp; Kurtán, <i>Nat. Prod. Rep.</i> 2019, 36, 889</a>）。</span><template data-lang="en"><span data-lang="en" hidden>Optical rotation: small values change sign easily with the level of theory or the conformer set, so assigning the configuration from the rotation alone is not recommended (<a href="https://doi.org/10.1039/C9NP00002J" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Mándi &amp; Kurtán, <i>Nat. Prod. Rep.</i> 2019, 36, 889</a>).</span></template></li>
 <li><span data-lang="ja">発色団の違う既知化合物と実測ECDの形を比べて決めた絶対配置が、のちに構造訂正された例があります（<a href="./cases.html#chelocardin">chelocardin</a>）。</span><template data-lang="en"><span data-lang="en" hidden>An absolute configuration assigned by comparing the measured ECD with that of a known compound with a different chromophore was later corrected by structure revision (<a href="./cases.html#chelocardin">chelocardin</a>).</span></template></li>
 </ul>
@@ -85,6 +85,6 @@
 </section>
 </div>
 </main>
-<footer><p class="copyright">© 2026 Yosuke Matsuo</p><p data-ja="最終更新：2026年12月7日" data-en="Last updated: December 7, 2026" class="copyright">最終更新：2026年12月7日</p></footer>
+<footer><p class="copyright">© 2026 Yosuke Matsuo</p><p data-ja="最終更新：2026年12月9日" data-en="Last updated: December 9, 2026" class="copyright">最終更新：2026年12月9日</p></footer>
 </body>
 </html>
