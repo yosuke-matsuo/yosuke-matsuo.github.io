@@ -21,8 +21,8 @@
 <meta name="twitter:card" content="summary_large_image"/>
 <meta name="color-scheme" content="light"/>
 <title data-ja="ECD・UV｜Gaussian入門" data-en="ECD and UV spectra | Gaussian guide">ECD and UV spectra | Gaussian guide</title>
-<link rel="stylesheet" href="../../styles.css?v=20261209-6"/>
-<script defer src="../../app.js?v=20261209-6"></script>
+<link rel="stylesheet" href="../../styles.css?v=20261209-7"/>
+<script defer src="../../app.js?v=20261209-7"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">Skip to content</a>
@@ -104,7 +104,7 @@
 <section class="content-section reading" id="conditions">
 <h2 data-ja="論文の計算条件" data-en="Settings from published studies">Settings from published studies</h2>
 <p data-ja="天然物の絶対配置を決めた論文で使われたTD-DFTの条件です。入力例のルート行は、論文の汎関数・基底関数・溶媒に合わせています。励起状態の数は論文の値で、記載がない場合は50としています。" data-en="TD-DFT settings used in papers that assigned the absolute configuration of natural products. Each route line follows the functional, basis set and solvent in the paper; the number of excited states is the paper&#x27;s value, or 50 where none is given.">TD-DFT settings used in papers that assigned the absolute configuration of natural products. Each route line follows the functional, basis set and solvent in the paper; the number of excited states is the paper&#x27;s value, or 50 where none is given.</p>
-<article class="method-entry"><h3 id="td-wb-tz" data-ja="ωB97X-D/def2-TZVP・PCM(MeOH)" data-en="ωB97X-D/def2-TZVP, PCM(MeOH)">ωB97X-D/def2-TZVP, PCM(MeOH)</h3><p><span data-lang="en">Streptolactam D, a <i>Streptomyces</i> metabolite. Conformers were optimized at M06-2X/6-31G(d) with SMD(MeOH), and the 17 within 2.0 kcal/mol in Gibbs energy were calculated; 25 states, width 0.24 eV.</span></p><pre class="input-block keep-lines" translate="no" lang="en">%chk=td-wb-tz.chk
+<article class="method-entry"><h3 id="td-wb-tz" data-ja="ωB97X-D/def2-TZVP・PCM(MeOH)" data-en="ωB97X-D/def2-TZVP, PCM(MeOH)">ωB97X-D/def2-TZVP, PCM(MeOH)</h3><p><span data-lang="en">Streptolactam D, a <i>Streptomyces</i> metabolite. Conformers were optimized at M06-2X/6-31G(d) with SMD(MeOH), and the 17 within 2.0 kcal/mol in Gibbs energy were calculated; 25 states, half-width 0.24 eV.</span></p><pre class="input-block keep-lines" translate="no" lang="en">%chk=td-wb-tz.chk
 #p wB97XD/Def2TZVP TD=(NStates=25)
    SCRF=(IEFPCM,Solvent=Methanol)</pre><p><strong data-en="Used in: " data-ja="使用例：">Used in: </strong><a href="https://doi.org/10.1021/jacs.5c03026" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Saito <i>et al.</i>, <i>J. Am. Chem. Soc.</i> 2025, 147, 15676</a></p><p class="muted"><span data-en="Source: " data-ja="出典：">Source: </span><a href="https://doi.org/10.1039/B810189B" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Chai &amp; Head-Gordon, <i>Phys. Chem. Chem. Phys.</i> 2008, 10, 6615</a><span data-ja="（ωB97X-D）" data-en=" (ωB97X-D)"> (ωB97X-D)</span></p></article>
 <article class="method-entry"><h3 id="td-cam-aug" data-ja="CAM-B3LYP/aug-cc-pVDZ・PCM(MeOH)" data-en="CAM-B3LYP/aug-cc-pVDZ, PCM(MeOH)">CAM-B3LYP/aug-cc-pVDZ, PCM(MeOH)</h3><p><span data-lang="en">Phloroglucinols from <i>Garcinia</i>. All stereoisomers were calculated and compared with experiment by both ECD and specific rotation. Geometries at B3LYP/6-31G(d), PCM(MeOH); 40 states, σ = 0.50 eV, no wavelength shift.</span></p><pre class="input-block keep-lines" translate="no" lang="en">%chk=td-cam-aug.chk
