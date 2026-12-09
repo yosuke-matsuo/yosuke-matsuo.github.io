@@ -20,8 +20,8 @@
 <meta name="twitter:card" content="summary_large_image"/>
 <meta name="color-scheme" content="light"/>
 <title data-ja="IRCエラー｜Gaussian入門" data-en="IRC errors | Gaussian guide">IRCエラー｜Gaussian入門</title>
-<link rel="stylesheet" href="../styles.css?v=20261207-8"/>
-<script defer src="../app.js?v=20261207-8"></script>
+<link rel="stylesheet" href="../styles.css?v=20261209-1"/>
+<script defer src="../app.js?v=20261209-1"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">本文へ移動</a>
@@ -42,7 +42,7 @@
 <li><span data-lang="ja"><code translate="no">StepSize</code> を小さくする（例：10 → 5）のも有効なことがあります。</span><template data-lang="en"><span data-lang="en" hidden>Reducing <code translate="no">StepSize</code> (e.g., 10 → 5) can also help.</span></template></li>
 </ol></article>
 <article class="error-entry"><h3 data-en="IRC point limit reached" data-ja="IRCの点数の上限に達した" id="irc-maxpoints">IRCの点数の上限に達した</h3><pre class="error-marker" translate="no" lang="en">Maximum number of steps reached.</pre><p><strong data-en="Cause: " data-ja="原因：">原因：</strong><span><span data-lang="ja"><code translate="no">MaxPoints</code> まで進んで正常に止まった状態です。末端がまだ極小構造に着いていないことがあります。</span><template data-lang="en"><span data-lang="en" hidden>The IRC ran to <code translate="no">MaxPoints</code> and stopped normally, but the endpoint may not have reached a minimum yet.</span></template></span></p><strong data-en="What to do" data-ja="対処" class="action-label">対処</strong><ol class="compact-list">
-<li><span data-lang="ja">末端の構造を見ます。まだ大きく変化中なら、<code translate="no">MaxPoints</code> を増やして続けます。止まったIRCの <code translate="no">.chk</code> から <code translate="no">IRC=(Restart,MaxPoints=N)</code> で延長する方法と、TSのFreqの <code translate="no">.chk</code> から <code translate="no">MaxPoints</code> を増やして計算し直す方法（下の入力例と同じ形）があります。</span><template data-lang="en"><span data-lang="en" hidden>Look at the endpoint structure. If it is still changing a lot, continue with a larger <code translate="no">MaxPoints</code>: either extend from the stopped IRC <code translate="no">.chk</code> with <code translate="no">IRC=(Restart,MaxPoints=N)</code>, or recompute from the TS Freq <code translate="no">.chk</code> with a larger <code translate="no">MaxPoints</code> (same form as the input below).</span></template></li>
+<li><span data-lang="ja">末端の構造を見ます。まだ大きく変化中なら、<code translate="no">MaxPoints</code> を増やして続けます。止まったIRCの <code translate="no">.chk</code> から <code translate="no">IRC=(Restart,MaxPoints=N)</code> で延長する方法と、TSのFreqの <code translate="no">.chk</code> から <code translate="no">MaxPoints</code> を増やして計算し直す方法（下の入力例と同じ形）があります。</span><template data-lang="en"><span data-lang="en" hidden>Look at the endpoint structure. If it is still changing substantially, continue with a larger <code translate="no">MaxPoints</code>: either extend from the stopped IRC <code translate="no">.chk</code> with <code translate="no">IRC=(Restart,MaxPoints=N)</code>, or recompute from the TS Freq <code translate="no">.chk</code> with a larger <code translate="no">MaxPoints</code> (same form as the input below).</span></template></li>
 <li data-en="If it looks like the reactant or product, relax the endpoint with Opt Freq and confirm a minimum." data-ja="反応物・生成物らしい構造に達していれば、末端構造をOpt Freqで緩和して極小を確認します。">反応物・生成物らしい構造に達していれば、末端構造をOpt Freqで緩和して極小を確認します。</li>
 </ol></article>
 <article class="error-entry"><h3 data-en="Endpoint Opt step limit" data-ja="末端Optの回数上限" id="endpoint">末端Optの回数上限</h3><pre class="error-marker" translate="no" lang="en">Number of steps exceeded,  NStep= 100</pre><p><strong data-en="Cause: " data-ja="原因：">原因：</strong><span data-en="The optimization from an IRC endpoint stopped at the step limit." data-ja="IRC末端からの構造最適化が回数上限で止まりました。">IRC末端からの構造最適化が回数上限で止まりました。</span></p><p><strong data-en="What to do: " data-ja="対処：">対処：</strong><span data-lang="ja">通常のOptと同じです（<a href="./errors-opt-scf.html#minimum">Optの回数上限</a>）。</span><template data-lang="en"><span data-lang="en" hidden>Same as an ordinary Opt (<a href="./errors-opt-scf.html#minimum">Opt step limit</a>).</span></template></p></article>
@@ -65,6 +65,6 @@
 </section>
 </div>
 </main>
-<footer><p class="copyright">© 2026 Yosuke Matsuo</p><p data-ja="最終更新：2026年12月5日" data-en="Last updated: December 5, 2026" class="copyright">最終更新：2026年12月5日</p></footer>
+<footer><p class="copyright">© 2026 Yosuke Matsuo</p><p data-ja="最終更新：2026年12月9日" data-en="Last updated: December 9, 2026" class="copyright">最終更新：2026年12月9日</p></footer>
 </body>
 </html>

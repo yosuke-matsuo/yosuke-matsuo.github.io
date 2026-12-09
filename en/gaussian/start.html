@@ -21,8 +21,8 @@
 <meta name="twitter:card" content="summary_large_image"/>
 <meta name="color-scheme" content="light"/>
 <title data-ja="はじめてのGaussian計算｜Gaussian入門" data-en="Your first Gaussian calculation | Gaussian guide">Your first Gaussian calculation | Gaussian guide</title>
-<link rel="stylesheet" href="../../styles.css?v=20261207-8"/>
-<script defer src="../../app.js?v=20261207-8"></script>
+<link rel="stylesheet" href="../../styles.css?v=20261209-1"/>
+<script defer src="../../app.js?v=20261209-1"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">Skip to content</a>
@@ -111,7 +111,7 @@ C   -4.360353  -1.556559  -0.095452
 <h3 data-en="Reading the route line" data-ja="ルート行の読み方">Reading the route line</h3>
 <ul class="compact-list">
 <li><span data-lang="en"><code translate="no">#p</code>: output verbosity. <code translate="no">#n</code> (or #) is the default; <code translate="no">#p</code> also prints the run time of each link (the individual programs that make up Gaussian, such as <code translate="no">l101.exe</code>) and the progress of SCF convergence; <code translate="no">#t</code> gives minimal output.</span></li>
-<li data-en="B3LYP: the functional; how electron exchange and correlation are approximated." data-ja="B3LYP：汎関数。電子の交換と相関の近似の仕方です。">B3LYP: the functional; how electron exchange and correlation are approximated.</li>
+<li data-en="B3LYP: the functional; how electron exchange and correlation are approximated." data-ja="B3LYP：汎関数。電子の交換と相関の近似のしかたです。">B3LYP: the functional; how electron exchange and correlation are approximated.</li>
 <li data-en="6-31G(d): the basis set; the set of functions used to represent the molecular orbitals." data-ja="6-31G(d)：基底関数。分子軌道を表す関数の組です。">6-31G(d): the basis set; the set of functions used to represent the molecular orbitals.</li>
 <li data-en="Opt Freq: optimize the geometry, then compute vibrational frequencies at the same geometry." data-ja="Opt Freq：構造を最適化してから、同じ構造で振動数を計算します。">Opt Freq: optimize the geometry, then compute vibrational frequencies at the same geometry.</li>
 </ul>
@@ -180,7 +180,7 @@ H     -5.207333     1.107551    -1.576955
 <pre class="input-block keep-lines" translate="no" data-lang="en"># Direct execution on Linux
 g16 catechin_opt_freq.gjf
 
-# With a job scheduler (e.g. Slurm), submit the job as your machine's documentation describes
+# With a job scheduler (e.g., Slurm), submit the job as your machine's documentation describes
 # (run_g16.sh is a job script prepared for that machine)
 sbatch run_g16.sh</pre>
 <p><span data-lang="en">The output is written to <code translate="no">catechin_opt_freq.log</code> (.out on some systems). On shared machines, set <code translate="no">%nprocshared</code> and <code translate="no">%mem</code> to match that machine&#x27;s limits.</span></p>
@@ -235,7 +235,7 @@ Error termination request processed by link 9999.</pre></td>
 </section>
 <section class="content-section reading" id="next">
 <h2 data-en="Next steps" data-ja="次のステップ">Next steps</h2>
-<p data-en="In real work you calculate the several conformers a molecule can adopt. For catechin, combinations of OH orientations and ring shapes give many conformers." data-ja="実際の研究では、分子がとりうる複数の配座を計算します。カテキンでは、OHの向きと環の形の組み合わせで多数の配座があります。">In real work you calculate the several conformers a molecule can adopt. For catechin, combinations of OH orientations and ring shapes give many conformers.</p>
+<p data-en="In practice, a molecule can adopt several conformers, and each one is calculated. For catechin, combinations of OH orientations and ring shapes give many conformers." data-ja="実際の研究では、分子がとりうる複数の配座を計算します。カテキンでは、OHの向きと環の形の組み合わせで多数の配座があります。">In practice, a molecule can adopt several conformers, and each one is calculated. For catechin, combinations of OH orientations and ring shapes give many conformers.</p>
 <div class="task-grid">
 
 <a class="feature-card" href="./conformers.html"><h3 data-en="Conformers and stable structures" data-ja="配座と安定構造">Conformers and stable structures</h3><p data-en="Calculate several conformers under the same conditions and determine their populations." data-ja="複数の配座を同じ条件で計算し、存在率を求めます。">Calculate several conformers under the same conditions and determine their populations.</p></a>
@@ -246,6 +246,6 @@ Error termination request processed by link 9999.</pre></td>
 </section>
 </div>
 </main>
-<footer><p class="copyright">© 2026 Yosuke Matsuo</p><p data-ja="最終更新：2026年12月5日" data-en="Last updated: December 5, 2026" class="copyright">Last updated: December 5, 2026</p></footer>
+<footer><p class="copyright">© 2026 Yosuke Matsuo</p><p data-ja="最終更新：2026年12月9日" data-en="Last updated: December 9, 2026" class="copyright">Last updated: December 9, 2026</p></footer>
 </body>
 </html>

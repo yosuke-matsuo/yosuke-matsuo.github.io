@@ -334,7 +334,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     const p = await page(); await p.goto(`${BASE}/hrms-calc/${lang === 'en' ? 'en/' : ''}index.html`);
     const bad = await p.evaluate(() => [document.title, ...[...document.querySelectorAll('[data-t]')].map(n => n.textContent)].filter(x => /undefined/.test(x)));
     const h1 = await p.textContent('h1');
-    ok(!bad.length && h1 === (lang === 'ja' ? 'HRMS Calc（HRMS精密質量計算ツール）' : 'HRMS Calc (HRMS Exact Mass Calculator)') && (await p.title()) === h1, `${lang}: title and texts complete (${h1})`);
+    ok(!bad.length && h1 === (lang === 'ja' ? 'HRMS Calc（精密質量計算ツール）' : 'HRMS Calc (Exact Mass Calculator)') && (await p.title()) === h1, `${lang}: title and texts complete (${h1})`);
     await p.ctx.close();
   }
   {
@@ -442,11 +442,11 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
       if (/data-lang="en"/.test(outside)) bad.push(f);
     }
     const top = fs.readFileSync(path.join(root, 'index.html'), 'utf8').replace(/<template[\s\S]*?<\/template>/g, '').replace(/<[^>]+>/g, ' ');
-    ok(!bad.length && !top.includes('HRMS Exact Mass Calculator') && !/松尾 洋介）\s*Yosuke Matsuo/.test(top), `no English-only text outside <template> in the initial HTML (${bad})`);
+    ok(!bad.length && !top.includes('Exact Mass Calculator') && !/松尾 洋介）\s*Yosuke Matsuo/.test(top), `no English-only text outside <template> in the initial HTML (${bad})`);
     const p = await page(); await p.goto(`${BASE}/index.html?lang=en`);
     const en = await p.evaluate(() => ({ t: document.querySelectorAll('template').length, h1: document.querySelector('h1').innerText, more: document.querySelector('#tools').innerText }));
     await p.click('[data-language="ja"]'); const ja = await p.evaluate(() => document.querySelector('#tools').innerText);
-    ok(en.t === 0 && en.h1 === 'Yosuke Matsuo' && en.more.includes('HRMS Exact Mass Calculator') && ja.includes('HRMS精密質量計算ツール') && !ja.includes('Exact Mass Calculator'), `English text restored from <template> and switched with the language (${en.h1})`);
+    ok(en.t === 0 && en.h1 === 'Yosuke Matsuo' && en.more.includes('Exact Mass Calculator') && ja.includes('精密質量計算ツール') && !ja.includes('Exact Mass Calculator'), `English text restored from <template> and switched with the language (${en.h1})`);
     await p.ctx.close();
   }
   // 22. English pages (en/): up to date with the Japanese pages, hreflang pairs, English only, earlier ?lang= links, language buttons
