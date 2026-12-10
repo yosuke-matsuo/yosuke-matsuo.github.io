@@ -67,7 +67,10 @@ export function readAtom(t) {
     if ((n === 3 || n === 5 || n === 7 || n === 8) && ref(t[1]) && hasDot(t[2]) && Number(t[2]) > 0 && (n === 3 || (ref(t[3]) && isNum(t[4]) && (n === 5 || (ref(t[5]) && isNum(t[6])))))) return { zmatrix: true };
     if (n === 4 && nums(1, 4)) return atom(e0, t.slice(1, 4));
     // C 0 x y z and C -1 x y z (Gaussian freeze codes), C 12 x y z (serial number)
-    if (n === 5 && isInt(t[1]) && dots(2, 5)) { const v = parseInt(t[1], 10); return atom(e0, t.slice(2, 5), v === 0 || v === -1 ? { frozen: v } : { serial: v }); }
+    // integer coordinates are accepted when all three are integers; a mix such as "H 0 -0.75 72 -0.4692" is more likely
+    // a number split by a space, and is reported as unreadable
+    if (n === 5 && (t[1] === '0' || t[1] === '-1') && (dots(2, 5) || t.slice(2, 5).every(isInt))) return atom(e0, t.slice(2, 5), { frozen: parseInt(t[1], 10) });
+    if (n === 5 && isInt(t[1]) && dots(2, 5)) return atom(e0, t.slice(2, 5), { serial: parseInt(t[1], 10) });
     if (n >= 5 && dots(1, 4) && nums(4, n)) return atom(e0, t.slice(1, 4), { extraColumns: true });
     return null;
   }
@@ -286,7 +289,8 @@ export function parseCoordinates(input, options = {}) {
       let total = count, e = r;
       while (e + 1 < runs.length && total < declared) {
         const g = gapOf(runs[e].to, runs[e + 1].from);
-        if (g.length > 6 || g.some(k => rec[k].kind === 'count' && !rec[k].page)) break;
+        // the next run has its own count line (another XYZ block): the structure ends here, incomplete
+        if (g.length > 6 || g.some(k => rec[k].kind === 'count' && (!rec[k].page || rec[k].count === runs[e + 1].atoms.length))) break;
         e++; total += runs[e].atoms.length;
       }
       if (total === declared) { for (let k = r + 1; k <= e; k++) members.push(runs[k]); end = e; count = total; }

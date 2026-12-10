@@ -46,6 +46,9 @@ test('2. XYZ with count and title lines, several structures in a row', () => {
   same(r.structures[0], ETHANE); same(r.structures[1], WATER); same(r.structures[2], WATER);
   assert.deepEqual(r.structures.map(s => [s.name, s.declared]), [['ethane', 8], ['water', 3], ['', 3]]);
   assert.ok(r.structures.every(s => !analyze(s).countMismatch)); assert.deepEqual(r.unread, []);
+  // an incomplete block does not take the atoms of the next block (review 2026-12)
+  const two = parseCoordinates('4\nA\nO 0 0 0\nH 0 0 0.97\n\n2\nB\nH 0 0 0\nH 0 0 0.74\n');
+  assert.deepEqual(two.structures.map(s => [s.name, s.declared, s.atoms.length, analyze(s).countMismatch]), [['A', 4, 2, true], ['B', 2, 2, false]]);
   // the count line disagrees with the atoms
   const bad = one(`4\nwater\n${rows(WATER)}\n`); assert.equal(analyze(bad).countMismatch, true); assert.equal(bad.declared, 4); assert.equal(bad.atoms.length, 3);
 });
@@ -77,6 +80,10 @@ test('6. molecule specification of Gaussian input, with freeze codes', () => {
   const s = one('%chk=water.chk\n# opt b3lyp/6-31g(d)\n\nwater anion\n\n-1 2\nO 0 0.0000 0.0000 0.1173\nH -1 0.0000 0.7572 -0.4692\nH 0.0000 -0.7572 -0.4692\n\n');
   same(s, WATER); assert.equal(s.name, 'water anion'); assert.equal(s.charge, -1); assert.equal(s.mult, 2);
   assert.deepEqual(kinds(s.result), ['frozen']); assert.deepEqual(s.result.fixes.map(f => f.line), [7, 8]);
+  // integer coordinates after a freeze code (review 2026-12)
+  const f = one('C 0 0 0 0\nH -1 0 0 1\nH 0 1.0 0.0 0.0\n'); same(f, [['C', 0, 0, 0], ['H', 0, 0, 1], ['H', 1, 0, 0]]); assert.deepEqual(f.result.fixes.map(x => x.kind), ['frozen', 'frozen', 'frozen']);
+  // integers mixed with decimals after a freeze code are not guessed
+  assert.deepEqual(parseCoordinates('C 0 0.0 0.0 0.0\nH -1 0.0000 0.0000 1\n').unread.map(u => [u.line, u.reason]), [[2, 'unclear']]);
 });
 
 test('7. tabs, several spaces and commas as separators; decimal commas', () => {
