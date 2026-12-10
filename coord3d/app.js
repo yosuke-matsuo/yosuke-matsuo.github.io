@@ -1,10 +1,10 @@
 // Coord3D: the page. Reading is in parse.js, checks in analyze.js, files in export.js; this file shows them.
 // Nothing is sent anywhere: the page makes no network requests and loads no external resource (checked by the tests).
-import { strings } from './text.js?v=20261211-3';
-import { parseCoordinates } from './parse.js?v=20261211-3';
-import { analyze, spinPossible, summarizeFixes, lineRanges } from './analyze.js?v=20261211-3';
-import { toXyz, toXyzAll, toGjf, toOrca, toCsv, fileName, defaultName } from './export.js?v=20261211-3';
-import { Z_OF, colorOf, vdwRadius } from './elements.js?v=20261211-3';
+import { strings } from './text.js?v=20261211-4';
+import { parseCoordinates } from './parse.js?v=20261211-4';
+import { analyze, spinPossible, summarizeFixes, lineRanges } from './analyze.js?v=20261211-4';
+import { toXyz, toXyzAll, toGjf, toOrca, toCsv, fileName, defaultName } from './export.js?v=20261211-4';
+import { Z_OF, colorOf, vdwRadius } from './elements.js?v=20261211-4';
 
 const $ = id => document.getElementById(id);
 const lang = document.documentElement.lang === 'en' ? 'en' : 'ja';
@@ -191,7 +191,12 @@ function renderReport() {
     else if (x.kind === 'columnSuspect') strong.push(t.warnColumnSuspect(x.from, x.to));
     else if (x.kind === 'serialAsZ') strong.push(t.warnSerialAsZ(label(x.structure)));
     else if (x.kind === 'doubleSpaced') plain.push(t.warnDoubleSpaced);
+    else if (x.kind === 'flat') strong.push(t.warnFlat(label(x.structure)));
+    else if (x.kind === 'cifAsym' && !plain.includes(t.warnCifAsym)) plain.push(t.warnCifAsym);
+    else if (x.kind === 'cifNoCell' && !strong.includes(t.warnCifNoCell)) strong.push(t.warnCifNoCell);
   }
+  const formats = [...new Set(result.notices.filter(x => x.kind === 'format').map(x => x.format))];
+  if (formats.length) plain.unshift(t.warnFormat(formats.join(lang === 'ja' ? '、' : ', ')));
   if ($('unit').value === 'auto') {
     if (result.structures.some(s => s.unit === 'bohr')) plain.push(t.warnBohr);
     if (result.structures.some(s => !s.unitStated)) plain.push(t.warnUnitAssumed);
@@ -247,8 +252,9 @@ async function openFiles(files) {
   for (const f of list) {
     const text = await f.text();
     if (text.slice(0, 4000).includes('\u0000')) return fail(t.fileNotText(f.name));
-    // the file name (without its extension) as a line of text: it names a structure that has no name of its own
-    parts.push(`${f.name.replace(/\.[A-Za-z0-9]{1,5}$/, '')}\n${text.replace(/\r\n?/g, '\n').replace(/\n+$/, '')}\n`);
+    // a line with the file name starts each file: the reader takes the files one by one, and the name
+    // (without its extension) names a structure that has no name of its own
+    parts.push(`=== ${f.name.replace(/[\r\n]/g, ' ')} ===\n${text.replace(/\r\n?/g, '\n').replace(/\n+$/, '')}\n`);
   }
   $('paste').value = parts.join('\n'); read(); out.textContent = t.filesLoaded(list.length);
 }

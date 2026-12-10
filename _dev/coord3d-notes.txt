@@ -1,6 +1,6 @@
 Coord3D のメモ（_dev/ は GitHub Pages では公開されません）
 
-MOL・SDF を加えなかった理由（2026-12-11 に確認）
+保存の形式に MOL・SDF を加えなかった理由（2026-12-11 に確認）
 - RDKit.js（npm の @rdkit/rdkit 2026.9.3、RDKit_minimal）の型定義（RDKit_minimal.d.ts）と JS・WASM に、
   座標から結合を決める機能（Python の rdDetermineBonds に当たるもの）は見当たらない。
   get_mol() に XYZ のブロックを渡すと null が返る（Node.js で実行して確認）。
@@ -22,3 +22,16 @@ MOL・SDF を加えなかった理由（2026-12-11 に確認）
   periodictable（Python）の Cordero 2008 の表とも Z = 1–96 で一致した。原著の表とは直接照合していない。
 - Bohr 半径：CODATA 2022 の 5.29177210544e-11 m（NIST の表で確認）。
 - 標準原子量：hrms-calc/atomic-weights.js と同じ表（テストで一致を確認）。
+
+形式ごとの読み取り（formats.js、2026-12-11 に確認）
+- 形式は中身から判別する（V2000・V3000 の行、@<TRIPOS>ATOM、ATOM・HETATM の行、_atom_site_fract_x など）。
+  開いたファイルは「=== ファイル名 ===」の行で区切り、ファイルごとに判別する。
+- 確認に使った試料：RDKit と Open Babel 3.1 で書いたエタノールの MOL・SDF・V3000・MOL2・PDB・PQR・CML・mmCIF・
+  Molden・GAMESS 入力・MOPAC 入力・Turbomole coord、ASE で書いた三斜晶の CIF と cube。どれも元の座標と一致した。
+  fchk は手で作った試料だけで確かめた（実際の Gaussian の fchk では確かめていない）。
+- CIF の分率座標 → 直交座標は、a を x 軸、b を xy 平面に置く一般的な取り方。テストの期待値は ASE（Cell.fromcellpar）で計算した。
+  対称操作は展開しないので、分子が対称要素の上にある結晶では分子の一部だけが表示される。
+- cube の単位は、格子点の数の符号が正なら Bohr、負なら Å とした（ASE が書く cube は Bohr）。
+- PDB の元素は 77–78 桁目、なければ原子名から決める（4 文字で H から始まる名前は水素）。
+  RDKit で書いた 20 残基のペプチドで、元素の列を消しても元素の数が一致することを確かめた。
+- 読まない形式：GRO・POSCAR・HIN（元素や単位格子の扱いが必要）、Dalton の入力、バイナリ（.chk・.cdx）。

@@ -9,6 +9,7 @@
 //   notices = things to tell the user, each { kind, ... }
 // Line numbers are 1-based. Coordinates are returned in angstrom.
 import { SYMBOLS, Z_OF, BOHR } from './elements.js';
+import { readFormat } from './formats.js';
 
 const DUMMY = new Set(['X', 'Xx', 'Bq', 'Tv', 'Q', 'Du', 'Lp', 'Gh']);
 const MINUS_CLASS = '−–—‐‑‒﹣˗➖';
@@ -66,6 +67,10 @@ export function readAtom(t) {
     const ref = x => /^\d+$/.test(x) && parseInt(x, 10) >= 1;
     if ((n === 3 || n === 5 || n === 7 || n === 8) && ref(t[1]) && hasDot(t[2]) && Number(t[2]) > 0 && (n === 3 || (ref(t[3]) && isNum(t[4]) && (n === 5 || (ref(t[5]) && isNum(t[6])))))) return { zmatrix: true };
     if (n === 4 && nums(1, 4)) return atom(e0, t.slice(1, 4));
+    // GAMESS: C 6.0 x y z (nuclear charge after the symbol)
+    if (n === 5 && e0.z && /^\d+\.0*$/.test(t[1]) && Number(t[1]) === e0.z && dots(2, 5)) return atom(e0, t.slice(2, 5), { extraColumns: true });
+    // MOPAC: C x 1 y 1 z 1 (optimization flags after each coordinate)
+    if (n === 7 && [1, 3, 5].every(k => hasDot(t[k])) && [2, 4, 6].every(k => /^(?:0|1|-1)$/.test(t[k]))) return atom(e0, [t[1], t[3], t[5]], { extraColumns: true });
     // C 0 x y z and C -1 x y z (Gaussian freeze codes), C 12 x y z (serial number)
     // integer coordinates are accepted when all three are integers; a mix such as "H 0 -0.75 72 -0.4692" is more likely
     // a number split by a space, and is reported as unreadable
@@ -82,7 +87,7 @@ export function readAtom(t) {
     return null;
   }
   // x y z El ... (MOL block, Turbomole coord)
-  if (n >= 4 && dots(0, 3) && !isNum(t[3]) && elementOf(t[3]) && t.slice(4).every(isInt)) return atom(elementOf(t[3]), t.slice(0, 3));
+  if (n >= 4 && dots(0, 3) && !isNum(t[3]) && elementOf(t[3]) && t.slice(4).every(x => isInt(x) || /^f$/i.test(x))) return atom(elementOf(t[3]), t.slice(0, 3));
   if (!t.every(isNum)) return null;
   // Gaussian orientation table: center number, atomic number, atomic type, X, Y, Z
   if (n === 6 && isInt(t[0]) && isInt(t[1]) && isInt(t[2]) && dots(3, 6)) return byZ(t[1], t.slice(3, 6), { serial: parseInt(t[0], 10) });
@@ -127,8 +132,43 @@ function nameOf(raw) {
   return s.replace(/[:：]\s*$/, '').slice(0, 120);
 }
 
+// A line that starts a file in the box: "=== name.ext ===" (written by the page when files are opened).
+const reFileLine = /^=== (.+) ===\s*$/;
+
+// The whole text: files are read one by one, each as a known file format or line by line.
 export function parseCoordinates(input, options = {}) {
-  const rawLines = String(input).replace(/\r\n?/g, '\n').split('\n');
+  const lines = String(input).replace(/\r\n?/g, '\n').split('\n');
+  const marks = []; lines.forEach((l, i) => { if (reFileLine.test(l)) marks.push(i); });
+  if (!marks.length) return parseSegment(lines, options, '');
+  const all = { structures: [], fixes: [], unread: [], ignored: [], notices: [], lines: lines.length };
+  const segments = [{ from: 0, to: marks[0], file: '' }];
+  marks.forEach((m, k) => segments.push({ from: m + 1, to: k + 1 < marks.length ? marks[k + 1] : lines.length, file: reFileLine.exec(lines[m])[1].trim() }));
+  for (const g of segments) {
+    const part = lines.slice(g.from, g.to);
+    if (!part.some(l => l.trim())) continue;
+    const r = parseSegment(part, options, g.file), d = g.from, base = all.structures.length;
+    for (const s of r.structures) { s.from += d; s.to += d; for (const a of s.atoms) a.line += d; all.structures.push(s); }
+    for (const key of ['fixes', 'unread', 'ignored']) for (const x of r[key]) { x.line += d; all[key].push(x); }
+    for (const x of r.notices) { if (x.from != null) { x.from += d; x.to += d; } if (x.structure != null) x.structure += base; all.notices.push(x); }
+  }
+  return all;
+}
+
+function parseSegment(lines, options, file) {
+  const f = readFormat(lines);
+  let r;
+  if (f) {
+    r = { structures: [], fixes: f.fixes, unread: f.unread, ignored: [], notices: [{ kind: 'format', format: f.format }, ...f.notices], lines: lines.length };
+    for (const s of f.structures) {
+      const unit = options.unit === 'angstrom' || options.unit === 'bohr' ? options.unit : s.unit, k = unit === 'bohr' ? BOHR : 1;
+      r.structures.push({ name: s.name, atoms: s.rows.map(a => ({ ...a, x: a.x * k, y: a.y * k, zc: a.zc * k })), unit, unitStated: true, declared: null, charge: s.charge, mult: s.mult, from: s.from, to: s.to, format: f.format });
+    }
+  } else r = parseLines(lines, options);
+  if (file) { const base = file.replace(/\.[A-Za-z0-9]{1,6}$/, ''); for (const s of r.structures) { if (!s.name) s.name = base; s.file = file; } }
+  return r;
+}
+
+function parseLines(rawLines, options) {
   const N = rawLines.length;
   const fixes = [], unread = [], ignored = [], notices = [];
   const cleaned = rawLines.map(cleanLine);

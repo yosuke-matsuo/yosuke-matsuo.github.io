@@ -186,6 +186,213 @@ test('program output: a table of forces is not a structure; MOL and ORCA files',
   same(orca, WATER); assert.equal(orca.unitStated, true);
 });
 
+// ---- file formats (made-up samples) ----
+const formatOf = r => r.notices.filter(n => n.kind === 'format').map(n => n.format).join();
+const molV2000 = (name, tail = '') => `${name}
+  made-up
+
+  3  2  0  0  0  0  0  0  0  0999 V2000
+    0.0000    0.0000    0.1173 O   0  0  0  0  0  0  0  0  0  0  0  0
+    0.0000    0.7572   -0.4692 H   0  0  0  0  0  0  0  0  0  0  0  0
+    0.0000   -0.7572   -0.4692 H   0  0  0  0  0  0  0  0  0  0  0  0
+  1  2  1  0
+  1  3  1  0
+${tail}M  END
+`;
+
+test('formats: MOL and SDF (V2000, V3000), names, charges, two-dimensional drawings', () => {
+  let s = one(molV2000('water'));
+  same(s, WATER); assert.equal(s.name, 'water'); assert.equal(s.charge, 0); assert.equal(s.unitStated, true); assert.equal(formatOf(s.result), 'MOL/SDF');
+  assert.deepEqual(s.atoms.map(a => a.line), [5, 6, 7]);
+  // SDF: two records with data fields; charges from M  CHG and from the atom block
+  const sdf = molV2000('first', 'M  CHG  2   1  -1   2   2\n') + '> <ID>\n12\n\n$$$$\n' + molV2000('second').replace('O   0  0', 'O   0  5') + '$$$$\n';
+  let r = parseCoordinates(sdf);
+  assert.deepEqual(r.structures.map(x => [x.name, x.atoms.length, x.charge]), [['first', 3, 1], ['second', 3, -1]]);
+  same(r.structures[1], WATER);
+  // the same block with its leading spaces lost by copying
+  same(one(molV2000('water').split('\n').map(l => l.trim()).join('\n')), WATER);
+  s = one(`mol3
+  made-up
+
+  0  0  0     0  0            999 V3000
+M  V30 BEGIN CTAB
+M  V30 COUNTS 3 2 0 0 0
+M  V30 BEGIN ATOM
+M  V30 1 O 0 0 0.1173 0 CHG=-1
+M  V30 2 H 0 0.7572 -0.4692 0
+M  V30 3 R# 0 -0.7572 -0.4692 0
+M  V30 END ATOM
+M  V30 BEGIN BOND
+M  V30 1 1 1 2
+M  V30 END BOND
+M  V30 END CTAB
+M  END
+`);
+  same(s, WATER.slice(0, 2)); assert.equal(s.name, 'mol3'); assert.equal(s.charge, -1); assert.deepEqual(kinds(s.result), ['dummy']);
+  // a drawing: every z is 0
+  r = parseCoordinates(molV2000('flat').replace('0.1173', '0.0000').replace(/-0\.4692/g, ' 0.0000'));
+  assert.deepEqual(r.notices.filter(n => n.kind === 'flat'), [{ kind: 'flat', structure: 0 }]);
+  assert.equal(parseCoordinates(molV2000('water')).notices.some(n => n.kind === 'flat'), false);
+});
+
+test('formats: MOL2 with SYBYL types and with force-field types', () => {
+  const r = parseCoordinates(`@<TRIPOS>MOLECULE
+chlorobenzene part
+ 5 0 1
+SMALL
+
+@<TRIPOS>ATOM
+      1 C1          1.2000    0.0000    0.0000 C.ar    1  LIG1        0.0000
+      2 CL1         2.9300    0.0000    0.0000 Cl      1  LIG1        0.0000
+      3 H1          0.6600    0.9400    0.0000 H       1  LIG1        0.0000
+      4 CA          0.5000   -1.2000    0.0000 ca      1  LIG1        0.0000
+      5 Cl2        -1.2000   -1.2000    0.0000 cl      1  LIG1        0.0000
+      6 LP1         0.0000    0.0000    1.0000 LP      1  LIG1        0.0000
+@<TRIPOS>BOND
+     1     1     2    1
+`);
+  assert.equal(formatOf(r), 'MOL2');
+  same(r.structures[0], [['C', 1.2, 0, 0], ['Cl', 2.93, 0, 0], ['H', 0.66, 0.94, 0], ['C', 0.5, -1.2, 0], ['Cl', -1.2, -1.2, 0]]);
+  assert.equal(r.structures[0].name, 'chlorobenzene part'); assert.deepEqual(kinds(r), ['dummy']);
+});
+
+test('formats: PDB with models, element columns, atom names and alternate locations', () => {
+  const r = parseCoordinates(`HEADER    MADE-UP SAMPLE
+MODEL        1
+ATOM      1  N   ALA A   1      11.104   6.134  -6.504  1.00  0.00           N
+ATOM      2  CA  ALA A   1      11.639   6.071  -5.147  1.00  0.00
+ATOM      3 HG11 VAL A   2      10.100   5.000  -4.000  1.00  0.00
+ATOM      4  CB AALA A   1      12.500   7.300  -4.900  0.50  0.00           C
+ATOM      5  CB BALA A   1      12.700   7.100  -4.800  0.50  0.00           C
+HETATM    6 CA    CA A 101       1.000   2.000   3.000  1.00  0.00
+HETATM    7 FE   HEM A 102    -100.000-200.000 300.000  1.00  0.00          FE
+ENDMDL
+MODEL        2
+ATOM      1  N   ALA A   1      11.204   6.134  -6.504  1.00  0.00           N
+ENDMDL
+END
+`);
+  assert.equal(formatOf(r), 'PDB');
+  assert.deepEqual(r.structures.map(s => s.name), ['MADE-UP SAMPLE MODEL 1', 'MADE-UP SAMPLE MODEL 2']);
+  same(r.structures[0], [['N', 11.104, 6.134, -6.504], ['C', 11.639, 6.071, -5.147], ['H', 10.1, 5, -4], ['C', 12.5, 7.3, -4.9], ['Ca', 1, 2, 3], ['Fe', -100, -200, 300]]);
+  assert.deepEqual(r.fixes.map(f => [f.line, f.kind]), [[7, 'altLoc']]);
+  // columns lost by copying; the element is the last column
+  same(one('HETATM 1 O1 UNL 1 0.000 0.000 0.117 1.00 0.00 O\nHETATM 2 H1 UNL 1 0.000 0.757 -0.469 1.00 0.00 H\n'), [['O', 0, 0, 0.117], ['H', 0, 0.757, -0.469]]);
+});
+
+test('formats: CIF fractional coordinates in a triclinic cell, mmCIF Cartesian coordinates', () => {
+  // expected values: fractional coordinates times the cell matrix, computed with ASE (Cell.fromcellpar)
+  let r = parseCoordinates(`data_sample1
+_cell_length_a    7.1000(3)
+_cell_length_b    8.2000(4)
+_cell_length_c    9.3000(5)
+_cell_angle_alpha 81.00(1)
+_cell_angle_beta  95.00(1)
+_cell_angle_gamma 107.00(1)
+loop_
+_atom_site_label
+_atom_site_type_symbol
+_atom_site_fract_x
+_atom_site_fract_y
+_atom_site_fract_z
+_atom_site_U_iso_or_equiv
+C1 C 0.5280(3) 0.1686(2) 0.2179(4) 0.021(1)
+'O 1' O2- 0.2033 0.1906 0.2179 0.02
+BR1 ? -0.1 0.5 1.25 .
+H9 H ? ? ? .
+`);
+  assert.equal(formatOf(r), 'CIF'); assert.equal(r.structures[0].name, 'sample1');
+  same(r.structures[0], [['C', 3.167972, 1.599607, 1.999595], ['O', 0.809858, 1.772125, 1.999595], ['Br', -2.921909, 5.512731, 11.470832]], 2e-6);
+  assert.ok(r.notices.some(n => n.kind === 'cifAsym')); assert.deepEqual(r.unread.map(u => [u.line, u.reason]), [[18, 'badNumber']]);
+  r = parseCoordinates(`data_1ABC
+loop_
+_atom_site.group_PDB
+_atom_site.type_symbol
+_atom_site.label_atom_id
+_atom_site.Cartn_x
+_atom_site.Cartn_y
+_atom_site.Cartn_z
+_atom_site.pdbx_PDB_model_num
+ATOM N N 11.104 6.134 -6.504 1
+ATOM C CA 11.639 6.071 -5.147 1
+ATOM N N 11.204 6.134 -6.504 2
+`);
+  assert.deepEqual(r.structures.map(s => [s.name, s.atoms.map(a => a.sym).join('')]), [['1ABC MODEL 1', 'NC'], ['1ABC MODEL 2', 'N']]);
+  assert.equal(r.notices.some(n => n.kind === 'cifAsym'), false);
+  // without cell parameters the fractional coordinates are not taken as Cartesian coordinates
+  r = parseCoordinates('data_x\nloop_\n_atom_site_label\n_atom_site_fract_x\n_atom_site_fract_y\n_atom_site_fract_z\nC1 0.1 0.2 0.3\nC2 0.2 0.3 0.4\n');
+  assert.equal(r.structures.length, 0); assert.ok(r.notices.some(n => n.kind === 'cifNoCell'));
+});
+
+test('formats: CML, Gaussian cube and fchk, Molden, Chemical JSON', () => {
+  let s = one(`<?xml version="1.0"?>
+<molecule id="m1" title="water" xmlns="http://www.xml-cml.org/schema">
+ <atomArray>
+  <atom id="a1" elementType="O" x3="0.0" y3="0.0" z3="0.1173"/>
+  <atom id="a2" elementType="H"
+        x3="0.0" y3="0.7572" z3="-0.4692"/>
+  <atom id="a3" elementType="H" x3="0.0" y3="-0.7572" z3="-0.4692"/>
+ </atomArray>
+</molecule>
+`);
+  same(s, WATER); assert.equal(s.name, 'water'); assert.equal(formatOf(s.result), 'CML'); assert.deepEqual(s.atoms.map(a => a.line), [4, 5, 7]);
+  // cube: coordinates in Bohr; the grid values after the atoms are not read
+  s = one(`water density
+made-up cube
+    3   -3.000000   -3.000000   -3.000000
+    2    6.000000    0.000000    0.000000
+    2    0.000000    6.000000    0.000000
+    2    0.000000    0.000000    6.000000
+    8    8.000000    0.000000    0.000000    0.221664
+    1    1.000000    0.000000    1.430900   -0.886660
+    1    1.000000    0.000000   -1.430900   -0.886660
+  1.00000E-03  2.00000E-03  3.00000E-03  4.00000E-03  5.00000E-03  6.00000E-03
+  7.00000E-03  8.00000E-03
+`);
+  same(s, [['O', 0, 0, 0.221664 * BOHR], ['H', 0, 1.4309 * BOHR, -0.88666 * BOHR], ['H', 0, -1.4309 * BOHR, -0.88666 * BOHR]]);
+  assert.equal(s.unit, 'bohr'); assert.equal(s.name, 'water density'); assert.equal(formatOf(s.result), 'cube');
+  s = one(`water anion test
+SP        UB3LYP                                                      6-31G(d)
+Number of atoms                            I                3
+Charge                                     I               -1
+Multiplicity                               I                2
+Atomic numbers                             I   N=           3
+           8           1           1
+Current cartesian coordinates              R   N=           9
+  0.00000000E+00  0.00000000E+00  2.21664084E-01  0.00000000E+00  1.43054369E+00
+ -8.86656335E-01  0.00000000E+00 -1.43054369E+00 -8.86656335E-01
+Force Field                                I                0
+`);
+  same(s, [['O', 0, 0, 0.221664084 * BOHR], ['H', 0, 1.43054369 * BOHR, -0.886656335 * BOHR], ['H', 0, -1.43054369 * BOHR, -0.886656335 * BOHR]]);
+  assert.deepEqual([s.charge, s.mult, s.unit, s.name], [-1, 2, 'bohr', 'water anion test']);
+  s = one('[Molden Format]\n[Atoms] AU\nO1 1 8 0.0 0.0 0.221664\nH2 2 1 0.0 1.4309 -0.88666\n[GTO]\n  1 0\n s 1 1.0\n  0.5 1.0\n');
+  same(s, [['O', 0, 0, 0.221664 * BOHR], ['H', 0, 1.4309 * BOHR, -0.88666 * BOHR]]);
+  same(one('[Molden Format]\n[Atoms] Angs\nO 1 8 0.0 0.0 0.1173\nH 2 1 0.0 0.7572 -0.4692\nH 3 1 0.0 -0.7572 -0.4692\n'), WATER);
+  s = one(JSON.stringify({ chemicalJson: 1, name: 'water', atoms: { elements: { number: [8, 1, 1] }, coords: { '3d': [0, 0, 0.1173, 0, 0.7572, -0.4692, 0, -0.7572, -0.4692] } }, properties: { totalCharge: 0, totalSpinMultiplicity: 1 } }, null, 1));
+  same(s, WATER); assert.equal(s.name, 'water');
+});
+
+test('formats: GAMESS, MOPAC and Turbomole input are read as atom lines', () => {
+  let s = one(' $DATA\nwater\nC1\nO   8.0   0.0000   0.0000   0.1173\nH   1.0   0.0000   0.7572  -0.4692\nH   1.0   0.0000  -0.7572  -0.4692\n $END\n');
+  same(s, WATER); assert.deepEqual(kinds(s.result), ['extraColumns']);
+  same(one('PM7\nwater\n\nO   0.00000 1  0.00000 1  0.11730 1\nH   0.00000 1  0.75720 1 -0.46920 1\nH   0.00000 0 -0.75720 0 -0.46920 0\n'), WATER);
+  s = one('$coord\n  0.0  0.0  0.221664  o\n  0.0  1.4309  -0.88666  h  f\n$end\n');
+  same(s, [['O', 0, 0, 0.221664 * BOHR], ['H', 0, 1.4309 * BOHR, -0.88666 * BOHR]]);
+  // an ordinary line with a fourth number is still x, y, z and one more column
+  same(one('C 6.5 1.0 2.0 0.3\nO 7.5 1.0 2.0 0.3\n'), [['C', 6.5, 1, 2], ['O', 7.5, 1, 2]]);
+});
+
+test('formats: several files in one text, each read in its own format; lines count from the top', () => {
+  const text = `=== h2o.mol ===\n${molV2000('')}\n=== pair.xyz ===\n2\n\nH 0 0 0\nH 0 0 0.74\n\n3\ntitled\nO 0 0 0.1173\nH 0 0.7572 -0.4692\nH 0 -0.7572 -0.4692\n\n=== bad.pdb ===\nHETATM    1  O   HOH A   1       0.000   0.000   0.117  1.00  0.00           O\nHETATM    2  Q   UNK A   2       1.000   0.000   0.117  1.00  0.00           Zz\n`;
+  const r = parseCoordinates(text), lines = text.split('\n');
+  assert.deepEqual(r.structures.map(s => [s.name, s.atoms.length, s.file]), [['h2o', 3, 'h2o.mol'], ['pair', 2, 'pair.xyz'], ['titled', 3, 'pair.xyz'], ['bad', 1, 'bad.pdb']]);
+  for (const s of r.structures) for (const a of s.atoms) assert.match(lines[a.line - 1], new RegExp(`\\b${a.sym}\\b`));
+  assert.equal(r.unread.length, 1); assert.match(lines[r.unread[0].line - 1], /Zz/); assert.equal(r.unread[0].reason, 'unknownElement');
+  assert.equal(formatOf(r), 'MOL/SDF,PDB');
+  // text before the first file line is read as pasted text
+  assert.deepEqual(parseCoordinates('He 0 0 0\nHe 0 0 3\n=== a.xyz ===\n1\n\nNe 0 0 0\n').structures.map(s => s.atoms.map(a => a.sym).join('')), ['HeHe', 'Ne']);
+});
+
 test('checks: composition in Hill order, molecular weight, bonds, close and isolated atoms', () => {
   const s = one(rows(ETHANE)), a = analyze(s);
   assert.equal(a.formula, 'C2H6'); assert.equal(a.weight, '30.07'); assert.equal(a.electrons, 18);

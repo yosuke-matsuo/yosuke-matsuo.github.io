@@ -49,10 +49,11 @@
 
 ## Coord3D（coord3d/）
 - 論文の SI などからコピーした直交座標を貼り付けて、3D 表示・保存するブラウザー内のツール。貼り付けた内容・開いたファイルを外部に送信する処理、外部のホストから読み込むスクリプト・画像を加えない。「処理はすべてブラウザー内で行い、貼り付けた内容や開いたファイルはどこにも送信しません。」をページ内に残す。
-- 読み取りは parse.js（ページに依存しない関数）、確認は analyze.js、書き出しは export.js、画面は app.js。読み取りを変えたら、合成した試料と期待値の組を _dev/tests/coord3d.test.mjs に加える。実際の論文の SI の文はリポジトリに入れない。
+- 読み取りは parse.js（行ごとの読み取り）と formats.js（MOL・SDF・MOL2・PDB・CIF・CML・cube・fchk・Molden などの形式ごとの読み取り）。どちらもページに依存しない関数。確認は analyze.js、書き出しは export.js、画面は app.js。読み取りを変えたら、合成した試料と期待値の組を _dev/tests/coord3d.test.mjs に加える。実際の論文の SI の文はリポジトリに入れない。
 - 文字列は text.js の strings（ja と en の両方）。coord3d/index.html と coord3d/en/index.html は `node _dev/build_coord3d_en.mjs` で作る（英語版は手で編集しない）。
 - coord3d のファイルを変更したら、版番号（?v=日付-番号）を全ファイルで同じ新しい値にする（テストで確認）。
 - 3Dmol.js は coord3d/vendor/ に同梱した版を使い、CDN から読まない。更新するときは _dev/coord3d-notes.txt の確認をやり直す。
-- 結合次数は判定しない。MOL・SDF は加えない（理由は _dev/coord3d-notes.txt）。
+- 結合次数は判定しない。保存の形式に MOL・SDF は加えない（理由は _dev/coord3d-notes.txt）。MOL・SDF の読み込みは原子と座標だけを使う。
+- CIF は対称操作を展開しない（非対称単位だけを読み、そのことを画面に出す）。
 - データの値（elements.js の共有結合半径・Bohr 半径、atomic-weights.js）は、出典と照合した根拠がある場合だけ変更する。
 - MIT License は coord3d のコード（vendor/ を除く）に適用する。

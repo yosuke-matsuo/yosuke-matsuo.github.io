@@ -97,13 +97,20 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
     await p.setInputFiles('#file', [file('h2o-opt.xyz', '3\n\nO 0 0 0.1173\nH 0 0.7572 -0.4692\nH 0 -0.7572 -0.4692\n'), file('ts1.gjf', '# opt\n\ntransition state\n\n0 1\nH 0.0 0.0 0.0\nH 0.0 0.0 0.9\n\n')]);
     await p.waitForSelector('#structureTable tbody tr:nth-child(2)');
     const rows = await p.$$eval('#structureTable tbody tr', r => r.map(x => [x.cells[0].textContent, x.cells[1].textContent]));
-    ok(JSON.stringify(rows) === '[["h2o-opt","3"],["transition state","2"]]' && (await p.textContent('#fileStatus')) === '2 個のファイルを読み込みました。' && (await p.inputValue('#paste')).startsWith('h2o-opt\n3\n'), `two files are opened; names come from the file name or the title (${JSON.stringify(rows)})`);
+    ok(JSON.stringify(rows) === '[["h2o-opt","3"],["transition state","2"]]' && (await p.textContent('#fileStatus')) === '2 個のファイルを読み込みました。' && (await p.inputValue('#paste')).startsWith('=== h2o-opt.xyz ===\n3\n'), `two files are opened; names come from the file name or the title (${JSON.stringify(rows)})`);
     await p.setInputFiles('#file', [{ name: 'a.chk', mimeType: 'application/octet-stream', buffer: Buffer.from([71, 0, 0, 1, 2, 0, 3]) }]);
     await p.waitForFunction(() => document.querySelector('#fileStatus').textContent.includes('a.chk'));
     ok((await p.textContent('#fileStatus')) === 'a.chk はテキストのファイルではありません。' && rows.length === (await p.$$('#structureTable tbody tr')).length, 'a binary file is refused and the page stays as it was');
     const dt = await p.evaluateHandle(() => { const d = new DataTransfer(); d.items.add(new File(['C 0 0 0\nO 0 0 1.13\n'], 'co.xyz', { type: 'text/plain' })); return d; });
     await p.dispatchEvent('#inputPane', 'drop', { dataTransfer: dt }); await p.waitForFunction(() => document.querySelector('#structureTable tbody tr td')?.textContent === 'co');
     ok((await p.textContent('#structureTable tbody tr td:nth-child(3)')) === 'CO', 'a dropped file is read');
+    // other formats: a PDB file and a two-dimensional MOL file, each read in its own format
+    await p.setInputFiles('#file', [file('hoh.pdb', 'HETATM    1  O   HOH A   1       0.000   0.000   0.117  1.00  0.00           O\nHETATM    2  H1  HOH A   1       0.000   0.757  -0.469  1.00  0.00           H\nHETATM    3  H2  HOH A   1       0.000  -0.757  -0.469  1.00  0.00           H\nEND\n'),
+      file('drawn.mol', 'ethene\n  made-up\n\n  2  1  0  0  0  0  0  0  0  0999 V2000\n    0.0000    0.0000    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0\n    1.3300    0.0000    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0\n    2.0000    1.0000    0.0000 O   0  0  0  0  0  0  0  0  0  0  0  0\n  1  2  2  0\nM  END\n'.replace('  2  1  0', '  3  1  0'))]);
+    await p.waitForFunction(() => document.querySelector('#structureTable tbody tr td')?.textContent === 'hoh');
+    const rows2 = await p.$$eval('#structureTable tbody tr', r => r.map(x => [x.cells[0].textContent, x.cells[2].textContent]));
+    const warn = await p.textContent('#warnings');
+    ok(JSON.stringify(rows2) === '[["hoh","H2O"],["ethene","C2O"]]' && warn.includes('ファイルの形式を判別して読みました：PDB、MOL/SDF') && warn.includes('ethene：すべての原子の z が 0 です'), `PDB and MOL files are read in their formats; a flat structure is pointed out (${JSON.stringify(rows2)})`);
     ok(p.other.length === 0 && p.errors.length === 0, `files: no request to another host and no script error (${p.other.concat(p.errors).join(' ')})`);
     await p.ctx.close();
   }
