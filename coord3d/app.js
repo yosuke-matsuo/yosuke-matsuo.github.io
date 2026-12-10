@@ -1,0 +1,273 @@
+// Coord3D: the page. Reading is in parse.js, checks in analyze.js, files in export.js; this file shows them.
+// Nothing is sent anywhere: the page makes no network requests and loads no external resource (checked by the tests).
+import { strings } from './text.js?v=20261211-1';
+import { parseCoordinates } from './parse.js?v=20261211-1';
+import { analyze, spinPossible, summarizeFixes, lineRanges } from './analyze.js?v=20261211-1';
+import { toXyz, toXyzAll, toGjf, toOrca, toCsv, fileName, defaultName } from './export.js?v=20261211-1';
+import { Z_OF, colorOf, vdwRadius } from './elements.js?v=20261211-1';
+
+const $ = id => document.getElementById(id);
+const lang = document.documentElement.lang === 'en' ? 'en' : 'ja';
+const t = strings[lang];
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+// The language buttons open the page in the other language. ?lang= of old links does the same.
+function otherPage(l) { const u = new URL(l === 'en' ? 'en/' : '../', location.href); const q = new URLSearchParams(location.search); q.delete('lang'); u.search = q.toString(); u.hash = location.hash; return u.href; }
+{ const q = new URLSearchParams(location.search).get('lang'); if ((q === 'ja' || q === 'en') && q !== lang) location.replace(otherPage(q)); }
+try { localStorage.setItem('ym-language', lang); } catch (e) { /* storage blocked */ }
+function setLanguage(value) { if (value === lang) return; try { localStorage.setItem('ym-language', value); } catch (e) { /* storage blocked */ } location.href = otherPage(value); }
+$('langJa').onclick = () => setLanguage('ja'); $('langEn').onclick = () => setLanguage('en');
+// links to the personal pages: the English page links to en/
+if (lang === 'en') for (const a of document.querySelectorAll('a[data-home]')) a.setAttribute('href', `../../en/${a.dataset.home}.html`);
+
+// Settings kept in this browser (never the pasted text)
+const STORE = 'coord3d-settings';
+const DEFAULTS = { style: 'ball', background: 'white', showH: true, showNumbers: false, outline: true, route: '# B3LYP/6-31G(d) Opt Freq', keywords: '! B3LYP def2-SVP Opt Freq', format: 'xyz' };
+const settings = { ...DEFAULTS };
+try { const v = JSON.parse(localStorage.getItem(STORE) || '{}'); for (const k of Object.keys(DEFAULTS)) if (typeof v[k] === typeof DEFAULTS[k]) settings[k] = v[k]; } catch (e) { /* storage blocked or damaged */ }
+const saveSettings = () => { try { localStorage.setItem(STORE, JSON.stringify(settings)); } catch (e) { /* storage blocked */ } };
+
+// State
+let result = { structures: [], fixes: [], unread: [], ignored: [], notices: [] };
+let analyses = [], names = [], charges = [], mults = [], current = 0, picked = -1;
+const structure = () => result.structures[current];
+const label = i => names[i] || t.unnamed(i + 1);
+const atomTag = (s, i) => `${s.atoms[i].sym}${i + 1}`;
+const fmt = v => (Math.abs(v) < 5e-7 ? 0 : v).toFixed(6);
+
+// ---- 3D view ----
+let viewer = null, viewerFailed = false;
+const DARK = { 1: '#eeeeee', 6: '#94b3cc', 8: '#fa4738' };
+const elementColor = sym => { const z = Z_OF[sym]; return settings.background === 'dark' && DARK[z] ? DARK[z] : colorOf(z); };
+function makeViewer() {
+  if (viewer || viewerFailed) return viewer;
+  try {
+    if (!window.$3Dmol) throw new Error('3Dmol.js is not loaded');
+    viewer = window.$3Dmol.createViewer($('viewer'), { backgroundColor: 'white', antialias: true });
+    if (!viewer) throw new Error('no WebGL');
+    new ResizeObserver(() => { viewer.resize(); viewer.render(); }).observe($('viewer'));
+  } catch (e) { viewer = null; viewerFailed = true; $('viewerEmpty').textContent = t.viewerFailed; $('viewerEmpty').hidden = false; }
+  return viewer;
+}
+function applyBackground() {
+  const box = $('viewer').parentElement; box.classList.toggle('dark', settings.background === 'dark'); box.classList.toggle('transparent', settings.background === 'transparent');
+  if (!viewer) return;
+  if (settings.background === 'dark') viewer.setBackgroundColor(0x101418, 1);
+  else viewer.setBackgroundColor(0xffffff, settings.background === 'transparent' ? 0 : 1);
+}
+function draw(fit) {
+  const s = structure();
+  $('viewerEmpty').hidden = !!s && !viewerFailed;
+  if (!s) { if (viewer) { viewer.removeAllModels(); viewer.removeAllLabels(); viewer.removeAllShapes(); viewer.render(); } return; }
+  if (!makeViewer()) return;
+  viewer.removeAllModels(); viewer.removeAllLabels(); viewer.removeAllShapes();
+  applyBackground();
+  const shown = s.atoms.map((a, i) => i).filter(i => settings.showH || s.atoms[i].z !== 1 || s.atoms.every(a => a.z === 1));
+  const place = new Map(shown.map((i, k) => [i, k])), bonds = shown.map(() => []);
+  for (const [i, j] of analyses[current].bonds) if (place.has(i) && place.has(j)) { bonds[place.get(i)].push(place.get(j)); bonds[place.get(j)].push(place.get(i)); }
+  const model = viewer.addModel();
+  model.addAtoms(shown.map((i, k) => ({ elem: s.atoms[i].sym, x: s.atoms[i].x, y: s.atoms[i].y, z: s.atoms[i].zc, serial: i + 1, bonds: bonds[k], bondOrder: bonds[k].map(() => 1) })));
+  const colorfunc = a => elementColor(a.elem), lone = shown.filter((i, k) => !bonds[k].length).map(i => i + 1);
+  if (settings.style === 'spacefill') {
+    for (const sym of new Set(s.atoms.map(a => a.sym))) viewer.setStyle({ elem: sym }, { sphere: { radius: vdwRadius(Z_OF[sym]), colorfunc } });
+  } else if (settings.style === 'stick') {
+    viewer.setStyle({}, { stick: { radius: 0.17, colorfunc } });
+    if (lone.length) viewer.setStyle({ serial: lone }, { sphere: { radius: 0.3, colorfunc } });
+  } else if (settings.style === 'line') {
+    viewer.setStyle({}, { line: { linewidth: 2, colorfunc } });
+    if (lone.length) viewer.setStyle({ serial: lone }, { sphere: { radius: 0.2, colorfunc } });
+  } else {
+    viewer.setStyle({}, { stick: { radius: 0.12, colorfunc }, sphere: { radius: 0.36, colorfunc } });
+    viewer.setStyle({ elem: 'H' }, { stick: { radius: 0.12, colorfunc }, sphere: { radius: 0.25, colorfunc } });
+  }
+  viewer.setViewStyle(settings.outline && settings.style !== 'line' ? { style: 'outline', color: settings.background === 'dark' ? 'white' : 'black', width: 0.04 } : {});
+  if (settings.showNumbers && shown.length <= 600) for (const i of shown) viewer.addLabel(String(i + 1), { position: { x: s.atoms[i].x, y: s.atoms[i].y, z: s.atoms[i].zc }, fontSize: 12, fontColor: settings.background === 'dark' ? 'white' : 'black', showBackground: true, backgroundColor: settings.background === 'dark' ? 'black' : 'white', backgroundOpacity: 0.55, alignment: 'center', inFront: true });
+  viewer.setClickable({}, true, a => pick(a.serial - 1));
+  if (picked >= 0 && place.has(picked)) { const a = s.atoms[picked]; viewer.addSphere({ center: { x: a.x, y: a.y, z: a.zc }, radius: settings.style === 'spacefill' ? vdwRadius(a.z) + 0.15 : 0.55, color: '#06b6d4', opacity: 0.55 }); }
+  if (fit) viewer.zoomTo();
+  viewer.render();
+}
+function pick(i) {
+  const s = structure(); if (!s || !s.atoms[i]) return;
+  picked = picked === i ? -1 : i;
+  const a = s.atoms[i];
+  $('picked').textContent = picked < 0 ? t.pickHint : t.pickedFmt(i + 1, a.sym, fmt(a.x), fmt(a.y), fmt(a.zc));
+  for (const row of $('atomTable').tBodies[0].rows) row.classList.toggle('picked', Number(row.dataset.i) === picked);
+  draw(false);
+}
+$('viewer').addEventListener('keydown', e => {
+  if (!viewer || !structure()) return;
+  const k = e.key;
+  if (k === 'ArrowLeft') viewer.rotate(-15, 'y'); else if (k === 'ArrowRight') viewer.rotate(15, 'y');
+  else if (k === 'ArrowUp') viewer.rotate(-15, 'x'); else if (k === 'ArrowDown') viewer.rotate(15, 'x');
+  else if (k === '+' || k === '=' || k === ';') viewer.zoom(1.2); else if (k === '-') viewer.zoom(1 / 1.2);
+  else if (k === '0') viewer.zoomTo(); else return;
+  e.preventDefault(); viewer.render();
+});
+$('resetView').onclick = () => { if (viewer && structure()) { viewer.zoomTo(); viewer.render(); } };
+
+// ---- files ----
+const status = (text, error = false) => { const el = $('saveStatus'); el.textContent = text; el.classList.toggle('error', error); };
+function download(name, data, type) {
+  const url = typeof data === 'string' && data.startsWith('data:') ? data : URL.createObjectURL(new Blob([data], { type }));
+  const a = document.createElement('a'); a.href = url; a.download = name; document.body.append(a); a.click(); a.remove();
+  if (url.startsWith('blob:')) setTimeout(() => URL.revokeObjectURL(url), 2000);
+  status(t.savedFmt(name));
+}
+$('savePng').onclick = () => { if (!viewer || !structure()) return; viewer.render(); download(fileName(label(current), defaultName(current)) + '.png', viewer.pngURI()); };
+const EXT = { xyz: 'xyz', gjf: 'gjf', orca: 'inp', csv: 'csv' };
+function output() {
+  const s = structure(); if (!s) return '';
+  const opt = { charge: charges[current], mult: mults[current], route: settings.route, keywords: settings.keywords };
+  return settings.format === 'gjf' ? toGjf(s, label(current), opt) : settings.format === 'orca' ? toOrca(s, label(current), opt) : settings.format === 'csv' ? toCsv([s], [label(current)]) : toXyz(s, label(current));
+}
+function renderSave() {
+  const s = structure(); if (!s) return;
+  const f = settings.format, n = result.structures.length;
+  for (const el of document.querySelectorAll('#save [data-for]')) el.hidden = !el.dataset.for.split(' ').includes(f);
+  $('preview').textContent = output();
+  const needSpin = f === 'gjf' || f === 'orca', q = charges[current], m = mults[current];
+  const bad = needSpin && !spinPossible(analyses[current].electrons, q, m);
+  $('spinWarn').hidden = !bad; if (bad) $('spinWarn').textContent = t.spinWarn(Number.isFinite(q) ? q : '?', Number.isFinite(m) ? m : '?', analyses[current].electrons);
+  $('chargeNote').hidden = !(needSpin && s.charge != null && q === s.charge && m === s.mult);
+  const all = $('saveAll'); all.hidden = !(n > 1 && (f === 'xyz' || f === 'csv')); if (!all.hidden) all.textContent = f === 'xyz' ? t.saveAllXyz(n) : t.saveAllCsv(n);
+}
+$('saveFile').onclick = () => { if (structure()) download(`${fileName(label(current), defaultName(current))}.${EXT[settings.format]}`, output(), settings.format === 'csv' ? 'text/csv' : 'text/plain'); };
+$('saveAll').onclick = () => { const all = result.structures.map((s, i) => label(i)); if (settings.format === 'csv') download('structures.csv', toCsv(result.structures, all), 'text/csv'); else download('structures.xyz', toXyzAll(result.structures, all), 'text/plain'); };
+$('copyText').onclick = async () => {
+  const text = output();
+  try { await navigator.clipboard.writeText(text); status(t.copied); }
+  catch (e) { const r = document.createRange(); r.selectNodeContents($('preview')); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); let ok = false; try { ok = document.execCommand('copy'); } catch (e2) { ok = false; } status(ok ? t.copied : t.copyFailed, !ok); }
+};
+$('name').oninput = () => { names[current] = $('name').value; const b = $('structureTable').tBodies[0].rows[current]; if (b) b.querySelector('.select').textContent = label(current); status(''); renderSave(); };
+$('format').onchange = () => { settings.format = $('format').value; saveSettings(); status(''); renderSave(); };
+$('charge').oninput = () => { charges[current] = $('charge').value.trim() === '' ? NaN : Number($('charge').value); renderSave(); };
+$('mult').oninput = () => { mults[current] = $('mult').value.trim() === '' ? NaN : Number($('mult').value); renderSave(); };
+$('route').oninput = () => { settings.route = $('route').value; saveSettings(); renderSave(); };
+$('keywords').oninput = () => { settings.keywords = $('keywords').value; saveSettings(); renderSave(); };
+
+// ---- tables and report ----
+const formulaHtml = comp => comp.map(([s, n]) => s + (n > 1 ? `<sub>${n}</sub>` : '')).join('');
+const some = (list, limit = 8) => list.slice(0, limit).join(lang === 'ja' ? '、' : ', ') + (list.length > limit ? ' …' : '');
+function unitText(s) {
+  if ($('unit').value !== 'auto') return t.unitForced(s.unit === 'bohr' ? 'Bohr' : 'Å');
+  return s.unit === 'bohr' ? t.unitStatedBohr : s.unitStated ? t.unitStatedA : t.unitAssumed;
+}
+function notesOf(i) {
+  const s = result.structures[i], a = analyses[i], out = [];
+  if (a.countMismatch) out.push(`${s.declared} → ${s.atoms.length}`);
+  if (a.close.length) out.push(some(a.close.map(([p, q, d]) => `${atomTag(s, p)}–${atomTag(s, q)} ${d.toFixed(2)} Å`), 3));
+  if (a.isolated.length) out.push(some(a.isolated.map(k => atomTag(s, k)), 5));
+  return out;
+}
+function renderStructures() {
+  const body = $('structureTable').tBodies[0]; body.textContent = '';
+  result.structures.forEach((s, i) => {
+    const a = analyses[i], row = body.insertRow(), notes = notesOf(i);
+    row.setAttribute('aria-current', String(i === current));
+    row.innerHTML = `<td><button type="button" class="select" aria-label="${esc(t.selectStructure(i + 1))}">${esc(label(i))}</button></td><td class="num">${s.atoms.length}</td><td>${formulaHtml(a.composition)}</td><td class="num">${a.weight ?? '—'}</td><td>${esc(unitText(s))}</td><td class="notes">${notes.length ? `<span class="flag">${notes.map(esc).join('<br>')}</span>` : esc(t.ok)}</td>`;
+    row.querySelector('.select').onclick = () => select(i);
+  });
+}
+function renderAtoms() {
+  const body = $('atomTable').tBodies[0], s = structure(); body.textContent = ''; if (!s) return;
+  const html = s.atoms.map((a, i) => `<tr data-i="${i}"><td class="num"><button type="button" class="pick">${i + 1}</button></td><td>${a.sym}</td><td class="num">${fmt(a.x)}</td><td class="num">${fmt(a.y)}</td><td class="num">${fmt(a.zc)}</td></tr>`).join('');
+  body.innerHTML = html;
+}
+$('atomTable').addEventListener('click', e => { const b = e.target.closest('.pick'); if (b) pick(Number(b.closest('tr').dataset.i)); });
+const lineItem = (no, text, extra = '') => `<li><span class="no">${esc(t.lineNo(no))}</span><code>${esc(text)}</code>${extra}</li>`;
+function renderReport() {
+  const n = result.structures.length, atoms = result.structures.reduce((s, x) => s + x.atoms.length, 0);
+  $('summary').textContent = n ? t.summaryFmt(n, atoms) : t.nothingFound;
+  const strong = [], plain = [];
+  result.structures.forEach((s, i) => {
+    const a = analyses[i], name = label(i);
+    if (a.countMismatch) strong.push(t.warnCount(name, s.declared, s.atoms.length));
+    if (a.close.length) strong.push(t.warnClose(name, some(a.close.map(([p, q, d]) => `${atomTag(s, p)}–${atomTag(s, q)} ${d.toFixed(2)} Å`))));
+    if (a.isolated.length) strong.push(t.warnIsolated(name, some(a.isolated.map(k => atomTag(s, k)))));
+  });
+  for (const x of result.notices) {
+    if (x.kind === 'column') strong.push(t.warnColumn(x.from, x.to, x.atoms));
+    else if (x.kind === 'columnSuspect') strong.push(t.warnColumnSuspect(x.from, x.to));
+    else if (x.kind === 'serialAsZ') strong.push(t.warnSerialAsZ(label(x.structure)));
+    else if (x.kind === 'doubleSpaced') plain.push(t.warnDoubleSpaced);
+  }
+  if ($('unit').value === 'auto') {
+    if (result.structures.some(s => s.unit === 'bohr')) plain.push(t.warnBohr);
+    if (result.structures.some(s => !s.unitStated)) plain.push(t.warnUnitAssumed);
+  } else if ($('unit').value === 'bohr' && n) plain.push(t.warnBohr);
+  $('warnings').innerHTML = strong.map(x => `<li class="strong">${esc(x)}</li>`).join('') + plain.map(x => `<li>${esc(x)}</li>`).join('');
+  $('unreadBox').hidden = !result.unread.length;
+  $('unread').innerHTML = result.unread.map(u => lineItem(u.line, u.text, `<span class="why">${esc(t.reason[u.reason] || u.reason)}</span>`)).join('');
+  const groups = summarizeFixes(result.fixes);
+  $('fixesBox').hidden = !groups.length;
+  $('fixes').innerHTML = groups.map(g => `<details><summary>${esc(t.fix[g.kind] || g.kind)} <span>${esc(t.linesFmt(lineRanges(g.lines), g.lines.length))}</span></summary><ul class="line-list">${g.items.slice(0, 200).map(f => lineItem(f.line, f.text)).join('')}</ul></details>`).join('');
+  $('ignoredBox').hidden = !result.ignored.length;
+  $('ignoredHead').textContent = t.ignoredHead(result.ignored.length);
+  $('ignored').innerHTML = result.ignored.slice(0, 500).map(x => lineItem(x.line, x.text, x.name ? `<span class="tag">${esc(t.usedAsName)}</span>` : '')).join('');
+}
+function select(i) {
+  current = i; picked = -1; $('picked').textContent = t.pickHint; status('');
+  [...$('structureTable').tBodies[0].rows].forEach((row, k) => row.setAttribute('aria-current', String(k === i)));
+  const s = structure();
+  $('name').value = names[i]; $('charge').value = Number.isFinite(charges[i]) ? charges[i] : ''; $('mult').value = Number.isFinite(mults[i]) ? mults[i] : '';
+  renderAtoms(); renderSave(); draw(true);
+  return s;
+}
+
+// ---- reading ----
+function read() {
+  const text = $('paste').value;
+  result = parseCoordinates(text, { unit: $('unit').value });
+  analyses = result.structures.map(analyze);
+  names = result.structures.map((s, i) => s.name || t.unnamed(i + 1));
+  charges = result.structures.map(s => s.charge ?? 0); mults = result.structures.map(s => s.mult ?? 1);
+  current = 0; picked = -1;
+  const any = result.structures.length > 0, typed = text.trim() !== '';
+  $('results').hidden = !typed;
+  for (const id of ['structures', 'save']) $(id).hidden = !any;
+  $('savePng').disabled = $('resetView').disabled = !any;
+  renderStructures(); renderReport();
+  if (any) select(0); else { $('picked').textContent = t.pickHint; draw(false); }
+}
+let timer = 0;
+$('paste').addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(read, 200); });
+$('paste').addEventListener('paste', () => { clearTimeout(timer); timer = setTimeout(read, 0); });
+$('unit').onchange = read;
+$('clear').onclick = () => { $('paste').value = ''; read(); $('paste').focus(); };
+
+// A made-up sample in the style of an SI: minus signs of a PDF, a page number, a Gaussian table.
+const EXAMPLE = `Cartesian coordinates (Å)
+
+Ethanol
+C   −0.8544    0.2235    0.2418
+C    0.3871   −0.3585   −0.4015
+O    1.5316    0.3843   −0.0073
+H   −1.7476   −0.3278   −0.0651
+H   −0.9749    1.2758   −0.0359
+S12
+H   −0.7771    0.1892    1.3335
+H    0.5283   −1.4032   −0.1080
+H    0.3103   −0.3138   −1.4917
+H    1.5966    0.3305    0.9614
+
+Water
+ ---------------------------------------------------------------------
+ Center     Atomic      Atomic             Coordinates (Angstroms)
+ Number     Number       Type             X           Y           Z
+ ---------------------------------------------------------------------
+      1          8           0        0.007300    0.397700    0.000000
+      2          1           0       -0.767000   -0.184900    0.000000
+      3          1           0        0.759700   -0.212900    0.000000
+ ---------------------------------------------------------------------
+`;
+$('example').onclick = () => { $('paste').value = EXAMPLE; read(); };
+
+// ---- start ----
+for (const [id, key] of [['style', 'style'], ['background', 'background'], ['format', 'format']]) { $(id).value = settings[key]; if ($(id).value !== settings[key]) { settings[key] = DEFAULTS[key]; $(id).value = settings[key]; } }
+for (const id of ['showH', 'showNumbers', 'outline']) { $(id).checked = settings[id]; $(id).onchange = () => { settings[id] = $(id).checked; saveSettings(); draw(false); }; }
+$('style').onchange = () => { settings.style = $('style').value; saveSettings(); draw(false); };
+$('background').onchange = () => { settings.background = $('background').value; saveSettings(); draw(false); };
+$('route').value = settings.route; $('keywords').value = settings.keywords;
+applyBackground();
+read();

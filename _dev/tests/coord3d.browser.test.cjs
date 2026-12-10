@@ -1,0 +1,130 @@
+// Browser checks for Coord3D (run with an HTTP server; see README.txt):
+// paste -> report -> 3D view -> saved files, with no request to another host.
+const { chromium } = require('playwright');
+const fs = require('fs');
+const BASE = process.env.BASE_URL || 'http://localhost:8765';
+let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
+const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.0000 −0.7572 −0.4692\n';
+(async () => {
+  // WebGL in headless Chromium needs the software renderer
+  const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'], ...(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {}) });
+  const open = async (path, opts = {}) => {
+    const ctx = await browser.newContext({ acceptDownloads: true, ...opts }); const p = await ctx.newPage(); p.ctx = ctx; p.other = []; p.errors = [];
+    p.on('request', r => { const u = r.url(); if (!u.startsWith(BASE) && !/^(data|blob):/.test(u)) p.other.push(u); });
+    p.on('pageerror', e => p.errors.push(e.message)); p.on('console', m => { if (m.type() === 'error') p.errors.push(m.text()); });
+    await p.goto(`${BASE}/coord3d/${path}`); await p.waitForLoadState('load'); return p;
+  };
+  const saved = async (p, click) => { const [d] = await Promise.all([p.waitForEvent('download'), click()]); return { name: d.suggestedFilename(), text: fs.readFileSync(await d.path(), 'utf8'), bytes: fs.readFileSync(await d.path()) }; };
+  const view = p => p.evaluate(() => { const c = document.querySelector('#viewer canvas'); if (!c) return null; const g = document.createElement('canvas'); g.width = c.width; g.height = c.height; const x = g.getContext('2d'); x.drawImage(c, 0, 0); const d = x.getImageData(0, 0, g.width, g.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 0 && (d[i] < 240 || d[i + 1] < 240 || d[i + 2] < 240)) n++; return n; });
+  const overflow = p => p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+
+  // 1. empty page, example, report, 3D view
+  {
+    const p = await open('');
+    ok(await p.isVisible('#viewerEmpty') && (await p.textContent('#viewerEmpty')) === 'SI の座標を貼り付けてください' && await p.isHidden('#results'), 'empty page asks for coordinates and shows no results');
+    ok((await p.getAttribute('#paste', 'placeholder')).includes('C   -0.7560   0.0000   0.0000'), 'the paste box shows an example line');
+    ok((await p.textContent('.privacy-note')).includes('どこにも送信しません'), 'the page says that nothing is sent');
+    await p.click('#example'); await p.waitForSelector('#structureTable tbody tr');
+    const rows = await p.$$eval('#structureTable tbody tr', r => r.map(x => [...x.cells].map(c => c.textContent)));
+    ok(rows.length === 2 && rows[0][0] === 'Ethanol' && rows[0][1] === '9' && rows[0][2] === 'C2H6O' && rows[0][3] === '46.07' && rows[1][0] === 'Water' && rows[1][2] === 'H2O' && rows[1][3] === '18.02', `example: two structures with names, formulas and molecular weights (${JSON.stringify(rows)})`);
+    ok((await p.innerHTML('#structureTable tbody tr td:nth-child(3)')) === 'C<sub>2</sub>H<sub>6</sub>O', 'atom counts of the formula are subscripts');
+    ok((await p.textContent('#summary')) === '2 個の構造、12 個の原子を読み取りました。', 'summary of the reading');
+    const fixes = await p.$$eval('#fixes summary', s => s.map(x => x.textContent));
+    ok(fixes.length === 2 && fixes[0].includes('飛ばしました') && fixes[0].includes('9 行目') && fixes[1].includes('負号') && fixes[1].includes('8 行'), `corrections are listed with line numbers (${fixes.join(' | ')})`);
+    await p.waitForFunction(() => !!document.querySelector('#viewer canvas'));
+    await p.waitForTimeout(500);
+    const drawn = await view(p);
+    ok(drawn > 500, `the 3D view draws the molecule (${drawn} pixels)`);
+    ok(await p.isHidden('#viewerEmpty'), 'the empty message is hidden once a structure is shown');
+    // switch structure, style, hydrogens
+    await p.click('#structureTable tbody tr:nth-child(2) .select'); await p.waitForTimeout(300);
+    ok((await p.inputValue('#name')) === 'Water' && (await p.getAttribute('#structureTable tbody tr:nth-child(2)', 'aria-current')) === 'true' && (await p.textContent('#preview')).startsWith('3\nWater\nO'), 'choosing a structure in the list shows it and its file');
+    const ball = await view(p); await p.selectOption('#style', 'spacefill'); await p.waitForTimeout(300); const fill = await view(p);
+    ok(fill > ball * 1.5, `space-filling style draws larger atoms (${ball} -> ${fill})`);
+    await p.selectOption('#style', 'ball'); await p.uncheck('#showH'); await p.waitForTimeout(300); const noH = await view(p);
+    ok(noH < ball, `hiding hydrogens draws less (${ball} -> ${noH})`); await p.check('#showH');
+    // keyboard: the view rotates with the arrow keys
+    await p.focus('#viewer'); const before = await p.evaluate(() => document.querySelector('#viewer canvas').toDataURL());
+    await p.keyboard.press('ArrowRight'); await p.keyboard.press('ArrowUp'); await p.waitForTimeout(200);
+    ok(before !== await p.evaluate(() => document.querySelector('#viewer canvas').toDataURL()), 'arrow keys rotate the view');
+    // atom list: choosing an atom shows its number and element
+    await p.click('#atomDetails summary'); await p.click('#atomTable tbody tr:nth-child(1) .pick');
+    ok((await p.textContent('#picked')) === '原子 1：O（0.007300, 0.397700, 0.000000）' && await p.$eval('#atomTable tbody tr:nth-child(1)', r => r.classList.contains('picked')), 'choosing an atom shows its number, element and coordinates');
+    // image
+    const png = await saved(p, () => p.click('#savePng'));
+    ok(png.name === 'Water.png' && png.bytes.length > 2000 && png.bytes.slice(1, 4).toString() === 'PNG', `the image is saved as PNG (${png.name}, ${png.bytes.length} bytes)`);
+    ok(p.other.length === 0 && p.errors.length === 0, `no request to another host and no script error (${p.other.concat(p.errors).join(' ')})`);
+    await p.ctx.close();
+  }
+  // 2. paste -> files
+  {
+    const p = await open('');
+    await p.fill('#paste', WATER); await p.waitForSelector('#structureTable tbody tr');
+    const xyz = await saved(p, () => p.click('#saveFile'));
+    ok(xyz.name === 'water.xyz' && xyz.text === '3\nwater\nO       0.00000000      0.00000000      0.11730000\nH       0.00000000      0.75720000     -0.46920000\nH       0.00000000     -0.75720000     -0.46920000\n', `XYZ file (${xyz.name})`);
+    await p.selectOption('#format', 'gjf');
+    ok(await p.isVisible('#route') && await p.isVisible('#charge') && await p.isHidden('#keywords') && (await p.inputValue('#route')).startsWith('#') && (await p.inputValue('#charge')) === '0' && (await p.inputValue('#mult')) === '1', 'Gaussian input: route line, charge 0 and multiplicity 1 by default');
+    await p.fill('#route', '# opt freq b3lyp/6-31g(d)'); await p.fill('#name', 'TS 1: H2O / test');
+    const gjf = await saved(p, () => p.click('#saveFile'));
+    ok(gjf.name === 'TS_1_H2O_test.gjf' && gjf.text.startsWith('# opt freq b3lyp/6-31g(d)\n\nTS 1: H2O / test\n\n0 1\n O       0.00000000      0.00000000      0.11730000\n') && gjf.text.endsWith('-0.46920000\n\n'), `Gaussian input file with a safe file name (${gjf.name})`);
+    await p.fill('#mult', '2'); ok(await p.isVisible('#spinWarn') && (await p.textContent('#spinWarn')).includes('電子 10 個'), 'an impossible multiplicity is reported');
+    await p.fill('#charge', '1'); ok(await p.isHidden('#spinWarn') && (await p.textContent('#preview')).includes('\n1 2\n'), 'charge 1 and multiplicity 2 fit 9 electrons');
+    await p.selectOption('#format', 'orca'); const inp = await saved(p, () => p.click('#saveFile'));
+    ok(inp.name.endsWith('.inp') && inp.text.includes('* xyz 1 2\n  O ') && inp.text.endsWith('*\n') && /^! /m.test(inp.text), 'ORCA input file');
+    await p.selectOption('#format', 'csv'); const csv = await saved(p, () => p.click('#saveFile'));
+    ok(csv.name.endsWith('.csv') && csv.text.split('\r\n')[1] === 'TS 1: H2O / test,1,O,8,0.00000000,0.00000000,0.11730000', 'CSV file');
+    // unit chosen on the page
+    await p.selectOption('#format', 'xyz'); await p.selectOption('#unit', 'bohr');
+    ok((await p.textContent('#preview')).includes('0.06207249') && (await p.textContent('#structureTable tbody td:nth-child(5)')).includes('Bohr'), 'choosing Bohr converts the coordinates (0.1173 bohr = 0.06207249 A)');
+    // settings are kept, the pasted text is not
+    await p.reload(); await p.waitForLoadState('load');
+    ok((await p.inputValue('#paste')) === '' && (await p.evaluate(() => Object.keys(localStorage).map(k => localStorage.getItem(k)).join(' '))).includes('b3lyp/6-31g(d)') && !(await p.evaluate(() => JSON.stringify(localStorage))).includes('0.1173'), 'the route line is stored in the browser, the coordinates are not');
+    // several structures in one file; unreadable lines and a count that does not fit
+    await p.fill('#paste', `4\nA\nO 0 0 0.1173\nH 0 0.7572 -0.4692\nH 0 -0.75 72 -0.4692\n\nB\nH 0 0 0\nH 0 0 0.3\nHe 9 9 9\n`); await p.waitForSelector('#unread li');
+    const warn = await p.$$eval('#warnings li.strong', l => l.map(x => x.textContent)), unread = await p.$$eval('#unread li', l => l.map(x => x.textContent));
+    ok(warn.some(w => w.includes('A') && w.includes('4') && w.includes('2 個')) && warn.some(w => w.includes('H1–H2') && w.includes('0.30 Å')) && warn.some(w => w.includes('He3')), `count mismatch, close atoms and an isolated atom are reported (${warn.join(' | ')})`);
+    ok(unread.length === 1 && unread[0].includes('5 行目') && unread[0].includes('H 0 -0.75 72 -0.4692') && unread[0].includes('どの数値が座標か決められません'), `the unreadable line is listed with its line number (${unread.join(' | ')})`);
+    const all = await saved(p, () => p.click('#saveAll'));
+    ok(all.name === 'structures.xyz' && all.text.startsWith('2\nA\nO') && all.text.includes('\n3\nB\nH'), 'all structures in one XYZ file');
+    await p.click('#clear'); ok(await p.isHidden('#results') && await p.isVisible('#viewerEmpty'), 'Clear empties the page');
+    ok(p.other.length === 0 && p.errors.length === 0, `no request to another host and no script error (${p.other.concat(p.errors).join(' ')})`);
+    await p.ctx.close();
+  }
+  // 3. languages
+  {
+    const p = await open('?x=1'); const before = p.url();
+    await Promise.all([p.waitForURL(u => u.toString() !== before), p.click('#langEn')]); await p.waitForLoadState('load');
+    const u = new URL(p.url());
+    ok(u.pathname === '/coord3d/en/' && u.searchParams.get('x') === '1' && (await p.evaluate(() => document.documentElement.lang)) === 'en' && (await p.title()) === 'Coord3D (3D Viewer for Pasted Coordinates)', `English button opens the English page (${p.url()})`);
+    ok((await p.getAttribute('header a.home-link', 'href')) === '../../en/tools.html' && (await p.getAttribute('footer a[data-home="index"]', 'href')) === '../../en/index.html', 'links of the English page go to the English personal pages');
+    await p.click('#example'); await p.waitForSelector('#structureTable tbody tr');
+    ok((await p.textContent('#summary')) === 'Read 2 structures with 12 atoms.' && (await p.textContent('.privacy-note')).includes('nothing you paste is sent anywhere'), 'English report and privacy note');
+    ok(!(await p.evaluate(() => document.querySelector('main').innerText)).match(/[぀-ヿ一-鿿]/), 'no Japanese text on the English page');
+    await p.goto(`${BASE}/coord3d/en/?lang=ja`); await p.waitForURL(x => new URL(x).pathname === '/coord3d/'); ok(!p.url().includes('lang='), '?lang=ja on the English page opens the Japanese page');
+    await p.ctx.close();
+  }
+  // 4. phone width, and text at 150 %
+  for (const [name, opts, big] of [['390 px', { viewport: { width: 390, height: 800 } }, false], ['390 px, text 150 %', { viewport: { width: 390, height: 800 } }, true], ['1280 px, text 150 %', { viewport: { width: 1280, height: 800 } }, true]]) {
+    for (const path of ['', 'en/']) {
+      const p = await open(path, opts);
+      if (big) await p.addStyleTag({ content: 'html{font-size:150%}' });
+      await p.click('#example'); await p.waitForSelector('#structureTable tbody tr'); await p.selectOption('#format', 'gjf');
+      const over = await overflow(p);
+      const cut = await p.$$eval('button:not([hidden]), select, input, textarea, #viewer', (els, w) => els.filter(e => e.offsetParent && !e.closest('.tableWrap')).filter(e => { const r = e.getBoundingClientRect(); return r.left < -1 || r.right > w + 1; }).map(e => e.id || e.textContent), opts.viewport.width);
+      ok(over <= 0 && cut.length === 0, `${name} (${path || 'ja'}): no horizontal overflow, no control cut off (${over}; ${cut.join(', ')})`);
+      await p.ctx.close();
+    }
+  }
+  // 5. keyboard only: example, structure, format, save
+  {
+    const p = await open('');
+    await p.focus('#example'); await p.keyboard.press('Enter'); await p.waitForSelector('#structureTable tbody tr');
+    await p.focus('#structureTable tbody tr:nth-child(2) .select'); await p.keyboard.press('Enter');
+    ok((await p.inputValue('#name')) === 'Water', 'keyboard: a structure is chosen with Enter');
+    const outline = await p.$eval('#saveFile', e => { e.focus(); return e.matches(':focus-visible') || document.activeElement === e; });
+    const file = await saved(p, () => p.keyboard.press('Enter'));
+    ok(outline && file.name === 'Water.xyz', 'keyboard: the file is saved with Enter');
+    await p.ctx.close();
+  }
+  await browser.close(); console.log(fails ? `${fails} check(s) failed` : 'all Coord3D browser checks passed'); process.exit(fails ? 1 : 0);
+})();

@@ -136,7 +136,7 @@ def english(page):
     s = s.replace('data-language="en" lang="en" aria-pressed="false"', 'data-language="en" lang="en" aria-pressed="true"', 1)
 
     # 4. paths: personal pages and the guide are in en/ at the same place, everything else stays where it is;
-    #    HRMS Calc opens in English
+    #    HRMS Calc and Coord3D open in English
     here = posixpath.dirname(page)
     def path(m):
         attr, value = m.group(1), m.group(2)
@@ -148,6 +148,8 @@ def english(page):
             target = 'en/' + target
         elif target == 'hrms-calc/index.html':
             target = 'hrms-calc/en/index.html'
+        elif target == 'coord3d/index.html':
+            target = 'coord3d/en/index.html'
         rel = posixpath.relpath(target, posixpath.join('en', here))
         return f'{attr}="{rel if rel.startswith("../") else "./" + rel}{rest}"'
     s = re.sub(r'\b(href|src)="([^"]*)"', path, s)

@@ -1,0 +1,24 @@
+Coord3D のメモ（_dev/ は GitHub Pages では公開されません）
+
+MOL・SDF を加えなかった理由（2026-12-11 に確認）
+- RDKit.js（npm の @rdkit/rdkit 2026.9.3、RDKit_minimal）の型定義（RDKit_minimal.d.ts）と JS・WASM に、
+  座標から結合を決める機能（Python の rdDetermineBonds に当たるもの）は見当たらない。
+  get_mol() に XYZ のブロックを渡すと null が返る（Node.js で実行して確認）。
+- RDKit_minimal.wasm は約 7.5 MB あり、同梱するとページが重くなる。
+- 座標からの結合次数の判定は、全体の電荷が必要で、金属錯体・遷移状態・ラジカルでは決まらないことがある。
+  誤った結合次数のファイルを出すより、出さない方がよいと判断した。
+- 結合を全部単結合にした MOL は、結合次数付きのファイルと誤解されるので加えていない。
+
+3Dmol.js
+- npm の 3dmol 2.5.5 の build/3Dmol-min.js と LICENSE を coord3d/vendor/ に同梱（BSD 3-Clause）。
+- 同梱した 3Dmol-min.js に含まれる URL は、PDB・PubChem からの取得（呼び出したときだけ使われる機能）と
+  コメント中の出典だけで、利用状況を送る処理はない。Coord3D はこれらの取得機能を呼ばない。
+  ブラウザーテストで、ページがほかのホストへ通信しないことを確認している。
+- 更新するときは、同じ確認（含まれる URL、ブラウザーテスト）をやり直し、ページの版の表記と
+  coord3d.test.mjs の版の確認を合わせる。
+
+データの出典の照合
+- 共有結合半径：Cordero らの値（Dalton Trans. 2008, 2832）。ASE（ase.data.covalent_radii）の表から Z = 1–96 を取った。
+  periodictable（Python）の Cordero 2008 の表とも Z = 1–96 で一致した。原著の表とは直接照合していない。
+- Bohr 半径：CODATA 2022 の 5.29177210544e-11 m（NIST の表で確認）。
+- 標準原子量：hrms-calc/atomic-weights.js と同じ表（テストで一致を確認）。

@@ -46,3 +46,13 @@
 - 表記：入力欄以外の分子式は原子数を下付き、イオンの電荷は上付き、m/z の m と z はイタリック（text.js の rich() を使う）。<option> は Unicode の上付き・下付き文字。
 - 論文・SI用の記載文は J. Org. Chem.（ACS）の投稿規定の例の書式で、イオン化法は省略：HRMS m/z: [M + Na]+ Calcd for C6H12O6Na 203.0526; Found 203.0524.
 - MIT License は hrms-calc のコードだけに適用する。
+
+## Coord3D（coord3d/）
+- 論文の SI などからコピーした直交座標を貼り付けて、3D 表示・保存するブラウザー内のツール。貼り付けた内容を外部に送信する処理、外部のホストから読み込むスクリプト・画像を加えない。「処理はすべてブラウザー内で行い、貼り付けた内容はどこにも送信しません。」をページ内に残す。
+- 読み取りは parse.js（ページに依存しない関数）、確認は analyze.js、書き出しは export.js、画面は app.js。読み取りを変えたら、合成した試料と期待値の組を _dev/tests/coord3d.test.mjs に加える。実際の論文の SI の文はリポジトリに入れない。
+- 文字列は text.js の strings（ja と en の両方）。coord3d/index.html と coord3d/en/index.html は `node _dev/build_coord3d_en.mjs` で作る（英語版は手で編集しない）。
+- coord3d のファイルを変更したら、版番号（?v=日付-番号）を全ファイルで同じ新しい値にする（テストで確認）。
+- 3Dmol.js は coord3d/vendor/ に同梱した版を使い、CDN から読まない。更新するときは _dev/coord3d-notes.txt の確認をやり直す。
+- 結合次数は判定しない。MOL・SDF は加えない（理由は _dev/coord3d-notes.txt）。
+- データの値（elements.js の共有結合半径・Bohr 半径、atomic-weights.js）は、出典と照合した根拠がある場合だけ変更する。
+- MIT License は coord3d のコード（vendor/ を除く）に適用する。
