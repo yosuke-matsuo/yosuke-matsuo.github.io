@@ -387,7 +387,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     ok(!bad.length && !big.length, `publication PNGs: width/height match the files, none wider than 1600px (${bad.concat(big)})`);
     const sm = read('sitemap.xml'), locs = (sm.match(/<loc>/g) || []).length;
     const guideUrls = GUIDE.flatMap(f => [f, 'en/' + f]).map(f => f.replace(/index\.html$/, ''));
-    ok(locs === 10 + guideUrls.length && (sm.match(/<lastmod>\d{4}-\d\d-\d\d<\/lastmod>/g) || []).length === locs && ['en/', 'en/research.html', 'en/publications.html', 'en/tools.html', 'hrms-calc/', 'hrms-calc/en/', ...guideUrls].every(u => sm.includes(`<loc>https://yosuke-matsuo.github.io/${u}</loc>`)),
+    ok(locs === 12 + guideUrls.length && (sm.match(/<lastmod>\d{4}-\d\d-\d\d<\/lastmod>/g) || []).length === locs && ['en/', 'en/research.html', 'en/publications.html', 'en/tools.html', 'hrms-calc/', 'hrms-calc/en/', 'coord3d/', 'coord3d/en/', ...guideUrls].every(u => sm.includes(`<loc>https://yosuke-matsuo.github.io/${u}</loc>`)),
       `sitemap: Japanese and English pages, each with lastmod (${locs} URLs)`);
     ok(read('hrms-calc/index.html').includes('<noscript>') && read('hrms-calc/index.html').includes('This tool requires JavaScript.'), 'HRMS Calc: message without JavaScript');
     for (const lang of ['ja', 'en']) {

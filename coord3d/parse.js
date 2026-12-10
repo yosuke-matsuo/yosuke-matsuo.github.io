@@ -1,0 +1,393 @@
+// Reading Cartesian coordinates from pasted text (supporting information of papers, program output, input files).
+// parseCoordinates() has no dependence on the page, so it runs in Node for the tests.
+//
+// Result: { structures, fixes, unread, ignored, notices }
+//   structures[i] = { name, atoms: [{ z, sym, x, y, z3... }], unit, unitStated, declared, charge, mult, from, to }
+//   fixes   = corrections made while reading, each { line, kind, text }
+//   unread  = lines that look like coordinates but could not be read, each { line, text, reason }
+//   ignored = other lines that are not coordinates, each { line, text }
+//   notices = things to tell the user, each { kind, ... }
+// Line numbers are 1-based. Coordinates are returned in angstrom.
+import { SYMBOLS, Z_OF, BOHR } from './elements.js';
+import { readFormat } from './formats.js';
+
+const DUMMY = new Set(['X', 'Xx', 'Bq', 'Tv', 'Q', 'Du', 'Lp', 'Gh']);
+const MINUS_CLASS = '−–—‐‑‒﹣˗➖';
+const reMinus = new RegExp(`(^|[\\s,;(|])[${MINUS_CLASS}]\\s*(?=\\.?\\d)`, 'g');
+const reNumber = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/;
+const isNum = t => reNumber.test(t);
+const isInt = t => /^[+-]?\d+$/.test(t);
+const hasDot = t => isNum(t) && /[.eE]/.test(t);
+const isIndex = t => /^\(?\d+[.):]?$/.test(t);
+const indexOf = t => parseInt(t.replace(/\D/g, ''), 10);
+
+// One line: full-width characters, minus signs of PDFs, separators. Returns the text to split and what was changed.
+export function cleanLine(raw) {
+  const fixes = new Set();
+  let s = raw.replace(/[​-‍﻿­]/g, '');
+  s = s.replace(/[！-～]/g, c => { if (/[０-９＋－．]/.test(c)) fixes.add('fullwidth'); return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); });
+  s = s.replace(/[　  -   \t]/g, ' ');
+  s = s.replace(reMinus, (m, pre) => { fixes.add('minus'); return pre + '-'; });
+  s = s.replace(/(^|[\s,;(|])([+-])\s+(?=\.?\d)/g, (m, pre, sign) => { fixes.add('signSpace'); return pre + sign; });
+  if (!/\d\.\d/.test(s) && (s.match(/\d,\d/g) || []).length >= 3) { fixes.add('decimalComma'); s = s.replace(/(\d),(?=\d)/g, '$1.'); }
+  s = s.replace(/[,;|]/g, ' ');
+  s = s.replace(/(\d\.?\d*)[dD]([+-]?\d+)(?![\w.])/g, (m, a, b) => { fixes.add('dExponent'); return a + 'E' + b; });
+  return { text: s.trim(), fixes };
+}
+
+// Element of a token such as C, c, CL, C1, H12, C(1), C_3, H1', C(Fragment=1), C-CT-0.12. null if it is not one.
+export function elementOf(token) {
+  const m = /^([A-Za-z]{1,3})(\d+[A-Za-z']{0,2}|\(\d+\)|_\d+|'+|\*|\([A-Za-z]+=[^)]*\)|-[A-Za-z][\w.+*-]*)?[:.]?$/.exec(token);
+  if (!m) return null;
+  const letters = m[1], label = m[2] ? token.replace(/[:.]$/, '') : '';
+  const cap = letters[0].toUpperCase() + letters.slice(1).toLowerCase();
+  if (DUMMY.has(cap)) return { dummy: true, sym: cap };
+  if (Z_OF[cap]) return { z: Z_OF[cap], sym: cap, label };
+  if (cap === 'D' || cap === 'T') return { z: 1, sym: 'H', label, isotope: cap };
+  // PDB-style labels: an element letter followed by a capital letter (CA, HB)
+  if (letters.length === 2 && /[A-Z]/.test(letters[1]) && Z_OF[letters[0].toUpperCase()]) return { z: Z_OF[letters[0].toUpperCase()], sym: letters[0].toUpperCase(), label: token };
+  return null;
+}
+
+const atom = (el, coords, extra = {}) => ({ el, coords, ...extra });
+const byZ = (t, coords, extra = {}) => {
+  const z = parseInt(t, 10);
+  if (z >= 1 && z <= 118) return atom({ z, sym: SYMBOLS[z] }, coords, extra);
+  if (z <= 0 && z >= -2) return atom({ dummy: true, sym: 'X' }, coords, extra);
+  return null;
+};
+
+// Tokens of one atom line. Returns { el, coords: [x, y, z] as strings, serial, frozen, extraColumns, bohr }
+// or { zmatrix: true } or null.
+export function readAtom(t) {
+  const n = t.length, e0 = n ? elementOf(t[0]) : null, e1 = n > 1 ? elementOf(t[1]) : null;
+  const nums = (a, b) => t.slice(a, b).every(isNum), dots = (a, b) => t.slice(a, b).every(hasDot);
+  if (e0 && !isNum(t[0])) {
+    // internal coordinates (Z-matrix): H 1 1.09 / H 1 1.09 2 109.5 / H 1 1.09 2 109.5 3 180.0
+    const ref = x => /^\d+$/.test(x) && parseInt(x, 10) >= 1;
+    if ((n === 3 || n === 5 || n === 7 || n === 8) && ref(t[1]) && hasDot(t[2]) && Number(t[2]) > 0 && (n === 3 || (ref(t[3]) && isNum(t[4]) && (n === 5 || (ref(t[5]) && isNum(t[6])))))) return { zmatrix: true };
+    if (n === 4 && nums(1, 4)) return atom(e0, t.slice(1, 4));
+    // GAMESS: C 6.0 x y z (nuclear charge after the symbol)
+    if (n === 5 && e0.z && /^\d+\.0*$/.test(t[1]) && Number(t[1]) === e0.z && dots(2, 5)) return atom(e0, t.slice(2, 5), { extraColumns: true });
+    // MOPAC: C x 1 y 1 z 1 (optimization flags after each coordinate)
+    if (n === 7 && [1, 3, 5].every(k => hasDot(t[k])) && [2, 4, 6].every(k => /^(?:0|1|-1)$/.test(t[k]))) return atom(e0, [t[1], t[3], t[5]], { extraColumns: true });
+    // C 0 x y z and C -1 x y z (Gaussian freeze codes), C 12 x y z (serial number)
+    // integer coordinates are accepted when all three are integers; a mix such as "H 0 -0.75 72 -0.4692" is more likely
+    // a number split by a space, and is reported as unreadable
+    if (n === 5 && (t[1] === '0' || t[1] === '-1') && (dots(2, 5) || t.slice(2, 5).every(isInt))) return atom(e0, t.slice(2, 5), { frozen: parseInt(t[1], 10) });
+    if (n === 5 && isInt(t[1]) && dots(2, 5)) return atom(e0, t.slice(2, 5), { serial: parseInt(t[1], 10) });
+    if (n >= 5 && dots(1, 4) && nums(4, n)) return atom(e0, t.slice(1, 4), { extraColumns: true });
+    return null;
+  }
+  if (e1 && !isNum(t[1]) && isIndex(t[0])) {
+    if (n === 5 && nums(2, 5)) return atom(e1, t.slice(2, 5), { serial: indexOf(t[0]) });
+    // ORCA: NO LB ZA FRAG MASS X Y Z (atomic units)
+    if (n === 8 && hasDot(t[2]) && isInt(t[3]) && hasDot(t[4]) && dots(5, 8)) return atom(e1, t.slice(5, 8), { serial: indexOf(t[0]) + 1, bohr: true });
+    if (n >= 6 && dots(2, 5) && nums(5, n)) return atom(e1, t.slice(2, 5), { serial: indexOf(t[0]), extraColumns: true });
+    return null;
+  }
+  // x y z El ... (MOL block, Turbomole coord)
+  if (n >= 4 && dots(0, 3) && !isNum(t[3]) && elementOf(t[3]) && t.slice(4).every(x => isInt(x) || /^f$/i.test(x))) return atom(elementOf(t[3]), t.slice(0, 3));
+  if (!t.every(isNum)) return null;
+  // Gaussian orientation table: center number, atomic number, atomic type, X, Y, Z
+  if (n === 6 && isInt(t[0]) && isInt(t[1]) && isInt(t[2]) && dots(3, 6)) return byZ(t[1], t.slice(3, 6), { serial: parseInt(t[0], 10) });
+  if (n === 4 && isInt(t[0]) && dots(1, 4)) return byZ(t[0], t.slice(1, 4), { zOnly: true });
+  if (n === 5 && isInt(t[0]) && isInt(t[1]) && dots(2, 5)) {
+    const v = parseInt(t[1], 10);
+    return v === 0 || v === -1 ? byZ(t[0], t.slice(2, 5), { frozen: v }) : byZ(t[1], t.slice(2, 5), { serial: parseInt(t[0], 10) });
+  }
+  return null;
+}
+
+const reSeparator = /^[-=_*#~.─-╿\s]{3,}$/;
+const reHeader = /standard orientation|input orientation|z-matrix orientation|center\s+atomic|number\s+number|coordinates?\s*[([]|^cartesian\s+coordinates?:?$|^(?:atom|atoms|element|symbol|label|center|no\.?|#)?\s*x\s+y\s+z\b|^(?:atom|element|symbol|label|no\.?)\b.*\bx\b.*\by\b.*\bz\b|^xyz:?$|^\$|^\*\s*xyz|^\*$|^end$|^(?:#|%)\S|^-{2,}\s*link1|^no\s+lb\s+za/i;
+const rePageJunk = /^(?:\d{1,4}|S-?\d{1,4}|(?:page|p\.)\s*S?-?\d+(?:\s*(?:\/|of)\s*\d+)?|\d+\s*(?:\/|of)\s*\d+|[-–—]\s*S?\d+\s*[-–—])$/i;
+const reEnergyWord = /hartree|\ba\.u\.|kcal|kj\b|\bev\b|cm-1|cm−1|scf done|energy|energies|enthalpy|gibbs|imaginary|frequenc|nimag|zpe|zpve|\bE\s*[(=:]|\bG\s*[(=:]|\bH\s*[(=:]|エネルギー|振動数/i;
+const reEnergyLead = /^(?:E|G|H|U|S|ZPE|ZPVE|SCF|energy|energies|electronic|gibbs|free|enthalpy|sum|total|thermal|zero|imaginary|lowest|freq|nimag|number|charge|multiplicity|エネルギー|電荷)/i;
+const reBohr = /\bbohrs?\b|ボーア/i, reAu = /\ba\.?u\.?(?![\w])|atomic units|原子単位/i, reCoordWord = /coordinat|cartesian|geometr|xyz|座標/i;
+const reAngstrom = /angstr|angstroem|Ångstr|[ÅÅ]|オングストローム/i;
+const reNotCoordUnit = /hartrees?\s*\/\s*bohr|force|gradient|勾配/i;
+// headings of tables that have the layout of coordinates but hold other values
+const reOtherTable = /hartrees?\s*\/\s*bohr|\bforces?\b|gradient|displacement|velocit|勾配/i;
+
+function unitOf(text) {
+  if (reNotCoordUnit.test(text)) return null;
+  if (/^\$coord/i.test(text)) return /angs/i.test(text) ? 'angstrom' : 'bohr';
+  if (reBohr.test(text) || (reAu.test(text) && reCoordWord.test(text))) return 'bohr';
+  if (reAngstrom.test(text)) return 'angstrom';
+  return null;
+}
+
+// "All coordinates are in Bohr.", "Cartesian coordinates (Å)": a statement of the unit, not a name.
+const unitOnly = text => !/[A-Za-z0-9\u3040-\u30FF\u4E00-\u9FFF]/.test(text.replace(/\b(?:all|are|is|in|of|the|given|reported|listed|units?|cartesian|coordinates?|optimized|geometr(?:y|ies)|xyz|bohrs?|angstroms?|\u00C5ngstr\u00F6ms?|atomic|a\.?u\.?)\b/gi, '').replace(/[\u00C5\u212B]|座標|単位|ボーア|オングストローム|原子単位|直交|は|の|で|す|を|示|。/g, ''));
+
+// A name from a line of text: the text itself, or the part before the number of a line like "TS1: -1234.5 Hartree".
+function nameOf(raw) {
+  const s = raw.replace(/[　 \t]/g, ' ').trim().replace(/^[•●■*\-–]\s+/, '');
+  if (!s) return '';
+  if (reEnergyWord.test(s) && /\d/.test(s)) {
+    const lead = s.split(/[:=：]|\s[-−]?\d+\.\d/)[0].trim();
+    return lead.length >= 2 && lead.length < s.length && !reEnergyLead.test(lead) && /[A-Za-z぀-ヿ一-鿿]/.test(lead) ? lead : '';
+  }
+  return s.replace(/[:：]\s*$/, '').slice(0, 120);
+}
+
+// A line that starts a file in the box: "=== name.ext ===" (written by the page when files are opened).
+const reFileLine = /^=== (.+) ===\s*$/;
+
+// The whole text: files are read one by one, each as a known file format or line by line.
+export function parseCoordinates(input, options = {}) {
+  const lines = String(input).replace(/\r\n?/g, '\n').split('\n');
+  const marks = []; lines.forEach((l, i) => { if (reFileLine.test(l)) marks.push(i); });
+  if (!marks.length) return parseSegment(lines, options, '');
+  const all = { structures: [], fixes: [], unread: [], ignored: [], notices: [], lines: lines.length };
+  const segments = [{ from: 0, to: marks[0], file: '' }];
+  marks.forEach((m, k) => segments.push({ from: m + 1, to: k + 1 < marks.length ? marks[k + 1] : lines.length, file: reFileLine.exec(lines[m])[1].trim() }));
+  for (const g of segments) {
+    const part = lines.slice(g.from, g.to);
+    if (!part.some(l => l.trim())) continue;
+    const r = parseSegment(part, options, g.file), d = g.from, base = all.structures.length;
+    for (const s of r.structures) { s.from += d; s.to += d; for (const a of s.atoms) a.line += d; all.structures.push(s); }
+    for (const key of ['fixes', 'unread', 'ignored']) for (const x of r[key]) { x.line += d; all[key].push(x); }
+    for (const x of r.notices) { if (x.from != null) { x.from += d; x.to += d; } if (x.structure != null) x.structure += base; all.notices.push(x); }
+  }
+  return all;
+}
+
+function parseSegment(lines, options, file) {
+  const f = readFormat(lines);
+  let r;
+  if (f) {
+    r = { structures: [], fixes: f.fixes, unread: f.unread, ignored: [], notices: [{ kind: 'format', format: f.format }, ...f.notices], lines: lines.length };
+    for (const s of f.structures) {
+      const unit = options.unit === 'angstrom' || options.unit === 'bohr' ? options.unit : s.unit, k = unit === 'bohr' ? BOHR : 1;
+      r.structures.push({ name: s.name, atoms: s.rows.map(a => ({ ...a, x: a.x * k, y: a.y * k, zc: a.zc * k })), unit, unitStated: true, declared: null, charge: s.charge, mult: s.mult, from: s.from, to: s.to, format: f.format });
+    }
+  } else r = parseLines(lines, options);
+  if (file) { const base = file.replace(/\.[A-Za-z0-9]{1,6}$/, ''); for (const s of r.structures) { if (!s.name) s.name = base; s.file = file; } }
+  return r;
+}
+
+function parseLines(rawLines, options) {
+  const N = rawLines.length;
+  const fixes = [], unread = [], ignored = [], notices = [];
+  const cleaned = rawLines.map(cleanLine);
+  const tokens = cleaned.map(c => (c.text ? c.text.split(/\s+/) : []));
+  // rec[i]: { cls: 'atom' | 'blank' | 'cont' | 'text', ... }
+  const rec = new Array(N).fill(null);
+  const noteFixes = (i, set) => { for (const kind of set) fixes.push({ line: i + 1, kind, text: rawLines[i].trim() }); };
+
+  // 1. tables copied column by column: all symbols, then all X, all Y, all Z, one value per line
+  //    (or one line per column)
+  const single = i => tokens[i].length === 1;
+  for (let i = 0; i < N; i++) {
+    if (rec[i] || !tokens[i].length) continue;
+    // one value per line
+    if (single(i) && !isNum(tokens[i][0]) && elementOf(tokens[i][0])) {
+      const idx = []; let j = i;
+      const take = test => { const got = []; while (j < N && got.length < 1e6) { if (!tokens[j].length) { j++; continue; } if (single(j) && test(tokens[j][0])) { got.push(j); j++; } else break; } return got; };
+      const els = take(t => !isNum(t) && !!elementOf(t));
+      if (els.length >= 2) {
+        const n = els.length, vals = take(isNum);
+        if (vals.length === 3 * n && vals.some(k => hasDot(tokens[k][0]))) {
+          els.forEach((line, k) => {
+            rec[line] = { cls: 'atom', ...atom(elementOf(tokens[line][0]), [0, 1, 2].map(c => tokens[vals[c * n + k]][0])), column: true };
+            for (const c of [0, 1, 2]) noteFixes(vals[c * n + k], cleaned[vals[c * n + k]].fixes);
+          });
+          for (const k of vals) rec[k] = { cls: 'cont' };
+          fixes.push({ line: els[0] + 1, kind: 'column', text: `${els[0] + 1}–${vals[vals.length - 1] + 1}` });
+          notices.push({ kind: 'column', from: els[0] + 1, to: vals[vals.length - 1] + 1, atoms: n });
+          i = j - 1; continue;
+        }
+        if (vals.length >= 6) { notices.push({ kind: 'columnSuspect', from: els[0] + 1, to: vals[vals.length - 1] + 1 }); for (const k of [...els, ...vals]) { rec[k] = { cls: 'text', suspect: 'column' }; } i = j - 1; continue; }
+      }
+      void idx;
+    }
+    // one line per column: "C H H H H" then three lines of numbers
+    if (tokens[i].length >= 2 && tokens[i].every(t => !isNum(t) && elementOf(t))) {
+      const n = tokens[i].length, rows = []; let j = i + 1;
+      while (j < N && rows.length < 3) { if (!tokens[j].length) { j++; continue; } if (tokens[j].length === n && tokens[j].every(isNum)) { rows.push(j); j++; } else break; }
+      if (rows.length === 3 && rows.some(k => tokens[k].some(hasDot)) && n !== 3) {
+        rec[i] = { cls: 'columnRow', atoms: tokens[i].map((t, k) => atom(elementOf(t), rows.map(r => tokens[r][k]))) };
+        for (const k of rows) { rec[k] = { cls: 'cont' }; noteFixes(k, cleaned[k].fixes); }
+        fixes.push({ line: i + 1, kind: 'column', text: `${i + 1}–${rows[2] + 1}` });
+        notices.push({ kind: 'column', from: i + 1, to: rows[2] + 1, atoms: n });
+      }
+    }
+  }
+  // long runs of single numbers that were not put together
+  for (let i = 0; i < N; i++) {
+    if (rec[i] || !(single(i) && hasDot(tokens[i][0]))) continue;
+    let j = i; while (j < N && !rec[j] && single(j) && hasDot(tokens[j][0])) j++;
+    if (j - i >= 6) { notices.push({ kind: 'columnSuspect', from: i + 1, to: j }); for (let k = i; k < j; k++) rec[k] = { cls: 'text', suspect: 'column' }; }
+    i = j;
+  }
+
+  // 2. atom lines, with lines that were split in two put back together
+  for (let i = 0; i < N; i++) {
+    if (rec[i]) continue;
+    const t = tokens[i];
+    if (!t.length) { rec[i] = { cls: 'blank' }; continue; }
+    let a = readAtom(t);
+    if (a && !a.zmatrix) { rec[i] = { cls: 'atom', ...a }; noteFixes(i, cleaned[i].fixes); continue; }
+    if (a && a.zmatrix) { rec[i] = { cls: 'text', suspect: 'zmatrix' }; continue; }
+    // a prefix of an atom line (element or numbers) followed by lines with the rest of the numbers
+    const e0 = elementOf(t[0]), e1 = t.length > 1 && isIndex(t[0]) ? elementOf(t[1]) : null;
+    const lead = e0 && !isNum(t[0]) ? 1 : e1 && !isNum(t[1]) ? 2 : 0;
+    const prefix = lead ? t.slice(lead).every(x => isNum(x) || x === '-' || x === '+') : t.length >= 2 && t.every(x => isNum(x) || x === '-' || x === '+') && isInt(t[0]);
+    if (prefix) {
+      let joined = t.slice(), used = [];
+      for (let j = i + 1; j < N && used.length < 3; j++) {
+        if (rec[j]) break;
+        const u = tokens[j];
+        if (!u.length) continue;
+        if (!u.every(isNum) || u.length > 3) break;
+        const last = joined[joined.length - 1];
+        joined = last === '-' || last === '+' ? joined.slice(0, -1).concat(last + u[0], u.slice(1)) : joined.concat(u);
+        used.push(j);
+        a = readAtom(joined);
+        if (a && !a.zmatrix && !a.extraColumns && !a.zOnly) break;
+        a = null;
+      }
+      if (a) {
+        rec[i] = { cls: 'atom', ...a }; noteFixes(i, cleaned[i].fixes);
+        for (const j of used) { rec[j] = { cls: 'cont' }; noteFixes(j, cleaned[j].fixes); }
+        fixes.push({ line: i + 1, kind: 'joined', text: [i, ...used].map(k => rawLines[k].trim()).join(' ⏎ ') });
+        continue;
+      }
+    }
+    rec[i] = { cls: 'text' };
+  }
+
+  // 3. lines of text: what they are
+  for (let i = 0; i < N; i++) {
+    const r = rec[i]; if (r.cls !== 'text') continue;
+    const s = cleaned[i].text, t = tokens[i];
+    r.unit = unitOf(s);
+    if (reSeparator.test(s)) r.kind = 'separator';
+    else if (t.length === 1 && /^\d+$/.test(t[0])) { r.kind = 'count'; r.count = parseInt(t[0], 10); }
+    else if (t.length === 2 && isInt(t[0]) && /^\d+$/.test(t[1]) && Math.abs(parseInt(t[0], 10)) <= 9 && parseInt(t[1], 10) >= 1 && parseInt(t[1], 10) <= 12) { r.kind = 'chargeMult'; r.charge = parseInt(t[0], 10); r.mult = parseInt(t[1], 10); }
+    else if (reHeader.test(s)) r.kind = /center|number|atomic/i.test(s) || unitOnly(s) || !/^[^$*#%]*\S.*coordinates?\s*[([]/i.test(s) || reHeader.test(s.replace(/coordinates?\s*[([]/i, '')) ? 'header' : 'other';
+    else if (rePageJunk.test(s)) r.kind = 'page';
+    else r.kind = 'other';
+    let m = /^\*\s*xyz(?:file)?\s+(-?\d+)\s+(\d+)/i.exec(s) || /charge\s*=\s*(-?\d+)\s+multiplicity\s*=\s*(\d+)/i.exec(s);
+    if (m) { r.kind = 'chargeMult'; r.charge = parseInt(m[1], 10); r.mult = parseInt(m[2], 10); }
+    if (r.kind === 'count' && rePageJunk.test(s)) r.page = true;
+    if (r.suspect || r.kind !== 'other') continue;
+    // lines that look like coordinates but are not readable
+    const e0 = elementOf(t[0]), numeric = t.filter(isNum).length, dotted = t.filter(hasDot).length;
+    if (e0 && !isNum(t[0]) && t.length >= 2 && t.length <= 8 && numeric === t.length - 1) r.suspect = numeric < 3 ? 'tooFew' : 'unclear';
+    else if (e0 && !isNum(t[0]) && t.length >= 3 && t.length <= 6 && numeric >= 2 && t.slice(1).every(x => /\d/.test(x))) r.suspect = 'badNumber';
+    else if (t.length <= 6 && t.every(isNum) && dotted >= 3) r.near = 'noElement';
+    else if (t.length >= 4 && t.length <= 6 && /^[A-Za-z]{1,3}\d*$/.test(t[0]) && !e0 && t.slice(1).every(isNum) && dotted >= 3) r.near = 'unknownElement';
+  }
+
+  // double-spaced lists: every atom line is followed by an empty line
+  let spaced = 0, dense = 0;
+  for (let i = 0; i + 1 < N; i++) if (rec[i].cls === 'atom') { if (rec[i + 1].cls === 'atom') dense++; else if (rec[i + 1].cls === 'blank' && i + 2 < N && rec[i + 2].cls === 'atom') spaced++; }
+  const doubleSpaced = spaced >= 3 && dense === 0;
+
+  // 4. runs of atom lines
+  const runs = [];
+  for (let i = 0; i < N; i++) {
+    const isAtom = k => rec[k].cls === 'atom' || rec[k].cls === 'columnRow';
+    if (!isAtom(i)) continue;
+    let j = i, last = i;
+    while (j < N && (isAtom(j) || rec[j].cls === 'cont' || (doubleSpaced && rec[j].cls === 'blank' && j + 1 < N && (isAtom(j + 1) || rec[j + 1].cls === 'cont')))) { if (isAtom(j)) last = j; j++; }
+    const atoms = [];
+    for (let k = i; k < j; k++) { if (rec[k].cls === 'atom') atoms.push({ ...rec[k], line: k + 1 }); else if (rec[k].cls === 'columnRow') for (const a of rec[k].atoms) atoms.push({ ...a, line: k + 1 }); }
+    // a table under a short heading of forces or gradients (Gaussian: "Forces (Hartrees/Bohr)") is not a structure
+    let other = false;
+    for (let k = i - 1, seen = 0; k >= 0 && seen < 4 && rec[k].cls === 'text'; k--) { if (rec[k].kind === 'separator') continue; seen++; if (reOtherTable.test(cleaned[k].text) && tokens[k].length <= 8 && !/[.\u3002]$/.test(cleaned[k].text)) { other = true; break; } }
+    if (other) { for (let k = i; k < j; k++) rec[k] = { cls: 'text', kind: 'other' }; i = j - 1; continue; }
+    runs.push({ from: i, to: j - 1, lastAtom: last, atoms });
+    i = j - 1;
+  }
+
+  // 5. structures: one or more runs. A run continues the structure before it when the declared number of atoms
+  //    is completed exactly, when the serial numbers continue, or when only page numbers lie between.
+  const gapOf = (a, b) => { const g = []; for (let k = a + 1; k < b; k++) if (rec[k].cls !== 'blank') g.push(k); return g; };
+  const structures = [];
+  let unitNow = null, unitLine = -1, r = 0, prevEnd = -1;
+  const scanUnits = upTo => { for (let k = unitLine + 1; k < upTo; k++) if (rec[k].cls === 'text' && rec[k].unit) unitNow = rec[k].unit; unitLine = Math.max(unitLine, upTo - 1); };
+  while (r < runs.length) {
+    const first = runs[r], start = first.from;
+    // lines before the run: number of atoms, charge and multiplicity, name
+    let declared = null, charge = null, mult = null, name = '', countLine = -1;
+    for (let k = start - 1, seen = 0; k > prevEnd && seen < 3; k--, seen++) { if (rec[k].kind === 'count' && rec[k].count >= 1) { declared = rec[k].count; countLine = k; break; } }
+    for (let k = start - 1, seen = 0; k > prevEnd && seen < 12; k--) { if (rec[k].cls === 'blank') continue; seen++; if (rec[k].kind === 'chargeMult') { charge = rec[k].charge; mult = rec[k].mult; break; } }
+    for (let k = start - 1, seen = 0; k > prevEnd && seen < 8; k--) {
+      const q = rec[k]; if (q.cls !== 'text') continue;
+      if (q.kind !== 'other' || q.suspect || reNotCoordUnit.test(cleaned[k].text)) { if (q.kind !== 'separator') seen++; continue; }
+      seen++;
+      if (q.unit && unitOnly(cleaned[k].text)) continue;
+      name = nameOf(rawLines[k]); if (name) { q.usedAsName = true; break; }
+    }
+    // a page number two lines above is not a number of atoms unless the atoms agree with it
+    const members = [first]; let count = first.atoms.length, end = r;
+    if (declared !== null && count < declared) {
+      let total = count, e = r;
+      while (e + 1 < runs.length && total < declared) {
+        const g = gapOf(runs[e].to, runs[e + 1].from);
+        // the next run has its own count line (another XYZ block): the structure ends here, incomplete
+        if (g.length > 6 || g.some(k => rec[k].kind === 'count' && (!rec[k].page || rec[k].count === runs[e + 1].atoms.length))) break;
+        e++; total += runs[e].atoms.length;
+      }
+      if (total === declared) { for (let k = r + 1; k <= e; k++) members.push(runs[k]); end = e; count = total; }
+      else if (rec[countLine].page && countLine < start - 1 && rec[start - 1].cls !== 'blank' && count !== declared) { /* keep as declared: mismatch is reported */ }
+    }
+    if (declared === null || count >= declared) {
+      while (end + 1 < runs.length) {
+        const prev = runs[end], next = runs[end + 1], g = gapOf(prev.to, next.from);
+        const a = prev.atoms[prev.atoms.length - 1], b = next.atoms[0];
+        const serial = a.serial != null && b.serial != null && b.serial === a.serial + 1 && b.serial !== 1 && g.length <= 8 && !g.some(k => rec[k].kind === 'chargeMult');
+        const nextDeclared = g.some(k => rec[k].kind === 'count' && rec[k].count === next.atoms.length);
+        const pageOnly = g.length >= 1 && g.length <= 3 && g.every(k => rec[k].kind === 'page' || (rec[k].kind === 'count' && rec[k].page)) && !nextDeclared && declared === null;
+        if (!(serial || pageOnly)) break;
+        members.push(next); end++;
+      }
+    }
+    for (let k = 1; k < members.length; k++) for (const line of gapOf(members[k - 1].to, members[k].from)) { rec[line].skipped = true; fixes.push({ line: line + 1, kind: 'skippedInside', text: rawLines[line].trim() }); }
+    scanUnits(start);
+    const last = members[members.length - 1];
+    let unit = unitNow, stated = unit !== null;
+    const rows = members.flatMap(m => m.atoms);
+    if (rows.some(a => a.bohr)) { unit = 'bohr'; stated = true; }
+    if (options.unit === 'angstrom' || options.unit === 'bohr') { unit = options.unit; stated = true; }
+    if (!unit) unit = 'angstrom';
+    const f = unit === 'bohr' ? BOHR : 1, atoms = [];
+    for (const a of rows) {
+      const c = a.coords.map(Number);
+      if (a.el.dummy) { fixes.push({ line: a.line, kind: 'dummy', text: rawLines[a.line - 1].trim() }); continue; }
+      if (!c.every(v => Number.isFinite(v) && Math.abs(v) < 1e5)) { unread.push({ line: a.line, text: rawLines[a.line - 1].trim(), reason: 'badNumber' }); continue; }
+      if (a.el.isotope) fixes.push({ line: a.line, kind: 'isotope', text: rawLines[a.line - 1].trim() });
+      if (a.extraColumns) fixes.push({ line: a.line, kind: 'extraColumns', text: rawLines[a.line - 1].trim() });
+      if (a.frozen != null) fixes.push({ line: a.line, kind: 'frozen', text: rawLines[a.line - 1].trim() });
+      atoms.push({ z: a.el.z, sym: a.el.sym, x: c[0] * f, y: c[1] * f, zc: c[2] * f, label: a.el.label || '', line: a.line });
+    }
+    const zOnly = rows.length >= 3 && rows.every(a => a.zOnly), z0 = rows.map(a => a.el.z);
+    if (atoms.length) {
+      const s = { name, atoms, unit, unitStated: stated, declared, charge, mult, from: start + 1, to: last.to + 1 };
+      if (zOnly && z0.every((z, k) => z === k + 1)) notices.push({ kind: 'serialAsZ', structure: structures.length, from: s.from, to: s.to });
+      structures.push(s);
+    }
+    prevEnd = last.to; r = end + 1;
+  }
+
+  // 6. what is left: unreadable lines and other text
+  const nearAtom = i => { for (let k = Math.max(0, i - 2); k <= Math.min(N - 1, i + 2); k++) if (rec[k].cls === 'atom') return true; return false; };
+  for (let i = 0; i < N; i++) {
+    const q = rec[i]; if (q.cls !== 'text') continue;
+    const text = rawLines[i].trim();
+    let reason = q.suspect;
+    if (!reason && q.near) {
+      let run = 1; for (let k = i - 1; k >= 0 && rec[k].near === q.near; k--) run++; for (let k = i + 1; k < N && rec[k].near === q.near; k++) run++;
+      if (nearAtom(i) || run >= 3) reason = q.near;
+    }
+    if (reason && !q.skipped) unread.push({ line: i + 1, text, reason });
+    else if (q.kind !== 'separator' && !q.skipped) ignored.push({ line: i + 1, text, name: !!q.usedAsName });
+  }
+  unread.sort((a, b) => a.line - b.line); fixes.sort((a, b) => a.line - b.line);
+  if (doubleSpaced) notices.push({ kind: 'doubleSpaced' });
+  return { structures, fixes, unread, ignored, notices, lines: N };
+}

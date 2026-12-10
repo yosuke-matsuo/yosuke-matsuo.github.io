@@ -1,0 +1,148 @@
+<!doctype html>
+<!-- English page generated from ../index.html and ../text.js by _dev/build_coord3d_en.mjs. Do not edit by hand. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Coord3D (3D Viewer for Pasted Coordinates)</title>
+<meta name="description" content="A browser tool that reads Cartesian coordinates pasted from the supporting information of papers, shows them in 3D, and saves them as XYZ, Gaussian input, ORCA input, CSV, or an image.">
+<link rel="canonical" href="https://yosuke-matsuo.github.io/coord3d/en/">
+<link rel="alternate" hreflang="ja" href="https://yosuke-matsuo.github.io/coord3d/">
+<link rel="alternate" hreflang="en" href="https://yosuke-matsuo.github.io/coord3d/en/">
+<link rel="alternate" hreflang="x-default" href="https://yosuke-matsuo.github.io/coord3d/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Yosuke Matsuo">
+<meta property="og:title" content="Coord3D (3D Viewer for Pasted Coordinates)">
+<meta property="og:description" content="A browser tool that reads Cartesian coordinates pasted from the supporting information of papers, shows them in 3D, and saves them as XYZ, Gaussian input, ORCA input, CSV, or an image.">
+<meta property="og:url" content="https://yosuke-matsuo.github.io/coord3d/en/">
+<meta property="og:locale" content="en_US">
+<meta property="og:image" content="https://yosuke-matsuo.github.io/images/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@type": "WebApplication",
+ "name": "Coord3D",
+ "url": "https://yosuke-matsuo.github.io/coord3d/en/",
+ "description": "A browser tool that reads Cartesian coordinates pasted from the supporting information of papers, shows them in 3D, and saves them as XYZ, Gaussian input, ORCA input, CSV, or an image.",
+ "applicationCategory": "Science",
+ "operatingSystem": "Any (web browser)",
+ "browserRequirements": "Requires JavaScript",
+ "isAccessibleForFree": true,
+ "inLanguage": [
+  "ja",
+  "en"
+ ],
+ "license": "https://opensource.org/license/mit",
+ "author": {
+  "@type": "Person",
+  "name": "Yosuke Matsuo",
+  "url": "https://yosuke-matsuo.github.io/"
+ }
+}
+</script>
+<link rel="icon" href="../icon.svg?v=20261211-7" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png?v=20261211-7">
+<link rel="stylesheet" href="../style.css?v=20261211-7">
+</head>
+<body>
+<a class="skip-link" href="#main" data-t="skip">Skip to content</a>
+<header class="site-header">
+<h1 class="brand"><img class="brand-icon" src="../icon.svg?v=20261211-7" alt="" width="26" height="26">Coord3D<span class="brand-sub" data-t="brandSub"> (3D Viewer for Pasted Coordinates)</span></h1>
+<a class="home-link" href="../../en/tools.html" data-home="tools">← <span data-t="toolsPage">Tools</span></a>
+<div class="language-switch" role="group" aria-label="Language" data-t-label="languageLabel"><button type="button" id="langJa" lang="ja" aria-pressed="false">日本語</button><button type="button" id="langEn" lang="en" aria-pressed="true">English</button></div>
+</header>
+<main id="main">
+<div class="intro">
+<noscript><p class="notice" data-t="noscript">This tool requires JavaScript.</p></noscript>
+<p class="lead" data-t="lead">Paste Cartesian coordinates of molecules copied from the supporting information (SI) of a paper, or open coordinate files, to view them in 3D and save them as files. Coordinates without an atom-count line, Gaussian orientation tables, and lines garbled by copying from a PDF are also read.</p>
+</div>
+
+<div class="workspace">
+<div class="pane" id="inputPane">
+<label class="pane-label" for="paste" data-t="pasteLabel">Paste coordinates or drop files</label>
+<textarea id="paste" rows="16" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="Paste coordinates from an SI here.&#10;&#10;Example:&#10;C   -0.7560   0.0000   0.0000&#10;C    0.7560   0.0000   0.0000&#10;H   -1.1404   1.0164   0.0000&#10;…" data-t-placeholder="pastePlaceholder"></textarea>
+<div class="controls">
+<label class="inline-field"><span data-t="unitLabel">Unit</span><select id="unit"><option value="auto" data-t="unitAuto">Auto (Å unless stated)</option><option value="angstrom" data-t="unitAngstrom">Å</option><option value="bohr" data-t="unitBohr">Bohr</option></select></label>
+<button type="button" id="openFile" data-t="openFile">Open files</button><input type="file" id="file" multiple hidden>
+<button type="button" id="example" data-t="example">Insert example</button>
+<button type="button" id="clear" data-t="clear">Clear</button>
+</div>
+<p id="fileStatus" class="hint" role="status"></p>
+</div>
+<div class="pane" id="viewPane">
+<div class="viewer-box"><div id="viewer" tabindex="0" role="application" aria-label="3D view of the molecule. Drag to rotate, scroll to zoom. Arrow keys rotate, + and - zoom, 0 resets the view." data-t-label="viewerLabel"></div><p id="viewerEmpty" class="viewer-empty" data-t="viewerEmpty">Paste coordinates from an SI</p></div>
+<div class="controls">
+<label class="inline-field"><span data-t="styleLabel">Style</span><select id="style"><option value="ball" data-t="styleBall">Ball and stick</option><option value="stick" data-t="styleStick">Stick</option><option value="spacefill" data-t="styleSpacefill">Space-filling</option><option value="line" data-t="styleLine">Line</option></select></label>
+<label class="inline-field"><span data-t="backgroundLabel">Background</span><select id="background"><option value="white" data-t="bgWhite">White</option><option value="dark" data-t="bgDark">Black</option><option value="transparent" data-t="bgTransparent">Transparent (image)</option></select></label>
+<label class="check"><input type="checkbox" id="showH" checked><span data-t="showH">Show hydrogens</span></label>
+<label class="check"><input type="checkbox" id="showNumbers"><span data-t="showNumbers">Show numbers</span></label>
+<label class="check"><input type="checkbox" id="outline"><span data-t="outline">Outline</span></label>
+</div>
+<div class="controls">
+<button type="button" id="resetView" data-t="resetView">Reset view</button>
+<button type="button" id="savePng" data-t="savePng">Save image (PNG)</button>
+</div>
+<p id="picked" class="hint" role="status" data-t="pickHint">Click an atom to see its number and element.</p>
+</div>
+</div>
+
+<div id="results" hidden>
+<section id="structures"><h2 data-t="structures">Structures</h2>
+<div class="tableWrap"><table id="structureTable"><thead><tr><th data-t="colName">Name</th><th data-t="colAtoms">Atoms</th><th data-t="colFormula">Formula</th><th data-t="colWeight">Mol. weight</th><th data-t="colUnit">Original unit</th><th data-t="colNotes">Checks</th></tr></thead><tbody></tbody></table></div>
+<details id="atomDetails"><summary data-t="atomTable">List of atoms</summary><div class="tableWrap"><table id="atomTable" class="compact"><thead><tr><th data-t="colNo">No.</th><th data-t="colElement">Element</th><th>X / Å</th><th>Y / Å</th><th>Z / Å</th></tr></thead><tbody></tbody></table></div></details>
+</section>
+
+<section id="report"><h2 data-t="report">Reading report</h2>
+<p id="summary" role="status"></p>
+<ul id="warnings" class="warn-list"></ul>
+<div id="unreadBox" hidden><h3 data-t="unreadHead">Lines that could not be read</h3><ul id="unread" class="line-list"></ul></div>
+<div id="fixesBox" hidden><h3 data-t="fixesHead">Corrections made while reading</h3><div id="fixes"></div></div>
+<details id="ignoredBox" hidden><summary id="ignoredHead"></summary><ul id="ignored" class="line-list"></ul></details>
+</section>
+
+<section id="save"><h2 data-t="save">Save</h2>
+<div class="save-fields">
+<label class="field wide"><span data-t="nameLabel">Name (used for the file name)</span><input type="text" id="name" autocomplete="off" spellcheck="false"></label>
+<label class="field"><span data-t="formatLabel">Format</span><select id="format"><option value="xyz" data-t="fmtXyz">XYZ (.xyz)</option><option value="gjf" data-t="fmtGjf">Gaussian input (.gjf)</option><option value="orca" data-t="fmtOrca">ORCA input (.inp)</option><option value="csv" data-t="fmtCsv">CSV (.csv)</option></select></label>
+<label class="field narrow" data-for="gjf orca"><span data-t="chargeLabel">Charge</span><input type="number" id="charge" step="1" value="0"></label>
+<label class="field narrow" data-for="gjf orca"><span data-t="multLabel">Multiplicity</span><input type="number" id="mult" step="1" min="1" value="1"></label>
+<label class="field full" data-for="gjf"><span data-t="routeLabel">Route line</span><input type="text" id="route" autocomplete="off" spellcheck="false"></label>
+<label class="field full" data-for="orca"><span data-t="keywordsLabel">Keyword line</span><input type="text" id="keywords" autocomplete="off" spellcheck="false"></label>
+</div>
+<p id="spinWarn" class="error" role="status" hidden></p>
+<p id="chargeNote" class="hint" hidden data-t="chargeFromInput">The charge and multiplicity are those of the pasted input.</p>
+<h3 id="previewLabel" data-t="previewLabel">File contents</h3>
+<pre id="preview" tabindex="0" aria-labelledby="previewLabel"></pre>
+<div class="controls"><button type="button" class="primary" id="saveFile" data-t="saveFile">Save</button><button type="button" id="copyText" data-t="copyText">Copy</button><button type="button" id="saveAll" hidden></button><span id="saveStatus" class="hint" role="status"></span></div>
+<p class="hint" data-t="settingsNote">The display settings, the route line, and the keyword line are stored in this browser and used next time. Pasted coordinates are not stored.</p>
+</section>
+</div>
+
+<p class="note privacy-note" data-t="privacy">Everything runs in your browser; nothing you paste or open is sent anywhere.</p>
+
+<section id="method"><h2 data-t="method">How coordinates are read and checked</h2>
+<h3 data-t="readHead">Formats that can be read</h3>
+<ul><li data-t="read1">Lines with an element symbol and X, Y, Z (<code>C -0.7560 0.0000 0.0000</code>), XYZ files with an atom-count line and a title line, and several structures in a row.</li><li data-t="read2">Atomic numbers in place of symbols (<code>6 -0.756 0.000 0.000</code>) and numbered labels (<code>C1</code>, <code>H12</code>, <code>C(1)</code>, <code>1 C</code>).</li><li data-t="read3">Gaussian orientation tables (Standard orientation, Input orientation) and the molecule specification of Gaussian input (charge and multiplicity line, freeze codes <code>C 0 x y z</code> and <code>C -1 x y z</code>).</li><li data-t="read4">Tabs, spaces, or commas as separators. Minus signs from PDFs (−, –, ‐), full-width digits, atom lines split in two, and page numbers between atom lines are corrected, and every correction is listed.</li><li data-t="read5">The name of a structure is taken from the text line just before its coordinates (energy lines are skipped).</li><li data-t="read6">Coordinates stated to be in Bohr or a.u. are converted to Å (1 Bohr = 0.529177210544 Å). Without a stated unit, Å is assumed.</li><li data-t="read7">Internal coordinates (Z-matrix) cannot be read.</li><li data-t="read8">Formats recognized as such: MOL and SDF (V2000, V3000), MOL2, PDB and PQR, CIF and mmCIF, CML, Gaussian cube and fchk, Molden, and Chemical JSON. They are read both from opened files and from pasted text. Fractional coordinates in CIF files are converted to Cartesian coordinates with the cell parameters, and only the atoms written in the file (the asymmetric unit) are read.</li><li data-t="read9">XYZ, Gaussian input and output (.gjf, .com, .log, .out), and ORCA, GAMESS, MOPAC, and Turbomole input are read as atom lines. Binary files (.chk, .cdx, etc.) cannot be opened. When several files are opened together, each file name becomes the name of its structure.</li></ul>
+<h3 data-t="checkHead">Checks</h3>
+<ul><li data-t="check1">Bonds are drawn from distances: two atoms are bonded when their distance is at most 1.2 times the sum of their covalent radii. Bond orders are not assigned.</li><li data-t="check2">Pairs of atoms closer than 0.5 Å and atoms bonded to no other atom are reported. They point to misread lines or a wrong unit.</li><li data-t="check3">The molecular weight is calculated from the CIAAW abridged standard atomic weights.</li><li data-t="check4">Saving as MOL or SDF is not offered, because bond orders cannot be determined reliably from coordinates alone.</li></ul>
+</section>
+
+<section id="sources"><h2 data-t="sources">Sources and licenses</h2>
+<dl class="sources">
+<dt data-t="srcViewer">3D view</dt><dd><a href="https://3dmol.org/" target="_blank" rel="noopener noreferrer">3Dmol.js</a> 2.5.5 (<a href="../vendor/3Dmol-LICENSE.txt">BSD 3-Clause License</a>). Rego, N.; Koes, D. <a href="https://doi.org/10.1093/bioinformatics/btu829" target="_blank" rel="noopener noreferrer">3Dmol.js: molecular visualization with WebGL.</a> <i>Bioinformatics</i> <b>2015</b>, <i>31</i>, 1322–1324.</dd>
+<dt data-t="srcRadii">Covalent radii</dt><dd>Cordero, B.; Gómez, V.; Platero-Prats, A. E.; Revés, M.; Echeverría, J.; Cremades, E.; Barragán, F.; Alvarez, S. <a href="https://doi.org/10.1039/B801115J" target="_blank" rel="noopener noreferrer">Covalent radii revisited.</a> <i>Dalton Trans.</i> <b>2008</b>, 2832–2838.</dd>
+<dt data-t="srcVdw">Radii of the space-filling view</dt><dd>Bondi, A. <a href="https://doi.org/10.1021/j100785a001" target="_blank" rel="noopener noreferrer">van der Waals Volumes and Radii.</a> <i>J. Phys. Chem.</i> <b>1964</b>, <i>68</i>, 441–451.</dd>
+<dt data-t="srcWeights">Standard atomic weights (molecular weight)</dt><dd><a href="https://www.ciaaw.org/abridged-atomic-weights.htm" target="_blank" rel="noopener noreferrer">CIAAW — Abridged Standard Atomic Weights (2024)</a></dd>
+<dt data-t="srcBohr">Bohr radius</dt><dd><a href="https://physics.nist.gov/cuu/Constants/Table/allascii.txt" target="_blank" rel="noopener noreferrer">NIST — 2022 CODATA Recommended Values</a></dd>
+</dl>
+</section>
+
+<footer><p>© 2026 <a href="../../en/index.html" data-home="index">Yosuke Matsuo</a> · <a href="../../en/tools.html" data-home="tools" data-t="toolsPage">Tools</a></p><p><a href="https://github.com/yosuke-matsuo/yosuke-matsuo.github.io/tree/main/coord3d" data-t="sourceCode" target="_blank" rel="noopener noreferrer">Source code</a> · <span data-t="codeLicense">Coord3D program: </span><a href="../LICENSE.txt">MIT License</a></p></footer>
+</main>
+<script src="../vendor/3Dmol-min.js?v=20261211-7"></script>
+<script type="module" src="../app.js?v=20261211-7"></script>
+</body>
+</html>

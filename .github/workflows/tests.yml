@@ -19,7 +19,7 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 22
-      - run: node --test _dev/tests/unit.test.mjs _dev/tests/features.test.mjs
+      - run: node --test _dev/tests/unit.test.mjs _dev/tests/features.test.mjs _dev/tests/coord3d.test.mjs
 
   browser:
     name: browser tests (Playwright, Chromium)
@@ -38,3 +38,4 @@ jobs:
           python3 -m http.server 8765 >/dev/null 2>&1 &
           for i in $(seq 30); do curl -sf -o /dev/null http://localhost:8765/ && break; sleep 1; done
           node _dev/tests/browser.test.cjs
+          node _dev/tests/coord3d.browser.test.cjs
