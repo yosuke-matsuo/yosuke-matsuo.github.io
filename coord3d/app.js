@@ -1,10 +1,10 @@
 // Coord3D: the page. Reading is in parse.js, checks in analyze.js, files in export.js; this file shows them.
 // Nothing is sent anywhere: the page makes no network requests and loads no external resource (checked by the tests).
-import { strings } from './text.js?v=20261211-6';
-import { parseCoordinates } from './parse.js?v=20261211-6';
-import { analyze, spinPossible, summarizeFixes, lineRanges } from './analyze.js?v=20261211-6';
-import { toXyz, toXyzAll, toGjf, toOrca, toCsv, fileName, defaultName } from './export.js?v=20261211-6';
-import { Z_OF, colorOf, vdwRadius } from './elements.js?v=20261211-6';
+import { strings } from './text.js?v=20261211-7';
+import { parseCoordinates } from './parse.js?v=20261211-7';
+import { analyze, spinPossible, summarizeFixes, lineRanges } from './analyze.js?v=20261211-7';
+import { toXyz, toXyzAll, toGjf, toOrca, toCsv, fileName, defaultName } from './export.js?v=20261211-7';
+import { Z_OF, colorOf, vdwRadius } from './elements.js?v=20261211-7';
 
 const $ = id => document.getElementById(id);
 const lang = document.documentElement.lang === 'en' ? 'en' : 'ja';

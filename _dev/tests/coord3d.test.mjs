@@ -361,7 +361,9 @@ test('formats: CML, Gaussian cube and fchk, Molden, Chemical JSON', () => {
  </atomArray>
 </molecule>
 `);
-  same(s, WATER); assert.equal(s.name, 'water'); assert.equal(formatOf(s.result), 'CML'); assert.deepEqual(s.atoms.map(a => a.line), [4, 5, 7]);
+  same(s, WATER); assert.equal(s.name, 'water'); assert.equal(formatOf(s.result), 'CML');
+  // every atom tag with its attributes on the next line
+  same(one('<molecule>\n<atom id="a1"\n elementType="O" x3="0" y3="0" z3="0.1173"/>\n<atom\n elementType="H" x3="0" y3="0.7572" z3="-0.4692"/>\n</molecule>\n'), WATER.slice(0, 2)); assert.deepEqual(s.atoms.map(a => a.line), [4, 5, 7]);
   // cube: coordinates in Bohr; the grid values after the atoms are not read
   s = one(`water density
 made-up cube

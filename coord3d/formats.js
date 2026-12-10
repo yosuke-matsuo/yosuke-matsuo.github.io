@@ -336,7 +336,6 @@ export function detectFormat(lines) {
   if (/^\s*\{/.test(head) && lines.some(L => /"chemical ?json"/i.test(L))) return 'cjson';
   let pdb = 0;
   for (const L of lines) {
-    if (/<atom\b[^>]*\belementType\s*=/.test(L)) return 'cml';
     if (/^@<TRIPOS>ATOM/i.test(L)) return 'mol2';
     if (/^[ \d]{6}.*\bV2000\s*$|^\s*\d+\s+\d+\s.*\bV2000\s*$|^\s*0\s+0\s.*\bV3000\s*$/.test(L)) return 'mol';
     if (/^Current cartesian coordinates\s+R\s+N=/.test(L)) return 'fchk';
@@ -345,6 +344,8 @@ export function detectFormat(lines) {
     if (rePdbAtom.test(L) && /\d\.\d/.test(L)) pdb++;
   }
   if (pdb) return 'pdb';
+  // CML: attributes of an atom tag may be on lines of their own
+  if (lines.some(L => /<atom\b/.test(L)) && /<atom\b[^>]*\belementType\s*=/.test(lines.join('\n'))) return 'cml';
   if (cubeHeader(lines)) return 'cube';
   return null;
 }
