@@ -97,8 +97,10 @@ const rePageJunk = /^(?:\d{1,4}|S-?\d{1,4}|(?:page|p\.)\s*S?-?\d+(?:\s*(?:\/|of)
 const reEnergyWord = /hartree|\ba\.u\.|kcal|kj\b|\bev\b|cm-1|cm−1|scf done|energy|energies|enthalpy|gibbs|imaginary|frequenc|nimag|zpe|zpve|\bE\s*[(=:]|\bG\s*[(=:]|\bH\s*[(=:]|エネルギー|振動数/i;
 const reEnergyLead = /^(?:E|G|H|U|S|ZPE|ZPVE|SCF|energy|energies|electronic|gibbs|free|enthalpy|sum|total|thermal|zero|imaginary|lowest|freq|nimag|number|charge|multiplicity|エネルギー|電荷)/i;
 const reBohr = /\bbohrs?\b|ボーア/i, reAu = /\ba\.?u\.?(?![\w])|atomic units|原子単位/i, reCoordWord = /coordinat|cartesian|geometr|xyz|座標/i;
-const reAngstrom = /angstr|Ångstr|[ÅÅ]|オングストローム/i;
+const reAngstrom = /angstr|angstroem|Ångstr|[ÅÅ]|オングストローム/i;
 const reNotCoordUnit = /hartrees?\s*\/\s*bohr|force|gradient|勾配/i;
+// headings of tables that have the layout of coordinates but hold other values
+const reOtherTable = /hartrees?\s*\/\s*bohr|\bforces?\b|gradient|displacement|velocit|勾配/i;
 
 function unitOf(text) {
   if (reNotCoordUnit.test(text)) return null;
@@ -251,6 +253,10 @@ export function parseCoordinates(input, options = {}) {
     while (j < N && (isAtom(j) || rec[j].cls === 'cont' || (doubleSpaced && rec[j].cls === 'blank' && j + 1 < N && (isAtom(j + 1) || rec[j + 1].cls === 'cont')))) { if (isAtom(j)) last = j; j++; }
     const atoms = [];
     for (let k = i; k < j; k++) { if (rec[k].cls === 'atom') atoms.push({ ...rec[k], line: k + 1 }); else if (rec[k].cls === 'columnRow') for (const a of rec[k].atoms) atoms.push({ ...a, line: k + 1 }); }
+    // a table under a short heading of forces or gradients (Gaussian: "Forces (Hartrees/Bohr)") is not a structure
+    let other = false;
+    for (let k = i - 1, seen = 0; k >= 0 && seen < 4 && rec[k].cls === 'text'; k--) { if (rec[k].kind === 'separator') continue; seen++; if (reOtherTable.test(cleaned[k].text) && tokens[k].length <= 8 && !/[.\u3002]$/.test(cleaned[k].text)) { other = true; break; } }
+    if (other) { for (let k = i; k < j; k++) rec[k] = { cls: 'text', kind: 'other' }; i = j - 1; continue; }
     runs.push({ from: i, to: j - 1, lastAtom: last, atoms });
     i = j - 1;
   }

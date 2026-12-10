@@ -43,32 +43,34 @@
  }
 }
 </script>
-<link rel="icon" href="../icon.svg?v=20261211-1" type="image/svg+xml">
-<link rel="apple-touch-icon" href="../apple-touch-icon.png?v=20261211-1">
-<link rel="stylesheet" href="../style.css?v=20261211-1">
+<link rel="icon" href="../icon.svg?v=20261211-2" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png?v=20261211-2">
+<link rel="stylesheet" href="../style.css?v=20261211-2">
 </head>
 <body>
 <a class="skip-link" href="#main" data-t="skip">Skip to content</a>
 <header class="site-header">
-<h1 class="brand"><img class="brand-icon" src="../icon.svg?v=20261211-1" alt="" width="26" height="26">Coord3D<span class="brand-sub" data-t="brandSub"> (3D Viewer for Pasted Coordinates)</span></h1>
+<h1 class="brand"><img class="brand-icon" src="../icon.svg?v=20261211-2" alt="" width="26" height="26">Coord3D<span class="brand-sub" data-t="brandSub"> (3D Viewer for Pasted Coordinates)</span></h1>
 <a class="home-link" href="../../en/tools.html" data-home="tools">← <span data-t="toolsPage">Tools</span></a>
 <div class="language-switch" role="group" aria-label="Language" data-t-label="languageLabel"><button type="button" id="langJa" lang="ja" aria-pressed="false">日本語</button><button type="button" id="langEn" lang="en" aria-pressed="true">English</button></div>
 </header>
 <main id="main">
 <div class="intro">
 <noscript><p class="notice" data-t="noscript">This tool requires JavaScript.</p></noscript>
-<p class="lead" data-t="lead">Paste Cartesian coordinates of molecules copied from the supporting information (SI) of a paper to view them in 3D and save them as files. Coordinates without an atom-count line, Gaussian orientation tables, and lines garbled by copying from a PDF are also read.</p>
+<p class="lead" data-t="lead">Paste Cartesian coordinates of molecules copied from the supporting information (SI) of a paper, or open coordinate files, to view them in 3D and save them as files. Coordinates without an atom-count line, Gaussian orientation tables, and lines garbled by copying from a PDF are also read.</p>
 </div>
 
 <div class="workspace">
 <div class="pane" id="inputPane">
-<label class="pane-label" for="paste" data-t="pasteLabel">Paste coordinates</label>
+<label class="pane-label" for="paste" data-t="pasteLabel">Paste coordinates or drop files</label>
 <textarea id="paste" rows="16" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="Paste coordinates from an SI here.&#10;&#10;Example:&#10;C   -0.7560   0.0000   0.0000&#10;C    0.7560   0.0000   0.0000&#10;H   -1.1404   1.0164   0.0000&#10;…" data-t-placeholder="pastePlaceholder"></textarea>
 <div class="controls">
 <label class="inline-field"><span data-t="unitLabel">Unit</span><select id="unit"><option value="auto" data-t="unitAuto">Auto (Å unless stated)</option><option value="angstrom" data-t="unitAngstrom">Å</option><option value="bohr" data-t="unitBohr">Bohr</option></select></label>
+<button type="button" id="openFile" data-t="openFile">Open files</button><input type="file" id="file" multiple hidden accept=".xyz,.gjf,.com,.gau,.log,.out,.inp,.mol,.sdf,.mol2,.txt,.csv,.dat,text/plain">
 <button type="button" id="example" data-t="example">Insert example</button>
 <button type="button" id="clear" data-t="clear">Clear</button>
 </div>
+<p id="fileStatus" class="hint" role="status"></p>
 </div>
 <div class="pane" id="viewPane">
 <div class="viewer-box"><div id="viewer" tabindex="0" role="application" aria-label="3D view of the molecule. Drag to rotate, scroll to zoom. Arrow keys rotate, + and - zoom, 0 resets the view." data-t-label="viewerLabel"></div><p id="viewerEmpty" class="viewer-empty" data-t="viewerEmpty">Paste coordinates from an SI</p></div>
@@ -119,11 +121,11 @@
 </section>
 </div>
 
-<p class="note privacy-note" data-t="privacy">Everything runs in your browser; nothing you paste is sent anywhere.</p>
+<p class="note privacy-note" data-t="privacy">Everything runs in your browser; nothing you paste or open is sent anywhere.</p>
 
 <section id="method"><h2 data-t="method">How coordinates are read and checked</h2>
 <h3 data-t="readHead">Formats that can be read</h3>
-<ul><li data-t="read1">Lines with an element symbol and X, Y, Z (<code>C -0.7560 0.0000 0.0000</code>), XYZ files with an atom-count line and a title line, and several structures in a row.</li><li data-t="read2">Atomic numbers in place of symbols (<code>6 -0.756 0.000 0.000</code>) and numbered labels (<code>C1</code>, <code>H12</code>, <code>C(1)</code>, <code>1 C</code>).</li><li data-t="read3">Gaussian orientation tables (Standard orientation, Input orientation) and the molecule specification of Gaussian input (charge and multiplicity line, freeze codes <code>C 0 x y z</code> and <code>C -1 x y z</code>).</li><li data-t="read4">Tabs, spaces, or commas as separators. Minus signs from PDFs (−, –, ‐), full-width digits, atom lines split in two, and page numbers between atom lines are corrected, and every correction is listed.</li><li data-t="read5">The name of a structure is taken from the text line just before its coordinates (energy lines are skipped).</li><li data-t="read6">Coordinates stated to be in Bohr or a.u. are converted to Å (1 Bohr = 0.529177210544 Å). Without a stated unit, Å is assumed.</li><li data-t="read7">Internal coordinates (Z-matrix) cannot be read.</li></ul>
+<ul><li data-t="read1">Lines with an element symbol and X, Y, Z (<code>C -0.7560 0.0000 0.0000</code>), XYZ files with an atom-count line and a title line, and several structures in a row.</li><li data-t="read2">Atomic numbers in place of symbols (<code>6 -0.756 0.000 0.000</code>) and numbered labels (<code>C1</code>, <code>H12</code>, <code>C(1)</code>, <code>1 C</code>).</li><li data-t="read3">Gaussian orientation tables (Standard orientation, Input orientation) and the molecule specification of Gaussian input (charge and multiplicity line, freeze codes <code>C 0 x y z</code> and <code>C -1 x y z</code>).</li><li data-t="read4">Tabs, spaces, or commas as separators. Minus signs from PDFs (−, –, ‐), full-width digits, atom lines split in two, and page numbers between atom lines are corrected, and every correction is listed.</li><li data-t="read5">The name of a structure is taken from the text line just before its coordinates (energy lines are skipped).</li><li data-t="read6">Coordinates stated to be in Bohr or a.u. are converted to Å (1 Bohr = 0.529177210544 Å). Without a stated unit, Å is assumed.</li><li data-t="read7">Internal coordinates (Z-matrix) cannot be read.</li><li data-t="read8">Text files can be opened: XYZ (.xyz), Gaussian input and output (.gjf, .com, .log, .out), ORCA input, MOL, SDF, and others. When several files are opened together, each file name becomes the name of its structure.</li></ul>
 <h3 data-t="checkHead">Checks</h3>
 <ul><li data-t="check1">Bonds are drawn from distances: two atoms are bonded when their distance is at most 1.2 times the sum of their covalent radii. Bond orders are not assigned.</li><li data-t="check2">Pairs of atoms closer than 0.5 Å and atoms bonded to no other atom are reported. They point to misread lines or a wrong unit.</li><li data-t="check3">The molecular weight is calculated from the CIAAW abridged standard atomic weights.</li><li data-t="check4">MOL and SDF files are not offered, because bond orders cannot be determined reliably from coordinates alone.</li></ul>
 </section>
@@ -140,7 +142,7 @@
 
 <footer><p>© 2026 <a href="../../en/index.html" data-home="index">Yosuke Matsuo</a> · <a href="../../en/tools.html" data-home="tools" data-t="toolsPage">Tools</a></p><p><a href="https://github.com/yosuke-matsuo/yosuke-matsuo.github.io/tree/main/coord3d" data-t="sourceCode" target="_blank" rel="noopener noreferrer">Source code</a> · <span data-t="codeLicense">Coord3D program: </span><a href="../LICENSE.txt">MIT License</a></p></footer>
 </main>
-<script src="../vendor/3Dmol-min.js?v=20261211-1"></script>
-<script type="module" src="../app.js?v=20261211-1"></script>
+<script src="../vendor/3Dmol-min.js?v=20261211-2"></script>
+<script type="module" src="../app.js?v=20261211-2"></script>
 </body>
 </html>

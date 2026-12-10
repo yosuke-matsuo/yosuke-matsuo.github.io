@@ -136,7 +136,7 @@ test('10. coordinates in Bohr are converted; without a unit, angstrom is assumed
   assert.equal(one('Cartesian coordinates in atomic units\nH 0 0 0\nH 0 0 1.4\n').unit, 'bohr');
   assert.equal(one('Cartesian coordinates (a.u.)\nH 0 0 0\nH 0 0 1.4\n').unit, 'bohr');
   // an energy in a.u. or a gradient in Hartree/Bohr says nothing about the coordinates
-  const e = one('H2\nE = -1.17 a.u.\nForces (Hartrees/Bohr)\nH 0 0 0\nH 0 0 0.74\n'); assert.equal(e.unit, 'angstrom'); assert.equal(e.unitStated, false); assert.equal(e.name, 'H2');
+  const e = one('Gradients in Hartree/Bohr are listed in Table S3.\nH2\nE = -1.17 a.u.\nH 0 0 0\nH 0 0 0.74\n'); assert.equal(e.unit, 'angstrom'); assert.equal(e.unitStated, false); assert.equal(e.name, 'H2');
   // a unit stated once holds for the structures after it, until another unit is stated
   const r = parseCoordinates('All coordinates are in Bohr.\n\nA\nH 0 0 0\nH 0 0 1.4\n\nB\nH 0 0 0\nH 0 0 1.4\n\nC (angstrom)\nH 0 0 0\nH 0 0 0.74\n');
   assert.deepEqual(r.structures.map(x => [x.name, x.unit]), [['A', 'bohr'], ['B', 'bohr'], ['C (angstrom)', 'angstrom']]);
@@ -168,6 +168,15 @@ test('other forms: dummy atoms, D, extra columns, MOL atom lines, CRLF, large in
   const big = Array.from({ length: 5000 }, (_, i) => `C ${(i * 1.5).toFixed(4)} 0.0000 0.0000`).join('\n');
   const t0 = Date.now(), b = one(big); assert.equal(b.atoms.length, 5000); assert.equal(findBonds(b.atoms).bonds.length, 4999); assert.ok(Date.now() - t0 < 5000);
   assert.deepEqual(cleanLine('H −1.0, 2.0;3.0').text, 'H -1.0  2.0 3.0'); assert.equal(readAtom(['H', '1', '1.09', '2', '109.5']).zmatrix, true);
+});
+
+test('program output: a table of forces is not a structure; MOL and ORCA files', () => {
+  const log = ` Standard orientation:\n ---------------------------------------------------------------------\n Center     Atomic      Atomic             Coordinates (Angstroms)\n Number     Number       Type             X           Y           Z\n ---------------------------------------------------------------------\n      1          8           0        0.000000    0.000000    0.117300\n      2          1           0        0.000000    0.757200   -0.469200\n      3          1           0        0.000000   -0.757200   -0.469200\n ---------------------------------------------------------------------\n SCF Done:  E(RB3LYP) =  -76.4089533236     A.U. after   10 cycles\n Center     Atomic                   Forces (Hartrees/Bohr)\n Number     Number              X              Y              Z\n -------------------------------------------------------------------\n      1        8           0.000000000    0.000000000   -0.000012345\n      2        1           0.000000000    0.000004321    0.000006172\n      3        1           0.000000000   -0.000004321    0.000006172\n -------------------------------------------------------------------\n`;
+  const r = parseCoordinates(`water\n${log}`); assert.equal(r.structures.length, 1); same(r.structures[0], WATER); assert.equal(r.structures[0].name, 'water'); assert.deepEqual(r.unread, []);
+  const mol = one('water\n  made up\n\n  3  2  0  0  0  0  0  0  0  0999 V2000\n    0.0000    0.0000    0.1173 O   0  0  0  0  0  0  0  0  0  0  0  0\n    0.0000    0.7572   -0.4692 H   0  0  0  0  0  0  0  0  0  0  0  0\n    0.0000   -0.7572   -0.4692 H   0  0  0  0  0  0  0  0  0  0  0  0\n  1  2  1  0\n  1  3  1  0\nM  END\n');
+  same(mol, WATER); assert.deepEqual(mol.result.unread, []);
+  const orca = one('CARTESIAN COORDINATES (ANGSTROEM)\n---------------------------------\n  O      0.000000    0.000000    0.117300\n  H      0.000000    0.757200   -0.469200\n  H      0.000000   -0.757200   -0.469200\n');
+  same(orca, WATER); assert.equal(orca.unitStated, true);
 });
 
 test('checks: composition in Hill order, molecular weight, bonds, close and isolated atoms', () => {

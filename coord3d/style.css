@@ -36,7 +36,8 @@ textarea::placeholder{color:#8d98a3;opacity:1}
 .workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1.4rem;padding-bottom:2rem;align-items:start}
 .pane{min-width:0}
 .pane-label{display:block;font-size:.9rem;font-weight:600;margin-bottom:.35rem}
-#paste{height:26rem;min-height:10rem}
+#paste{height:26rem;min-height:10rem}#inputPane.drop #paste{border-color:var(--blue);background:#eef3ec}
+#fileStatus:empty{display:none}
 .viewer-box{position:relative;height:26rem;margin-top:1.88rem;border:1px solid #b6c0c9;border-radius:.2rem;background:#fff;overflow:hidden}
 .viewer-box.dark{background:#101418}
 .viewer-box.transparent{background:repeating-conic-gradient(#e9ece6 0 25%,#fff 0 50%) 0 0/20px 20px}

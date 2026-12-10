@@ -1,10 +1,10 @@
 // Coord3D: the page. Reading is in parse.js, checks in analyze.js, files in export.js; this file shows them.
 // Nothing is sent anywhere: the page makes no network requests and loads no external resource (checked by the tests).
-import { strings } from './text.js?v=20261211-1';
-import { parseCoordinates } from './parse.js?v=20261211-1';
-import { analyze, spinPossible, summarizeFixes, lineRanges } from './analyze.js?v=20261211-1';
-import { toXyz, toXyzAll, toGjf, toOrca, toCsv, fileName, defaultName } from './export.js?v=20261211-1';
-import { Z_OF, colorOf, vdwRadius } from './elements.js?v=20261211-1';
+import { strings } from './text.js?v=20261211-2';
+import { parseCoordinates } from './parse.js?v=20261211-2';
+import { analyze, spinPossible, summarizeFixes, lineRanges } from './analyze.js?v=20261211-2';
+import { toXyz, toXyzAll, toGjf, toOrca, toCsv, fileName, defaultName } from './export.js?v=20261211-2';
+import { Z_OF, colorOf, vdwRadius } from './elements.js?v=20261211-2';
 
 const $ = id => document.getElementById(id);
 const lang = document.documentElement.lang === 'en' ? 'en' : 'ja';
@@ -231,10 +231,37 @@ function read() {
   if (any) select(0); else { $('picked').textContent = t.pickHint; draw(false); }
 }
 let timer = 0;
-$('paste').addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(read, 200); });
+$('paste').addEventListener('input', () => { $('fileStatus').textContent = ''; clearTimeout(timer); timer = setTimeout(read, 200); });
 $('paste').addEventListener('paste', () => { clearTimeout(timer); timer = setTimeout(read, 0); });
 $('unit').onchange = read;
-$('clear').onclick = () => { $('paste').value = ''; read(); $('paste').focus(); };
+$('clear').onclick = () => { $('paste').value = ''; $('fileStatus').textContent = ''; read(); $('paste').focus(); };
+
+// Files are read in the browser and put into the paste box, so the report shows their line numbers.
+const MAX_BYTES = 10 * 1024 * 1024;
+async function openFiles(files) {
+  const list = [...files]; if (!list.length) return;
+  const out = $('fileStatus'); out.classList.remove('error');
+  const fail = text => { out.textContent = text; out.classList.add('error'); };
+  if (list.reduce((n, f) => n + f.size, 0) > MAX_BYTES) return fail(t.fileTooBig(list.sort((a, b) => b.size - a.size)[0].name));
+  const parts = [];
+  for (const f of list) {
+    const text = await f.text();
+    if (text.slice(0, 4000).includes('\u0000')) return fail(t.fileNotText(f.name));
+    // the file name (without its extension) as a line of text: it names a structure that has no name of its own
+    parts.push(`${f.name.replace(/\.[A-Za-z0-9]{1,5}$/, '')}\n${text.replace(/\r\n?/g, '\n').replace(/\n+$/, '')}\n`);
+  }
+  $('paste').value = parts.join('\n'); read(); out.textContent = t.filesLoaded(list.length);
+}
+$('openFile').onclick = () => $('file').click();
+$('file').onchange = () => { openFiles($('file').files); $('file').value = ''; };
+{
+  const pane = $('inputPane'), hasFiles = e => [...(e.dataTransfer?.types || [])].includes('Files');
+  pane.addEventListener('dragover', e => { if (hasFiles(e)) { e.preventDefault(); pane.classList.add('drop'); } });
+  pane.addEventListener('dragleave', () => pane.classList.remove('drop'));
+  pane.addEventListener('drop', e => { if (hasFiles(e)) { e.preventDefault(); pane.classList.remove('drop'); openFiles(e.dataTransfer.files); } });
+  // a file dropped beside the box must not replace the page
+  for (const type of ['dragover', 'drop']) window.addEventListener(type, e => { if (hasFiles(e)) e.preventDefault(); });
+}
 
 // A made-up sample in the style of an SI: minus signs of a PDF, a page number, a Gaussian table.
 const EXAMPLE = `Cartesian coordinates (Å)

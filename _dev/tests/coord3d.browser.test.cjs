@@ -90,6 +90,23 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
     ok(p.other.length === 0 && p.errors.length === 0, `no request to another host and no script error (${p.other.concat(p.errors).join(' ')})`);
     await p.ctx.close();
   }
+  // 2b. files: opened with the button or dropped; the file name names a structure without a name
+  {
+    const p = await open('');
+    const file = (name, text) => ({ name, mimeType: 'text/plain', buffer: Buffer.from(text) });
+    await p.setInputFiles('#file', [file('h2o-opt.xyz', '3\n\nO 0 0 0.1173\nH 0 0.7572 -0.4692\nH 0 -0.7572 -0.4692\n'), file('ts1.gjf', '# opt\n\ntransition state\n\n0 1\nH 0.0 0.0 0.0\nH 0.0 0.0 0.9\n\n')]);
+    await p.waitForSelector('#structureTable tbody tr:nth-child(2)');
+    const rows = await p.$$eval('#structureTable tbody tr', r => r.map(x => [x.cells[0].textContent, x.cells[1].textContent]));
+    ok(JSON.stringify(rows) === '[["h2o-opt","3"],["transition state","2"]]' && (await p.textContent('#fileStatus')) === '2 個のファイルを読み込みました。' && (await p.inputValue('#paste')).startsWith('h2o-opt\n3\n'), `two files are opened; names come from the file name or the title (${JSON.stringify(rows)})`);
+    await p.setInputFiles('#file', [{ name: 'a.chk', mimeType: 'application/octet-stream', buffer: Buffer.from([71, 0, 0, 1, 2, 0, 3]) }]);
+    await p.waitForFunction(() => document.querySelector('#fileStatus').textContent.includes('a.chk'));
+    ok((await p.textContent('#fileStatus')) === 'a.chk はテキストのファイルではありません。' && rows.length === (await p.$$('#structureTable tbody tr')).length, 'a binary file is refused and the page stays as it was');
+    const dt = await p.evaluateHandle(() => { const d = new DataTransfer(); d.items.add(new File(['C 0 0 0\nO 0 0 1.13\n'], 'co.xyz', { type: 'text/plain' })); return d; });
+    await p.dispatchEvent('#inputPane', 'drop', { dataTransfer: dt }); await p.waitForFunction(() => document.querySelector('#structureTable tbody tr td')?.textContent === 'co');
+    ok((await p.textContent('#structureTable tbody tr td:nth-child(3)')) === 'CO', 'a dropped file is read');
+    ok(p.other.length === 0 && p.errors.length === 0, `files: no request to another host and no script error (${p.other.concat(p.errors).join(' ')})`);
+    await p.ctx.close();
+  }
   // 3. languages
   {
     const p = await open('?x=1'); const before = p.url();
@@ -98,7 +115,7 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
     ok(u.pathname === '/coord3d/en/' && u.searchParams.get('x') === '1' && (await p.evaluate(() => document.documentElement.lang)) === 'en' && (await p.title()) === 'Coord3D (3D Viewer for Pasted Coordinates)', `English button opens the English page (${p.url()})`);
     ok((await p.getAttribute('header a.home-link', 'href')) === '../../en/tools.html' && (await p.getAttribute('footer a[data-home="index"]', 'href')) === '../../en/index.html', 'links of the English page go to the English personal pages');
     await p.click('#example'); await p.waitForSelector('#structureTable tbody tr');
-    ok((await p.textContent('#summary')) === 'Read 2 structures with 12 atoms.' && (await p.textContent('.privacy-note')).includes('nothing you paste is sent anywhere'), 'English report and privacy note');
+    ok((await p.textContent('#summary')) === 'Read 2 structures with 12 atoms.' && (await p.textContent('.privacy-note')).includes('nothing you paste or open is sent anywhere'), 'English report and privacy note');
     ok(!(await p.evaluate(() => document.querySelector('main').innerText)).match(/[぀-ヿ一-鿿]/), 'no Japanese text on the English page');
     await p.goto(`${BASE}/coord3d/en/?lang=ja`); await p.waitForURL(x => new URL(x).pathname === '/coord3d/'); ok(!p.url().includes('lang='), '?lang=ja on the English page opens the Japanese page');
     await p.ctx.close();

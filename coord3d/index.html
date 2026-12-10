@@ -42,32 +42,34 @@
  }
 }
 </script>
-<link rel="icon" href="icon.svg?v=20261211-1" type="image/svg+xml">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=20261211-1">
-<link rel="stylesheet" href="style.css?v=20261211-1">
+<link rel="icon" href="icon.svg?v=20261211-2" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=20261211-2">
+<link rel="stylesheet" href="style.css?v=20261211-2">
 </head>
 <body>
 <a class="skip-link" href="#main" data-t="skip">本文へ移動</a>
 <header class="site-header">
-<h1 class="brand"><img class="brand-icon" src="icon.svg?v=20261211-1" alt="" width="26" height="26">Coord3D<span class="brand-sub" data-t="brandSub">（座標の3D表示・保存ツール）</span></h1>
+<h1 class="brand"><img class="brand-icon" src="icon.svg?v=20261211-2" alt="" width="26" height="26">Coord3D<span class="brand-sub" data-t="brandSub">（座標の3D表示・保存ツール）</span></h1>
 <a class="home-link" href="../tools.html" data-home="tools">← <span data-t="toolsPage">ツール</span></a>
 <div class="language-switch" role="group" aria-label="言語" data-t-label="languageLabel"><button type="button" id="langJa" lang="ja" aria-pressed="true">日本語</button><button type="button" id="langEn" lang="en" aria-pressed="false">English</button></div>
 </header>
 <main id="main">
 <div class="intro">
 <noscript><p class="notice" data-t="noscript">このツールにはJavaScriptが必要です。 / This tool requires JavaScript.</p></noscript>
-<p class="lead" data-t="lead">論文の補足資料（SI）などからコピーした分子の直交座標を貼り付けると、3Dで表示し、ファイルとして保存できます。原子の数の行がない座標、Gaussian の出力の表、PDF からコピーして崩れた行も読み取ります。</p>
+<p class="lead" data-t="lead">論文の補足資料（SI）などからコピーした分子の直交座標を貼り付けるか、座標のファイルを開くと、3Dで表示し、ファイルとして保存できます。原子の数の行がない座標、Gaussian の出力の表、PDF からコピーして崩れた行も読み取ります。</p>
 </div>
 
 <div class="workspace">
 <div class="pane" id="inputPane">
-<label class="pane-label" for="paste" data-t="pasteLabel">座標を貼り付け</label>
+<label class="pane-label" for="paste" data-t="pasteLabel">座標を貼り付け、またはファイルをドロップ</label>
 <textarea id="paste" rows="16" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="SI の座標を貼り付けてください。&#10;&#10;例：&#10;C   -0.7560   0.0000   0.0000&#10;C    0.7560   0.0000   0.0000&#10;H   -1.1404   1.0164   0.0000&#10;…" data-t-placeholder="pastePlaceholder"></textarea>
 <div class="controls">
 <label class="inline-field"><span data-t="unitLabel">単位</span><select id="unit"><option value="auto" data-t="unitAuto">自動（記載がなければ Å）</option><option value="angstrom" data-t="unitAngstrom">Å</option><option value="bohr" data-t="unitBohr">Bohr</option></select></label>
+<button type="button" id="openFile" data-t="openFile">ファイルを開く</button><input type="file" id="file" multiple hidden accept=".xyz,.gjf,.com,.gau,.log,.out,.inp,.mol,.sdf,.mol2,.txt,.csv,.dat,text/plain">
 <button type="button" id="example" data-t="example">例を入れる</button>
 <button type="button" id="clear" data-t="clear">消去</button>
 </div>
+<p id="fileStatus" class="hint" role="status"></p>
 </div>
 <div class="pane" id="viewPane">
 <div class="viewer-box"><div id="viewer" tabindex="0" role="application" aria-label="分子の3D表示。ドラッグで回転、ホイールで拡大・縮小。矢印キーで回転、+ と - で拡大・縮小、0 で視点を戻します。" data-t-label="viewerLabel"></div><p id="viewerEmpty" class="viewer-empty" data-t="viewerEmpty">SI の座標を貼り付けてください</p></div>
@@ -118,11 +120,11 @@
 </section>
 </div>
 
-<p class="note privacy-note" data-t="privacy">処理はすべてブラウザー内で行い、貼り付けた内容はどこにも送信しません。</p>
+<p class="note privacy-note" data-t="privacy">処理はすべてブラウザー内で行い、貼り付けた内容や開いたファイルはどこにも送信しません。</p>
 
 <section id="method"><h2 data-t="method">読み取りと確認の方法</h2>
 <h3 data-t="readHead">読み取れる書き方</h3>
-<ul><li data-t="read1">元素記号と X・Y・Z の行（<code>C -0.7560 0.0000 0.0000</code>）。原子の数の行と題の行がある XYZ、複数の構造が続くものも読めます。</li><li data-t="read2">元素記号の代わりに原子番号（<code>6 -0.756 0.000 0.000</code>）、番号付きのラベル（<code>C1</code>・<code>H12</code>・<code>C(1)</code>・<code>1 C</code>）。</li><li data-t="read3">Gaussian の出力の表（Standard orientation・Input orientation）と、入力の分子指定（電荷と多重度の行、固定の指定 <code>C 0 x y z</code>・<code>C -1 x y z</code>）。</li><li data-t="read4">区切りはタブ・空白・カンマ。PDF の負号（−・–・‐）、全角の数字、2行に分かれた原子の行、間に入ったページ番号も直して読み、直した箇所を一覧にします。</li><li data-t="read5">構造の名前は、座標の直前にある文の行から取ります（エネルギーの行は除きます）。</li><li data-t="read6">単位は、Bohr・a.u. と書かれていれば Å に換算します（1 Bohr = 0.529177210544 Å）。書かれていなければ Å とします。</li><li data-t="read7">内部座標（Z-matrix）は読み取れません。</li></ul>
+<ul><li data-t="read1">元素記号と X・Y・Z の行（<code>C -0.7560 0.0000 0.0000</code>）。原子の数の行と題の行がある XYZ、複数の構造が続くものも読めます。</li><li data-t="read2">元素記号の代わりに原子番号（<code>6 -0.756 0.000 0.000</code>）、番号付きのラベル（<code>C1</code>・<code>H12</code>・<code>C(1)</code>・<code>1 C</code>）。</li><li data-t="read3">Gaussian の出力の表（Standard orientation・Input orientation）と、入力の分子指定（電荷と多重度の行、固定の指定 <code>C 0 x y z</code>・<code>C -1 x y z</code>）。</li><li data-t="read4">区切りはタブ・空白・カンマ。PDF の負号（−・–・‐）、全角の数字、2行に分かれた原子の行、間に入ったページ番号も直して読み、直した箇所を一覧にします。</li><li data-t="read5">構造の名前は、座標の直前にある文の行から取ります（エネルギーの行は除きます）。</li><li data-t="read6">単位は、Bohr・a.u. と書かれていれば Å に換算します（1 Bohr = 0.529177210544 Å）。書かれていなければ Å とします。</li><li data-t="read7">内部座標（Z-matrix）は読み取れません。</li><li data-t="read8">ファイルは、XYZ（.xyz）、Gaussian の入力と出力（.gjf・.com・.log・.out）、ORCA の入力、MOL・SDF などのテキストファイルを開けます。複数のファイルをまとめて開くと、ファイル名を構造の名前にします。</li></ul>
 <h3 data-t="checkHead">確認の内容</h3>
 <ul><li data-t="check1">結合は距離から引きます。2原子の距離が共有結合半径の和の 1.2 倍以下のとき、結合とします。結合次数は判定しません。</li><li data-t="check2">0.5 Å 未満の原子の組と、どの原子とも結合しない原子を知らせます。行の読み違いや、単位の取り違えの手がかりになります。</li><li data-t="check3">分子量は、CIAAW の標準原子量（簡略値）から計算します。</li><li data-t="check4">MOL・SDF では保存できません。結合次数を座標から確実に決める方法がないためです。</li></ul>
 </section>
@@ -139,7 +141,7 @@
 
 <footer><p>© 2026 <a href="../index.html" data-home="index">Yosuke Matsuo</a> · <a href="../tools.html" data-home="tools" data-t="toolsPage">ツール</a></p><p><a href="https://github.com/yosuke-matsuo/yosuke-matsuo.github.io/tree/main/coord3d" data-t="sourceCode" target="_blank" rel="noopener noreferrer">ソースコード</a> · <span data-t="codeLicense">Coord3D のプログラム：</span><a href="LICENSE.txt">MIT License</a></p></footer>
 </main>
-<script src="vendor/3Dmol-min.js?v=20261211-1"></script>
-<script type="module" src="app.js?v=20261211-1"></script>
+<script src="vendor/3Dmol-min.js?v=20261211-2"></script>
+<script type="module" src="app.js?v=20261211-2"></script>
 </body>
 </html>
