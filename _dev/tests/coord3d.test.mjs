@@ -276,6 +276,32 @@ END
   assert.deepEqual(r.structures.map(s => s.name), ['MADE-UP SAMPLE MODEL 1', 'MADE-UP SAMPLE MODEL 2']);
   same(r.structures[0], [['N', 11.104, 6.134, -6.504], ['C', 11.639, 6.071, -5.147], ['H', 10.1, 5, -4], ['C', 12.5, 7.3, -4.9], ['Ca', 1, 2, 3], ['Fe', -100, -200, 300]]);
   assert.deepEqual(r.fixes.map(f => [f.line, f.kind]), [[7, 'altLoc']]);
+  // alternate locations are chosen in each residue: A of residue 1 and C of residue 2 are kept
+  const alt = parseCoordinates(`ATOM      1  CB AALA A   1       1.000   0.000   0.000  0.50  0.00           C
+ATOM      2  CB BALA A   1       1.200   0.000   0.000  0.50  0.00           C
+ATOM      3  OG CSER A   2       5.000   0.000   0.000  0.50  0.00           O
+ATOM      4  OG DSER A   2       5.300   0.000   0.000  0.50  0.00           O
+ATOM      5  N   GLY A   3       9.000   0.000   0.000  1.00  0.00           N
+`);
+  same(alt.structures[0], [['C', 1, 0, 0], ['O', 5, 0, 0], ['N', 9, 0, 0]]); assert.deepEqual(alt.fixes.map(f => f.line), [2, 4]);
+  const altCif = parseCoordinates(`data_x
+loop_
+_atom_site.type_symbol
+_atom_site.label_atom_id
+_atom_site.label_alt_id
+_atom_site.label_comp_id
+_atom_site.label_asym_id
+_atom_site.label_seq_id
+_atom_site.Cartn_x
+_atom_site.Cartn_y
+_atom_site.Cartn_z
+C CB A ALA A 1 1.000 0.000 0.000
+C CB B ALA A 1 1.200 0.000 0.000
+O OG C SER A 2 5.000 0.000 0.000
+O OG D SER A 2 5.300 0.000 0.000
+N N . GLY A 3 9.000 0.000 0.000
+`);
+  same(altCif.structures[0], [['C', 1, 0, 0], ['O', 5, 0, 0], ['N', 9, 0, 0]]);
   // columns lost by copying; the element is the last column
   same(one('HETATM 1 O1 UNL 1 0.000 0.000 0.117 1.00 0.00 O\nHETATM 2 H1 UNL 1 0.000 0.757 -0.469 1.00 0.00 H\n'), [['O', 0, 0, 0.117], ['H', 0, 0.757, -0.469]]);
 });

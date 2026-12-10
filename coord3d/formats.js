@@ -144,19 +144,20 @@ function pdbNameEl(name4, het) {
 }
 function readPdb(lines) {
   const B = builder(lines, 'PDB'), N = lines.length, dec = s => /^\s*-?\d*\.\d+\s*$/.test(s);
-  let title = '', model = null, fresh = true, keepAlt = '';
+  // alternate locations: the first one seen in each residue is kept
+  let title = '', model = null, fresh = true, keepAlt = new Map();
   for (let i = 0; i < N; i++) {
     const L = lines[i];
     if (/^(?:COMPND|TITLE |HEADER)/.test(L) && !title) { const s = (/^HEADER/.test(L) ? L.slice(10, 50) : L.slice(10)).trim(); if (s && !/^UNNAMED$/i.test(s)) title = s; continue; }
     if (/^MODEL\b/.test(L)) { model = L.slice(5).trim(); fresh = true; continue; }
     if (/^(?:ENDMDL|END)\b/.test(L)) { fresh = true; continue; }
     if (!rePdbAtom.test(L)) continue;
-    if (fresh || !B.current) { B.open([title, model ? `MODEL ${model}` : ''].filter(Boolean).join(' '), i + 1); fresh = false; keepAlt = ''; }
+    if (fresh || !B.current) { B.open([title, model ? `MODEL ${model}` : ''].filter(Boolean).join(' '), i + 1); fresh = false; keepAlt = new Map(); }
     const het = /^HETATM/.test(L);
     let x, y, z, e, label;
     if (/^(?:ATOM  |HETATM)/.test(L) && dec(L.slice(30, 38)) && dec(L.slice(38, 46)) && dec(L.slice(46, 54))) {
       const alt = L[16];
-      if (alt !== ' ') { if (!keepAlt) keepAlt = alt; if (alt !== keepAlt) { B.fix(i + 1, 'altLoc'); continue; } }
+      if (alt !== ' ') { const res = L.slice(17, 27); if (!keepAlt.has(res)) keepAlt.set(res, alt); if (alt !== keepAlt.get(res)) { B.fix(i + 1, 'altLoc'); continue; } }
       x = num(L.slice(30, 38)); y = num(L.slice(38, 46)); z = num(L.slice(46, 54));
       const sym = L.slice(76, 78).trim(); label = L.slice(12, 16).trim();
       e = /^[A-Za-z]{1,2}$/.test(sym) && el(sym) && !el(sym).dummy ? el(sym) : pdbNameEl(L.slice(12, 16), het);
@@ -212,6 +213,7 @@ function readCif(lines) {
       const tag = s => (dot ? '_atom_site.' : '_atom_site_') + s;
       const xi = useFract ? fx : cx, yi = col(tag(useFract ? 'fract_y' : 'cartn_y')), zi = col(tag(useFract ? 'fract_z' : 'cartn_z'));
       const si = col(tag('type_symbol')), li = col(tag('label'), tag('label_atom_id')), mi = col('_atom_site.pdbx_pdb_model_num'), ai = col('_atom_site.label_alt_id');
+      const ri = ['_atom_site.label_asym_id', '_atom_site.auth_asym_id', '_atom_site.label_comp_id', '_atom_site.label_seq_id', '_atom_site.auth_seq_id', '_atom_site.pdbx_pdb_ins_code'].map(n => col(n)).filter(k => k >= 0);
       void p;
       if (yi < 0 || zi < 0) continue;
       let M = null;
@@ -226,12 +228,12 @@ function readCif(lines) {
         fract = true;
       }
       const n = loop.tags.length, rows = Math.floor(loop.values.length / n);
-      let model = null, keepAlt = '';
+      let model = null, keepAlt = new Map();
       for (let r = 0; r < rows; r++) {
         const row = loop.values.slice(r * n, r * n + n), line = row[xi].line;
         const m = mi >= 0 ? row[mi].v : '';
-        if (!B.current || B.current.block !== b || m !== model) { const s = B.open([b.name, mi >= 0 && m ? `MODEL ${m}` : ''].filter(Boolean).join(' '), line); s.block = b; model = m; keepAlt = ''; }
-        if (ai >= 0 && !/^[.?]$/.test(row[ai].v)) { if (!keepAlt) keepAlt = row[ai].v; if (row[ai].v !== keepAlt) { B.fix(line, 'altLoc'); continue; } }
+        if (!B.current || B.current.block !== b || m !== model) { const s = B.open([b.name, mi >= 0 && m ? `MODEL ${m}` : ''].filter(Boolean).join(' '), line); s.block = b; model = m; keepAlt = new Map(); }
+        if (ai >= 0 && !/^[.?]$/.test(row[ai].v)) { const res = ri.map(k => row[k].v).join(' '); if (!keepAlt.has(res)) keepAlt.set(res, row[ai].v); if (row[ai].v !== keepAlt.get(res)) { B.fix(line, 'altLoc'); continue; } }
         let x = cifNum(row[xi].v), y = cifNum(row[yi].v), z = cifNum(row[zi].v);
         if (M) [x, y, z] = [M[0][0] * x + M[0][1] * y + M[0][2] * z, M[1][1] * y + M[1][2] * z, M[2][2] * z];
         const label = li >= 0 ? row[li].v : '';
