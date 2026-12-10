@@ -43,6 +43,7 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
     ok(fill > ball * 1.5, `space-filling style draws larger atoms (${ball} -> ${fill})`);
     await p.selectOption('#style', 'ball'); await p.uncheck('#showH'); await p.waitForTimeout(300); const noH = await view(p);
     ok(noH < ball, `hiding hydrogens draws less (${ball} -> ${noH})`); await p.check('#showH');
+    ok(!(await p.isChecked('#outline')) && (await p.isChecked('#showH')) && !(await p.isChecked('#showNumbers')), 'defaults: hydrogens shown, no numbers, no outline');
     // keyboard: the view rotates with the arrow keys
     await p.focus('#viewer'); const before = await p.evaluate(() => document.querySelector('#viewer canvas').toDataURL());
     await p.keyboard.press('ArrowRight'); await p.keyboard.press('ArrowUp'); await p.waitForTimeout(200);

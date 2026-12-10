@@ -1,10 +1,10 @@
 // Coord3D: the page. Reading is in parse.js, checks in analyze.js, files in export.js; this file shows them.
 // Nothing is sent anywhere: the page makes no network requests and loads no external resource (checked by the tests).
-import { strings } from './text.js?v=20261211-7';
-import { parseCoordinates } from './parse.js?v=20261211-7';
-import { analyze, spinPossible, summarizeFixes, lineRanges } from './analyze.js?v=20261211-7';
-import { toXyz, toXyzAll, toGjf, toOrca, toCsv, fileName, defaultName } from './export.js?v=20261211-7';
-import { Z_OF, colorOf, vdwRadius } from './elements.js?v=20261211-7';
+import { strings } from './text.js?v=20261211-8';
+import { parseCoordinates } from './parse.js?v=20261211-8';
+import { analyze, spinPossible, summarizeFixes, lineRanges } from './analyze.js?v=20261211-8';
+import { toXyz, toXyzAll, toGjf, toOrca, toCsv, fileName, defaultName } from './export.js?v=20261211-8';
+import { Z_OF, colorOf, vdwRadius } from './elements.js?v=20261211-8';
 
 const $ = id => document.getElementById(id);
 const lang = document.documentElement.lang === 'en' ? 'en' : 'ja';
@@ -22,7 +22,7 @@ if (lang === 'en') for (const a of document.querySelectorAll('a[data-home]')) a.
 
 // Settings kept in this browser (never the pasted text)
 const STORE = 'coord3d-settings';
-const DEFAULTS = { style: 'ball', background: 'white', showH: true, showNumbers: false, outline: true, route: '# B3LYP/6-31G(d) Opt Freq', keywords: '! B3LYP def2-SVP Opt Freq', format: 'xyz' };
+const DEFAULTS = { style: 'ball', background: 'white', showH: true, showNumbers: false, outline: false, route: '# B3LYP/6-31G(d) Opt Freq', keywords: '! B3LYP def2-SVP Opt Freq', format: 'xyz' };
 const settings = { ...DEFAULTS };
 try { const v = JSON.parse(localStorage.getItem(STORE) || '{}'); for (const k of Object.keys(DEFAULTS)) if (typeof v[k] === typeof DEFAULTS[k]) settings[k] = v[k]; } catch (e) { /* storage blocked or damaged */ }
 const saveSettings = () => { try { localStorage.setItem(STORE, JSON.stringify(settings)); } catch (e) { /* storage blocked */ } };
