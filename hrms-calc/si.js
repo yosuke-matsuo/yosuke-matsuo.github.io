@@ -1,5 +1,5 @@
 // Sentences for papers / Supporting Information, a checker for reported HRMS values, and batch input.
-import {IONS,ELECTRON_MASS,parseFormula,formula,mass,ionCounts} from './core.js?v=20261210-1';
+import {IONS,ELECTRON_MASS,parseFormula,formula,mass,ionCounts} from './core.js?v=20261211-1';
 const MINUS='−';
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
@@ -13,11 +13,12 @@ export function ionLabel(key){
 export const formulaHtml=f=>esc(f).replace(/(\d+)/g,'<sub>$1</sub>');
 
 // formula of the ion as written in a paper; with appendMetal, Na/K/Li/Cl adducts are written last (C6H12O6Na)
+// unless M already contains that element (C2H3NaO2 [M+Na]+ -> C2H3Na2O2, one count per element)
 export function siFormula(counts,key,appendMetal=false){
  const ionF=formula(ionCounts(counts,key));
  if(!appendMetal)return ionF;
  const [mult,,delta]=IONS[key];const keys=Object.keys(delta);
- if(!keys.length||!keys.every(e=>['Na','K','Li','Cl'].includes(e)&&delta[e]>0))return ionF;
+ if(!keys.length||!keys.every(e=>['Na','K','Li','Cl'].includes(e)&&delta[e]>0&&!counts[e]))return ionF;
  const m={};for(const [e,n] of Object.entries(counts))m[e]=n*mult;
  return formula(m)+keys.map(e=>e+(delta[e]===1?'':delta[e])).join('');
 }
@@ -92,8 +93,12 @@ const FORMULA_AFTER=new RegExp('\\s*,?\\s*(?:for\\s+)?\\(?\\s*\\[?\\s*'+FORMULA+
 const ION_AT=new RegExp('\\s*\\(?\\s*('+ION+')\\s*\\)?','y');
 // measured value: "found 203.0524", "found, 203.0524", "found: M+, 180.0629", "measured", "exp.", "実測値"
 const FOUND_WORD='(?:\\bfound|\\bobs(?:d|erved)?\\.?|\\bmeasured|\\bexp(?:t|tl|erimental)?\\.?|実測値)\\s*[:=,]?\\s*(?:M\\s*[+-]?\\s*,?\\s*)?';
-const FOUND_AFTER=new RegExp(FOUND_WORD+'(?:m\\/z\\s*[:=]?\\s*)?(\\d+\\.\\d+)','i');
-const MZ_BEFORE=new RegExp('(?:'+FOUND_WORD+'|m\\/z\\s*[:=]?\\s*)(\\d+\\.\\d+)','gi');
+// a value is a whole number token: not part of 203.0526e2, 203.05261.2 or -203.0524
+const NUM='(\\d+\\.\\d+)(?![\\deE]|\\.\\d)';
+const FOUND_AFTER=new RegExp(FOUND_WORD+'(?:m\\/z\\s*[:=]?\\s*)?'+NUM,'i');
+// "found" followed by a number that is not a readable value ("found -203.0524", "found 203.0524e2")
+const FOUND_NUMBER=new RegExp(FOUND_WORD+'(?:m\\/z\\s*[:=]?\\s*)?[+-]?\\.?\\d','i');
+const MZ_BEFORE=new RegExp('(?:'+FOUND_WORD+'|m\\/z\\s*[:=]?\\s*)'+NUM,'gi');
 
 /* Check every "calcd for <formula> <value>" in the text.
    The written formula is taken as the formula of the ion (the usual convention);
@@ -134,7 +139,7 @@ export function checkText(text,{tolerancePpm=5,tolerance=tolerancePpm,toleranceU
   };
   const fw=take(/\s*(?:\.\s*)?(for|as)?\s*:?\s*/y);const forWord=!!(fw&&fw[1]);
   const ionBefore=take(new RegExp('\\(?\\s*('+ION+')\\s*\\)?\\s*','y'));
-  const VALUE=/[\s,:;=]*(?:\[?M\]?\s*[+-]?\s*[,:]\s*)?(?:m\/z\s*[:=]?\s*)?(\d+\.\d+)/y;
+  const VALUE=new RegExp('[\\s,:;=]*(?:\\[?M\\]?\\s*[+-]?\\s*[,:]\\s*)?(?:m\\/z\\s*[:=]?\\s*)?'+NUM,'y');
   // formula, optionally "+ added ion" (C32H47NO5+Na+), optionally a charge sign (C15H13O6-);
   // the formula may also stand just before the keyword or right after the value
   const p0=p;let fm=take(new RegExp('[\\[(]?\\s*'+FORMULA,'y')),ionAfter=null,vm,formulaStart=null;
@@ -159,6 +164,8 @@ export function checkText(text,{tolerancePpm=5,tolerance=tolerancePpm,toleranceU
   if(fa&&(near(fa[1])||/^[ \t,;:.、(\])]*$/.test(after.slice(0,fa.index)))){found=fa[1];end=valueEnd+fa.index+fa[0].length;}
   // "found" after another HRMS record's start (m/z, HRMS, an ion notation) is that record's value, not an unread one
   else if(fa&&!new RegExp('m\\/z|HR|\\bMS\\b|質量|'+ION).test(after.slice(0,fa.index)))foundSkipped=true;
+  // "found" with a number that cannot be read as a value ("Found -203.0524")
+  else if(!fa){const fn=FOUND_NUMBER.exec(after);if(fn&&!new RegExp('m\\/z|HR|\\bMS\\b|質量|'+ION).test(after.slice(0,fn.index)))foundSkipped=true;}
   const from=Math.max(prevEnd,h.index-250),before=s.slice(from,h.index);
   // a value just before "(calcd" ("m/z 204.0524 [M+Na]+ (calcd for …") is this record's, even when it is far off
   if(!found){const all=[...before.matchAll(MZ_BEFORE)],last=all[all.length-1];
@@ -179,9 +186,17 @@ export function checkText(text,{tolerancePpm=5,tolerance=tolerancePpm,toleranceU
   let F;try{F=parseFormula(written);}catch(e){rec.codes.push(e.message==='element'?'element':'formula');return;}
   // every charge written for this record
   const charges=notes.map(n=>n.z);
+  // (a formula with an added ion, C6H12O6+Na or C6H12O6+Cl, gives no sign by itself: with no notation both are tried)
   if(fm[3]){const q=/(\d*)([+-])/.exec(fm[3]);charges.push((q[1]?Number(q[1]):1)*(q[2]==='+'?1:-1));}
-  else if(fm[2])charges.push(1);
   const conflict=new Set(charges).size>1;
+  // ion notations of different species with the same charge ([M+Na]+ and [M+H]+), or an added ion in the formula
+  // that the notation does not add ([M+H]+ ... C6H12O6+Na); a notation with a loss ([M+H-H2O]+) is not compared
+  // with the added ion
+  const deltaKey=d=>Object.entries(d).filter(([,n])=>n).sort(([a],[b])=>a<b?-1:1).map(([e,n])=>e+n).join(',');
+  const species=new Set(notes.map(x=>`${x.mult}|${x.z}|${deltaKey(x.delta)}`));
+  let ionConflict=species.size>1;
+  if(fm[2]){let added;try{added=parseFormula(fm[2]);}catch{added=null;}
+   if(added&&notes.some(x=>Object.values(x.delta).every(n=>n>=0)&&deltaKey(x.delta)!==deltaKey(added)))ionConflict=true;}
   const S=Number(vm[1]),d=(vm[1].split('.')[1]||'').length,unit=10**-d,tol=unit/2+1e-9;
   const evaluate=z=>{
    const az=Math.abs(z),ok=(mass(F)-z*ELECTRON_MASS)/az;
@@ -205,17 +220,18 @@ export function checkText(text,{tolerancePpm=5,tolerance=tolerancePpm,toleranceU
   const r=candidates.map(evaluate).sort((a,b)=>RANK.indexOf(a.code)-RANK.indexOf(b.code))[0];
   if(!charges.length)rec.codes.push('chargeAssumed');
   if(conflict)rec.codes.push('chargeConflict');
+  else if(ionConflict)rec.codes.push('ionConflict');
   rec.z=r.z;rec.recalculated=r.shown;rec.diffMDa=(S-r.shown)*1000;rec.codes.unshift(r.code);
   if(d<4&&['ok','rounding'].includes(r.code))rec.codes.push('fewDigits');
-  // the written ion formula must contain the atoms added by the ion notation ([M+Na]+ needs Na; H is not checked)
-  if(br&&!conflict&&!['neutralFormula','neutralFormulaElectron'].includes(r.code)&&
-   Object.entries(br.delta).some(([e,n])=>e!=='H'&&n>0&&!((F[e]||0)>=n)))rec.codes.push('adductMissing');
+  // the written ion formula must contain the atoms added by the ion notation ([M+Na]+ needs Na, [M+H]+ needs H)
+  if(br&&!conflict&&!ionConflict&&!['neutralFormula','neutralFormulaElectron'].includes(r.code)&&
+   Object.entries(br.delta).some(([e,n])=>n>0&&!((F[e]||0)>=n)))rec.codes.push('adductMissing');
   // the tolerance for the measured value is in ppm or mDa
   // a measured value was written but could not be tied to this record
   if(found===null&&foundSkipped)rec.codes.push('foundUnread');
   if(found!==null){rec.ppm=(Number(found)-r.ref)/r.ref*1e6;rec.foundMDa=(Number(found)-r.ref)*1000;if(Math.abs(toleranceUnit==='mDa'?rec.foundMDa:rec.ppm)>tolerance+1e-9)rec.codes.push('foundOff');}
   const errors=['electron','electronSign','neutralFormulaElectron','mismatch','adductMissing'];
-  rec.status=rec.codes.some(c=>errors.includes(c))?'error':rec.codes.some(c=>['neutralFormula','foundOff','foundUnread','chargeAssumed','chargeConflict'].includes(c))?'warn':'ok';
+  rec.status=rec.codes.some(c=>errors.includes(c))?'error':rec.codes.some(c=>['neutralFormula','foundOff','foundUnread','chargeAssumed','chargeConflict','ionConflict'].includes(c))?'warn':'ok';
  });
  return records;
 }

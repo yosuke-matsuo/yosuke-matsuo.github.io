@@ -365,3 +365,35 @@ test('a hydrate dot is not dropped from a batch formula (CuSO4·5H2O is not read
     assert.ok(r.error && !r.counts, f);
   }
 });
+
+test('SI checker: ion species, whole numeric tokens, added ion charge, adducted H (review 2026-12)', () => {
+  const one = t => { const r = checkText(t); assert.equal(r.length, 1, t); return r[0]; };
+  // ion notations of different species with the same charge
+  let r = one('HRMS m/z: [M+Na]+ Calcd for C6H13O6 181.0707 [M+H]+; Found 181.0707.');
+  assert.deepEqual([r.status, r.codes], ['warn', ['ok', 'ionConflict']]);
+  r = one('HRMS m/z: [M+H]+ Calcd for C6H12O6+Na 203.0526; Found 203.0526.');
+  assert.deepEqual([r.status, r.codes], ['warn', ['ok', 'ionConflict']]);
+  assert.equal(one('HRMS m/z: [M+Na]+ Calcd for C6H12O6+Na 203.0526; Found 203.0526.').status, 'ok');
+  // a value is read only as a whole token; a "found" whose value cannot be read is reported
+  assert.equal(one('HRMS m/z: [M + Na]+ Calcd for C6H12O6Na 203.0526e2; Found 203.0524.').status, 'unparsed');
+  r = one('HRMS m/z: [M + Na]+ Calcd for C6H12O6Na 203.0526; Found -203.0524.');
+  assert.deepEqual([r.status, r.found, r.codes], ['warn', null, ['ok', 'foundUnread']]);
+  r = one('HRMS m/z: [M + Na]+ Calcd for C6H12O6Na 203.0526; Found 203.0524e2.');
+  assert.deepEqual([r.status, r.found, r.codes], ['warn', null, ['ok', 'foundUnread']]);
+  // formula + added anion: the charge of the notation is used; without a notation both signs are tried
+  // (C6H12O6Cl- = 6*12 + 12*1.00782503223 + 6*15.99491461957 + 34.968852682 + me = 215.0327858)
+  r = one('HRMS m/z: [M+Cl]- Calcd for C6H12O6+Cl 215.0328; Found 215.0330.');
+  assert.deepEqual([r.status, r.codes, r.z], ['ok', ['ok'], -1]);
+  r = one('HRMS m/z: Calcd for C6H12O6+Cl 215.0328; Found 215.0330.');
+  assert.deepEqual([r.status, r.codes, r.z], ['warn', ['ok', 'chargeAssumed'], -1]);
+  // the H added by [M+H]+ must be in the written ion formula; a neutral formula is reported as such
+  r = one('HRMS m/z: [M+H]+ Calcd for CO 27.9944; Found 27.9944.');
+  assert.deepEqual([r.status, r.codes], ['error', ['ok', 'adductMissing']]);
+  assert.deepEqual(one('HRMS m/z: [M+H]+ Calcd for C6H12O6 181.0707; Found 181.0707.').codes, ['neutralFormula']);
+});
+
+test('SI formula: an adduct element already in M is merged into the formula (review 2026-12)', () => {
+  assert.equal(siFormula(parseFormula('C2H3NaO2'), '[M+Na]+', true), 'C2H3Na2O2');
+  assert.equal(siFormula(parseFormula('C6H11ClO6'), '[M+Cl]-', true), 'C6H11Cl2O6');
+  assert.equal(siFormula(parseFormula('C2H3KO2'), '[M+Na]+', true), 'C2H3KO2Na', 'another metal is still written last');
+});

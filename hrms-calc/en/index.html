@@ -44,21 +44,21 @@
  }
 }
 </script>
-<link rel="icon" href="../icon.svg?v=20261210-1" type="image/svg+xml">
-<link rel="apple-touch-icon" href="../apple-touch-icon.png?v=20261210-1">
-<link rel="stylesheet" href="../style.css?v=20261210-1">
+<link rel="icon" href="../icon.svg?v=20261211-1" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png?v=20261211-1">
+<link rel="stylesheet" href="../style.css?v=20261211-1">
 </head>
 <body>
 <a class="skip-link" href="#main" data-t="skip">Skip to content</a>
 <header class="site-header">
-<h1 class="brand"><img class="brand-icon" src="../icon.svg?v=20261210-1" alt="" width="26" height="26">HRMS Calc<span class="brand-sub" data-t="brandSub"> (Exact Mass Calculator)</span></h1>
+<h1 class="brand"><img class="brand-icon" src="../icon.svg?v=20261211-1" alt="" width="26" height="26">HRMS Calc<span class="brand-sub" data-t="brandSub"> (Exact Mass Calculator)</span></h1>
 <a class="home-link" href="../../en/tools.html" data-home="tools">← <span data-t="toolsPage">Tools</span></a>
 <div class="language-switch" role="group" aria-label="Language" data-t-label="languageLabel"><button type="button" id="langJa" lang="ja" aria-pressed="false">日本語</button><button type="button" id="langEn" lang="en" aria-pressed="true">English</button></div>
 </header>
 <main id="main">
 <div class="intro">
 <noscript><p class="electron-note">This tool requires JavaScript.</p></noscript>
-<p class="electron-note"><strong data-t="electronHead">The electron mass is taken into account.</strong><span data-t="electronShort"> It is subtracted for positive ions and added for negative ions; ignoring it gives an error of about 2.7 ppm at <i>m</i>/<i>z</i> 200 (larger at lower <i>m</i>/<i>z</i>).</span><span data-t="electronSurvey"> A survey of about 3000 SI files from <i>Org. Lett.</i> (2023–2024) found errors in about 30% of the reported accurate-mass data; about two-thirds of these came from ignoring the electron mass (<a href="https://doi.org/10.1021/acs.orglett.4c03458" target="_blank" rel="noopener noreferrer">Christmann, <i>Org. Lett.</i> 2025, <i>27</i>, 4⁠–⁠7</a>).</span></p>
+<p class="electron-note"><strong data-t="electronHead">The electron mass is taken into account.</strong><span data-t="electronShort"> It is subtracted for positive ions and added for negative ions; ignoring it gives an error of about 2.7 ppm at <i>m</i>/<i>z</i> 200 (larger at lower <i>m</i>/<i>z</i>).</span><span data-t="electronSurvey"> A survey of about 3000 Supporting Information (SI) files from <i>Org. Lett.</i> (2023–2024) found errors in about 30% of the reported accurate-mass data; about two-thirds of these came from ignoring the electron mass (<a href="https://doi.org/10.1021/acs.orglett.4c03458" target="_blank" rel="noopener noreferrer">Christmann, <i>Org. Lett.</i> 2025, <i>27</i>, 4⁠–⁠7</a>).</span></p>
 </div>
 
 <div class="tabs" role="tablist" id="tabs">
@@ -96,11 +96,11 @@
 <h2 data-t="isoTitle">Isotope pattern</h2>
 <div id="isoChart" aria-hidden="true"></div>
 <div class="tableWrap"><table id="isoTable" class="compact"><thead></thead><tbody></tbody></table></div>
-<p class="hint" data-t="isoNote">Intensities are relative to the strongest peak (100).</p>
+<p class="hint" data-t="isoNote">Intensities are relative to the strongest peak (100); peaks of 0.1% or more are shown, up to 20.</p>
 <div id="haloBlock" hidden>
 <h3 data-t="haloTitle">Br and Cl isotope combinations</h3>
 <div class="tableWrap"><table id="haloTable" class="compact"><thead></thead><tbody></tbody></table></div>
-<p class="hint" data-t="haloNote">Values for each combination of Br and Cl isotopes. Other elements are at their most abundant isotope, and intensities come from the Br and Cl abundances only (so they differ slightly from the isotope pattern, which includes ¹³C and others).</p>
+<p class="hint" data-t="haloNote">Values for each combination of Br and Cl isotopes. Other elements are at their most abundant isotope, and intensities come from the Br and Cl abundances only (so they differ from the isotope pattern, which includes ¹³C and others).</p>
 </div>
 </div>
 </div>
@@ -114,7 +114,7 @@
 <dt><a href="https://www.sciencedirect.com/journal/tetrahedron/publish/guide-for-authors" target="_blank" rel="noopener noreferrer"><i>Tetrahedron</i></a> (Elsevier)</dt>
 <dd><p class="journal-example">HRMS (ES+): <i>m</i>/<i>z</i> [M + H]<sup>+</sup> calcd 333.1248, found 333.1229</p></dd>
 <dt><a href="https://www.thieme.de/statics/dokumente/thieme/final/de/dokumente/zw_synthesis/CFZ-Synthesis-Authors-Instructions-2025.pdf" target="_blank" rel="noopener noreferrer"><i>Synthesis</i></a> (Thieme)</dt>
-<dd><p class="journal-example">HRMS–FAB: <i>m</i>/<i>z</i> [M + H]<sup>+</sup> calcd for C<sub>21</sub>H<sub>38</sub>N<sub>4</sub>O<sub>6</sub>S: 475.5285; found: 475.5267.</p><p class="note" data-t="synthesisNote">475.5285 appears to be a misprint for 475.2585 (the recalculated [M + H]<sup>+</sup> for C<sub>21</sub>H<sub>38</sub>N<sub>4</sub>O<sub>6</sub>S).</p></dd>
+<dd><p class="journal-example">HRMS–FAB: <i>m</i>/<i>z</i> [M + H]<sup>+</sup> calcd for C<sub>21</sub>H<sub>38</sub>N<sub>4</sub>O<sub>6</sub>S: 475.5285; found: 475.5267.</p><p class="note" data-t="synthesisNote">The [M + H]<sup>+</sup> of C<sub>21</sub>H<sub>38</sub>N<sub>4</sub>O<sub>6</sub>S is 475.2585, which matches neither the calcd nor the found value of the example (475.52…).</p></dd>
 <dt><a href="https://cpb.pharm.or.jp/document/CPB_Instructions.pdf" target="_blank" rel="noopener noreferrer"><i>Chem. Pharm. Bull.</i></a>, <a href="https://bpb.pharm.or.jp/document/BPB_Instructions.pdf" target="_blank" rel="noopener noreferrer"><i>Biol. Pharm. Bull.</i></a> (<span data-t="psj">Pharmaceutical Society of Japan</span>); <a href="https://link.springer.com/journal/11418/submission-guidelines" target="_blank" rel="noopener noreferrer"><i>J. Nat. Med.</i></a> (<span data-t="jsp">Japanese Society of Pharmacognosy</span>)</dt>
 <dd><p class="journal-example">FAB-MS <i>m</i>/<i>z</i>: 332.1258 (Calcd for C<sub>18</sub>H<sub>20</sub>O<sub>6</sub>: 332.1259)</p><p class="note" data-t="psjNote">This tool gives 332.1260 for neutral C<sub>18</sub>H<sub>20</sub>O<sub>6</sub> and 332.1254 for its singly charged positive ion.</p></dd>
 </dl>
@@ -208,6 +208,6 @@
 
 <footer><p>© 2026 <a href="../../en/index.html" data-home="index">Yosuke Matsuo</a> · <a href="../../en/tools.html" data-home="tools" data-t="toolsPage">Tools</a></p><p><a href="https://github.com/yosuke-matsuo/yosuke-matsuo.github.io/tree/main/hrms-calc" data-t="sourceCode" target="_blank" rel="noopener noreferrer">Source code</a> · <span data-t="codeLicense">HRMS Calc code: </span><a href="../LICENSE.txt">MIT License</a></p></footer>
 </main>
-<script type="module" src="../app.js?v=20261210-1"></script>
+<script type="module" src="../app.js?v=20261211-1"></script>
 </body>
 </html>

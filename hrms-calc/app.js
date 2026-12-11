@@ -1,8 +1,8 @@
-import {ELEMENTS,IONS,parseFormula,ion,ionCounts,ppm,dbe,isotopePattern,halogenIsotopologues} from './core.js?v=20261210-1';
+import {ELEMENTS,IONS,parseFormula,ion,ionCounts,ppm,dbe,isotopePattern,halogenIsotopologues} from './core.js?v=20261211-1';
 // the supplementary Br/Cl table never prevents an otherwise valid exact-mass result
 const optionalHalogens=(c,z)=>{try{return halogenIsotopologues(c,z);}catch{return [];}};
-import {ionLabel,formulaHtml,siFormula,siSentence,checkText,parseBatch,readFound,normalize} from './si.js?v=20261210-1';
-import {strings,rich} from './text.js?v=20261210-1';
+import {ionLabel,formulaHtml,siFormula,siSentence,checkText,parseBatch,readFound,normalize} from './si.js?v=20261211-1';
+import {strings,rich} from './text.js?v=20261211-1';
 const $=id=>document.getElementById(id);
 const EXAMPLES={
  batch:'Glucose\tC6H12O6\t[M+Na]+\t203.0524\nCatechin\tC15H14O6\t[M-H]-\t289.0716\nPunicalagin\tC48H28O30\t[M-2H]2-\t541.0263\nCaffeine C8H10N4O2 [M+H]+ 195.0877',
@@ -210,7 +210,7 @@ $('searchForm').onsubmit=event=>{event.preventDefault();clearSearch();
  const bad=checkRanges();if(bad){if(bad.input.closest('details'))bad.input.closest('details').open=true;bad.input.setAttribute('aria-invalid','true');bad.input.focus();$('searchStatus').textContent=bad.text;return;}
  try{
   const ranges=[...document.querySelectorAll('.range')].map(div=>{const inputs=div.querySelectorAll('input');return [inputs[0].dataset.element,Number(inputs[0].value),Number(inputs[1].value)];});
-  worker=new Worker(new URL('./worker.js?v=20261210-1',import.meta.url),{type:'module'});$('cancel').disabled=false;$('searchButton').disabled=true;$('searchStatus').textContent=t('running');
+  worker=new Worker(new URL('./worker.js?v=20261211-1',import.meta.url),{type:'module'});$('cancel').disabled=false;$('searchButton').disabled=true;$('searchStatus').textContent=t('running');
   worker.onmessage=({data})=>{cancel();if(data.error){say($('searchStatus'),errorText(data.error));return;}last=data;renderResults();$('copy').disabled=!data.results.length;$('searchLink').disabled=false;};
   worker.onerror=()=>{cancel();$('searchStatus').textContent=t('errorGeneric');};
   worker.postMessage({found:Number($('found').value),tolerance:Number($('tolerance').value),unit:$('unit').value,adduct:$('searchIon').value,ranges,filters:{dbe:$('filterDbe').checked,ratio:$('filterRatio').checked}});
@@ -266,12 +266,19 @@ $('batchCopySi').onclick=()=>{
 };
 
 // ---------- checker ----------
-const CODE_TEXT={ok:'cOk',rounding:'cRounding',electron:'cElectron',electronSign:'cElectronSign',neutralFormula:'cNeutralFormula',neutralFormulaElectron:'cNeutralFormulaElectron',mismatch:'cMismatch',adductMissing:'cAdductMissing',foundUnread:'cFoundUnread',chargeAssumed:'cChargeAssumed',chargeConflict:'cChargeConflict',noFormula:'cNoFormula',noValue:'cNoValue',fewDigits:'cFewDigits',formula:'cFormula',element:'cElement'};
+const CODE_TEXT={ok:'cOk',rounding:'cRounding',electron:'cElectron',electronSign:'cElectronSign',neutralFormula:'cNeutralFormula',neutralFormulaElectron:'cNeutralFormulaElectron',mismatch:'cMismatch',adductMissing:'cAdductMissing',foundUnread:'cFoundUnread',chargeAssumed:'cChargeAssumed',chargeConflict:'cChargeConflict',ionConflict:'cIonConflict',noFormula:'cNoFormula',noValue:'cNoValue',fewDigits:'cFewDigits',formula:'cFormula',element:'cElement'};
 const STATUS_TEXT={ok:'stOk',warn:'stWarn',error:'stError',unparsed:'stUnparsed'};
-function tolValue(){const v=Number($('checkTol').value);return Number.isFinite(v)&&v>=0?v:5;}
+// an empty, negative or non-numeric tolerance stops the check (it is not replaced by a default)
+function tolValue(){const raw=$('checkTol').value.trim(),v=Number(raw);return raw!==''&&Number.isFinite(v)&&v>=0?v:null;}
 const unitValue=()=>$('checkUnit').value==='mDa'?'mDa':'ppm';
 function codeText(c){return c==='foundOff'?t('cFoundOff')(tolValue(),unitValue()):t(CODE_TEXT[c]);}
-function runCheck(){checkRecords=checkText($('checkInput').value,{tolerance:tolValue(),toleranceUnit:unitValue()});renderCheck();}
+let checkTolBad=false;
+function runCheck(){
+ const tol=tolValue();checkTolBad=tol===null;
+ if(checkTolBad){checkRecords=null;renderCheck();$('checkTol').setAttribute('aria-invalid','true');$('checkTol').setAttribute('aria-describedby','checkSummary');$('checkSummary').textContent=t('errorCheckTol');return;}
+ $('checkTol').removeAttribute('aria-invalid');$('checkTol').removeAttribute('aria-describedby');
+ checkRecords=checkText($('checkInput').value,{tolerance:tol,toleranceUnit:unitValue()});renderCheck();
+}
 function renderCheck(){
  const list=$('checkResults');list.replaceChildren();$('checkCopyStatus').textContent='';
  $('checkActions').hidden=!(checkRecords&&checkRecords.length);
@@ -293,8 +300,8 @@ function renderCheck(){
 }
 $('checkForm').onsubmit=e=>{e.preventDefault();runCheck();};
 $('checkInput').addEventListener('input',()=>{if(checkRecords){checkRecords=null;renderCheck();}});
-$('checkTol').addEventListener('input',()=>{if(checkRecords)runCheck();});
-$('checkUnit').addEventListener('change',()=>{if(checkRecords)runCheck();});
+$('checkTol').addEventListener('input',()=>{if(checkRecords||checkTolBad)runCheck();});
+$('checkUnit').addEventListener('change',()=>{if(checkRecords||checkTolBad)runCheck();});
 $('checkExample').onclick=()=>{$('checkInput').value=EXAMPLES.check;runCheck();};
 $('checkCopy').onclick=()=>{
  if(!checkRecords)return;
@@ -322,6 +329,14 @@ function translate(){
 function setLanguage(value){if(value===lang)return;try{localStorage.setItem('ym-language',value);}catch(e){}location.href=otherPage(value);}
 $('langJa').onclick=()=>setLanguage('ja');$('langEn').onclick=()=>setLanguage('en');
 translate();
+
+// tables that scroll sideways can be reached and scrolled with the keyboard (as on the other pages of the site)
+function markScrollable(wrap){
+ if(wrap.scrollWidth>wrap.clientWidth+1){wrap.tabIndex=0;wrap.setAttribute('role','region');wrap.setAttribute('aria-label',t('scrollTable'));wrap.dataset.scroll='';}
+ else if('scroll' in wrap.dataset)for(const a of ['tabindex','role','aria-label','data-scroll'])wrap.removeAttribute(a);
+}
+if(window.ResizeObserver){const ro=new ResizeObserver(entries=>{for(const e of entries)markScrollable(e.target.closest('.tableWrap'));});
+ for(const wrap of document.querySelectorAll('.tableWrap')){ro.observe(wrap);ro.observe(wrap.firstElementChild);}}
 
 // ---------- saved settings (this browser only) and inputs kept in the address ----------
 const STORE='hrms-calc-settings',DEFAULT_MAX={C:30,H:60,O:20};
