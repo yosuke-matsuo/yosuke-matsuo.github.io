@@ -21,7 +21,7 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
   // 1. empty page, example, report, 3D view
   {
     const p = await open('');
-    ok(await p.isVisible('#viewerEmpty') && (await p.textContent('#viewerEmpty')) === 'SI の座標を貼り付けてください' && await p.isHidden('#results'), 'empty page asks for coordinates and shows no results');
+    ok(await p.isVisible('#viewerEmpty') && (await p.textContent('#viewerEmpty')) === '読み取った構造をここに表示します' && await p.isHidden('#results'), 'empty page says where the structure appears and shows no results');
     ok((await p.getAttribute('#paste', 'placeholder')).includes('C   -0.7560   0.0000   0.0000'), 'the paste box shows an example line');
     ok((await p.textContent('.privacy-note')).includes('どこにも送信しません'), 'the page says that nothing is sent');
     await p.click('#example'); await p.waitForSelector('#structureTable tbody tr');
