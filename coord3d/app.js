@@ -1,12 +1,12 @@
 // Coord3D: the page. Reading is in parse.js, checks in analyze.js, files in export.js; this file shows them.
 // Nothing is sent anywhere: the page makes no network requests and loads no external resource (checked by the tests).
-import { strings } from './text.js?v=20261211-37';
-import { parseCoordinates } from './parse.js?v=20261211-37';
-import { analyze, spinPossible, summarizeFixes, lineRanges } from './analyze.js?v=20261211-37';
-import { toXyz, toXyzAll, toGjf, toOrca, toCsv, toPdb, toMol, toSdf, toMol2, fileName, defaultName } from './export.js?v=20261211-37';
-import { perceiveBondOrders } from './bondorder.js?v=20261211-37';
-import { Z_OF, vdwRadius } from './elements.js?v=20261211-37';
-import { paletteColor, geometryOf, buildScene, figureSvg, drawFigure, setPngDpi } from './figure.js?v=20261211-37';
+import { strings } from './text.js?v=20261211-38';
+import { parseCoordinates } from './parse.js?v=20261211-38';
+import { analyze, spinPossible, summarizeFixes, lineRanges } from './analyze.js?v=20261211-38';
+import { toXyz, toXyzAll, toGjf, toOrca, toCsv, toPdb, toMol, toSdf, toMol2, fileName, defaultName } from './export.js?v=20261211-38';
+import { perceiveBondOrders } from './bondorder.js?v=20261211-38';
+import { Z_OF, vdwRadius } from './elements.js?v=20261211-38';
+import { paletteColor, geometryOf, buildScene, figureSvg, drawFigure, setPngDpi } from './figure.js?v=20261211-38';
 
 const $ = id => document.getElementById(id);
 const lang = document.documentElement.lang === 'en' ? 'en' : 'ja';
@@ -268,6 +268,7 @@ function renderReport() {
     else if (x.kind === 'doubleSpaced') plain.push(t.warnDoubleSpaced);
     else if (x.kind === 'flat') strong.push(t.warnFlat(label(x.structure)));
     else if (x.kind === 'cifAsym' && !plain.includes(t.warnCifAsym)) plain.push(t.warnCifAsym);
+    else if (x.kind === 'cifPart') strong.push(t.warnCifPart(label(x.structure), x.got, x.want));
     else if (x.kind === 'cifNoCell' && !strong.includes(t.warnCifNoCell)) strong.push(t.warnCifNoCell);
   }
   const formats = [...new Set(result.notices.filter(x => x.kind === 'format').map(x => x.format))];
