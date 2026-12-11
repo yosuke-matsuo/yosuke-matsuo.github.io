@@ -67,6 +67,8 @@ h2 { margin-bottom: .8rem; font-size: 1.35rem; font-weight: 600; line-height: 1.
 .intro { max-width: 790px; padding: 3rem 0 .8rem; }
 .content-section { padding: 2rem 0 2.2rem; }
 .content-section > h2 { padding-bottom: .35rem; border-bottom: 1px solid var(--line); }
+.tool-head a { display: inline-flex; align-items: flex-start; gap: .55rem; }
+.tool-icon { flex: none; width: 1.75rem; height: 1.75rem; margin-top: .07rem; }
 .content-section > h2 + .method-entry, .content-section > h2 + .error-entry { padding-top: 0; border-top: 0; }
 .reading > p, .reading > ul, .reading > ol { max-width: 72ch; }
 .reading > .pres-list { max-width: none; }
