@@ -457,6 +457,42 @@ test('written files are read back with the same atoms and coordinates', () => {
   assert.ok(!toXyz(one('H -0.0000000001 0 0\nH 0 0 0.74\n'), 'h2').includes('-0.00000000'));
 });
 
+test('side-by-side rows wrapped over lines: lone minus signs and a row split by a page break', () => {
+  // synthetic: two ethanes side by side; minus signs that did not fit in a cell stand alone on the line above their
+  // digits, and at the foot of a page a row keeps only the signs of two values whose digits follow the page number
+  const text = ['Ethane A Ethane B', 'X Y Z X Y Z',
+    'C -0.7560 0.0000 0.0000 C', '-', '6.7560 0.0000 0.0000',
+    'C 0.7560 0.0000 0.0000 C', '-', '5.2440 0.0000 0.0000',
+    'H', '-', '1.1404 0.6586 0.7845 H', '-', '7.1404 0.6586 0.7845',
+    'H -1.1404 0.3501 - H - 0.3501 -0.9626', 'S - 3', '0.9626 7.1404',
+    'H -1.1404 -1.0087 0.1781 H -7.1404 -1.0087 0.1781',
+    'H 1.1404 -0.3501 0.9626 H', '−', '4.8596 -0.3501 0.9626',
+    'H 1.1404 1.0087', '-', '0.1781 H', '-', '4.8596 1.0087 -0.1781',
+    'H 1.1404 -0.6586', '-', '0.7845 H -4.8596 -0.6586 -0.7845'].join('\n');
+  const r = parseCoordinates(text);
+  assert.deepEqual(r.structures.map(s => [s.name, s.atoms.length]), [['Ethane A', 8], ['Ethane B', 8]]);
+  same(r.structures[0], ETHANE); same(r.structures[1], ETHANE.map(([el, x, y, z]) => [el, x - 6, y, z]));
+  assert.deepEqual(r.unread, []);
+  assert.ok(['joined', 'pageSplit', 'sideBySide'].every(k => kinds(r).includes(k)));
+  // a run that is not accepted lists no page-split correction (review 2026-12)
+  assert.ok(!kinds(parseCoordinates(text + '\nH 1.0000')).includes('pageSplit'));
+  // the right column runs out first: the last rows hold one atom each (a complete row shows the width)
+  const short = parseCoordinates(['C -0.7560 0.0000 0.0000 O', '-', '6.0000 0.0000 0.1173', 'C 0.7560 0.0000 0.0000 H', '-', '6.0000 0.7572 -0.4692',
+    'H -1.1404 0.6586 0.7845 H -6.0000 -0.7572 -0.4692', ...ETHANE.slice(3).map(([el, x, y, z]) => `${el} ${x.toFixed(4)} ${y.toFixed(4)} ${z.toFixed(4)}`)].join('\n'));
+  assert.deepEqual(short.structures.map(s => s.atoms.length), [8, 3]); same(short.structures[0], ETHANE);
+  // the numbers after the page number do not match the lone signs: the lines are not put together
+  const bad = parseCoordinates(['C -0.7560 0.0000 0.0000 C', '-', '6.7560 0.0000 0.0000', 'C 0.7560 0.0000 - C - 0.0000 0.0000', 'S - 3', '5.2440'].join('\n'));
+  assert.ok(!kinds(bad).includes('pageSplit'));
+  // structures apart from the table are kept, also when they are next to it (review 2026-12)
+  const apart = parseCoordinates('H 0.0 0.0 0.0\nH 0.0 0.0 0.74\n\nO 10.0 0.0 0.0 N 20.0 0.0 0.0\nH 10.0 0.0 0.96 H 20.0 0.0 1.0');
+  assert.deepEqual(apart.structures.map(s => s.atoms.length), [2, 2, 2]);
+  const before = parseCoordinates(['H 0.0000 0.0000 0.0000', 'H 0.0000 0.0000 0.7400', '', 'C -0.7560 0.0000 0.0000 C', '-', '6.7560 0.0000 0.0000',
+    'C 0.7560 0.0000 0.0000 C -5.2440 0.0000 0.0000'].join('\n'));
+  assert.deepEqual(before.structures.map(s => s.atoms.length), [2, 2, 2]);
+  // a long single-column list does not overflow (review 2026-12)
+  assert.equal(parseCoordinates('C 0.0 0.0 0.0\n'.repeat(130000)).structures[0].atoms.length, 130000);
+});
+
 test('side-by-side columns with different molecules become one structure each', () => {
   // synthetic: water and ammonia side by side under a name for each column, a page line between rows,
   // and an atom of the left column after a page break
