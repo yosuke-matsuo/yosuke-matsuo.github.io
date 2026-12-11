@@ -43,6 +43,23 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
     ok(save, 'saving comes before the list of structures and the report');
     const quick = await p.evaluate(() => { const q = document.querySelector('#quickSave'), png = document.querySelector('#savePng'); return [!q.hidden && document.querySelector('#viewPane').contains(q), q.getBoundingClientRect().top - png.getBoundingClientRect().bottom, document.querySelector('#saveFile').textContent, document.querySelector('#previewBox').open]; });
     ok(quick[0] && quick[1] >= 0 && quick[1] < 30 && quick[2] === 'ファイルを保存' && !quick[3], `format, save and copy sit under the image button; the file contents are folded (${JSON.stringify(quick)})`);
+    const layout = await p.evaluate(() => { const r = id => document.getElementById(id).getBoundingClientRect(), rows = [...document.querySelectorAll('#viewPane > .controls')];
+      return [Math.abs(r('inputPane').bottom - r('viewPane').bottom), r('paste').height, rows[1].querySelectorAll('label.check').length, rows[1].querySelector('select').id, rows[2].querySelector('#fullScreen') !== null,
+        document.querySelector('#formatsNote a').getAttribute('href'), document.querySelector('#formatsNote').textContent.includes('MOL・SDF'), document.querySelector('#figure summary').textContent, document.querySelector('#saveSvg').textContent]; });
+    ok(layout[0] < 1 && layout[1] > 420 && layout[2] === 5 && layout[3] === 'shading' && layout[4] && layout[5] === '#method' && layout[6] && layout[7] === '高解像度の画像（SVG・PNG）' && layout[8] === 'SVG を保存',
+      `the text box reaches the bottom of the view column; shading and the check boxes share one row; full screen sits by the image button; the formats line links to the method (${JSON.stringify(layout)})`);
+    await p.click('#fullScreen'); await p.waitForFunction(() => document.fullscreenElement !== null);
+    const full = await p.evaluate(() => { const b = document.querySelector('.viewer-box').getBoundingClientRect(); return [document.fullscreenElement === document.querySelector('.viewer-box'), Math.round(b.width) === innerWidth && Math.round(b.height) === innerHeight, !document.querySelector('#fullExit').hidden, document.querySelector('#fullScreen').getAttribute('aria-pressed'), document.querySelector('#viewer canvas').getBoundingClientRect().width === innerWidth]; });
+    ok(full[0] && full[1] && full[2] && full[3] === 'true' && full[4], `Full screen shows the view box alone, the 3D view resized (${JSON.stringify(full)})`);
+    await p.click('#fullExit'); await p.waitForFunction(() => document.fullscreenElement === null);
+    ok(await p.isHidden('#fullExit') && (await p.textContent('#fullScreen')) === '全画面' && await p.evaluate(() => document.activeElement.id === 'fullScreen'), 'the exit button leaves full screen and gives the focus back');
+    await p.evaluate(() => Object.defineProperty(document, 'fullscreenEnabled', { value: false, configurable: true }));
+    await p.click('#fullScreen'); await p.waitForTimeout(200);
+    const win = await p.evaluate(() => { const b = document.querySelector('.viewer-box').getBoundingClientRect(); return [document.fullscreenElement, document.querySelector('.viewer-box').classList.contains('full'), b.top === 0 && Math.round(b.width) === innerWidth && Math.round(b.height) === innerHeight, document.documentElement.classList.contains('view-full')]; });
+    await p.keyboard.press('Escape'); await p.waitForTimeout(100);
+    const back = await p.evaluate(() => [document.querySelector('.viewer-box').classList.contains('full'), document.documentElement.classList.contains('view-full'), document.querySelector('.viewer-box').getBoundingClientRect().height]);
+    ok(win[0] === null && win[1] && win[2] && win[3] && !back[0] && !back[1] && back[2] > 300, `without the Fullscreen API the view fills the window, and Esc returns it (${JSON.stringify([win, back])})`);
+    await p.evaluate(() => { delete document.fullscreenEnabled; });
     const fallback = await p.evaluate(async () => {
       navigator.clipboard.writeText = () => Promise.reject(new Error('blocked'));
       let copied = null; const orig = document.execCommand.bind(document);

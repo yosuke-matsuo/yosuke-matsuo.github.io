@@ -1,12 +1,12 @@
 // Coord3D: the page. Reading is in parse.js, checks in analyze.js, files in export.js; this file shows them.
 // Nothing is sent anywhere: the page makes no network requests and loads no external resource (checked by the tests).
-import { strings } from './text.js?v=20261211-42';
-import { parseCoordinates } from './parse.js?v=20261211-42';
-import { analyze, spinPossible, summarizeFixes, lineRanges } from './analyze.js?v=20261211-42';
-import { toXyz, toXyzAll, toGjf, toOrca, toCsv, toPdb, toMol, toSdf, toMol2, fileName, defaultName } from './export.js?v=20261211-42';
-import { perceiveBondOrders } from './bondorder.js?v=20261211-42';
-import { Z_OF, vdwRadius } from './elements.js?v=20261211-42';
-import { paletteColor, geometryOf, buildScene, figureSvg, drawFigure, setPngDpi } from './figure.js?v=20261211-42';
+import { strings } from './text.js?v=20261211-43';
+import { parseCoordinates } from './parse.js?v=20261211-43';
+import { analyze, spinPossible, summarizeFixes, lineRanges } from './analyze.js?v=20261211-43';
+import { toXyz, toXyzAll, toGjf, toOrca, toCsv, toPdb, toMol, toSdf, toMol2, fileName, defaultName } from './export.js?v=20261211-43';
+import { perceiveBondOrders } from './bondorder.js?v=20261211-43';
+import { Z_OF, vdwRadius } from './elements.js?v=20261211-43';
+import { paletteColor, geometryOf, buildScene, figureSvg, drawFigure, setPngDpi } from './figure.js?v=20261211-43';
 
 const $ = id => document.getElementById(id);
 const lang = document.documentElement.lang === 'en' ? 'en' : 'ja';
@@ -182,6 +182,27 @@ $('viewer').addEventListener('keydown', e => {
   else if (k === '0') fitView(); else return;
   e.preventDefault(); viewer.render();
 });
+// Full screen: the view box fills the screen (Fullscreen API); where the browser has none (iPhone Safari), it fills the window.
+const box = () => $('viewer').parentElement;
+const isFull = () => document.fullscreenElement === box() || box().classList.contains('full');
+function showFull() {
+  const on = isFull(); $('fullScreen').textContent = on ? t.exitFullScreen : t.fullScreen; $('fullScreen').setAttribute('aria-pressed', String(on));
+  $('fullExit').hidden = !on; document.documentElement.classList.toggle('view-full', box().classList.contains('full'));
+  // leaving full screen (button, Esc): the focus goes back to the button unless it is already elsewhere on the page
+  if (!on && (document.activeElement === document.body || box().contains(document.activeElement))) $('fullScreen').focus();
+  if (viewer) { viewer.resize(); viewer.render(); }
+}
+function toggleFull(on = !isFull()) {
+  if (document.fullscreenEnabled && box().requestFullscreen) {
+    if (on && !document.fullscreenElement) box().requestFullscreen().catch(() => { box().classList.add('full'); showFull(); });
+    else if (!on && document.fullscreenElement) document.exitFullscreen();
+  } else { box().classList.toggle('full', on); showFull(); }
+  if (on) $('viewer').focus({ preventScroll: true });
+}
+document.addEventListener('fullscreenchange', showFull);
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && box().classList.contains('full')) { box().classList.remove('full'); showFull(); } });
+$('fullScreen').onclick = () => toggleFull();
+$('fullExit').onclick = () => toggleFull(false);
 $('resetView').onclick = () => { if (viewer && structure()) { fitView(); viewer.render(); renderFigurePreview(); } };
 
 // ---- files ----
@@ -387,7 +408,8 @@ function read() {
   $('results').hidden = !typed;
   for (const id of ['structures', 'save', 'quickSave']) $(id).hidden = !any;
   if (!any) $('saveError').hidden = $('spinWarn').hidden = true;
-  $('savePng').disabled = $('resetView').disabled = !any;
+  $('savePng').disabled = $('resetView').disabled = $('fullScreen').disabled = !any;
+  if (!any && isFull()) toggleFull(false);
   renderStructures(); renderReport();
   if (any) select(0); else { $('picked').textContent = t.pickHint; renderHead(); draw(false); }
 }
