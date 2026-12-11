@@ -98,8 +98,6 @@ footer{padding:1.6rem 0 2.2rem;border-top:1px solid var(--line);color:var(--mute
 @media(max-width:560px){.site-header{padding-left:.85rem;padding-right:.85rem;gap:.7rem}main{width:calc(100% - 1.5rem)}.brand{font-size:1.05rem}.brand-sep{display:none}.brand-sub{display:block;font-size:.85rem}section{padding:1.6rem 0}.line-list li{grid-template-columns:1fr}.line-list .why,.line-list .tag{grid-column:1}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
 /* the space before the English subtitle is dropped at the start of the inline-block */html[lang=en] .brand-sub{margin-left:.3em}@media(max-width:560px){html[lang=en] .brand-sub{margin-left:0}}
-#figure{margin-top:.9rem}#figure summary{cursor:pointer;font-weight:600;font-size:.95rem}
-.figure-preview{display:block;max-width:100%;max-height:18rem;margin:.7rem 0 0;border:1px solid var(--line);background:repeating-conic-gradient(#e9ece6 0 25%,#fff 0 50%) 0 0/20px 20px}.figure-preview:not([src]){display:none}
 /* the input column is as tall as the view column; the text box takes the rest of it */
 .workspace{align-items:stretch}#inputPane{display:flex;flex-direction:column}#paste{flex:1 1 auto}
 #formatsNote{margin-top:.4rem}

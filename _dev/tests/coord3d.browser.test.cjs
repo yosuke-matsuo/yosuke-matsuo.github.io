@@ -45,9 +45,9 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
     ok(quick[0] && quick[1] >= 0 && quick[1] < 30 && quick[2] === 'ファイルを保存' && !quick[3], `format, save and copy sit under the image button; the file contents are folded (${JSON.stringify(quick)})`);
     const layout = await p.evaluate(() => { const r = id => document.getElementById(id).getBoundingClientRect(), rows = [...document.querySelectorAll('#viewPane > .controls')];
       return [Math.abs(r('inputPane').bottom - r('viewPane').bottom), r('paste').height, rows[1].querySelectorAll('label.check').length, rows[1].querySelector('select').id, document.querySelector('.viewer-box').contains(document.querySelector('#fullScreen')) && getComputedStyle(document.querySelector('#fullScreen')).opacity === '0',
-        document.querySelector('#formatsNote a').getAttribute('href'), document.querySelector('#formatsNote').textContent.includes('MOL・SDF'), document.querySelector('#figure summary').textContent, document.querySelector('#saveSvg').textContent]; });
-    ok(layout[0] < 1 && layout[1] > 420 && layout[2] === 5 && layout[3] === 'shading' && layout[4] && layout[5] === '#method' && layout[6] && layout[7] === '高解像度の画像（SVG・PNG）' && layout[8] === 'SVG を保存',
-      `the text box reaches the bottom of the view column; shading and the check boxes share one row; the full-screen button sits in the corner of the view, hidden until hover or focus; the formats line links to the method (${JSON.stringify(layout)})`);
+        document.querySelector('#formatsNote a').getAttribute('href'), document.querySelector('#formatsNote').textContent.includes('MOL・SDF'), document.querySelector('#savePngLarge').previousElementSibling.id]; });
+    ok(layout[0] < 1 && layout[1] > 420 && layout[2] === 5 && layout[3] === 'shading' && layout[4] && layout[5] === '#method' && layout[6] && layout[7] === 'savePng',
+      `the text box reaches the bottom of the view column; shading and the check boxes share one row; the full-screen button sits in the corner of the view, hidden until hover or focus; the high-resolution button sits next to the image button; the formats line links to the method (${JSON.stringify(layout)})`);
     await p.click('#fullScreen'); await p.waitForFunction(() => document.fullscreenElement !== null);
     const full = await p.evaluate(() => { const b = document.querySelector('.viewer-box').getBoundingClientRect(); return [document.fullscreenElement === document.querySelector('.viewer-box'), Math.round(b.width) === innerWidth && Math.round(b.height) === innerHeight, document.querySelector('#fullScreen').textContent === '全画面を終了' && getComputedStyle(document.querySelector('#fullScreen')).opacity === '1', document.querySelector('#fullScreen').getAttribute('aria-pressed'), document.querySelector('#viewer canvas').getBoundingClientRect().width === innerWidth]; });
     ok(full[0] && full[1] && full[2] && full[3] === 'true' && full[4], `Full screen shows the view box alone, the 3D view resized (${JSON.stringify(full)})`);
@@ -107,25 +107,13 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
     ok((await p.isChecked('#perspective')) && (await p.isChecked('#fog')), 'defaults: perspective and fog on');
     const persp = await view(p); await p.uncheck('#perspective'); await p.waitForTimeout(300); const ortho = await view(p);
     ok(ortho > persp * 0.7 && ortho < persp * 1.4, `the orthographic view is refitted (${persp} -> ${ortho})`); await p.check('#perspective');
-    // figure for papers: the orientation of the 3D view (checked against 3Dmol.js's own projection), SVG and a 300 dpi PNG
-    const ratio = await p.evaluate(async () => {
-      const F = await import('./figure.js'); const div = document.createElement('div'); div.style.cssText = 'width:300px;height:300px;position:fixed;left:0;top:0'; document.body.append(div);
-      const v = $3Dmol.createViewer(div, {}); v.setProjection('orthographic'); const pts = [[0, 0, 0], [1.5, 0.2, -0.3], [-0.7, 1.1, 0.9], [0.3, -1.2, 0.5]];
-      v.addModel().addAtoms(pts.map(([x, y, z]) => ({ elem: 'C', x, y, z, bonds: [] }))); v.setStyle({}, { sphere: { radius: 0.3 } }); v.zoomTo(); v.rotate(40, 'y'); v.rotate(-25, 'x'); v.rotate(70, 'z'); v.render();
-      const g = v.getView(), sc = pts.map(q => v.modelToScreen({ x: q[0], y: q[1], z: q[2] })), f = pts.map(q => F.rotate([q[0] + g[0], q[1] + g[1], q[2] + g[2]], g.slice(4, 8)));
-      const r = []; for (let i = 1; i < 4; i++) r.push((sc[i].x - sc[0].x) / (f[i][0] - f[0][0]), (sc[i].y - sc[0].y) / (f[0][1] - f[i][1])); div.remove(); return r;
-    });
-    ok(ratio.every(x => Math.abs(x / ratio[0] - 1) < 1e-4), `the figure uses the rotation of the 3D view (${ratio.map(x => x.toFixed(3)).join(' ')})`);
-    ok(await p.isHidden('#figurePreview'), 'the figure preview is made only when the figure section is opened');
-    await p.click('#figure summary'); await p.waitForTimeout(300);
-    ok(await p.isVisible('#figurePreview') && (await p.getAttribute('#figurePreview', 'src')).startsWith('blob:'), 'opening the figure section shows a preview');
-    for (const m of ['smooth', 'matte', 'glossy', 'classic', 'outlined']) {
-      await p.selectOption('#material', m); const svg = await saved(p, () => p.click('#saveSvg'));
-      ok(svg.name === 'Water.svg' && svg.text.startsWith('<?xml') && /<svg [^>]*viewBox="0 0 800 \d+"/.test(svg.text) && (m === 'classic' ? /radialGradient/.test(svg.text) : !/radialGradient/.test(svg.text)) && !/href="http/.test(svg.text), `the figure is saved as SVG (${m}, ${svg.text.length} bytes)`);
-    }
-    await p.selectOption('#figureWidth', '1200'); const fig = await saved(p, () => p.click('#saveFigurePng'));
-    const u32 = o => fig.bytes.readUInt32BE(o), phys = fig.bytes.indexOf('pHYs');
-    ok(fig.name === 'Water.png' && u32(16) === 1200 && phys > 0 && phys < fig.bytes.indexOf('IDAT') && u32(phys + 4) === 11811 && fig.bytes[phys + 12] === 1, `the figure PNG is 1200 px wide and records 300 dpi (${u32(16)} x ${u32(20)})`);
+    // high resolution: the same 3D view with the longer side 3000 px, recorded as 300 dpi; the view keeps its size
+    const size = await p.evaluate(() => { const c = document.querySelector('#viewer canvas'); return [c.width, c.height]; });
+    const big = await saved(p, () => p.click('#savePngLarge'));
+    const u32 = o => big.bytes.readUInt32BE(o), phys = big.bytes.indexOf('pHYs'), after = await p.evaluate(() => { const c = document.querySelector('#viewer canvas'); return [c.width, c.height]; });
+    ok(big.name === 'Water.png' && Math.max(u32(16), u32(20)) === 3000 && Math.abs(u32(16) / u32(20) - size[0] / size[1]) < 0.01 && phys > 0 && phys < big.bytes.indexOf('IDAT') && u32(phys + 4) === 11811 && big.bytes[phys + 12] === 1 && after.join() === size.join() && await p.evaluate(() => devicePixelRatio) === 1,
+      `the high-resolution PNG has the shape of the view, 3000 px on the longer side and 300 dpi, and the view is restored (${u32(16)}x${u32(20)}, view ${size} -> ${after})`);
+    ok(!(await p.$('#figure')) && !(await p.$('#saveSvg')), 'there is no separate figure section');
     ok(p.other.length === 0 && p.errors.length === 0, `no request to another host and no script error (${p.other.concat(p.errors).join(' ')})`);
     await p.ctx.close();
   }

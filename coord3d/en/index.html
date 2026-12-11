@@ -93,6 +93,7 @@
 <div class="controls">
 <button type="button" id="resetView" data-t="resetView">Reset view</button>
 <button type="button" id="savePng" data-t="savePng">Save image (PNG)</button>
+<button type="button" id="savePngLarge" data-t="savePngLarge">Save high resolution (PNG)</button>
 </div>
 <div class="controls" id="quickSave" hidden>
 <label class="inline-field"><span data-t="formatLabel">Format</span><select id="format"><option value="xyz" data-t="fmtXyz">XYZ (.xyz)</option><option value="gjf" data-t="fmtGjf">Gaussian input (.gjf)</option><option value="orca" data-t="fmtOrca">ORCA input (.inp)</option><option value="csv" data-t="fmtCsv">CSV (.csv)</option><option value="pdb" data-t="fmtPdb">PDB (.pdb)</option><option value="mol" data-t="fmtMol">MOL (.mol)</option><option value="sdf" data-t="fmtSdf">SDF (.sdf)</option><option value="mol2" data-t="fmtMol2">MOL2 (.mol2)</option></select></label>
@@ -114,20 +115,6 @@
 <details id="previewBox"><summary data-t="previewLabel">File contents</summary><pre id="preview" tabindex="0" aria-label="File contents" data-t-label="previewLabel"></pre></details>
 <p class="hint" data-t="settingsNote">The display settings, the route line, and the keyword line are stored in this browser and used next time. Pasted coordinates are not stored.</p>
 </div>
-<details id="figure"><summary data-t="figureHead">High-resolution image (SVG, PNG)</summary>
-<p class="hint" data-t="figureNote">Drawn in the current orientation, style, colors and background, with the whole molecule in the frame. No perspective.</p>
-<div class="controls">
-<label class="inline-field"><span data-t="materialLabel">Finish</span><select id="material"><option value="smooth" data-t="matSmooth">Smooth</option><option value="matte" data-t="matMatte">Matte</option><option value="glossy" data-t="matGlossy">Glossy</option><option value="classic" data-t="matClassic">Gradient (with outline)</option><option value="outlined" data-t="matOutlined">Outlined (stepped shading)</option></select></label>
-<label class="inline-field"><span data-t="highlightLabel">Highlight</span><select id="highlight"><option value="0.5" data-t="hlWeak">Weak</option><option value="1" data-t="hlNormal">Normal</option><option value="1.5" data-t="hlStrong">Strong</option></select></label>
-<label class="inline-field"><span data-t="figureWidthLabel">PNG width</span><select id="figureWidth"><option value="1200">1200 px</option><option value="2400">2400 px</option><option value="4800">4800 px</option></select></label>
-</div>
-<img id="figurePreview" class="figure-preview" alt="Preview of the figure to save" data-t-alt="figurePreviewAlt">
-<div class="controls">
-<button type="button" id="saveSvg" data-t="saveSvg">Save SVG</button>
-<button type="button" id="saveFigurePng" data-t="saveFigurePng">Save PNG</button>
-</div>
-<p id="figureStatus" class="hint" role="status"></p>
-</details>
 <p id="picked" class="hint" role="status" data-t="pickHint">Click an atom to see its number and element.</p>
 </div>
 </div>

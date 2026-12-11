@@ -6,7 +6,7 @@ import { analyze, spinPossible, summarizeFixes, lineRanges } from './analyze.js?
 import { toXyz, toXyzAll, toGjf, toOrca, toCsv, toPdb, toMol, toSdf, toMol2, fileName, defaultName } from './export.js?v=20261211-44';
 import { perceiveBondOrders } from './bondorder.js?v=20261211-44';
 import { Z_OF, vdwRadius } from './elements.js?v=20261211-44';
-import { paletteColor, geometryOf, buildScene, figureSvg, drawFigure, setPngDpi } from './figure.js?v=20261211-44';
+import { paletteColor, setPngDpi } from './figure.js?v=20261211-44';
 
 const $ = id => document.getElementById(id);
 const lang = document.documentElement.lang === 'en' ? 'en' : 'ja';
@@ -24,7 +24,7 @@ if (lang === 'en') for (const a of document.querySelectorAll('a[data-home]')) a.
 
 // Settings kept in this browser (never the pasted text)
 const STORE = 'coord3d-settings';
-const DEFAULTS = { style: 'ball', background: 'dark', showH: true, showNumbers: false, outline: false, palette: 'standard', shading: 'off', perspective: true, fog: true, material: 'smooth', highlight: '1', figureWidth: '2400', route: '# B3LYP/6-31G(d) Opt Freq', keywords: '! B3LYP def2-SVP Opt Freq', format: 'xyz' };
+const DEFAULTS = { style: 'ball', background: 'dark', showH: true, showNumbers: false, outline: false, palette: 'standard', shading: 'off', perspective: true, fog: true, route: '# B3LYP/6-31G(d) Opt Freq', keywords: '! B3LYP def2-SVP Opt Freq', format: 'xyz' };
 const settings = { ...DEFAULTS };
 try { const v = JSON.parse(localStorage.getItem(STORE) || '{}'); for (const k of Object.keys(DEFAULTS)) if (typeof v[k] === typeof DEFAULTS[k]) settings[k] = v[k]; } catch (e) { /* storage blocked or damaged */ }
 const saveSettings = () => { try { localStorage.setItem(STORE, JSON.stringify(settings)); } catch (e) { /* storage blocked */ } };
@@ -72,8 +72,8 @@ function applyBackground() {
 function draw(fit) {
   const s = structure();
   $('viewerEmpty').hidden = !!s && !viewerFailed;
-  if (!s) { $('legend').hidden = true; if (viewer) { viewer.removeAllModels(); viewer.removeAllLabels(); viewer.removeAllShapes(); viewer.render(); } renderFigurePreview(); return; }
-  if (!makeViewer()) { renderFigurePreview(); return; }
+  if (!s) { $('legend').hidden = true; if (viewer) { viewer.removeAllModels(); viewer.removeAllLabels(); viewer.removeAllShapes(); viewer.render(); } return; }
+  if (!makeViewer()) { return; }
   viewer.removeAllModels(); viewer.removeAllLabels(); viewer.removeAllShapes();
   applyBackground();
   const shown = s.atoms.map((a, i) => i).filter(i => settings.showH || s.atoms[i].z !== 1 || s.atoms.every(a => a.z === 1));
@@ -109,7 +109,6 @@ function draw(fit) {
   if (picked >= 0 && place.has(picked)) { const a = s.atoms[picked]; viewer.addSphere({ center: { x: a.x, y: a.y, z: a.zc }, radius: settings.style === 'spacefill' ? vdwRadius(a.z) + 0.15 : 0.55, color: '#06b6d4', opacity: 0.55 }); }
   if (fit) fitView();
   viewer.render();
-  renderFigurePreview();
 }
 // colors of the elements shown, in the order of the formula
 function renderLegend(shown) {
@@ -205,7 +204,7 @@ function toggleFull(on = !isFull()) {
 document.addEventListener('fullscreenchange', showFull);
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && box().classList.contains('full')) { box().classList.remove('full'); showFull(); } });
 $('fullScreen').onclick = () => toggleFull();
-$('resetView').onclick = () => { if (viewer && structure()) { fitView(); viewer.render(); renderFigurePreview(); } };
+$('resetView').onclick = () => { if (viewer && structure()) { fitView(); viewer.render(); } };
 
 // ---- files ----
 const status = (text, error = false) => { const el = $('saveStatus'); el.textContent = text; el.classList.toggle('error', error); };
@@ -216,33 +215,30 @@ function download(name, data, type, el = 'saveStatus') {
   if (el === 'saveStatus') status(t.savedFmt(name)); else $(el).textContent = t.savedFmt(name);
 }
 $('savePng').onclick = () => { if (!viewer || !structure()) return; viewer.render(); download(fileName(label(current), defaultName(current)) + '.png', viewer.pngURI()); };
-// ---- figures for papers (SVG, PNG): the current orientation, style, colors and hydrogens of the 3D view ----
-function figureScene() {
-  const s = structure(); if (!s) return null;
-  const shown = s.atoms.map((a, i) => i).filter(i => settings.showH || s.atoms[i].z !== 1 || s.atoms.every(a => a.z === 1));
-  const place = new Map(shown.map((i, k) => [i, k])), degree = shown.map(() => 0), bonds = [];
-  for (const [i, j] of analyses[current].bonds) if (place.has(i) && place.has(j)) { bonds.push([place.get(i), place.get(j)]); degree[place.get(i)]++; degree[place.get(j)]++; }
-  const style = settings.style, dark = settings.background === 'dark';
-  const atoms = shown.map((i, k) => { const a = s.atoms[i]; return { pos: [a.x, a.y, a.zc], color: paletteColor(a.z, settings.palette, dark), r: geometryOf(style, a.z, !degree[k], vdwRadius(a.z)).r, label: i + 1 }; });
-  const q = viewer ? viewer.getView().slice(4, 8) : [0, 0, 0, 1];
-  return buildScene(atoms, style === 'spacefill' ? [] : bonds, q, { width: 800, bondWidth: geometryOf(style, 6, false, 1.7).bond, numbers: settings.showNumbers });
+// The same 3D view drawn larger: 3Dmol.js sizes its canvas by window.devicePixelRatio, which is raised for one frame
+// so that the longer side has LARGE_PNG pixels (or the largest size WebGL allows). Saved at 300 dpi.
+const LARGE_PNG = 3000;
+function largePng() {
+  const el = $('viewer'), w = el.clientWidth, h = el.clientHeight, canvas = viewer.getCanvas();
+  const gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
+  const limit = gl ? Math.min(gl.getParameter(gl.MAX_RENDERBUFFER_SIZE), ...gl.getParameter(gl.MAX_VIEWPORT_DIMS)) : LARGE_PNG;
+  const k = Math.min(LARGE_PNG, limit) / Math.max(w, h), own = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio');
+  let uri = null;
+  try {
+    Object.defineProperty(window, 'devicePixelRatio', { value: k, configurable: true });
+    viewer.resize(); viewer.render();
+    // a drawing buffer smaller than asked (memory) would stretch the image: the normal size is saved then
+    if (!gl || (gl.drawingBufferWidth === canvas.width && gl.drawingBufferHeight === canvas.height)) uri = viewer.pngURI();
+  } finally {
+    if (own) Object.defineProperty(window, 'devicePixelRatio', own); else delete window.devicePixelRatio;
+    viewer.resize(); viewer.render();
+  }
+  return uri || viewer.pngURI();
 }
-const figureOptions = () => ({ material: settings.material, highlight: Number(settings.highlight), background: settings.background === 'transparent' ? null : settings.background === 'dark' ? '#101418' : '#ffffff', title: label(current) });
-function renderFigurePreview() {
-  const box = $('figurePreview'); if (!$('figure').open) return;
-  const scene = figureScene(); if (!scene) { box.removeAttribute('src'); return; }
-  const url = URL.createObjectURL(new Blob([figureSvg(scene, figureOptions())], { type: 'image/svg+xml' }));
-  const old = box.src; box.src = url; if (old && old.startsWith('blob:')) URL.revokeObjectURL(old);
-}
-$('saveSvg').onclick = () => { const scene = figureScene(); if (scene) download(fileName(label(current), defaultName(current)) + '.svg', figureSvg(scene, figureOptions()), 'image/svg+xml', 'figureStatus'); };
-$('saveFigurePng').onclick = () => {
-  const scene = figureScene(); if (!scene) return;
-  const width = Number(settings.figureWidth), sample = width <= 2400 ? 2 : 1, f = width / scene.width;
-  const big = document.createElement('canvas'); big.width = Math.round(scene.width * f * sample); big.height = Math.round(scene.height * f * sample);
-  drawFigure(big.getContext('2d'), scene, { ...figureOptions(), scale: f * sample });
-  let out = big;
-  if (sample > 1) { out = document.createElement('canvas'); out.width = Math.round(big.width / sample); out.height = Math.round(big.height / sample); const c = out.getContext('2d'); c.imageSmoothingQuality = 'high'; c.drawImage(big, 0, 0, out.width, out.height); }
-  out.toBlob(async blob => { if (!blob) { $('figureStatus').textContent = t.figureFailed; return; } download(fileName(label(current), defaultName(current)) + '.png', setPngDpi(new Uint8Array(await blob.arrayBuffer()), 300), 'image/png', 'figureStatus'); }, 'image/png');
+$('savePngLarge').onclick = () => {
+  if (!viewer || !structure()) return;
+  const bin = atob(largePng().split(',')[1]), bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
+  download(fileName(label(current), defaultName(current)) + '.png', setPngDpi(bytes, 300), 'image/png');
 };
 const EXT = { xyz: 'xyz', gjf: 'gjf', orca: 'inp', csv: 'csv', pdb: 'pdb', mol: 'mol', sdf: 'sdf', mol2: 'mol2' };
 const WITH_ORDERS = ['mol', 'sdf', 'mol2'];
@@ -422,7 +418,7 @@ function read() {
   $('results').hidden = !typed;
   for (const id of ['structures', 'save', 'quickSave']) $(id).hidden = !any;
   if (!any) $('saveError').hidden = $('spinWarn').hidden = true;
-  $('savePng').disabled = $('resetView').disabled = $('fullScreen').disabled = !any;
+  $('savePng').disabled = $('savePngLarge').disabled = $('resetView').disabled = $('fullScreen').disabled = !any;
   if (!any && isFull()) toggleFull(false);
   renderStructures(); renderReport(); markScrollable();
   if (any) select(0); else { $('picked').textContent = t.pickHint; renderHead(); draw(false); }
@@ -490,15 +486,10 @@ Water
 $('example').onclick = () => { $('paste').value = EXAMPLE; read(); };
 
 // ---- start ----
-for (const [id, key] of [['style', 'style'], ['background', 'background'], ['format', 'format'], ['palette', 'palette'], ['shading', 'shading'], ['material', 'material'], ['highlight', 'highlight'], ['figureWidth', 'figureWidth']]) { $(id).value = settings[key]; if ($(id).value !== settings[key]) { settings[key] = DEFAULTS[key]; $(id).value = settings[key]; } }
+for (const [id, key] of [['style', 'style'], ['background', 'background'], ['format', 'format'], ['palette', 'palette'], ['shading', 'shading']]) { $(id).value = settings[key]; if ($(id).value !== settings[key]) { settings[key] = DEFAULTS[key]; $(id).value = settings[key]; } }
 // a change of projection refits the view
 for (const id of ['showH', 'showNumbers', 'outline', 'perspective', 'fog']) { $(id).checked = settings[id]; $(id).onchange = () => { settings[id] = $(id).checked; saveSettings(); draw(id === 'perspective'); }; }
 for (const id of ['style', 'background', 'palette', 'shading']) $(id).onchange = () => { settings[id] = $(id).value; saveSettings(); draw(false); };
-for (const id of ['material', 'highlight', 'figureWidth']) $(id).onchange = () => { settings[id] = $(id).value; saveSettings(); $('figureStatus').textContent = ''; renderFigurePreview(); };
-$('figure').ontoggle = renderFigurePreview;
-// the preview follows rotation and zoom of the 3D view
-let previewTimer = 0;
-for (const ev of ['pointerup', 'wheel', 'keyup']) $('viewer').addEventListener(ev, () => { clearTimeout(previewTimer); previewTimer = setTimeout(renderFigurePreview, 150); });
 $('route').value = settings.route; $('keywords').value = settings.keywords;
 applyBackground();
 read();

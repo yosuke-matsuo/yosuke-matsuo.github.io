@@ -11,7 +11,7 @@ import { parseCoordinates, cleanLine, elementOf, readAtom } from '../../coord3d/
 import { analyze, formulaText, molecularWeight, findBonds, spinPossible, summarizeFixes, lineRanges } from '../../coord3d/analyze.js';
 import { toXyz, toXyzAll, toGjf, toOrca, toCsv, toPdb, toMol, toSdf, toMol2, fileName } from '../../coord3d/export.js';
 import { perceiveBondOrders } from '../../coord3d/bondorder.js';
-import { blend, shades, rotate, buildScene, primitives, figureSvg, setPngDpi, crc32, paletteColor, contrastColor } from '../../coord3d/figure.js';
+import { setPngDpi, crc32, paletteColor } from '../../coord3d/figure.js';
 import { BOHR, SYMBOLS, covalentRadius } from '../../coord3d/elements.js';
 import { ATOMIC_WEIGHTS } from '../../coord3d/atomic-weights.js';
 import { ATOMIC_WEIGHTS as HRMS_WEIGHTS } from '../../hrms-calc/atomic-weights.js';
@@ -629,46 +629,8 @@ test('files: one version string, pages up to date, licenses present', () => {
   for (const page of ['index.html', 'en/index.html']) assert.match(fs.readFileSync(path.join(root, 'coord3d', page), 'utf8'), /href="(\.\.\/)?vendor\/3Dmol-third-party-LICENSES\.txt"/);
 });
 
-test('figure: colors, rotation, projection and depth order', () => {
-  assert.equal(blend('#ff0000', '#000000', 0.5), '#800000');
+test('figure: element colors by palette', () => {
   assert.equal(paletteColor(6), '#374151'); assert.equal(paletteColor(6, 'standard', true), '#94b3cc'); assert.equal(paletteColor(6, 'mono'), '#999999'); assert.equal(paletteColor(92, 'mono'), '#666666'); assert.equal(paletteColor(92), '#8b9bb4');
-  assert.equal(contrastColor('#f7f7f7'), '#111827'); assert.equal(contrastColor('#374151'), '#ffffff');
-  const { shadow, shades: s } = shades('#808080', 'smooth'); assert.equal(s.length, 16); assert.equal(shades('#808080', 'outlined').shades.length, 4);
-  assert.equal(shadow, blend('#808080', '#000000', 0.42)); assert.ok(s[0] > s[15], 'highlight (index 0) is lighter than the edge');
-  assert.equal(shades('#808080', 'smooth', 1, 0).shades[0], blend(shadow, '#808080', 1), 'no highlight: the lightest shade is the element color');
-  // 90 degrees about z: x -> y
-  assert.deepEqual(rotate([1, 0, 0], [0, 0, Math.SQRT1_2, Math.SQRT1_2]).map(v => Math.round(v * 1e9) / 1e9), [0, 1, 0]);
-  // two atoms along x: the figure is cropped to the molecule; y down; depth = z toward the viewer
-  const atoms = [{ pos: [0, 0, 0], color: '#374151', r: 0.36, label: 1 }, { pos: [2, 0, 1], color: '#dc2626', r: 0.36, label: 2 }];
-  const sc = buildScene(atoms, [[0, 1]], [0, 0, 0, 1], { width: 800, bondWidth: 0.24, margin: 0 });
-  assert.equal(sc.width, 800); assert.ok(Math.abs(sc.k - 800 / 2.72) < 1e-9); assert.equal(sc.height, Math.round(0.72 * sc.k));
-  assert.ok(Math.abs(sc.atoms[0].x - 0.36 * sc.k) < 1e-9 && Math.abs(sc.atoms[1].x - 800 + 0.36 * sc.k) < 1e-9 && sc.atoms[1].depth > sc.atoms[0].depth);
-  const prims = primitives(sc, { material: 'smooth' });
-  // atom 1 (front) is drawn last: its 17 discs end the list
-  assert.equal(prims.filter(q => q[0] === 'ellipse').length, 34); assert.ok(prims.slice(-17).every(q => q[0] === 'ellipse' && Math.abs(q[1][0] - sc.atoms[1].x) < 0.3 * sc.atoms[1].radius));
-  assert.ok(prims.some(q => q[0] === 'polygon'));
-  // bonds stop at the sphere surfaces
-  for (const q of prims.filter(x => x[0] === 'polygon')) for (let i = 0; i < 8; i += 2) assert.ok(q[1][i] > sc.atoms[0].x + 0.3 * sc.atoms[0].radius && q[1][i] < sc.atoms[1].x - 0.3 * sc.atoms[1].radius);
-  assert.equal(primitives(sc, { material: 'outlined' }).filter(q => q[0] === 'ellipse').length, 12);
-  const svg = figureSvg({ ...sc, numbers: true }, { material: 'classic', background: null, title: 'a<b' });
-  assert.match(svg, /<title>a&lt;b<\/title>/); assert.doesNotMatch(svg, /<rect/); assert.equal((svg.match(/<radialGradient/g) || []).length, 2); assert.doesNotMatch(svg, /<line /);
-  assert.equal((svg.match(/<circle [^>]*url\(#g/g) || []).length, 2);
-  assert.match(svg, />1<\/text>/); assert.equal(buildScene([], [], [0, 0, 0, 1]), null);
-  // every finish draws in depth order: a front bond crossing an atom far behind stays in front
-  const cross = buildScene([{ pos: [-0.7, 0, 2], color: '#374151', r: 0.36 }, { pos: [0.7, 0, 2], color: '#374151', r: 0.36 }, { pos: [0, 0, -2], color: '#dc2626', r: 0.36 }], [[0, 1]], [0, 0, 0, 1], { bondWidth: 0.24 });
-  for (const material of ['classic', 'smooth', 'outlined']) {
-    const list = primitives(cross, { material }), back = list.findIndex(q => q[0] !== 'polygon' && Math.abs(q[1][0] - cross.atoms[2].x) < 1e-6 && Math.abs(q[1][2] - cross.atoms[2].radius) < 1e-6);
-    assert.ok(back >= 0 && list.findIndex(q => q[0] === 'polygon') > back, `${material}: the bond is drawn after the atom behind it`);
-  }
-  assert.equal(primitives(cross, { material: 'classic' }).filter(q => q[0] === 'sphere').length, 3);
-  // stick style (bond as wide as the atoms, 1.5 A apart): the bond reaches the sphere silhouette, no gap at the joint
-  const stick = buildScene([{ pos: [0, 0, 0], color: '#374151', r: 0.17 }, { pos: [1.5, 0, 0], color: '#374151', r: 0.17 }], [[0, 1]], [0, 0, 0, 1], { bondWidth: 0.34 });
-  const xs = primitives(stick, { material: 'smooth' }).filter(q => q[0] === 'polygon').flatMap(q => [q[1][0], q[1][2], q[1][4], q[1][6]]);
-  assert.ok(Math.min(...xs) <= stick.atoms[0].x + 1e-9 && Math.max(...xs) >= stick.atoms[1].x - 1e-9, 'stick bonds start at the atom centers');
-  // ball style: the bond starts where its edge meets the sphere, sqrt(0.36^2 - 0.12^2) A from the center
-  const ball = buildScene([{ pos: [0, 0, 0], color: '#374151', r: 0.36 }, { pos: [1.5, 0, 0], color: '#374151', r: 0.36 }], [[0, 1]], [0, 0, 0, 1], { bondWidth: 0.24 });
-  const bx = Math.min(...primitives(ball, { material: 'smooth' }).filter(q => q[0] === 'polygon').map(q => q[1][0]));
-  assert.ok(Math.abs((bx - ball.atoms[0].x) / ball.k - Math.sqrt(0.36 ** 2 - 0.12 ** 2)) < 1e-9);
 });
 
 test('figure: the PNG records the resolution in a pHYs chunk', () => {
