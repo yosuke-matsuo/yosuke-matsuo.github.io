@@ -1,11 +1,11 @@
 // Coord3D: the page. Reading is in parse.js, checks in analyze.js, files in export.js; this file shows them.
 // Nothing is sent anywhere: the page makes no network requests and loads no external resource (checked by the tests).
-import { strings } from './text.js?v=20261211-17';
-import { parseCoordinates } from './parse.js?v=20261211-17';
-import { analyze, spinPossible, summarizeFixes, lineRanges } from './analyze.js?v=20261211-17';
-import { toXyz, toXyzAll, toGjf, toOrca, toCsv, fileName, defaultName } from './export.js?v=20261211-17';
-import { Z_OF, vdwRadius } from './elements.js?v=20261211-17';
-import { paletteColor, geometryOf, buildScene, figureSvg, drawFigure, setPngDpi } from './figure.js?v=20261211-17';
+import { strings } from './text.js?v=20261211-23';
+import { parseCoordinates } from './parse.js?v=20261211-23';
+import { analyze, spinPossible, summarizeFixes, lineRanges } from './analyze.js?v=20261211-23';
+import { toXyz, toXyzAll, toGjf, toOrca, toCsv, toPdb, fileName, defaultName } from './export.js?v=20261211-23';
+import { Z_OF, vdwRadius } from './elements.js?v=20261211-23';
+import { paletteColor, geometryOf, buildScene, figureSvg, drawFigure, setPngDpi } from './figure.js?v=20261211-23';
 
 const $ = id => document.getElementById(id);
 const lang = document.documentElement.lang === 'en' ? 'en' : 'ja';
@@ -150,27 +150,28 @@ $('saveFigurePng').onclick = () => {
   if (sample > 1) { out = document.createElement('canvas'); out.width = Math.round(big.width / sample); out.height = Math.round(big.height / sample); const c = out.getContext('2d'); c.imageSmoothingQuality = 'high'; c.drawImage(big, 0, 0, out.width, out.height); }
   out.toBlob(async blob => { if (!blob) { $('figureStatus').textContent = t.figureFailed; return; } download(fileName(label(current), defaultName(current)) + '.png', setPngDpi(new Uint8Array(await blob.arrayBuffer()), 300), 'image/png', 'figureStatus'); }, 'image/png');
 };
-const EXT = { xyz: 'xyz', gjf: 'gjf', orca: 'inp', csv: 'csv' };
+const EXT = { xyz: 'xyz', gjf: 'gjf', orca: 'inp', csv: 'csv', pdb: 'pdb' };
 function output() {
   const s = structure(); if (!s) return '';
   const opt = { charge: charges[current], mult: mults[current], route: settings.route, keywords: settings.keywords };
-  return settings.format === 'gjf' ? toGjf(s, label(current), opt) : settings.format === 'orca' ? toOrca(s, label(current), opt) : settings.format === 'csv' ? toCsv([s], [label(current)]) : toXyz(s, label(current));
+  return settings.format === 'gjf' ? toGjf(s, label(current), opt) : settings.format === 'orca' ? toOrca(s, label(current), opt) : settings.format === 'csv' ? toCsv([s], [label(current)]) : settings.format === 'pdb' ? toPdb(s, label(current), analyses[current].bonds) : toXyz(s, label(current));
 }
 function renderSave() {
   const s = structure(); if (!s) return;
   const f = settings.format, n = result.structures.length;
   for (const el of document.querySelectorAll('#save [data-for]')) el.hidden = !el.dataset.for.split(' ').includes(f);
-  $('preview').textContent = output();
+  const text = output(); $('preview').textContent = text ?? t.pdbRange;
+  $('saveFile').disabled = $('copyText').disabled = text == null;
   const needSpin = f === 'gjf' || f === 'orca', q = charges[current], m = mults[current];
   const bad = needSpin && !spinPossible(analyses[current].electrons, q, m);
   $('spinWarn').hidden = !bad; if (bad) $('spinWarn').textContent = t.spinWarn(Number.isFinite(q) ? q : '?', Number.isFinite(m) ? m : '?', analyses[current].electrons);
   $('chargeNote').hidden = !(needSpin && s.charge != null && q === s.charge && m === s.mult);
   const all = $('saveAll'); all.hidden = !(n > 1 && (f === 'xyz' || f === 'csv')); if (!all.hidden) all.textContent = f === 'xyz' ? t.saveAllXyz(n) : t.saveAllCsv(n);
 }
-$('saveFile').onclick = () => { if (structure()) download(`${fileName(label(current), defaultName(current))}.${EXT[settings.format]}`, output(), settings.format === 'csv' ? 'text/csv' : 'text/plain'); };
+$('saveFile').onclick = () => { if (structure() && output() != null) download(`${fileName(label(current), defaultName(current))}.${EXT[settings.format]}`, output(), settings.format === 'csv' ? 'text/csv' : 'text/plain'); };
 $('saveAll').onclick = () => { const all = result.structures.map((s, i) => label(i)); if (settings.format === 'csv') download('structures.csv', toCsv(result.structures, all), 'text/csv'); else download('structures.xyz', toXyzAll(result.structures, all), 'text/plain'); };
 $('copyText').onclick = async () => {
-  const text = output();
+  const text = output(); if (text == null) return;
   try { await navigator.clipboard.writeText(text); status(t.copied); }
   catch (e) { const r = document.createRange(); r.selectNodeContents($('preview')); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); let ok = false; try { ok = document.execCommand('copy'); } catch (e2) { ok = false; } status(ok ? t.copied : t.copyFailed, !ok); }
 };

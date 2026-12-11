@@ -2,7 +2,8 @@
 
     python3 _dev/tests/coord3d_readback.py
 
-Needs Node.js and at least one of RDKit (XYZ), Open Babel (XYZ) and ASE (XYZ, Gaussian input).
+Needs Node.js and at least one of RDKit (XYZ, PDB), Open Babel (XYZ, PDB) and ASE (XYZ, Gaussian input, PDB).
+PDB coordinates have three decimals, so they are compared within 0.0005 A.
 The structures are made up (ethanol with minus signs of a PDF, water as a Gaussian table, benzene in Bohr).
 Not run by GitHub Actions.
 """
@@ -11,7 +12,8 @@ import json, os, subprocess, sys, tempfile
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
 NODE = r"""
 import { parseCoordinates } from './coord3d/parse.js';
-import { toXyz, toGjf } from './coord3d/export.js';
+import { toXyz, toGjf, toPdb } from './coord3d/export.js';
+import { analyze } from './coord3d/analyze.js';
 const M = '−';
 const text = `Ethanol
 C   ${M}0.8544    0.2235    0.2418
@@ -46,7 +48,7 @@ H   4.66914  0.39004  0.19464
 H   1.98837  4.23601  0.30614
 `;
 const r = parseCoordinates(text);
-console.log(JSON.stringify(r.structures.map(s => ({ name: s.name, atoms: s.atoms.map(a => [a.sym, a.x, a.y, a.zc]), xyz: toXyz(s, s.name), gjf: toGjf(s, s.name, { route: '# B3LYP/6-31G(d) Opt', charge: 0, mult: 1 }) }))));
+console.log(JSON.stringify(r.structures.map(s => ({ name: s.name, atoms: s.atoms.map(a => [a.sym, a.x, a.y, a.zc]), xyz: toXyz(s, s.name), gjf: toGjf(s, s.name, { route: '# B3LYP/6-31G(d) Opt', charge: 0, mult: 1 }), pdb: toPdb(s, s.name, analyze(s).bonds) }))));
 """
 
 def readers():
@@ -57,6 +59,10 @@ def readers():
             m = Chem.MolFromXYZFile(path); c = m.GetConformer()
             return [(a.GetSymbol(), *c.GetAtomPosition(a.GetIdx())) for a in m.GetAtoms()]
         out['RDKit xyz'] = ('xyz', rd)
+        def rdp(path):
+            m = Chem.MolFromPDBFile(path, removeHs=False, sanitize=False); c = m.GetConformer()
+            return [(a.GetSymbol(), *c.GetAtomPosition(a.GetIdx())) for a in m.GetAtoms()]
+        out['RDKit pdb'] = ('pdb', rdp)
     except ImportError:
         pass
     try:
@@ -68,14 +74,14 @@ def readers():
                 if not conv.ReadFile(mol, path): raise RuntimeError('Open Babel could not read ' + path)
                 return [(ob.GetSymbol(a.GetAtomicNum()), a.GetX(), a.GetY(), a.GetZ()) for a in ob.OBMolAtomIter(mol)]
             return read
-        out['Open Babel xyz'] = ('xyz', make('xyz'))  # Open Babel 3.1 writes Gaussian input but does not read it
+        out['Open Babel xyz'] = ('xyz', make('xyz')); out['Open Babel pdb'] = ('pdb', make('pdb'))  # Open Babel 3.1 writes Gaussian input but does not read it
     except ImportError:
         pass
     try:
         from ase.io import read
         def make(fmt):
             return lambda path: [(a.symbol, *a.position) for a in read(path, format=fmt)]
-        out['ASE xyz'] = ('xyz', make('xyz')); out['ASE gjf'] = ('gjf', make('gaussian-in'))
+        out['ASE xyz'] = ('xyz', make('xyz')); out['ASE gjf'] = ('gjf', make('gaussian-in')); out['ASE pdb'] = ('pdb', make('proteindatabank'))
     except ImportError:
         pass
     return out
@@ -91,7 +97,7 @@ def main():
                 path = os.path.join(tmp, 'structure.' + kind)
                 with open(path, 'w') as f: f.write(s[kind])
                 got = read(path)
-                same = len(got) == len(s['atoms']) and all(g[0] == e[0] and max(abs(g[i] - e[i]) for i in (1, 2, 3)) <= 5e-8 for g, e in zip(got, s['atoms']))
+                same = len(got) == len(s['atoms']) and all(g[0] == e[0] and max(abs(g[i] - e[i]) for i in (1, 2, 3)) <= (5e-4 + 1e-9 if kind == 'pdb' else 5e-8) for g, e in zip(got, s['atoms']))
                 diff = max((abs(g[i] - e[i]) for g, e in zip(got, s['atoms']) for i in (1, 2, 3)), default=0)
                 print(('PASS ' if same else 'FAIL ') + f"{s['name']}: {label} reads {len(got)} atoms, largest difference {diff:.1e} A")
                 fails += not same
