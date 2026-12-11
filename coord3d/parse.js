@@ -179,6 +179,20 @@ function nameOf(raw) {
   return s.replace(/[:：]\s*$/, '').slice(0, 120);
 }
 
+// Charge and multiplicity written in a title line: "I12, charge 0, mult 2", "TS1 (charge = +1, multiplicity = 2)",
+// "電荷 0、多重度 2". Returns { charge, mult, rest } (rest: the line without them) or null.
+const reTitleCharge = /(?:\bcharge|電荷)\s*[=:：]?\s*([+\-]?\d{1,2})(?![\d.])/i;
+const reTitleMult = /(?:\b(?:spin\s+)?mult(?:iplicity)?\.?|多重度)\s*[=:：]?\s*(\d{1,2})(?![\d.])/i;
+function chargeMultOf(text) {
+  const c = reTitleCharge.exec(text), m = reTitleMult.exec(text);
+  if (!c && !m) return null;
+  const mult = m ? parseInt(m[1], 10) : null;
+  if (mult === 0) return null;
+  const rest = text.replace(reTitleCharge, '').replace(reTitleMult, '').replace(/\(\s*[,;、，]?\s*\)|\[\s*[,;、，]?\s*\]/g, '')
+    .replace(/(?:\s*[,;、，]\s*)+$/, '').replace(/^\s*[,;、，]\s*/, '').replace(/\s*[,;、，]\s*(?=[,;、，])/g, '').trim();
+  return { charge: c ? parseInt(c[1], 10) : null, mult, rest };
+}
+
 // A line that starts a file in the box: "=== name.ext ===" (written by the page when files are opened).
 const reFileLine = /^=== (.+) ===\s*$/;
 
@@ -422,7 +436,14 @@ function parseLines(rawLines, options) {
       if (q.kind !== 'other' || q.suspect || reNotCoordUnit.test(cleaned[k].text)) { if (q.kind !== 'separator') seen++; continue; }
       seen++;
       if (q.unit && unitOnly(cleaned[k].text)) continue;
-      name = nameOf(rawLines[k]); if (name) { q.usedAsName = true; break; }
+      name = nameOf(rawLines[k]);
+      if (name) {
+        q.usedAsName = true;
+        // charge and multiplicity in the title line, when no "0 1" line gives them
+        const cm = chargeMultOf(name);
+        if (cm && charge === null && mult === null) { charge = cm.charge ?? 0; mult = cm.mult ?? 1; if (cm.rest) name = cm.rest; }
+        break;
+      }
     }
     // a page number two lines above is not a number of atoms unless the atoms agree with it
     const members = [first]; let count = first.atoms.length, end = r;
