@@ -193,6 +193,8 @@ function showFull() {
   if (viewer) { viewer.resize(); viewer.render(); }
 }
 function toggleFull(on = !isFull()) {
+  // the window-filling mode is also used when the browser refuses full screen, so it is left on its own
+  if (!on && box().classList.contains('full')) { box().classList.remove('full'); showFull(); return; }
   if (document.fullscreenEnabled && box().requestFullscreen) {
     if (on && !document.fullscreenElement) box().requestFullscreen().catch(() => { box().classList.add('full'); showFull(); });
     else if (!on && document.fullscreenElement) document.exitFullscreen();

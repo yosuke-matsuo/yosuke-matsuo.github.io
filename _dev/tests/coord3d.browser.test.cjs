@@ -59,7 +59,12 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
     await p.keyboard.press('Escape'); await p.waitForTimeout(100);
     const back = await p.evaluate(() => [document.querySelector('.viewer-box').classList.contains('full'), document.documentElement.classList.contains('view-full'), document.querySelector('.viewer-box').getBoundingClientRect().height]);
     ok(win[0] === null && win[1] && win[2] && win[3] && !back[0] && !back[1] && back[2] > 300, `without the Fullscreen API the view fills the window, and Esc returns it (${JSON.stringify([win, back])})`);
-    await p.evaluate(() => { delete document.fullscreenEnabled; });
+    await p.evaluate(() => { delete document.fullscreenEnabled; window.__request = Element.prototype.requestFullscreen; Element.prototype.requestFullscreen = () => Promise.reject(new TypeError('refused')); });
+    await p.click('#fullScreen'); await p.waitForFunction(() => document.querySelector('.viewer-box').classList.contains('full'));
+    await p.click('#fullExit'); await p.waitForTimeout(100);
+    const refused = await p.evaluate(() => [document.querySelector('.viewer-box').classList.contains('full'), document.documentElement.classList.contains('view-full'), document.querySelector('#fullExit').hidden, document.querySelector('#fullScreen').textContent]);
+    await p.evaluate(() => { Element.prototype.requestFullscreen = window.__request; });
+    ok(!refused[0] && !refused[1] && refused[2] && refused[3] === '全画面', `when the browser refuses full screen, the view fills the window and the exit button returns it (${JSON.stringify(refused)})`);
     const fallback = await p.evaluate(async () => {
       navigator.clipboard.writeText = () => Promise.reject(new Error('blocked'));
       let copied = null; const orig = document.execCommand.bind(document);
