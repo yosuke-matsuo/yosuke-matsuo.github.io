@@ -54,6 +54,31 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
     // image
     const png = await saved(p, () => p.click('#savePng'));
     ok(png.name === 'Water.png' && png.bytes.length > 2000 && png.bytes.slice(1, 4).toString() === 'PNG', `the image is saved as PNG (${png.name}, ${png.bytes.length} bytes)`);
+    // view options: colors, shading (ambient occlusion), projection, fog change the view; orthographic keeps the size
+    for (const [sel, v] of [['#palette', 'mono'], ['#shading', 'strong']]) { const a = await p.evaluate(() => document.querySelector('#viewer canvas').toDataURL()); await p.selectOption(sel, v); await p.waitForTimeout(250); ok(a !== await p.evaluate(() => document.querySelector('#viewer canvas').toDataURL()), `${sel} = ${v} changes the view`); }
+    await p.selectOption('#palette', 'standard'); await p.selectOption('#shading', 'off');
+    ok((await p.isChecked('#perspective')) && (await p.isChecked('#fog')), 'defaults: perspective and fog on');
+    const persp = await view(p); await p.uncheck('#perspective'); await p.waitForTimeout(300); const ortho = await view(p);
+    ok(ortho > persp * 0.7 && ortho < persp * 1.4, `the orthographic view is refitted (${persp} -> ${ortho})`); await p.check('#perspective');
+    // figure for papers: the orientation of the 3D view (checked against 3Dmol.js's own projection), SVG and a 300 dpi PNG
+    const ratio = await p.evaluate(async () => {
+      const F = await import('./figure.js'); const div = document.createElement('div'); div.style.cssText = 'width:300px;height:300px;position:fixed;left:0;top:0'; document.body.append(div);
+      const v = $3Dmol.createViewer(div, {}); v.setProjection('orthographic'); const pts = [[0, 0, 0], [1.5, 0.2, -0.3], [-0.7, 1.1, 0.9], [0.3, -1.2, 0.5]];
+      v.addModel().addAtoms(pts.map(([x, y, z]) => ({ elem: 'C', x, y, z, bonds: [] }))); v.setStyle({}, { sphere: { radius: 0.3 } }); v.zoomTo(); v.rotate(40, 'y'); v.rotate(-25, 'x'); v.rotate(70, 'z'); v.render();
+      const g = v.getView(), sc = pts.map(q => v.modelToScreen({ x: q[0], y: q[1], z: q[2] })), f = pts.map(q => F.rotate([q[0] + g[0], q[1] + g[1], q[2] + g[2]], g.slice(4, 8)));
+      const r = []; for (let i = 1; i < 4; i++) r.push((sc[i].x - sc[0].x) / (f[i][0] - f[0][0]), (sc[i].y - sc[0].y) / (f[0][1] - f[i][1])); div.remove(); return r;
+    });
+    ok(ratio.every(x => Math.abs(x / ratio[0] - 1) < 1e-4), `the figure uses the rotation of the 3D view (${ratio.map(x => x.toFixed(3)).join(' ')})`);
+    ok(await p.isHidden('#figurePreview'), 'the figure preview is made only when the figure section is opened');
+    await p.click('#figure summary'); await p.waitForTimeout(300);
+    ok(await p.isVisible('#figurePreview') && (await p.getAttribute('#figurePreview', 'src')).startsWith('blob:'), 'opening the figure section shows a preview');
+    for (const m of ['smooth', 'matte', 'glossy', 'classic', 'outlined']) {
+      await p.selectOption('#material', m); const svg = await saved(p, () => p.click('#saveSvg'));
+      ok(svg.name === 'Water.svg' && svg.text.startsWith('<?xml') && /<svg [^>]*viewBox="0 0 800 \d+"/.test(svg.text) && (m === 'classic' ? /radialGradient/.test(svg.text) : !/radialGradient/.test(svg.text)) && !/href="http/.test(svg.text), `the figure is saved as SVG (${m}, ${svg.text.length} bytes)`);
+    }
+    await p.selectOption('#figureWidth', '1200'); const fig = await saved(p, () => p.click('#saveFigurePng'));
+    const u32 = o => fig.bytes.readUInt32BE(o), phys = fig.bytes.indexOf('pHYs');
+    ok(fig.name === 'Water.png' && u32(16) === 1200 && phys > 0 && phys < fig.bytes.indexOf('IDAT') && u32(phys + 4) === 11811 && fig.bytes[phys + 12] === 1, `the figure PNG is 1200 px wide and records 300 dpi (${u32(16)} x ${u32(20)})`);
     ok(p.other.length === 0 && p.errors.length === 0, `no request to another host and no script error (${p.other.concat(p.errors).join(' ')})`);
     await p.ctx.close();
   }
