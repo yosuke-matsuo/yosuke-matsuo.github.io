@@ -42,14 +42,14 @@
  }
 }
 </script>
-<link rel="icon" href="icon.svg?v=20261211-13" type="image/svg+xml">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=20261211-13">
-<link rel="stylesheet" href="style.css?v=20261211-13">
+<link rel="icon" href="icon.svg?v=20261211-14" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=20261211-14">
+<link rel="stylesheet" href="style.css?v=20261211-14">
 </head>
 <body>
 <a class="skip-link" href="#main" data-t="skip">本文へ移動</a>
 <header class="site-header">
-<h1 class="brand"><img class="brand-icon" src="icon.svg?v=20261211-13" alt="" width="26" height="26">Coord3D<span class="brand-sub" data-t="brandSub">（座標の3D表示・保存ツール）</span></h1>
+<h1 class="brand"><img class="brand-icon" src="icon.svg?v=20261211-14" alt="" width="26" height="26">Coord3D<span class="brand-sub" data-t="brandSub">（座標の3D表示・保存ツール）</span></h1>
 <a class="home-link" href="../tools.html" data-home="tools">← <span data-t="toolsPage">ツール</span></a>
 <div class="language-switch" role="group" aria-label="言語" data-t-label="languageLabel"><button type="button" id="langJa" lang="ja" aria-pressed="true">日本語</button><button type="button" id="langEn" lang="en" aria-pressed="false">English</button></div>
 </header>
@@ -144,7 +144,7 @@
 
 <section id="method"><h2 data-t="method">読み取りと確認の方法</h2>
 <h3 data-t="readHead">読み取れる書き方</h3>
-<ul><li data-t="read1">元素記号と X・Y・Z の行（<code>C -0.7560 0.0000 0.0000</code>）。原子の数の行と題の行がある XYZ、複数の構造が続くものも読めます。</li><li data-t="read2">元素記号の代わりに原子番号（<code>6 -0.756 0.000 0.000</code>）、番号付きのラベル（<code>C1</code>・<code>H12</code>・<code>C(1)</code>・<code>1 C</code>）。</li><li data-t="read3">Gaussian の出力の表（Standard orientation・Input orientation）と、入力の分子指定（電荷と多重度の行、固定の指定 <code>C 0 x y z</code>・<code>C -1 x y z</code>）。</li><li data-t="read4">区切りはタブ・空白・カンマ。PDF の負号（−・–・‐）、全角の数字、2行に分かれた原子の行、間に入ったページ番号も直して読み、直した箇所を一覧にします。</li><li data-t="read5">構造の名前は、座標の直前にある文の行から取ります（エネルギーの行は除きます）。</li><li data-t="read6">単位は、Bohr・a.u. と書かれていれば Å に換算します（1 Bohr = 0.529177210544 Å）。書かれていなければ Å とします。</li><li data-t="read7">内部座標（Z-matrix）は読み取れません。</li><li data-t="read8">ファイルの形式を判別して読むもの：MOL・SDF（V2000・V3000）、MOL2、PDB・PQR、CIF・mmCIF、CML、Gaussian の cube と fchk、Molden、Chemical JSON。ファイルを開いても、中身を貼り付けても読めます。CIF の分率座標は格子定数から直交座標に換算し、ファイルに書かれた原子（非対称単位）だけを読みます。</li><li data-t="read9">XYZ、Gaussian の入力と出力（.gjf・.com・.log・.out）、ORCA・GAMESS・MOPAC・Turbomole の入力は、原子の行として読みます。バイナリのファイル（.chk・.cdx など）は開けません。複数のファイルをまとめて開くと、ファイル名を構造の名前にします。</li></ul>
+<ul><li data-t="read1">元素記号と X・Y・Z の行（<code>C -0.7560 0.0000 0.0000</code>）。原子の数の行と題の行がある XYZ、複数の構造が続くもの、2〜3 列に原子が並んだ表（左の列から順に読みます）も読めます。</li><li data-t="read2">元素記号の代わりに原子番号（<code>6 -0.756 0.000 0.000</code>）、番号付きのラベル（<code>C1</code>・<code>H12</code>・<code>C(1)</code>・<code>1 C</code>）。</li><li data-t="read3">Gaussian の出力の表（Standard orientation・Input orientation）と、入力の分子指定（電荷と多重度の行、固定の指定 <code>C 0 x y z</code>・<code>C -1 x y z</code>）。</li><li data-t="read4">区切りはタブ・空白・カンマ。PDF の負号（−・–・‐）、全角の数字、2行に分かれた原子の行、間に入ったページ番号も直して読み、直した箇所を一覧にします。</li><li data-t="read5">構造の名前は、座標の直前にある文の行から取ります（エネルギーの行は除きます）。</li><li data-t="read6">単位は、Bohr・a.u. と書かれていれば Å に換算します（1 Bohr = 0.529177210544 Å）。書かれていなければ Å とします。</li><li data-t="read7">内部座標（Z-matrix）は読み取れません。</li><li data-t="read8">ファイルの形式を判別して読むもの：MOL・SDF（V2000・V3000）、MOL2、PDB・PQR、CIF・mmCIF、CML、Gaussian の cube と fchk、Molden、Chemical JSON。ファイルを開いても、中身を貼り付けても読めます。CIF の分率座標は格子定数から直交座標に換算し、ファイルに書かれた原子（非対称単位）だけを読みます。</li><li data-t="read9">XYZ、Gaussian の入力と出力（.gjf・.com・.log・.out）、ORCA・GAMESS・MOPAC・Turbomole の入力は、原子の行として読みます。バイナリのファイル（.chk・.cdx など）は開けません。複数のファイルをまとめて開くと、ファイル名を構造の名前にします。</li></ul>
 <h3 data-t="checkHead">確認の内容</h3>
 <ul><li data-t="check1">結合は距離から引きます。2原子の距離が共有結合半径の和の 1.2 倍以下のとき、結合とします。結合次数は判定しません。</li><li data-t="check2">0.5 Å 未満の原子の組と、どの原子とも結合しない原子を知らせます。行の読み違いや、単位の取り違えの手がかりになります。</li><li data-t="check3">分子量は、CIAAW の標準原子量（簡略値）から計算します。</li><li data-t="check4">MOL・SDF では保存できません。結合次数を座標から確実に決める方法がないためです。</li></ul>
 </section>
@@ -161,7 +161,7 @@
 
 <footer><p>© 2026 <a href="../index.html" data-home="index">Yosuke Matsuo</a> · <a href="../tools.html" data-home="tools" data-t="toolsPage">ツール</a></p><p><a href="https://github.com/yosuke-matsuo/yosuke-matsuo.github.io/tree/main/coord3d" data-t="sourceCode" target="_blank" rel="noopener noreferrer">ソースコード</a> · <span data-t="codeLicense">Coord3D のプログラム：</span><a href="LICENSE.txt">MIT License</a></p></footer>
 </main>
-<script src="vendor/3Dmol-min.js?v=20261211-13"></script>
-<script type="module" src="app.js?v=20261211-13"></script>
+<script src="vendor/3Dmol-min.js?v=20261211-14"></script>
+<script type="module" src="app.js?v=20261211-14"></script>
 </body>
 </html>

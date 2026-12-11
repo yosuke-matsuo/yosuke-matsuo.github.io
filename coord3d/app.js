@@ -1,11 +1,11 @@
 // Coord3D: the page. Reading is in parse.js, checks in analyze.js, files in export.js; this file shows them.
 // Nothing is sent anywhere: the page makes no network requests and loads no external resource (checked by the tests).
-import { strings } from './text.js?v=20261211-13';
-import { parseCoordinates } from './parse.js?v=20261211-13';
-import { analyze, spinPossible, summarizeFixes, lineRanges } from './analyze.js?v=20261211-13';
-import { toXyz, toXyzAll, toGjf, toOrca, toCsv, fileName, defaultName } from './export.js?v=20261211-13';
-import { Z_OF, vdwRadius } from './elements.js?v=20261211-13';
-import { paletteColor, geometryOf, buildScene, figureSvg, drawFigure, setPngDpi } from './figure.js?v=20261211-13';
+import { strings } from './text.js?v=20261211-14';
+import { parseCoordinates } from './parse.js?v=20261211-14';
+import { analyze, spinPossible, summarizeFixes, lineRanges } from './analyze.js?v=20261211-14';
+import { toXyz, toXyzAll, toGjf, toOrca, toCsv, fileName, defaultName } from './export.js?v=20261211-14';
+import { Z_OF, vdwRadius } from './elements.js?v=20261211-14';
+import { paletteColor, geometryOf, buildScene, figureSvg, drawFigure, setPngDpi } from './figure.js?v=20261211-14';
 
 const $ = id => document.getElementById(id);
 const lang = document.documentElement.lang === 'en' ? 'en' : 'ja';
@@ -223,6 +223,7 @@ function renderReport() {
   });
   for (const x of result.notices) {
     if (x.kind === 'column') strong.push(t.warnColumn(x.from, x.to, x.atoms));
+    else if (x.kind === 'sideBySide') strong.push(t.warnSideBySide(x.from, x.to, x.cols, x.atoms));
     else if (x.kind === 'columnSuspect') strong.push(t.warnColumnSuspect(x.from, x.to));
     else if (x.kind === 'serialAsZ') strong.push(t.warnSerialAsZ(label(x.structure)));
     else if (x.kind === 'doubleSpaced') plain.push(t.warnDoubleSpaced);

@@ -215,6 +215,41 @@ function parseLines(rawLines, options) {
       }
     }
   }
+  // 1b. tables with several atoms side by side (two or three columns of "C x y z" on a page). A PDF copies them
+  //     row by row; the atoms are read column by column (the left column from top to bottom, then the next),
+  //     the order of such tables, also across a page break (a line with only a page number between rows).
+  const groupsOf = i => {
+    const t = tokens[i]; if (t.length < 4 || t.length % 4) return null;
+    const g = [];
+    for (let k = 0; k < t.length; k += 4) {
+      const el = !isNum(t[k]) && elementOf(t[k]);
+      if (!el || !t.slice(k + 1, k + 4).every(isNum) || !t.slice(k + 1, k + 4).some(hasDot)) return null;
+      g.push(atom(el, t.slice(k + 1, k + 4)));
+    }
+    return g;
+  };
+  for (let i = 0; i < N; i++) {
+    if (rec[i] || !tokens[i].length) continue;
+    const first = groupsOf(i); if (!first || first.length < 2) continue;
+    const rows = [i], gaps = []; let j = i + 1, pend = [];
+    while (j < N) {
+      if (rec[j]) break;
+      if (!tokens[j].length || (tokens[j].length === 1 && rePageJunk.test(cleaned[j].text))) { pend.push(j); j++; continue; }
+      const g = groupsOf(j); if (!g || g.length > first.length) break;
+      rows.push(j); gaps.push(...pend.filter(k => tokens[k].length)); pend = []; j++;
+      if (g.length < first.length) break; // a shorter row ends the table
+    }
+    const cols = first.length, grid = rows.map(groupsOf), atoms = [];
+    for (let c = 0; c < cols; c++) for (const g of grid) if (g[c]) atoms.push(g[c]);
+    rec[i] = { cls: 'columnRow', atoms };
+    for (const k of rows) noteFixes(k, cleaned[k].fixes);
+    for (const k of rows.slice(1)) rec[k] = { cls: 'cont' };
+    for (const k of gaps) { rec[k] = { cls: 'cont' }; fixes.push({ line: k + 1, kind: 'skippedInside', text: rawLines[k].trim() }); }
+    const last = rows[rows.length - 1] + 1;
+    fixes.push({ line: i + 1, kind: 'sideBySide', text: `${i + 1}–${last}` });
+    notices.push({ kind: 'sideBySide', from: i + 1, to: last, cols, atoms: atoms.length });
+    i = rows[rows.length - 1];
+  }
   // long runs of single numbers that were not put together
   for (let i = 0; i < N; i++) {
     if (rec[i] || !(single(i) && hasDot(tokens[i][0]))) continue;
