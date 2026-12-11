@@ -623,6 +623,10 @@ test('files: one version string, pages up to date, licenses present', () => {
   assert.match(fs.readFileSync(path.join(root, 'coord3d', 'LICENSE.txt'), 'utf8'), /^MIT License/);
   assert.match(fs.readFileSync(path.join(root, 'coord3d', 'vendor', '3Dmol-LICENSE.txt'), 'utf8'), /BSD-3-Clause/);
   assert.match(fs.readFileSync(path.join(root, 'coord3d', 'vendor', '3Dmol-min.js.LICENSE.txt'), 'utf8'), /3dmol v2\.5\.5/);
+  // dependencies bundled in 3Dmol-min.js, whose notices are not in the 3Dmol.js license file
+  const third = fs.readFileSync(path.join(root, 'coord3d', 'vendor', '3Dmol-third-party-LICENSES.txt'), 'utf8');
+  for (const who of ['Vitaly Puzrin and Andrei Tuputcyn', 'Photopea', 'cheminfo', 'Michaël Zasso', 'Jean-loup Gailly and Mark Adler']) assert.ok(third.includes(who), who);
+  for (const page of ['index.html', 'en/index.html']) assert.match(fs.readFileSync(path.join(root, 'coord3d', page), 'utf8'), /href="(\.\.\/)?vendor\/3Dmol-third-party-LICENSES\.txt"/);
 });
 
 test('figure: colors, rotation, projection and depth order', () => {
