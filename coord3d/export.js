@@ -39,7 +39,7 @@ export function toCsv(structures, names) {
   return rows.map(r => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
 }
 
-// PDB (wwPDB format 3.3): one HETATM record per atom in residue UNL 1 of chain A, then CONECT records for the bonds
+// PDB (wwPDB format 3.3): one HETATM record per atom in residue UNL 1 (2, 3, ... when atom names run out) of chain A, then CONECT records for the bonds
 // found from distances. PDB has no bond orders. Coordinates have three decimals (8.3 columns), so values must lie
 // between -999.999 and 9999.999; atom serial numbers have five columns. Returns null when the structure does not fit.
 export function toPdb(structure, name, bonds) {
@@ -47,15 +47,18 @@ export function toPdb(structure, name, bonds) {
   const f3 = v => (Object.is(Number(v.toFixed(3)), -0) ? 0 : v).toFixed(3).padStart(8);
   // check the written text itself, so values such as -999.9995 that round to -1000.000 are refused
   if (atoms.length > 99999 || atoms.some(a => [a.x, a.y, a.zc].some(v => !Number.isFinite(v) || f3(v).length > 8))) return null;
-  const count = {}, lines = [];
+  let count = {}, residue = 1;
+  const lines = [];
   const title = oneLine(name).replace(/[^\x20-\x7E]/g, '?').slice(0, 70);
   if (title) lines.push(('COMPND    ' + title).padEnd(80).trimEnd());
   atoms.forEach((a, i) => {
-    const el = a.sym.toUpperCase(), n = (count[el] = (count[el] || 0) + 1);
-    // atom names: element and its own count (C1, H12); one-letter elements start in column 14
-    let nm = el + n; if (nm.length > 4) nm = el;
+    const el = a.sym.toUpperCase();
+    // atom names: element and its count in the residue (C1, H12), unique within the residue; a name that no longer
+    // fits four columns (C1000, CL100) starts the next residue. One-letter elements start in column 14.
+    if ((el + ((count[el] || 0) + 1)).length > 4) { count = {}; residue++; }
+    const nm = el + (count[el] = (count[el] || 0) + 1);
     const name4 = (el.length === 1 && nm.length < 4 ? ' ' + nm : nm).padEnd(4);
-    lines.push(`HETATM${String(i + 1).padStart(5)} ${name4} UNL A   1    ${f3(a.x)}${f3(a.y)}${f3(a.zc)}  1.00  0.00          ${el.padStart(2)}`);
+    lines.push(`HETATM${String(i + 1).padStart(5)} ${name4} UNL A${String(residue).padStart(4)}    ${f3(a.x)}${f3(a.y)}${f3(a.zc)}  1.00  0.00          ${el.padStart(2)}`);
   });
   const partners = atoms.map(() => []);
   for (const [i, j] of bonds || []) { partners[i].push(j + 1); partners[j].push(i + 1); }

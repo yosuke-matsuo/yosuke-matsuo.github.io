@@ -472,6 +472,13 @@ test('PDB: HETATM columns, CONECT from the bonds found, read back within 0.0005 
   assert.ok(!t[0].startsWith('COMPND')); assert.equal(t[7].slice(12, 16), 'CL1 '); assert.equal(t[7].slice(76, 78), 'CL');
   assert.deepEqual(t.filter(L => L.startsWith('CONECT    1')), ['CONECT    1    2    3    4    5', 'CONECT    1    6    7']);
   assert.equal(toPdb(one('C -1000.5 0 0\nH -1001.5 0 0\n'), 'x', []), null);
+  // atom names stay unique: C1000 does not fit, so the 1000th carbon starts residue 2 as C1; Cl after 99 likewise
+  const many = { atoms: [...Array.from({ length: 1001 }, (_, i) => ({ sym: 'C', z: 6, x: i * 2, y: 0, zc: 0 })), ...Array.from({ length: 100 }, (_, i) => ({ sym: 'Cl', z: 17, x: i * 2, y: 5, zc: 0 }))] };
+  const het = toPdb(many, 'x', []).split('\n').filter(L => L.startsWith('HETATM'));
+  const ids = het.map(L => L.slice(12, 16) + L.slice(22, 26));
+  assert.equal(new Set(ids).size, het.length);
+  assert.equal(het[998].slice(12, 26), 'C999 UNL A   1'); assert.equal(het[999].slice(12, 26), ' C1  UNL A   2');
+  assert.equal(het[1001].slice(12, 26), 'CL1  UNL A   2'); assert.equal(het[1100].slice(12, 26), 'CL1  UNL A   3');
   assert.ok(toPdb(one('C 9999.9994 0 0\nH 9999.0 0 0\n'), 'x', []) !== null);
   assert.equal(toPdb(one('C -999.9995 0 0\nH -999.0 0 0\n'), 'x', []), null);
   assert.ok(toPdb(one('C -999.9994 0 0\nH -999.0 0 0\n'), 'x', []) !== null);
