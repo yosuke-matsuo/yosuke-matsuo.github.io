@@ -539,3 +539,30 @@ test('figure: the PNG records the resolution in a pHYs chunk', () => {
   assert.equal(out.readUInt32BE(at + 13), crc32(out.subarray(at, at + 13)));
   assert.equal(out.length, png.length);
 });
+
+test('atoms set side by side in columns are read column by column, also across a page break', () => {
+  // made-up ethane, 3 columns: atoms 1-3 in the left column, 4-6 in the middle, 7-8 on the right
+  const A = [['C', '0.000000', '0.000000', '0.765000'], ['C', '0.000000', '0.000000', '-0.765000'], ['H', '1.018000', '0.000000', '1.164000'],
+    ['H', '-0.509000', '0.882000', '1.164000'], ['H', '-0.509000', '-0.882000', '1.164000'], ['H', '-1.018000', '0.000000', '-1.164000'],
+    ['H', '0.509000', '-0.882000', '-1.164000'], ['H', '0.509000', '0.882000', '-1.164000']];
+  const row = (...k) => k.map(i => A[i].join('   ')).join('      ');
+  const text = ['Ethane', row(0, 3, 6), row(1, 4, 7), '', 'S12', '', row(2, 5)].join('\n');
+  const r = parseCoordinates(text), s = r.structures[0];
+  assert.equal(r.structures.length, 1); assert.equal(s.name, 'Ethane'); assert.equal(r.unread.length, 0);
+  assert.deepEqual(s.atoms.map(a => [a.sym, a.x, a.y, a.zc]), A.map(a => [a[0], ...a.slice(1).map(Number)]));
+  assert.deepEqual(r.notices.find(n => n.kind === 'sideBySide'), { kind: 'sideBySide', from: 2, to: 7, cols: 3, atoms: 8 });
+  assert.ok(r.fixes.some(f => f.kind === 'skippedInside' && f.text === 'S12'));
+  assert.equal(analyze(s).bonds.length, 7);
+  // two columns with PDF minus signs; one ordinary atom line is not a table
+  const two = parseCoordinates(['O   0.000000   0.000000   0.117300      H   0.000000   −0.757200   −0.469200', 'H   0.000000   0.757200   −0.469200'].join('\n'));
+  assert.deepEqual(two.structures[0].atoms.map(a => a.sym), ['O', 'H', 'H']); assert.deepEqual(two.structures[0].atoms.map(a => a.y), [0, 0.7572, -0.7572]);
+  assert.ok(!parseCoordinates('O 0.0 0.0 0.1173\nH 0.0 -0.7572 -0.4692').notices.some(n => n.kind === 'sideBySide'));
+  // the last column shorter by two rows (lengths 5, 5, 3): one table, atoms 1-13 in order
+  const P = Array.from({ length: 13 }, (_, k) => `C ${k + 1}.000 0.000 0.000`);
+  const rows13 = [0, 1, 2, 3, 4].map(r => [P[r], P[r + 5], r < 3 ? P[r + 10] : ''].join('   ').trim());
+  const r13 = parseCoordinates(rows13.join('\n'));
+  assert.equal(r13.structures.length, 1); assert.deepEqual(r13.structures[0].atoms.map(a => a.x), Array.from({ length: 13 }, (_, k) => k + 1));
+  // integer coordinates of one atom in a table row (atom at the origin)
+  const zero = parseCoordinates('C 0 0 0   H 1.0 0 0\nH 0.0 1 0   H 0.0 0 1');
+  assert.deepEqual(zero.structures[0].atoms.map(a => [a.sym, a.x, a.y, a.zc]), [['C', 0, 0, 0], ['H', 0, 1, 0], ['H', 1, 0, 0], ['H', 0, 0, 1]]);
+});
