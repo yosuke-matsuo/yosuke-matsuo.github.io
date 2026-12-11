@@ -62,12 +62,14 @@ function joinSpacedNumbers(s, signWasApart) {
   return count === 1 ? [...head, ...found].join(' ') : null;
 }
 
-// Columns of a side-by-side table are separate molecules when no bond joins two columns (a molecule cut into columns
+// Columns of a side-by-side table are separate molecules when no bond or close contact joins two columns (a molecule cut into columns
 // has bonds between the end of one column and the start of the next), or when the headings give each column its own
 // name and every column is one connected molecule (named molecules may overlap in space). Coordinates in angstrom.
 function columnsSeparate(atoms, partOf, named) {
-  const { bonds } = findBonds(atoms);
-  if (!bonds.some(([p, q]) => partOf(atoms[p]) !== partOf(atoms[q]))) return true;
+  const { bonds, close } = findBonds(atoms);
+  // without names, atoms of two columns closer than 0.5 A keep the columns together, so that they are reported
+  const across = ([p, q]) => partOf(atoms[p]) !== partOf(atoms[q]);
+  if (!bonds.some(across) && !close.some(across)) return true;
   if (!named) return false;
   const root = atoms.map((a, i) => i), find = i => (root[i] === i ? i : (root[i] = find(root[i])));
   for (const [p, q] of bonds) if (partOf(atoms[p]) === partOf(atoms[q])) root[find(p)] = find(q);

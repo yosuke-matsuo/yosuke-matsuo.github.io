@@ -483,6 +483,9 @@ test('side-by-side columns with different molecules become one structure each', 
   // bonds are found after the unit is applied: H2 in Bohr (1.4 Bohr = 0.74 A) set in two columns stays one molecule
   const h2 = parseCoordinates('H 0.000 0.000 0.000 H 1.398 0.000 0.000', { unit: 'bohr' });
   assert.equal(h2.structures.length, 1); assert.equal(h2.structures[0].atoms.length, 2);
+  // atoms of two columns closer than 0.5 A stay in one structure, which reports them as too close
+  const near = parseCoordinates('H 0.000 0.000 0.000 H 0.100 0.000 0.000');
+  assert.equal(near.structures.length, 1); assert.equal(analyze(near.structures[0]).close.length, 1);
 });
 
 test('spaces inside numbers from PDF text are removed only when there is one way to join the pieces', () => {
