@@ -1,4 +1,4 @@
-// Files written by Coord3D: XYZ, Gaussian input, ORCA input, CSV. Coordinates are in angstrom.
+// Files written by Coord3D: XYZ, Gaussian input, ORCA input, CSV, PDB. Coordinates are in angstrom.
 const num = (v, d = 8, w = 16) => (Object.is(Number(v.toFixed(d)), -0) ? 0 : v).toFixed(d).padStart(w);
 const sym = a => a.sym.padEnd(2);
 const oneLine = s => String(s || '').replace(/\s+/g, ' ').trim();
@@ -37,4 +37,28 @@ export function toCsv(structures, names) {
   const rows = [['structure', 'atom', 'element', 'atomic_number', 'x_angstrom', 'y_angstrom', 'z_angstrom']];
   structures.forEach((s, k) => s.atoms.forEach((a, i) => rows.push([/^[=+\-@\t]/.test(oneLine(names[k])) ? "'" + oneLine(names[k]) : oneLine(names[k]), i + 1, a.sym, a.z, num(a.x, 8, 0), num(a.y, 8, 0), num(a.zc, 8, 0)])));
   return rows.map(r => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
+}
+
+// PDB (wwPDB format 3.3): one HETATM record per atom in residue UNL 1 of chain A, then CONECT records for the bonds
+// found from distances. PDB has no bond orders. Coordinates have three decimals (8.3 columns), so values must lie
+// between -999.999 and 9999.999; atom serial numbers have five columns. Returns null when the structure does not fit.
+export function toPdb(structure, name, bonds) {
+  const atoms = structure.atoms;
+  if (atoms.length > 99999 || atoms.some(a => [a.x, a.y, a.zc].some(v => !(Math.round(v * 1000) / 1000 >= -999.999 && Math.round(v * 1000) / 1000 <= 9999.999)))) return null;
+  const f3 = v => (Object.is(Number(v.toFixed(3)), -0) ? 0 : v).toFixed(3).padStart(8);
+  const count = {}, lines = [];
+  const title = oneLine(name).replace(/[^\x20-\x7E]/g, '?').slice(0, 70);
+  if (title) lines.push(('COMPND    ' + title).padEnd(80).trimEnd());
+  atoms.forEach((a, i) => {
+    const el = a.sym.toUpperCase(), n = (count[el] = (count[el] || 0) + 1);
+    // atom names: element and its own count (C1, H12); one-letter elements start in column 14
+    let nm = el + n; if (nm.length > 4) nm = el;
+    const name4 = (el.length === 1 && nm.length < 4 ? ' ' + nm : nm).padEnd(4);
+    lines.push(`HETATM${String(i + 1).padStart(5)} ${name4} UNL A   1    ${f3(a.x)}${f3(a.y)}${f3(a.zc)}  1.00  0.00          ${el.padStart(2)}`);
+  });
+  const partners = atoms.map(() => []);
+  for (const [i, j] of bonds || []) { partners[i].push(j + 1); partners[j].push(i + 1); }
+  partners.forEach((list, i) => { list.sort((p, q) => p - q); for (let k = 0; k < list.length; k += 4) lines.push('CONECT' + [i + 1, ...list.slice(k, k + 4)].map(v => String(v).padStart(5)).join('')); });
+  lines.push('END');
+  return lines.join('\n') + '\n';
 }

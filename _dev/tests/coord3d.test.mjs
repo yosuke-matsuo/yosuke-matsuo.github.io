@@ -9,7 +9,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { parseCoordinates, cleanLine, elementOf, readAtom } from '../../coord3d/parse.js';
 import { analyze, formulaText, molecularWeight, findBonds, spinPossible, summarizeFixes, lineRanges } from '../../coord3d/analyze.js';
-import { toXyz, toXyzAll, toGjf, toOrca, toCsv, fileName } from '../../coord3d/export.js';
+import { toXyz, toXyzAll, toGjf, toOrca, toCsv, toPdb, fileName } from '../../coord3d/export.js';
 import { blend, shades, rotate, buildScene, primitives, figureSvg, setPngDpi, crc32, paletteColor, contrastColor } from '../../coord3d/figure.js';
 import { BOHR, SYMBOLS, covalentRadius } from '../../coord3d/elements.js';
 import { ATOMIC_WEIGHTS } from '../../coord3d/atomic-weights.js';
@@ -455,6 +455,24 @@ test('written files are read back with the same atoms and coordinates', () => {
   const csv = toCsv([s], ['=SUM(A1),"x"']).split('\r\n');
   assert.equal(csv[0], 'structure,atom,element,atomic_number,x_angstrom,y_angstrom,z_angstrom'); assert.equal(csv[1], `"'=SUM(A1),""x""",1,C,6,-0.75600000,0.00000000,0.00000000`); assert.equal(csv.length, 10);
   assert.ok(!toXyz(one('H -0.0000000001 0 0\nH 0 0 0.74\n'), 'h2').includes('-0.00000000'));
+});
+
+test('PDB: HETATM columns, CONECT from the bonds found, read back within 0.0005 A', () => {
+  const s = one(`ethane\n${rows(ETHANE)}`), bonds = analyze(s).bonds;
+  const pdb = toPdb(s, 'ethane', bonds), lines = pdb.split('\n');
+  assert.equal(lines[0], 'COMPND    ethane');
+  assert.equal(lines[1], 'HETATM    1  C1  UNL A   1      -0.756   0.000   0.000  1.00  0.00           C');
+  assert.equal(lines[1].length, 78); assert.equal(lines[1].slice(30, 38), '  -0.756'); assert.equal(lines[1].slice(76, 78), ' C');
+  assert.deepEqual(lines.filter(L => L.startsWith('CONECT')).slice(0, 2), ['CONECT    1    2    3    4    5', 'CONECT    2    1    6    7    8']);
+  assert.equal(lines[lines.length - 2], 'END');
+  const back = one(pdb); assert.equal(back.name, 'ethane'); same(back, ETHANE, 5e-4);
+  // two-letter element in column 13, more than four partners on continuation lines
+  const sf6 = one('S 0 0 0\nF 1.56 0 0\nF -1.56 0 0\nF 0 1.56 0\nF 0 -1.56 0\nF 0 0 1.56\nF 0 0 -1.56\nCl 5 0 0\n');
+  const t = toPdb(sf6, '', analyze(sf6).bonds).split('\n');
+  assert.ok(!t[0].startsWith('COMPND')); assert.equal(t[7].slice(12, 16), 'CL1 '); assert.equal(t[7].slice(76, 78), 'CL');
+  assert.deepEqual(t.filter(L => L.startsWith('CONECT    1')), ['CONECT    1    2    3    4    5', 'CONECT    1    6    7']);
+  assert.equal(toPdb(one('C -1000.5 0 0\nH -1001.5 0 0\n'), 'x', []), null);
+  assert.ok(toPdb(one('C 9999.9994 0 0\nH 9999.0 0 0\n'), 'x', []) !== null);
 });
 
 test('file names from structure names', () => {
