@@ -43,14 +43,14 @@
  }
 }
 </script>
-<link rel="icon" href="../icon.svg?v=20261211-16" type="image/svg+xml">
-<link rel="apple-touch-icon" href="../apple-touch-icon.png?v=20261211-16">
-<link rel="stylesheet" href="../style.css?v=20261211-16">
+<link rel="icon" href="../icon.svg?v=20261211-17" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png?v=20261211-17">
+<link rel="stylesheet" href="../style.css?v=20261211-17">
 </head>
 <body>
 <a class="skip-link" href="#main" data-t="skip">Skip to content</a>
 <header class="site-header">
-<h1 class="brand"><img class="brand-icon" src="../icon.svg?v=20261211-16" alt="" width="26" height="26">Coord3D<span class="brand-sep" data-t="brandSep">:</span><span class="brand-sub" data-t="brandSub">3D Viewer and Converter for Molecular Coordinates</span></h1>
+<h1 class="brand"><img class="brand-icon" src="../icon.svg?v=20261211-17" alt="" width="26" height="26">Coord3D<span class="brand-sep" data-t="brandSep">:</span><span class="brand-sub" data-t="brandSub">3D Viewer and Converter for Molecular Coordinates</span></h1>
 <a class="home-link" href="../../en/tools.html" data-home="tools">← <span data-t="toolsPage">Tools</span></a>
 <div class="language-switch" role="group" aria-label="Language" data-t-label="languageLabel"><button type="button" id="langJa" lang="ja" aria-pressed="false">日本語</button><button type="button" id="langEn" lang="en" aria-pressed="true">English</button></div>
 </header>
@@ -73,16 +73,16 @@
 <p id="fileStatus" class="hint" role="status"></p>
 </div>
 <div class="pane" id="viewPane">
-<div class="viewer-box"><div id="viewer" tabindex="0" role="application" aria-label="3D view of the molecule. Drag to rotate, scroll to zoom. Arrow keys rotate, + and - zoom, 0 resets the view." data-t-label="viewerLabel"></div><p id="viewerEmpty" class="viewer-empty" data-t="viewerEmpty">The structure appears here.</p></div>
+<div class="viewer-box dark"><div id="viewer" tabindex="0" role="application" aria-label="3D view of the molecule. Drag to rotate, scroll to zoom. Arrow keys rotate, + and - zoom, 0 resets the view." data-t-label="viewerLabel"></div><p id="viewerEmpty" class="viewer-empty" data-t="viewerEmpty">The structure appears here.</p></div>
 <div class="controls">
 <label class="inline-field"><span data-t="styleLabel">Style</span><select id="style"><option value="ball" data-t="styleBall">Ball and stick</option><option value="stick" data-t="styleStick">Stick</option><option value="spacefill" data-t="styleSpacefill">Space-filling</option><option value="line" data-t="styleLine">Line</option></select></label>
-<label class="inline-field"><span data-t="backgroundLabel">Background</span><select id="background"><option value="white" data-t="bgWhite">White</option><option value="dark" data-t="bgDark">Black</option><option value="transparent" data-t="bgTransparent">Transparent (image)</option></select></label>
+<label class="inline-field"><span data-t="backgroundLabel">Background</span><select id="background"><option value="white" data-t="bgWhite">White</option><option value="dark" data-t="bgDark" selected>Black</option><option value="transparent" data-t="bgTransparent">Transparent (image)</option></select></label>
 <label class="check"><input type="checkbox" id="showH" checked><span data-t="showH">Show hydrogens</span></label>
 <label class="check"><input type="checkbox" id="showNumbers"><span data-t="showNumbers">Show numbers</span></label>
 <label class="check"><input type="checkbox" id="outline"><span data-t="outline">Outline</span></label>
 </div>
 <div class="controls">
-<label class="inline-field"><span data-t="paletteLabel">Colors</span><select id="palette"><option value="standard" data-t="palStandard">Standard</option><option value="publication" data-t="palPublication">Publication</option><option value="pastel" data-t="palPastel">Pastel</option><option value="contrast" data-t="palContrast">High contrast</option><option value="mono" data-t="palMono">Grayscale</option></select></label>
+<label class="inline-field"><span data-t="paletteLabel">Colors</span><select id="palette"><option value="standard" data-t="palStandard">Standard</option><option value="publication" data-t="palPublication">Muted</option><option value="pastel" data-t="palPastel">Pastel</option><option value="contrast" data-t="palContrast">High contrast</option><option value="mono" data-t="palMono">Grayscale</option></select></label>
 <label class="inline-field"><span data-t="shadingLabel">Shading</span><select id="shading"><option value="off" data-t="shadeOff">None</option><option value="weak" data-t="shadeWeak">Weak</option><option value="strong" data-t="shadeStrong">Strong</option></select></label>
 <label class="check"><input type="checkbox" id="perspective" checked><span data-t="perspective">Perspective</span></label>
 <label class="check"><input type="checkbox" id="fog" checked><span data-t="fog">Fade the back</span></label>
@@ -162,7 +162,7 @@
 
 <footer><p>© 2026 <a href="../../en/index.html" data-home="index">Yosuke Matsuo</a> · <a href="../../en/tools.html" data-home="tools" data-t="toolsPage">Tools</a></p><p><a href="https://github.com/yosuke-matsuo/yosuke-matsuo.github.io/tree/main/coord3d" data-t="sourceCode" target="_blank" rel="noopener noreferrer">Source code</a> · <span data-t="codeLicense">Coord3D program: </span><a href="../LICENSE.txt">MIT License</a></p></footer>
 </main>
-<script src="../vendor/3Dmol-min.js?v=20261211-16"></script>
-<script type="module" src="../app.js?v=20261211-16"></script>
+<script src="../vendor/3Dmol-min.js?v=20261211-17"></script>
+<script type="module" src="../app.js?v=20261211-17"></script>
 </body>
 </html>
