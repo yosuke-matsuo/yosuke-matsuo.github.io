@@ -663,6 +663,9 @@ test('charge and multiplicity written in the title line', () => {
   assert.deepEqual(read('Ion charge −1, mult 2'), ['Ion', -1, 2]);
   assert.deepEqual(read('Ion charge -1, mult ２'), ['Ion', -1, 2]);
   assert.deepEqual(read('陽イオン　電荷　＋１、多重度　２'), ['陽イオン', 1, 2]);
-    // a "0 1" line wins over the title
+  // an energy after them does not cut them off (review 2026-12)
+  assert.deepEqual(read('Ion charge = -1, mult = 2, energy = -75.0 Hartree'), ['Ion', -1, 2]);
+  assert.deepEqual(read('charge 0 mult 2'), ['', 0, 2]);
+  // a "0 1" line wins over the title
   const g = parseCoordinates(`Title, charge 1, mult 2\n\n0 1\n${w}`).structures[0]; assert.deepEqual([g.charge, g.mult], [0, 1]);
 });

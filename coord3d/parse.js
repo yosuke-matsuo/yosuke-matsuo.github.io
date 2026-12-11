@@ -173,7 +173,10 @@ function nameOf(raw) {
   const s = raw.replace(/[　 \t]/g, ' ').trim().replace(/^[•●■*\-–]\s+/, '');
   if (!s) return '';
   if (reEnergyWord.test(s) && /\d/.test(s)) {
-    const lead = s.split(/[:=：]|\s[-−]?\d+\.\d/)[0].trim();
+    let lead = s.split(/[:=：]|\s[-−]?\d+\.\d/)[0].trim();
+    // "Ion, energy = -75.0": the energy label after the name is dropped
+    const tail = /^(.*?)\s*[,;、，(]\s*([^,;、，(]*)$/.exec(lead);
+    if (tail && tail[1] && reEnergyLead.test(tail[2])) lead = tail[1].trim();
     return lead.length >= 2 && lead.length < s.length && !reEnergyLead.test(lead) && /[A-Za-z぀-ヿ一-鿿]/.test(lead) ? lead : '';
   }
   return s.replace(/[:：]\s*$/, '').slice(0, 120);
@@ -439,12 +442,13 @@ function parseLines(rawLines, options) {
       if (q.kind !== 'other' || q.suspect || reNotCoordUnit.test(cleaned[k].text)) { if (q.kind !== 'separator') seen++; continue; }
       seen++;
       if (q.unit && unitOnly(cleaned[k].text)) continue;
-      name = nameOf(rawLines[k]);
-      if (name) {
+      // charge and multiplicity in the title line are taken from the whole line, before an energy is cut off the name
+      const cm = chargeMultOf(rawLines[k]);
+      name = nameOf(cm ? cm.rest : rawLines[k]);
+      if (name || cm) {
         q.usedAsName = true;
-        // charge and multiplicity in the title line, when no "0 1" line gives them
-        const cm = chargeMultOf(name);
-        if (cm && charge === null && mult === null) { charge = cm.charge ?? 0; mult = cm.mult ?? 1; if (cm.rest) name = cm.rest; }
+        // used when no "0 1" line gives them
+        if (cm && charge === null && mult === null) { charge = cm.charge ?? 0; mult = cm.mult ?? 1; }
         break;
       }
     }
