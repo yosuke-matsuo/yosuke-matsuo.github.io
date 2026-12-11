@@ -232,7 +232,7 @@ function readCif(lines) {
       const useFract = cx < 0, p = useFract ? '_atom_site_fract_' : '', dot = loop.tags[useFract ? fx : cx].includes('.');
       const tag = s => (dot ? '_atom_site.' : '_atom_site_') + s;
       const xi = useFract ? fx : cx, yi = col(tag(useFract ? 'fract_y' : 'cartn_y')), zi = col(tag(useFract ? 'fract_z' : 'cartn_z'));
-      const si = col(tag('type_symbol')), li = col(tag('label'), tag('label_atom_id')), mi = col('_atom_site.pdbx_pdb_model_num'), ai = col('_atom_site.label_alt_id'), di = col(tag('disorder_group'));
+      const si = col(tag('type_symbol')), li = col(tag('label'), tag('label_atom_id')), mi = col('_atom_site.pdbx_pdb_model_num'), ai = col('_atom_site.label_alt_id'), di = col(tag('disorder_group')), dai = col(tag('disorder_assembly'));
       const ri = ['_atom_site.label_asym_id', '_atom_site.auth_asym_id', '_atom_site.label_comp_id', '_atom_site.label_seq_id', '_atom_site.auth_seq_id', '_atom_site.pdbx_pdb_ins_code'].map(n => col(n)).filter(k => k >= 0);
       void p;
       if (yi < 0 || zi < 0) continue;
@@ -248,15 +248,21 @@ function readCif(lines) {
         fract = true; b.fract = true;
       }
       const n = loop.tags.length, rows = Math.floor(loop.values.length / n);
-      // disorder groups: with two or more, group 1 (or the first one listed) is read with the atoms outside any group
-      const groups = di < 0 ? [] : [...new Set(Array.from({ length: rows }, (x, r) => loop.values[r * n + di].v).filter(v => !/^[.?]$/.test(v)))];
-      const keepGroup = groups.length >= 2 ? (groups.includes('1') ? '1' : groups[0]) : null;
+      // disorder groups, separately in each disorder assembly (and model): with two or more, group 1 (or the first one
+      // listed) is read with the atoms outside any group
+      const none = v => /^[.?]$/.test(v), keyOf = row => [mi >= 0 ? row[mi].v : '', dai >= 0 && !none(row[dai].v) ? row[dai].v : ''].join('\u0000');
+      const groupsOf = new Map();
+      if (di >= 0) for (let r = 0; r < rows; r++) {
+        const row = loop.values.slice(r * n, r * n + n), g = row[di].v; if (none(g)) continue;
+        const k = keyOf(row); if (!groupsOf.has(k)) groupsOf.set(k, []); if (!groupsOf.get(k).includes(g)) groupsOf.get(k).push(g);
+      }
+      const keepGroup = new Map([...groupsOf].filter(([, g]) => g.length >= 2).map(([k, g]) => [k, g.includes('1') ? '1' : g[0]]));
       let model = null, keepAlt = new Map();
       for (let r = 0; r < rows; r++) {
         const row = loop.values.slice(r * n, r * n + n), line = row[xi].line;
         const m = mi >= 0 ? row[mi].v : '';
         if (!B.current || B.current.block !== b || m !== model) { const s = B.open([b.name, mi >= 0 && m ? `MODEL ${m}` : ''].filter(Boolean).join(' '), line); s.block = b; model = m; keepAlt = new Map(); }
-        if (keepGroup !== null && !/^[.?]$/.test(row[di].v) && row[di].v !== keepGroup) { B.fix(line, 'altLoc'); continue; }
+        if (di >= 0 && !none(row[di].v) && keepGroup.has(keyOf(row)) && row[di].v !== keepGroup.get(keyOf(row))) { B.fix(line, 'altLoc'); continue; }
         if (ai >= 0 && !/^[.?]$/.test(row[ai].v)) { const res = ri.map(k => row[k].v).join(' '); if (!keepAlt.has(res)) keepAlt.set(res, row[ai].v); if (row[ai].v !== keepAlt.get(res)) { B.fix(line, 'altLoc'); continue; } }
         let x = cifNum(row[xi].v), y = cifNum(row[yi].v), z = cifNum(row[zi].v);
         if (M) [x, y, z] = [M[0][0] * x + M[0][1] * y + M[0][2] * z, M[1][1] * y + M[1][2] * z, M[2][2] * z];

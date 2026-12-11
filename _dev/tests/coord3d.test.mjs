@@ -953,6 +953,9 @@ bcc
   // CIF disorder groups 1 and 2: group 1 is read
   const cif = parseCoordinates('data_test\n_cell_length_a 10\n_cell_length_b 10\n_cell_length_c 10\n_cell_angle_alpha 90\n_cell_angle_beta 90\n_cell_angle_gamma 90\nloop_\n_atom_site_label\n_atom_site_type_symbol\n_atom_site_fract_x\n_atom_site_fract_y\n_atom_site_fract_z\n_atom_site_occupancy\n_atom_site_disorder_group\nO1 O 0.3 0.3 0.3 1 .\nC1A C 0.1 0.1 0.1 0.5 1\nC1B C 0.2 0.1 0.1 0.5 2\n');
   same(cif.structures[0], [['O', 3, 3, 3], ['C', 1, 1, 1]], 1e-9); assert.deepEqual(kinds(cif), ['altLoc']);
+  // groups are chosen in each disorder assembly: A keeps group 1, B keeps group 3
+  const cifAsm = parseCoordinates('data_test\n_cell_length_a 10\n_cell_length_b 10\n_cell_length_c 10\n_cell_angle_alpha 90\n_cell_angle_beta 90\n_cell_angle_gamma 90\nloop_\n_atom_site_label\n_atom_site_type_symbol\n_atom_site_fract_x\n_atom_site_fract_y\n_atom_site_fract_z\n_atom_site_disorder_assembly\n_atom_site_disorder_group\nO1 O 0.3 0.3 0.3 . .\nC1A C 0.1 0.1 0.1 A 1\nC1B C 0.2 0.1 0.1 A 2\nN2A N 0.5 0.5 0.5 B 3\nN2B N 0.6 0.5 0.5 B 4\n');
+  same(cifAsm.structures[0], [['O', 3, 3, 3], ['C', 1, 1, 1], ['N', 5, 5, 5]], 1e-9);
   assert.equal(summarizeFixes([{ line: 2, kind: 'altLoc' }, { line: 1, kind: 'dummy' }]).map(g => g.kind).join(' '), 'dummy altLoc');
 });
 
