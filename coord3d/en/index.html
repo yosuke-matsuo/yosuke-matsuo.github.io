@@ -43,14 +43,14 @@
  }
 }
 </script>
-<link rel="icon" href="../icon.svg?v=20261211-41" type="image/svg+xml">
-<link rel="apple-touch-icon" href="../apple-touch-icon.png?v=20261211-41">
-<link rel="stylesheet" href="../style.css?v=20261211-41">
+<link rel="icon" href="../icon.svg?v=20261211-42" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png?v=20261211-42">
+<link rel="stylesheet" href="../style.css?v=20261211-42">
 </head>
 <body>
 <a class="skip-link" href="#main" data-t="skip">Skip to content</a>
 <header class="site-header">
-<h1 class="brand"><img class="brand-icon" src="../icon.svg?v=20261211-41" alt="" width="26" height="26">Coord3D<span class="brand-sep" data-t="brandSep">:</span><span class="brand-sub" data-t="brandSub">3D Viewer and Converter for Molecular Coordinates</span></h1>
+<h1 class="brand"><img class="brand-icon" src="../icon.svg?v=20261211-42" alt="" width="26" height="26">Coord3D<span class="brand-sep" data-t="brandSep">:</span><span class="brand-sub" data-t="brandSub">3D Viewer and Converter for Molecular Coordinates</span></h1>
 <a class="home-link" href="../../en/tools.html" data-home="tools">← <span data-t="toolsPage">Tools</span></a>
 <div class="language-switch" role="group" aria-label="Language" data-t-label="languageLabel"><button type="button" id="langJa" lang="ja" aria-pressed="false">日本語</button><button type="button" id="langEn" lang="en" aria-pressed="true">English</button></div>
 </header>
@@ -93,6 +93,12 @@
 <button type="button" id="resetView" data-t="resetView">Reset view</button>
 <button type="button" id="savePng" data-t="savePng">Save image (PNG)</button>
 </div>
+<div class="controls" id="quickSave" hidden>
+<label class="inline-field"><span data-t="formatLabel">Format</span><select id="format"><option value="xyz" data-t="fmtXyz">XYZ (.xyz)</option><option value="gjf" data-t="fmtGjf">Gaussian input (.gjf)</option><option value="orca" data-t="fmtOrca">ORCA input (.inp)</option><option value="csv" data-t="fmtCsv">CSV (.csv)</option><option value="pdb" data-t="fmtPdb">PDB (.pdb)</option><option value="mol" data-t="fmtMol">MOL (.mol)</option><option value="sdf" data-t="fmtSdf">SDF (.sdf)</option><option value="mol2" data-t="fmtMol2">MOL2 (.mol2)</option></select></label>
+<button type="button" class="primary" id="saveFile" data-t="saveFile">Save file</button><button type="button" id="copyText" data-t="copyText">Copy</button><button type="button" id="saveAll" hidden></button><span id="saveStatus" class="hint" role="status"></span>
+</div>
+<p id="saveError" class="error" role="status" hidden></p>
+<p id="spinWarn" class="error" role="status" hidden></p>
 <details id="figure"><summary data-t="figureHead">Figure for papers (SVG, high-resolution PNG)</summary>
 <p class="hint" data-t="figureNote">Drawn in the current orientation, style, colors and background, with the whole molecule in the frame. No perspective.</p>
 <div class="controls">
@@ -112,22 +118,18 @@
 </div>
 
 <div id="results" hidden>
-<section id="save"><h2 data-t="save">Save</h2>
+<section id="save"><h2 data-t="save">Save settings</h2>
 <div class="save-fields">
 <label class="field wide"><span data-t="nameLabel">Name (used for the file name)</span><input type="text" id="name" autocomplete="off" spellcheck="false"></label>
-<label class="field"><span data-t="formatLabel">Format</span><select id="format"><option value="xyz" data-t="fmtXyz">XYZ (.xyz)</option><option value="gjf" data-t="fmtGjf">Gaussian input (.gjf)</option><option value="orca" data-t="fmtOrca">ORCA input (.inp)</option><option value="csv" data-t="fmtCsv">CSV (.csv)</option><option value="pdb" data-t="fmtPdb">PDB (.pdb)</option><option value="mol" data-t="fmtMol">MOL (.mol)</option><option value="sdf" data-t="fmtSdf">SDF (.sdf)</option><option value="mol2" data-t="fmtMol2">MOL2 (.mol2)</option></select></label>
 <label class="field narrow" data-for="gjf orca mol sdf mol2"><span data-t="chargeLabel">Charge</span><input type="number" id="charge" step="1" value="0"></label>
 <label class="field narrow" data-for="gjf orca mol sdf mol2"><span data-t="multLabel">Multiplicity</span><input type="number" id="mult" step="1" min="1" value="1"></label>
 <label class="field full" data-for="gjf"><span data-t="routeLabel">Route line</span><input type="text" id="route" autocomplete="off" spellcheck="false"></label>
 <label class="field full" data-for="orca"><span data-t="keywordsLabel">Keyword line</span><input type="text" id="keywords" autocomplete="off" spellcheck="false"></label>
 </div>
-<p id="spinWarn" class="error" role="status" hidden></p>
 <p class="hint" data-for="pdb" data-t="pdbNote">Bonds are found from interatomic distances and written as CONECT records (PDB has no bond orders). Coordinates have three decimals.</p>
 <p class="hint" data-for="mol sdf mol2" data-t="molNote">Bond orders and formal charges are assigned from the bonds found from distances and from the charge and multiplicity. Aromatic rings are written with alternating single and double bonds.</p>
 <p id="chargeNote" class="hint" hidden data-t="chargeFromInput">The charge and multiplicity are those of the pasted input.</p>
-<h3 id="previewLabel" data-t="previewLabel">File contents</h3>
-<pre id="preview" tabindex="0" aria-labelledby="previewLabel"></pre>
-<div class="controls"><button type="button" class="primary" id="saveFile" data-t="saveFile">Save</button><button type="button" id="copyText" data-t="copyText">Copy</button><button type="button" id="saveAll" hidden></button><span id="saveStatus" class="hint" role="status"></span></div>
+<details id="previewBox"><summary data-t="previewLabel">File contents</summary><pre id="preview" tabindex="0" aria-label="File contents" data-t-label="previewLabel"></pre></details>
 <p class="hint" data-t="settingsNote">The display settings, the route line, and the keyword line are stored in this browser and used next time. Pasted coordinates are not stored.</p>
 </section>
 
@@ -141,7 +143,7 @@
 <p id="summary" role="status"></p>
 <ul id="warnings" class="warn-list"></ul>
 <div id="unreadBox" hidden><h3 data-t="unreadHead">Lines that could not be read</h3><ul id="unread" class="line-list"></ul></div>
-<div id="fixesBox" hidden><h3 data-t="fixesHead">Corrections made while reading</h3><div id="fixes"></div></div>
+<details id="fixesBox" hidden><summary id="fixesHead"></summary><div id="fixes"></div></details>
 <details id="ignoredBox" hidden><summary id="ignoredHead"></summary><ul id="ignored" class="line-list"></ul></details>
 </section>
 </div>
@@ -170,7 +172,7 @@
 
 <footer><p>© 2026 <a href="../../en/index.html" data-home="index">Yosuke Matsuo</a> · <a href="../../en/tools.html" data-home="tools" data-t="toolsPage">Tools</a></p><p><a href="https://github.com/yosuke-matsuo/yosuke-matsuo.github.io/tree/main/coord3d" data-t="sourceCode" target="_blank" rel="noopener noreferrer">Source code</a> · <span data-t="codeLicense">Coord3D program: </span><a href="../LICENSE.txt">MIT License</a></p></footer>
 </main>
-<script src="../vendor/3Dmol-min.js?v=20261211-41"></script>
-<script type="module" src="../app.js?v=20261211-41"></script>
+<script src="../vendor/3Dmol-min.js?v=20261211-42"></script>
+<script type="module" src="../app.js?v=20261211-42"></script>
 </body>
 </html>

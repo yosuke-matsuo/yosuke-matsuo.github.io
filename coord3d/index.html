@@ -42,14 +42,14 @@
  }
 }
 </script>
-<link rel="icon" href="icon.svg?v=20261211-41" type="image/svg+xml">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=20261211-41">
-<link rel="stylesheet" href="style.css?v=20261211-41">
+<link rel="icon" href="icon.svg?v=20261211-42" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=20261211-42">
+<link rel="stylesheet" href="style.css?v=20261211-42">
 </head>
 <body>
 <a class="skip-link" href="#main" data-t="skip">本文へ移動</a>
 <header class="site-header">
-<h1 class="brand"><img class="brand-icon" src="icon.svg?v=20261211-41" alt="" width="26" height="26">Coord3D<span class="brand-sep" data-t="brandSep">：</span><span class="brand-sub" data-t="brandSub">分子座標の3D表示・変換ツール</span></h1>
+<h1 class="brand"><img class="brand-icon" src="icon.svg?v=20261211-42" alt="" width="26" height="26">Coord3D<span class="brand-sep" data-t="brandSep">：</span><span class="brand-sub" data-t="brandSub">分子座標の3D表示・変換ツール</span></h1>
 <a class="home-link" href="../tools.html" data-home="tools">← <span data-t="toolsPage">ツール</span></a>
 <div class="language-switch" role="group" aria-label="言語" data-t-label="languageLabel"><button type="button" id="langJa" lang="ja" aria-pressed="true">日本語</button><button type="button" id="langEn" lang="en" aria-pressed="false">English</button></div>
 </header>
@@ -92,6 +92,12 @@
 <button type="button" id="resetView" data-t="resetView">視点を戻す</button>
 <button type="button" id="savePng" data-t="savePng">画像を保存（PNG）</button>
 </div>
+<div class="controls" id="quickSave" hidden>
+<label class="inline-field"><span data-t="formatLabel">形式</span><select id="format"><option value="xyz" data-t="fmtXyz">XYZ（.xyz）</option><option value="gjf" data-t="fmtGjf">Gaussian 入力（.gjf）</option><option value="orca" data-t="fmtOrca">ORCA 入力（.inp）</option><option value="csv" data-t="fmtCsv">CSV（.csv）</option><option value="pdb" data-t="fmtPdb">PDB（.pdb）</option><option value="mol" data-t="fmtMol">MOL（.mol）</option><option value="sdf" data-t="fmtSdf">SDF（.sdf）</option><option value="mol2" data-t="fmtMol2">MOL2（.mol2）</option></select></label>
+<button type="button" class="primary" id="saveFile" data-t="saveFile">ファイルを保存</button><button type="button" id="copyText" data-t="copyText">コピー</button><button type="button" id="saveAll" hidden></button><span id="saveStatus" class="hint" role="status"></span>
+</div>
+<p id="saveError" class="error" role="status" hidden></p>
+<p id="spinWarn" class="error" role="status" hidden></p>
 <details id="figure"><summary data-t="figureHead">論文用の図（SVG・高解像度 PNG）</summary>
 <p class="hint" data-t="figureNote">表示中の向き・表示・配色・背景で、分子全体が入るように描きます。遠近法は使いません。</p>
 <div class="controls">
@@ -111,22 +117,18 @@
 </div>
 
 <div id="results" hidden>
-<section id="save"><h2 data-t="save">保存</h2>
+<section id="save"><h2 data-t="save">保存の設定</h2>
 <div class="save-fields">
 <label class="field wide"><span data-t="nameLabel">名前（ファイル名に使います）</span><input type="text" id="name" autocomplete="off" spellcheck="false"></label>
-<label class="field"><span data-t="formatLabel">形式</span><select id="format"><option value="xyz" data-t="fmtXyz">XYZ（.xyz）</option><option value="gjf" data-t="fmtGjf">Gaussian 入力（.gjf）</option><option value="orca" data-t="fmtOrca">ORCA 入力（.inp）</option><option value="csv" data-t="fmtCsv">CSV（.csv）</option><option value="pdb" data-t="fmtPdb">PDB（.pdb）</option><option value="mol" data-t="fmtMol">MOL（.mol）</option><option value="sdf" data-t="fmtSdf">SDF（.sdf）</option><option value="mol2" data-t="fmtMol2">MOL2（.mol2）</option></select></label>
 <label class="field narrow" data-for="gjf orca mol sdf mol2"><span data-t="chargeLabel">電荷</span><input type="number" id="charge" step="1" value="0"></label>
 <label class="field narrow" data-for="gjf orca mol sdf mol2"><span data-t="multLabel">多重度</span><input type="number" id="mult" step="1" min="1" value="1"></label>
 <label class="field full" data-for="gjf"><span data-t="routeLabel">ルートの行</span><input type="text" id="route" autocomplete="off" spellcheck="false"></label>
 <label class="field full" data-for="orca"><span data-t="keywordsLabel">キーワードの行</span><input type="text" id="keywords" autocomplete="off" spellcheck="false"></label>
 </div>
-<p id="spinWarn" class="error" role="status" hidden></p>
 <p class="hint" data-for="pdb" data-t="pdbNote">結合は原子間の距離から決めたもので、CONECT の行に書きます（PDB には結合次数がありません）。座標は小数点以下3桁です。</p>
 <p class="hint" data-for="mol sdf mol2" data-t="molNote">結合次数と形式電荷は、距離から決めた結合と、電荷・多重度の値から推定します。芳香環は単結合と二重結合を交互に書きます。</p>
 <p id="chargeNote" class="hint" hidden data-t="chargeFromInput">電荷と多重度は、貼り付けた入力の値です。</p>
-<h3 id="previewLabel" data-t="previewLabel">保存する内容</h3>
-<pre id="preview" tabindex="0" aria-labelledby="previewLabel"></pre>
-<div class="controls"><button type="button" class="primary" id="saveFile" data-t="saveFile">保存</button><button type="button" id="copyText" data-t="copyText">コピー</button><button type="button" id="saveAll" hidden></button><span id="saveStatus" class="hint" role="status"></span></div>
+<details id="previewBox"><summary data-t="previewLabel">保存する内容</summary><pre id="preview" tabindex="0" aria-label="保存する内容" data-t-label="previewLabel"></pre></details>
 <p class="hint" data-t="settingsNote">表示の設定、ルートの行、キーワードの行は、このブラウザーに保存され、次回も使われます。貼り付けた座標は保存しません。</p>
 </section>
 
@@ -140,7 +142,7 @@
 <p id="summary" role="status"></p>
 <ul id="warnings" class="warn-list"></ul>
 <div id="unreadBox" hidden><h3 data-t="unreadHead">読み取れなかった行</h3><ul id="unread" class="line-list"></ul></div>
-<div id="fixesBox" hidden><h3 data-t="fixesHead">直して読んだ箇所</h3><div id="fixes"></div></div>
+<details id="fixesBox" hidden><summary id="fixesHead"></summary><div id="fixes"></div></details>
 <details id="ignoredBox" hidden><summary id="ignoredHead"></summary><ul id="ignored" class="line-list"></ul></details>
 </section>
 </div>
@@ -169,7 +171,7 @@
 
 <footer><p>© 2026 <a href="../index.html" data-home="index">Yosuke Matsuo</a> · <a href="../tools.html" data-home="tools" data-t="toolsPage">ツール</a></p><p><a href="https://github.com/yosuke-matsuo/yosuke-matsuo.github.io/tree/main/coord3d" data-t="sourceCode" target="_blank" rel="noopener noreferrer">ソースコード</a> · <span data-t="codeLicense">Coord3D のプログラム：</span><a href="LICENSE.txt">MIT License</a></p></footer>
 </main>
-<script src="vendor/3Dmol-min.js?v=20261211-41"></script>
-<script type="module" src="app.js?v=20261211-41"></script>
+<script src="vendor/3Dmol-min.js?v=20261211-42"></script>
+<script type="module" src="app.js?v=20261211-42"></script>
 </body>
 </html>
