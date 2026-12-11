@@ -11,7 +11,11 @@ export const strings = {
  ja: {
   title: 'Coord3D：分子座標の3D表示・変換ツール', brandSep: '：', brandSub: '分子座標の3D表示・変換ツール', toolsPage: 'ツール', skip: '本文へ移動', languageLabel: '言語',
   metaDescription: '論文の補足資料（SI）からコピーした分子の直交座標や、XYZ・Gaussian の出力・MOL・PDB・CIF などのファイルを3Dで表示し、XYZ・PDB・MOL・SDF・MOL2・Gaussian 入力・ORCA 入力・CSV・画像に変換して保存するブラウザー用ツール。',
-  lead: '論文の補足資料（Supporting Information / Supplementary Material。以下 SI）などからコピーした分子の直交座標を貼り付けるか、座標のファイルを開くと、3Dで表示し、ファイルとして保存できます。原子の数の行がない座標、Gaussian の出力の表、PDF からコピーして崩れた行も読み取ります。',
+  lead: '論文の SI（Supporting Information / Supplementary Material）からコピーした座標を貼り付けて、3Dで表示・保存できます。',
+  feat1: '原子数の行がない座標、Gaussian の出力の表も読める',
+  feat2: 'PDF のコピーで崩れたマイナス記号・改行・ページ番号を直して読む',
+  feat3: '複数の構造の座標を横に並べた表を、構造ごとに分けて表示',
+  feat4: 'XYZ・MOL・SDF・MOL2・PDB・Gaussian/ORCA 入力・PNG で保存',
   privacy: '処理はすべてブラウザー内で行い、貼り付けた内容や開いたファイルはどこにも送信しません。',
   pasteLabel: '座標を貼り付け、またはファイルをドロップ', pastePlaceholder: 'SI の座標を貼り付けてください。\n\n例：\nC   -0.7560   0.0000   0.0000\nC    0.7560   0.0000   0.0000\nH   -1.1404   1.0164   0.0000\n…',
   unitLabel: '単位', unitAuto: '自動（記載がなければ Å）', unitAngstrom: 'Å', unitBohr: 'Bohr',
@@ -58,7 +62,7 @@ export const strings = {
   linesFmt: (ranges, n) => `${n} 行（${ranges} 行目）`, lineNo: n => `${n} 行目`, usedAsName: '構造の名前',
   fix: {
    column: '列ごとに並んだ表を行に組み直しました', sideBySide: '複数の列に並んだ原子を、列の順に読みました', joined: '複数の行に分かれた原子の行をつなぎました', pageSplit: 'ページの境目で次のページに移った数字を、元の行の符号の位置に戻しました',skippedInside: '構造の途中にあった行を飛ばしました（ページ番号など）',
-   minus: '負号（−・–・‐ など）を「-」に置き換えました', signSpace: '符号と数字の間の空白を詰めました', minusJoined: '負号でつながった数を分けました（-1.234-2.345 → -1.234 -2.345）', spacedDigits: '数の途中に入った空白を詰めました（2 . 6 70845 → 2.670845 など）', fullwidth: '全角の数字・記号を半角にしました',
+   minus: 'マイナス記号（−・–・‐ など）を「-」に置き換えました', signSpace: '符号と数字の間の空白を詰めました', minusJoined: 'マイナス記号でつながった数を分けました（-1.234-2.345 → -1.234 -2.345）', spacedDigits: '数の途中に入った空白を詰めました（2 . 6 70845 → 2.670845 など）', fullwidth: '全角の数字・記号を半角にしました',
    decimalComma: '小数点のカンマをピリオドにしました', dExponent: '指数の D を E にしました', extraColumns: '座標の後ろの列は使っていません', comment: '行末のコメント（!・#・// 以降）は読み飛ばしました',
    frozen: '固定の指定（0・-1）は読み飛ばしました', isotope: 'D・T は H として読みました', dummy: 'ダミー原子・ゴースト原子（X・Bq・H: など）は除きました', altLoc: '位置が複数ある原子（altLoc・disorder group）は、最初の1つだけを読みました' },
   reason: {
@@ -91,7 +95,7 @@ export const strings = {
   readHead: '読み取り',
   read1: '元素記号（または原子番号）と X・Y・Z の行を読みます。XYZ、Gaussian・ORCA などの入力、Gaussian の出力の表（Standard orientation）、2〜3列に並んだ表も読みます。構造の名前と電荷・多重度は、座標の直前の行から読みます。',
   read2: 'MOL・SDF・MOL2・PDB・CIF・CML・cube・fchk・Molden・Chemical JSON は、形式を判別して読みます。CIF は非対称単位だけを読み、対称操作は展開しません。',
-  read3: 'PDF からコピーして崩れた負号、全角の数字、数の途中の空白、改行、ページ番号は直して読みます。直した箇所と読めなかった行は一覧にします。',
+  read3: 'PDF からコピーして崩れたマイナス記号、全角の数字、数の途中の空白、改行、ページ番号は直して読みます。直した箇所と読めなかった行は一覧にします。',
   read4: '座標に Bohr・a.u.・Units=AU の記載があれば、Å に換算します（1 Bohr = 0.529177210544 Å）。記載がなければ Å とします。',
   read5: '内部座標（Z-matrix）とバイナリのファイル（.chk など）は読めません。',
   checkHead: '確認',
@@ -106,7 +110,11 @@ export const strings = {
  en: {
   title: 'Coord3D: 3D Viewer and Converter for Molecular Coordinates', brandSep: ':', brandSub: '3D Viewer and Converter for Molecular Coordinates', toolsPage: 'Tools', skip: 'Skip to content', languageLabel: 'Language',
   metaDescription: 'A browser tool that shows molecular Cartesian coordinates in 3D and converts them to XYZ, PDB, MOL, SDF, MOL2, Gaussian input, ORCA input, CSV, or images. It reads coordinates pasted from the supporting information of papers and XYZ, Gaussian output, MOL, PDB, CIF, and other files.',
-  lead: 'Paste Cartesian coordinates of molecules copied from the supporting information (SI) of a paper, or open coordinate files, to view them in 3D and save them as files. Coordinates without an atom-count line, Gaussian orientation tables, and lines garbled by copying from a PDF are also read.',
+  lead: 'Paste coordinates copied from the SI (Supporting Information / Supplementary Material) of a paper to view them in 3D and save them.',
+  feat1: 'Reads coordinates without an atom-count line and Gaussian orientation tables',
+  feat2: 'Corrects minus signs, line breaks, and page numbers garbled by copying from a PDF',
+  feat3: 'Shows each structure separately when a table has coordinates of several structures side by side',
+  feat4: 'Saves XYZ, MOL, SDF, MOL2, PDB, Gaussian/ORCA input, and PNG files',
   privacy: 'Everything runs in your browser; nothing you paste or open is sent anywhere.',
   pasteLabel: 'Paste coordinates or drop files', pastePlaceholder: 'Paste coordinates from an SI here.\n\nExample:\nC   -0.7560   0.0000   0.0000\nC    0.7560   0.0000   0.0000\nH   -1.1404   1.0164   0.0000\n…',
   unitLabel: 'Unit', unitAuto: 'Auto (Å unless stated)', unitAngstrom: 'Å', unitBohr: 'Bohr',
