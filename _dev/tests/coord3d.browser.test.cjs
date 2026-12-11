@@ -38,7 +38,7 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
     ok(await p.isHidden('#viewerEmpty'), 'the empty message is hidden once a structure is shown');
     const head = await p.evaluate(() => [[...document.querySelector('#structureSelect').options].map(o => o.textContent).join(','), document.querySelector('#viewInfo').textContent, document.querySelector('#warnLink').hidden]);
     ok(head[0] === 'Ethanol,Water' && head[1] === 'C2H6O · 9 原子 · 分子量 46.07' && head[2], `above the view: the structures to choose from, formula and atom count, no notes (${JSON.stringify(head)})`);
-    ok((await p.$$eval('#legend li', l => l.map(x => x.textContent))).join(' ') === 'C H O', 'the legend lists the elements of the structure');
+    ok((await p.$$eval('#legend label', l => l.map(x => x.textContent))).join(' ') === 'C H O', 'the legend lists the elements of the structure');
     const save = await p.evaluate(() => document.querySelector('#save').getBoundingClientRect().top < document.querySelector('#structures').getBoundingClientRect().top);
     ok(save, 'saving comes before the list of structures and the report');
     const quick = await p.evaluate(() => { const q = document.querySelector('#quickSave'), png = document.querySelector('#savePng'); return [!q.hidden && document.querySelector('#viewPane').contains(q), q.getBoundingClientRect().top - png.getBoundingClientRect().bottom, document.querySelector('#saveFile').textContent, document.querySelector('#previewBox').open]; });
@@ -81,13 +81,24 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
     ok((await p.inputValue('#name')) === 'Water' && (await p.getAttribute('#structureTable tbody tr:nth-child(2)', 'aria-current')) === 'true' && (await p.textContent('#preview')).startsWith('3\nWater\nO'), 'choosing a structure in the list shows it and its file');
     const ball = await view(p); await p.selectOption('#style', 'spacefill'); await p.waitForTimeout(300); const fill = await view(p);
     ok(fill > ball * 1.5, `space-filling style draws larger atoms (${ball} -> ${fill})`);
-    ok((await p.inputValue('#structureSelect')) === '1' && (await p.$$eval('#legend li', l => l.map(x => x.textContent))).join(' ') === 'H O', 'choosing in the list also changes the structure above the view and the legend');
+    ok((await p.inputValue('#structureSelect')) === '1' && (await p.$$eval('#legend label', l => l.map(x => x.textContent))).join(' ') === 'H O', 'choosing in the list also changes the structure above the view and the legend');
     await p.selectOption('#style', 'ball'); await p.uncheck('#showH'); await p.waitForTimeout(300); const noH = await view(p);
     ok(noH < ball, `hiding hydrogens draws less (${ball} -> ${noH})`);
-    ok((await p.$$eval('#legend li', l => l.map(x => x.textContent))).join(' ') === 'O', 'hidden hydrogens are left out of the legend'); await p.check('#showH');
-    const swatch = () => p.$eval('#legend li:last-child .sw', e => getComputedStyle(e).backgroundColor);
+    ok((await p.$$eval('#legend label', l => l.map(x => x.textContent))).join(' ') === 'O', 'hidden hydrogens are left out of the legend'); await p.check('#showH');
+    const swatch = () => p.$eval('#legend li:nth-last-child(3) .sw', e => e.value);
     const red = await swatch(); await p.selectOption('#palette', 'mono'); await p.waitForTimeout(200); const grey = await swatch(); await p.selectOption('#palette', 'standard');
     ok(red !== grey, `the legend follows the palette (${red} -> ${grey})`);
+    // the color of an element can be chosen in the legend, is kept in this browser, and can be reset
+    const pickO = await p.$('#legend input[data-sym="O"]');
+    const green = () => p.evaluate(() => { const c = document.querySelector('#viewer canvas'), g = document.createElement('canvas'); g.width = c.width; g.height = c.height; const x = g.getContext('2d'); x.drawImage(c, 0, 0); const d = x.getImageData(0, 0, g.width, g.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 1] > 120 && d[i] < 60 && d[i + 2] < 60) n++; return n; });
+    const greenBefore = await green();
+    await pickO.evaluate(e => { e.value = '#00aa00'; e.dispatchEvent(new Event('input')); }); await p.waitForTimeout(300);
+    const stored = await p.evaluate(() => JSON.parse(localStorage.getItem('coord3d-settings')).colors);
+    ok(stored.O === '#00aa00' && (await green()) > greenBefore + 50 && await p.isVisible('#resetColors') && !(await p.isVisible('#colorHint')), `a color chosen in the legend recolors the view and is kept (${JSON.stringify(stored)})`);
+    await p.selectOption('#palette', 'mono'); await p.waitForTimeout(200);
+    ok((await swatch()) === '#00aa00', 'a chosen color stays when the palette changes'); await p.selectOption('#palette', 'standard');
+    await p.click('#resetColors'); await p.waitForTimeout(300);
+    ok((await swatch()) === red && JSON.stringify(await p.evaluate(() => JSON.parse(localStorage.getItem('coord3d-settings')).colors)) === '{}' && await p.isVisible('#colorHint'), 'the colors can be reset');
     await p.selectOption('#structureSelect', '0'); await p.waitForTimeout(300);
     ok((await p.inputValue('#name')) === 'Ethanol' && (await p.getAttribute('#structureTable tbody tr:nth-child(1)', 'aria-current')) === 'true', 'a structure can be chosen above the view'); await p.selectOption('#structureSelect', '1'); await p.waitForTimeout(300);
     ok(!(await p.isChecked('#outline')) && (await p.isChecked('#showH')) && !(await p.isChecked('#showNumbers')) && (await p.inputValue('#background')) === 'dark', 'defaults: dark background, hydrogens shown, no numbers, no outline');
