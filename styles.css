@@ -98,6 +98,8 @@ footer { display: flex; justify-content: space-between; align-items: center; gap
 .home-head { display: inline-flex; align-items: center; gap: .5rem; }
 .home-icon { flex: none; width: 1.5rem; height: 1.5rem; }
 #tools > p { padding-left: 2rem; }
+.page-title { display: flex; align-items: center; gap: .4em; }
+.page-icon { flex: none; width: 1em; height: 1em; }
 
 /* ---------- publications ---------- */
 .pub-card { margin: 0; padding: 1.4rem 0; border-top: 1px solid #e2e6dd; }
