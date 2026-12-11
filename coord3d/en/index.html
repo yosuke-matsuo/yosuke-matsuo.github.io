@@ -43,14 +43,14 @@
  }
 }
 </script>
-<link rel="icon" href="../icon.svg?v=20261211-17" type="image/svg+xml">
-<link rel="apple-touch-icon" href="../apple-touch-icon.png?v=20261211-17">
-<link rel="stylesheet" href="../style.css?v=20261211-17">
+<link rel="icon" href="../icon.svg?v=20261211-18" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png?v=20261211-18">
+<link rel="stylesheet" href="../style.css?v=20261211-18">
 </head>
 <body>
 <a class="skip-link" href="#main" data-t="skip">Skip to content</a>
 <header class="site-header">
-<h1 class="brand"><img class="brand-icon" src="../icon.svg?v=20261211-17" alt="" width="26" height="26">Coord3D<span class="brand-sep" data-t="brandSep">:</span><span class="brand-sub" data-t="brandSub">3D Viewer and Converter for Molecular Coordinates</span></h1>
+<h1 class="brand"><img class="brand-icon" src="../icon.svg?v=20261211-18" alt="" width="26" height="26">Coord3D<span class="brand-sep" data-t="brandSep">:</span><span class="brand-sub" data-t="brandSub">3D Viewer and Converter for Molecular Coordinates</span></h1>
 <a class="home-link" href="../../en/tools.html" data-home="tools">← <span data-t="toolsPage">Tools</span></a>
 <div class="language-switch" role="group" aria-label="Language" data-t-label="languageLabel"><button type="button" id="langJa" lang="ja" aria-pressed="false">日本語</button><button type="button" id="langEn" lang="en" aria-pressed="true">English</button></div>
 </header>
@@ -110,6 +110,7 @@
 </div>
 
 <div id="results" hidden>
+<div class="results-top">
 <section id="structures"><h2 data-t="structures">Structures</h2>
 <div class="tableWrap"><table id="structureTable"><thead><tr><th data-t="colName">Name</th><th data-t="colAtoms">Atoms</th><th data-t="colFormula">Formula</th><th data-t="colWeight">Mol. weight</th><th data-t="colUnit">Original unit</th><th data-t="colNotes">Checks</th></tr></thead><tbody></tbody></table></div>
 <details id="atomDetails"><summary data-t="atomTable">List of atoms</summary><div class="tableWrap"><table id="atomTable" class="compact"><thead><tr><th data-t="colNo">No.</th><th data-t="colElement">Element</th><th>X / Å</th><th>Y / Å</th><th>Z / Å</th></tr></thead><tbody></tbody></table></div></details>
@@ -122,6 +123,7 @@
 <div id="fixesBox" hidden><h3 data-t="fixesHead">Corrections made while reading</h3><div id="fixes"></div></div>
 <details id="ignoredBox" hidden><summary id="ignoredHead"></summary><ul id="ignored" class="line-list"></ul></details>
 </section>
+</div>
 
 <section id="save"><h2 data-t="save">Save</h2>
 <div class="save-fields">
@@ -162,7 +164,7 @@
 
 <footer><p>© 2026 <a href="../../en/index.html" data-home="index">Yosuke Matsuo</a> · <a href="../../en/tools.html" data-home="tools" data-t="toolsPage">Tools</a></p><p><a href="https://github.com/yosuke-matsuo/yosuke-matsuo.github.io/tree/main/coord3d" data-t="sourceCode" target="_blank" rel="noopener noreferrer">Source code</a> · <span data-t="codeLicense">Coord3D program: </span><a href="../LICENSE.txt">MIT License</a></p></footer>
 </main>
-<script src="../vendor/3Dmol-min.js?v=20261211-17"></script>
-<script type="module" src="../app.js?v=20261211-17"></script>
+<script src="../vendor/3Dmol-min.js?v=20261211-18"></script>
+<script type="module" src="../app.js?v=20261211-18"></script>
 </body>
 </html>
