@@ -22,8 +22,8 @@
 <title data-ja="ECD・UV｜Gaussian入門" data-en="ECD and UV spectra | Gaussian guide">ECD・UV｜Gaussian入門</title>
 <link rel="icon" href="../images/icon.svg?v=20261211-3" type="image/svg+xml"/>
 <link rel="apple-touch-icon" href="../images/apple-touch-icon.png?v=20261211-3"/>
-<link rel="stylesheet" href="../styles.css?v=20261211-5"/>
-<script defer src="../app.js?v=20261211-5"></script>
+<link rel="stylesheet" href="../styles.css?v=20261211-6"/>
+<script defer src="../app.js?v=20261211-6"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">本文へ移動</a>
@@ -52,7 +52,7 @@
 <li><strong class="step-title" data-ja="DFTで構造最適化と振動数計算をする" data-en="Optimize with DFT and calculate frequencies">DFTで構造最適化と振動数計算をする</strong><div class="step-body"><p data-ja="B3LYPやB3LYP-D3(BJ)（分散力補正つき）などの汎関数と溶媒モデル（PCM・SMD）で最適化し、重複を除いて虚振動がないことを確かめます。存在率が無視できない配座（例：1%以上）を残します。溶媒モデルや分散力補正の有無で存在率が変わり、実測スペクトルとの一致が変わった例があります（Pescitelli &amp; Bruhn 2016、Mándi &amp; Kurtán 2019）。" data-en="Optimize with a functional such as B3LYP or B3LYP-D3(BJ) (dispersion-corrected) and a solvent model (PCM or SMD); remove duplicates and confirm there are no imaginary frequencies. Keep conformers with non-negligible populations (e.g., 1% or more). Including a solvent model or dispersion correction can change the populations and, in reported cases, the agreement with experiment (Pescitelli &amp; Bruhn 2016; Mándi &amp; Kurtán 2019).">B3LYPやB3LYP-D3(BJ)（分散力補正つき）などの汎関数と溶媒モデル（PCM・SMD）で最適化し、重複を除いて虚振動がないことを確かめます。存在率が無視できない配座（例：1%以上）を残します。溶媒モデルや分散力補正の有無で存在率が変わり、実測スペクトルとの一致が変わった例があります（Pescitelli &amp; Bruhn 2016、Mándi &amp; Kurtán 2019）。</p></div></li>
 <li><strong class="step-title" data-ja="TD-DFTで励起状態を計算する" data-en="Calculate excited states with TD-DFT">TD-DFTで励起状態を計算する</strong><div class="step-body"><p data-ja="汎関数（B3LYP、PBE0、BH&amp;HLYPなどの混成型、CAM-B3LYP、ωB97X-Dなどの長距離補正型）を選び、全配座を計算します。結論が汎関数に左右されないことを確かめるときは、最安定の数配座で型の違う汎関数も計算し、主なバンドの符号を比べます。" data-en="Choose a functional (a hybrid such as B3LYP, PBE0 or BH&amp;HLYP, or a range-separated one such as CAM-B3LYP or ωB97X-D) and calculate all conformers. To check that the conclusion does not depend on the functional, also calculate the few lowest conformers with a functional of the other type and compare the signs of the main bands.">汎関数（B3LYP、PBE0、BH&amp;HLYPなどの混成型、CAM-B3LYP、ωB97X-Dなどの長距離補正型）を選び、全配座を計算します。結論が汎関数に左右されないことを確かめるときは、最安定の数配座で型の違う汎関数も計算し、主なバンドの符号を比べます。</p></div></li>
 <li><strong class="step-title" data-ja="存在率で平均し、実測スペクトルと比べる" data-en="Average by population and compare with experiment">存在率で平均し、実測スペクトルと比べる</strong><div class="step-body"><p><span data-lang="ja">UVで波長のずれを決め、ECDにも同じずれを使います（<a href="#curves">曲線の作り方と比べ方</a>）。</span><template data-lang="en"><span data-lang="en" hidden>Set the wavelength shift from the UV spectrum and apply the same shift to the ECD (<a href="#curves">Building and comparing the curves</a>).</span></template></p></div></li>
-<li><strong class="step-title" data-ja="配座集団をNMRで確かめる" data-en="Check the conformer ensemble against NMR">配座集団をNMRで確かめる</strong><div class="step-body"><p><span data-lang="ja">存在率の高い配座が、実測のNOEや<i>J</i>結合定数と矛盾しないかを確かめます。存在率がもっともらしい範囲で変わるだけで主なバンドの符号が変わるなら、その帰属は慎重に扱います（<a href="https://doi.org/10.1002/chir.22600" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Pescitelli &amp; Bruhn, <i>Chirality</i> 2016, 28, 466</a>）。</span><template data-lang="en"><span data-lang="en" hidden>Check that the highly populated conformers agree with the measured NOEs and <i>J</i> couplings. If a plausible change in populations reverses the sign of a main band, treat the assignment with caution (<a href="https://doi.org/10.1002/chir.22600" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Pescitelli &amp; Bruhn, <i>Chirality</i> 2016, 28, 466</a>).</span></template></p></div></li>
+<li><strong class="step-title" data-ja="配座集合をNMRで確かめる" data-en="Check the conformer ensemble against NMR">配座集合をNMRで確かめる</strong><div class="step-body"><p><span data-lang="ja">存在率の高い配座が、実測のNOEや<i>J</i>結合定数と矛盾しないかを確かめます。存在率がもっともらしい範囲で変わるだけで主なバンドの符号が変わるなら、その帰属は慎重に扱います（<a href="https://doi.org/10.1002/chir.22600" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Pescitelli &amp; Bruhn, <i>Chirality</i> 2016, 28, 466</a>）。</span><template data-lang="en"><span data-lang="en" hidden>Check that the highly populated conformers agree with the measured NOEs and <i>J</i> couplings. If a plausible change in populations reverses the sign of a main band, treat the assignment with caution (<a href="https://doi.org/10.1002/chir.22600" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Pescitelli &amp; Bruhn, <i>Chirality</i> 2016, 28, 466</a>).</span></template></p></div></li>
 </ol>
 </section>
 <section class="content-section reading" id="choose">
@@ -73,7 +73,7 @@
 <tr>
 <td data-ja="配座のエネルギー" data-en="Conformer energies">配座のエネルギー</td>
 <td data-ja="大きめの基底関数と溶媒モデルでのシングルポイント計算。MMは配座探索に使い、存在率はDFTのエネルギーで出す。Gibbs自由エネルギーを使う場合は低い振動の寄与を補正する" data-en="Single points with a larger basis set and a solvent model. Use MM for the conformer search and take populations from DFT energies. With Gibbs energies, correct the contribution of low-frequency vibrations">大きめの基底関数と溶媒モデルでのシングルポイント計算。MMは配座探索に使い、存在率はDFTのエネルギーで出す。Gibbs自由エネルギーを使う場合は低い振動の寄与を補正する</td>
-<td data-ja="" data-en=""></td>
+<td>—</td>
 <td><span class="nowrap">Pescitelli &amp; Bruhn 2016</span><br><span class="nowrap">Mándi &amp; Kurtán 2019</span><br><span class="nowrap">Grauso <i>et al.</i> 2019</span></td>
 </tr>
 <tr>
@@ -85,13 +85,13 @@
 <tr>
 <td data-ja="TD-DFTの基底関数" data-en="TD-DFT basis set">TD-DFTの基底関数</td>
 <td data-ja="def2-SVP、def2-TZVPなど。陰イオンやリュードベリ型の遷移には拡散関数を加える" data-en="def2-SVP, def2-TZVP, etc.; add diffuse functions for anions and Rydberg-type transitions">def2-SVP、def2-TZVPなど。陰イオンやリュードベリ型の遷移には拡散関数を加える</td>
-<td data-ja="" data-en=""></td>
+<td>—</td>
 <td><span class="nowrap">Pescitelli &amp; Bruhn 2016</span></td>
 </tr>
 <tr>
 <td data-ja="溶媒" data-en="Solvent">溶媒</td>
 <td data-ja="連続誘電体モデル（PCM・SMD）。少なくとも配座のエネルギーの計算に入れる（全計算に入れるとする総説もある）" data-en="A continuum model (PCM or SMD), at least in the conformer energy calculations (one review includes it in all calculations)">連続誘電体モデル（PCM・SMD）。少なくとも配座のエネルギーの計算に入れる（全計算に入れるとする総説もある）</td>
-<td data-ja="" data-en=""></td>
+<td>—</td>
 <td><span class="nowrap">Pescitelli &amp; Bruhn 2016</span><br><span class="nowrap">Mándi &amp; Kurtán 2019</span><br><span class="nowrap">Grauso <i>et al.</i> 2019</span></td>
 </tr>
 </tbody></table></div>
@@ -105,11 +105,11 @@
 <section class="content-section reading" id="conditions">
 <h2 data-ja="論文の計算条件" data-en="Settings from published studies">論文の計算条件</h2>
 <p data-ja="天然物の絶対配置を決めた論文で使われたTD-DFTの条件です。入力例のルート行は、論文の汎関数・基底関数・溶媒に合わせています。励起状態の数は論文の値で、記載がない場合は50としています。" data-en="TD-DFT settings used in papers that assigned the absolute configuration of natural products. Each route line follows the functional, basis set and solvent in the paper; the number of excited states is the paper&#x27;s value, or 50 where none is given.">天然物の絶対配置を決めた論文で使われたTD-DFTの条件です。入力例のルート行は、論文の汎関数・基底関数・溶媒に合わせています。励起状態の数は論文の値で、記載がない場合は50としています。</p>
-<article class="method-entry"><h3 id="td-wb-tz" data-ja="ωB97X-D/def2-TZVP・PCM(MeOH)" data-en="ωB97X-D/def2-TZVP, PCM(MeOH)">ωB97X-D/def2-TZVP・PCM(MeOH)</h3><p><span data-lang="ja">放線菌の代謝物streptolactam Dの例。配座はM06-2X/6-31G(d)・SMD(MeOH)で最適化し、Gibbs自由エネルギーで2.0 kcal/mol以内の17配座を計算しています。25状態、半値幅0.24 eV。</span><template data-lang="en"><span data-lang="en" hidden>Streptolactam D, a <i>Streptomyces</i> metabolite. Conformers were optimized at M06-2X/6-31G(d) with SMD(MeOH), and the 17 within 2.0 kcal/mol in Gibbs energy were calculated; 25 states, half-width 0.24 eV.</span></template></p><pre class="input-block keep-lines" translate="no" lang="en">%chk=td-wb-tz.chk
+<article class="method-entry"><h3 id="td-wb-tz" data-ja="ωB97X-D/def2-TZVP・PCM(MeOH)" data-en="ωB97X-D/def2-TZVP, PCM(MeOH)">ωB97X-D/def2-TZVP・PCM(MeOH)</h3><p><span data-lang="ja">放線菌の代謝物streptolactam Dの例。配座はM06-2X/6-31G(d)・SMD(MeOH)で最適化し、Gibbs自由エネルギーで2.0 kcal/mol以内の17配座を計算しています。25状態、半値幅0.24 eV（幅の定義は書かれていません）。</span><template data-lang="en"><span data-lang="en" hidden>Streptolactam D, a <i>Streptomyces</i> metabolite. Conformers were optimized at M06-2X/6-31G(d) with SMD(MeOH), and the 17 within 2.0 kcal/mol in Gibbs energy were calculated; 25 states, half-width 0.24 eV (the width definition is not stated).</span></template></p><pre class="input-block keep-lines" translate="no" lang="en">%chk=td-wb-tz.chk
 #p wB97XD/Def2TZVP TD=(NStates=25)
    SCRF=(IEFPCM,Solvent=Methanol)</pre><p><strong data-en="Used in: " data-ja="使用例：">使用例：</strong><a href="https://doi.org/10.1021/jacs.5c03026" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Saito <i>et al.</i>, <i>J. Am. Chem. Soc.</i> 2025, 147, 15676</a></p><p class="muted"><span data-en="Source: " data-ja="出典：">出典：</span><a href="https://doi.org/10.1039/B810189B" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Chai &amp; Head-Gordon, <i>Phys. Chem. Chem. Phys.</i> 2008, 10, 6615</a><span data-ja="（ωB97X-D）" data-en=" (ωB97X-D)">（ωB97X-D）</span></p></article>
 <article class="method-entry"><h3 id="td-cam-aug" data-ja="CAM-B3LYP/aug-cc-pVDZ・PCM(MeOH)" data-en="CAM-B3LYP/aug-cc-pVDZ, PCM(MeOH)">CAM-B3LYP/aug-cc-pVDZ・PCM(MeOH)</h3><p><span data-lang="ja"><i>Garcinia</i>属のフロログルシノール類の例。立体中心の組み合わせをすべて計算し、ECDと比旋光度の両方で実測値と比べています。構造はB3LYP/6-31G(d)・PCM(MeOH)、40状態、σ = 0.50 eV、波長シフトなし。</span><template data-lang="en"><span data-lang="en" hidden>Phloroglucinols from <i>Garcinia</i>. All stereoisomers were calculated and compared with experiment by both ECD and specific rotation. Geometries at B3LYP/6-31G(d), PCM(MeOH); 40 states, σ = 0.50 eV, no wavelength shift.</span></template></p><pre class="input-block keep-lines" translate="no" lang="en">%chk=td-cam-aug.chk
-#p CAM-B3LYP/Aug-CC-pVDZ TD=(NStates=40)
+#p CAM-B3LYP/aug-cc-pVDZ TD=(NStates=40)
    SCRF=(IEFPCM,Solvent=Methanol)</pre><p><strong data-en="Used in: " data-ja="使用例：">使用例：</strong><a href="https://doi.org/10.1021/acs.jnatprod.0c01208" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Pearce <i>et al.</i>, <i>J. Nat. Prod.</i> 2021, 84, 1163</a></p><p class="muted"><span data-en="Source: " data-ja="出典：">出典：</span><a href="https://doi.org/10.1016/j.cplett.2004.06.011" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Yanai, Tew &amp; Handy, <i>Chem. Phys. Lett.</i> 2004, 393, 51</a><span data-ja="（CAM-B3LYP）" data-en=" (CAM-B3LYP)">（CAM-B3LYP）</span></p></article>
 <article class="method-entry"><h3 id="td-wb" data-ja="ωB97X-D/6-31+G(d,p)・PCM(MeCN)" data-en="ωB97X-D/6-31+G(d,p), PCM(MeCN)">ωB97X-D/6-31+G(d,p)・PCM(MeCN)</h3><p><span data-lang="ja">アマモ（<i>Zostera marina</i>）のジアリールヘプタノイドの例。構造はB3LYP/6-31+G(d,p)。σとUVシフトはSpecDisで実測スペクトルに合わせています（Grauso 2022ではσ = 0.30 eV、+15 nm）。</span><template data-lang="en"><span data-lang="en" hidden>Diarylheptanoids from the seagrass <i>Zostera marina</i>. Geometries at B3LYP/6-31+G(d,p). σ and the UV shift were fitted to experiment in SpecDis (σ = 0.30 eV and +15 nm in Grauso 2022).</span></template></p><pre class="input-block keep-lines" translate="no" lang="en">%chk=td-wb.chk
 #p wB97XD/6-31+G(d,p) TD=(NStates=50)
@@ -179,6 +179,6 @@
 </section>
 </div>
 </main>
-<footer><p class="copyright">© 2026 Yosuke Matsuo</p><p data-ja="最終更新：2026年12月9日" data-en="Last updated: December 9, 2026" class="copyright">最終更新：2026年12月9日</p></footer>
+<footer><p class="copyright">© 2026 Yosuke Matsuo</p><p data-ja="最終更新：2026年12月11日" data-en="Last updated: December 11, 2026" class="copyright">最終更新：2026年12月11日</p></footer>
 </body>
 </html>

@@ -23,8 +23,8 @@
 <title data-ja="遷移状態と反応経路（TS・IRC）｜Gaussian入門" data-en="Transition states and reaction paths (TS/IRC) | Gaussian guide">Transition states and reaction paths (TS/IRC) | Gaussian guide</title>
 <link rel="icon" href="../../images/icon.svg?v=20261211-3" type="image/svg+xml"/>
 <link rel="apple-touch-icon" href="../../images/apple-touch-icon.png?v=20261211-3"/>
-<link rel="stylesheet" href="../../styles.css?v=20261211-5"/>
-<script defer src="../../app.js?v=20261211-5"></script>
+<link rel="stylesheet" href="../../styles.css?v=20261211-6"/>
+<script defer src="../../app.js?v=20261211-6"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">Skip to content</a>
@@ -46,7 +46,7 @@
 <th data-en="Notes" data-ja="特徴" scope="col">Notes</th>
 </tr></thead><tbody>
 <tr>
-<td><span data-lang="en">Direct TS (Opt=(TS,CalcFC))</span></td>
+<td><span data-lang="en">Direct TS (<code translate="no">Opt=(TS,CalcFC)</code>)</span></td>
 <td data-en="One guess close to the TS" data-ja="TSに近い候補構造1つ">One guess close to the TS</td>
 <td data-en="Searches for the TS directly from one guess." data-ja="候補構造から直接TSを探します。">Searches for the TS directly from one guess.</td>
 </tr>
@@ -112,7 +112,7 @@ B 1 12 F</pre>
 <li data-en="The Freq part of the output says Stationary point found." data-ja="Freqの部分に Stationary point found がある。">The Freq part of the output says Stationary point found.</li>
 </ul>
 <p><span data-lang="en">If there are two or more imaginary frequencies, displace the structure along the extra mode and search again (see <a href="#recovery">Retrying a TS search</a>). If there is none, the search has converged to a minimum; rebuild the guess (<a href="#guess">Prepare a TS guess</a>).</span></p>
-<p><span data-lang="en">Compute the barrier from the <i>G</i> of the TS and the reactant, calculated under the same conditions and standard state. Use the <i>G</i> of the most stable conformer of the reactant. When the number of molecules changes (e.g., a bimolecular reaction), convert the standard state from 1 atm to 1 mol/L (1.89 kcal/mol per molecule at 298.15 K). For combining a higher-level SP with thermal corrections and for low-frequency corrections, see <a href="./conformers.html#sp-thermal">Combining SP with thermal corrections</a>.</span></p>
+<p><span data-lang="en">Compute the barrier from the <i>G</i> of the TS and the reactant, calculated under the same conditions and standard state. Use the <i>G</i> of the most stable conformer of the reactant. When the number of molecules changes (e.g., a bimolecular reaction), convert the standard state from 1 atm to 1 mol/L (1.89 kcal/mol per species at 298.15 K). For combining a higher-level SP with thermal corrections and for low-frequency corrections, see <a href="./conformers.html#sp-thermal">Combining SP with thermal corrections</a>.</span></p>
 <h3 data-en="References" data-ja="参考資料">References</h3>
 <ul class="compact-list reference-list">
 <li><a href="https://gaussian.com/freq/" target="_blank" rel="noopener noreferrer" data-ja="Gaussian公式：Freq" data-en="Gaussian: Freq">Gaussian: Freq</a></li>
@@ -132,7 +132,7 @@ B 1 12 F</pre>
 </section>
 <section class="content-section reading" id="conditions">
 <h2 data-en="Calculation settings: transition states" data-ja="計算条件：遷移状態">Calculation settings: transition states</h2><p class="note"><span data-lang="en">For the rest of the input, see <a href="./start.html#input">Parts of an input file</a>; for what each keyword does, see the <a href="./keywords.html">keyword reference</a>.</span></p>
-<article class="method-entry"><h3 id="ts-direct"><span data-lang="en">Direct TS (Opt=TS)</span></h3><p><span data-lang="en">The standard form when a good TS guess exists. If the structure oscillates, reduce <code translate="no">MaxStep</code> (e.g., <code translate="no">MaxStep=5</code>; in units of 0.01 Bohr or 0.01 rad; default 30).</span></p><pre class="input-block keep-lines" translate="no" lang="en">%chk=ts-direct.chk
+<article class="method-entry"><h3 id="ts-direct"><span data-lang="en">Direct TS search (<code translate="no">Opt=TS</code>)</span></h3><p><span data-lang="en">The standard form when a good TS guess exists. If the structure oscillates, reduce <code translate="no">MaxStep</code> (e.g., <code translate="no">MaxStep=5</code>; in units of 0.01 Bohr or 0.01 rad; default 30).</span></p><pre class="input-block keep-lines" translate="no" lang="en">%chk=ts-direct.chk
 #p M062X/6-31+G(d,p) Opt=(TS,CalcFC,Tight)
    SCRF=(SMD,Solvent=Acetonitrile)</pre><p class="muted"><span data-en="See: " data-ja="参考：">See: </span><a href="https://gaussian.com/opt/" target="_blank" rel="noopener noreferrer" data-ja="Gaussian公式：Opt" data-en="Gaussian: Opt">Gaussian: Opt</a></p></article>
 <article class="method-entry"><h3 data-en="QST2" data-ja="QST2" id="ts-qst2">QST2</h3><p><span data-lang="en">Searches from reactant and product. Atom order must match exactly; write a title/charge-multiplicity/coordinate block for each. Do not add <code translate="no">Opt=TS</code>.</span></p><pre class="input-block keep-lines" translate="no" data-ja="%chk=ts-qst2.chk
@@ -239,6 +239,6 @@ product
 </section>
 </div>
 </main>
-<footer><p class="copyright">© 2026 Yosuke Matsuo</p><p data-ja="最終更新：2026年12月9日" data-en="Last updated: December 9, 2026" class="copyright">Last updated: December 9, 2026</p></footer>
+<footer><p class="copyright">© 2026 Yosuke Matsuo</p><p data-ja="最終更新：2026年12月11日" data-en="Last updated: December 11, 2026" class="copyright">Last updated: December 11, 2026</p></footer>
 </body>
 </html>

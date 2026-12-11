@@ -22,8 +22,8 @@
 <title data-ja="Gaussianキーワード一覧｜Gaussian入門" data-en="Gaussian keyword reference | Gaussian guide">Gaussianキーワード一覧｜Gaussian入門</title>
 <link rel="icon" href="../images/icon.svg?v=20261211-3" type="image/svg+xml"/>
 <link rel="apple-touch-icon" href="../images/apple-touch-icon.png?v=20261211-3"/>
-<link rel="stylesheet" href="../styles.css?v=20261211-5"/>
-<script defer src="../app.js?v=20261211-5"></script>
+<link rel="stylesheet" href="../styles.css?v=20261211-6"/>
+<script defer src="../app.js?v=20261211-6"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">本文へ移動</a>
@@ -35,7 +35,7 @@
 <main class="page-shell guide" id="main">
 <div class="page-body">
 <section class="intro"><nav aria-label="パンくずリスト" class="breadcrumb"><a data-ja="Gaussian入門" data-en="Gaussian guide" href="./index.html">Gaussian入門</a></nav><h1 data-en="Gaussian keyword reference" data-ja="Gaussianキーワード一覧">Gaussianキーワード一覧</h1></section>
-<nav aria-label="ページ内" class="section-nav"><a href="#how" data-ja="書き方の決まり" data-en="Syntax rules">書き方の決まり</a><a href="#link0" data-ja="Link 0（%で始まる行）" data-en="Link 0 (% lines)">Link 0（%で始まる行）</a><a href="#jobs" data-ja="計算の種類" data-en="Job types">計算の種類</a><a href="#opt-opts" data-ja="Optのオプション" data-en="Opt options">Optのオプション</a><a href="#scf-conv" data-ja="SCF・精度・収束" data-en="SCF, accuracy and convergence">SCF・精度・収束</a><a href="#method" data-ja="計算方法・基底関数・溶媒" data-en="Method, basis set and solvent">計算方法・基底関数・溶媒</a><a href="#solvent"><span data-lang="ja">溶媒モデル（<code translate="no">SCRF</code>）</span><template data-lang="en"><span data-lang="en" hidden>Solvent models (SCRF)</span></template></a><a href="#property" data-ja="物性計算のオプション" data-en="Property options">物性計算のオプション</a><a href="#irc-opts" data-ja="IRCのオプション" data-en="IRC options">IRCのオプション</a><a href="#output" data-ja="出力の詳しさ・その他" data-en="Output level and other keywords">出力の詳しさ・その他</a></nav>
+<nav aria-label="ページ内" class="section-nav"><a href="#how" data-ja="書き方の決まり" data-en="Syntax rules">書き方の決まり</a><a href="#link0" data-ja="Link 0（%で始まる行）" data-en="Link 0 (% lines)">Link 0（%で始まる行）</a><a href="#jobs" data-ja="計算の種類" data-en="Job types">計算の種類</a><a href="#opt-opts" data-ja="Optのオプション" data-en="Opt options">Optのオプション</a><a href="#scf-conv" data-ja="SCF・精度・収束" data-en="SCF, accuracy and convergence">SCF・精度・収束</a><a href="#method" data-ja="計算方法・基底関数・溶媒" data-en="Method, basis set and solvent">計算方法・基底関数・溶媒</a><a href="#solvent"><span data-lang="ja">溶媒モデル（<code translate="no">SCRF</code>）</span><template data-lang="en"><span data-lang="en" hidden>Solvent models (<code translate="no">SCRF</code>)</span></template></a><a href="#property" data-ja="物性計算のオプション" data-en="Property options">物性計算のオプション</a><a href="#irc-opts" data-ja="IRCのオプション" data-en="IRC options">IRCのオプション</a><a href="#output" data-ja="出力の詳しさ・その他" data-en="Output level and other keywords">出力の詳しさ・その他</a></nav>
 <section class="content-section reading" id="how">
 <h2 data-en="Syntax rules" data-ja="書き方の決まり">書き方の決まり</h2>
 <ul class="compact-list">
@@ -264,7 +264,7 @@
 </tbody></table></div>
 </section>
 <section class="content-section reading" id="solvent">
-<h2><span data-lang="ja">溶媒モデル（<code translate="no">SCRF</code>）</span><template data-lang="en"><span data-lang="en" hidden>Solvent models (SCRF)</span></template></h2>
+<h2><span data-lang="ja">溶媒モデル（<code translate="no">SCRF</code>）</span><template data-lang="en"><span data-lang="en" hidden>Solvent models (<code translate="no">SCRF</code>)</span></template></h2>
 <p><span data-lang="ja"><code translate="no">SCRF</code> は溶媒を連続した誘電体で近似します（分極連続体モデル、PCM）。PCMにはいくつかの方式があり、Gaussianでは <code translate="no">SCRF=PCM</code> も、方式を書かない <code translate="no">SCRF</code> もIEFPCMで計算されます。Solvent= を省くと水になります。</span><template data-lang="en"><span data-lang="en" hidden><code translate="no">SCRF</code> treats the solvent as a continuous dielectric (polarizable continuum model, PCM). PCM has several variants; in Gaussian, both <code translate="no">SCRF=PCM</code> and <code translate="no">SCRF</code> without a model run IEFPCM. Without Solvent=, the solvent is water.</span></template></p>
 <div class="table-wrap"><table><thead><tr>
 <th data-en="Keyword" data-ja="キーワード" scope="col">キーワード</th>
@@ -423,6 +423,6 @@
 </section>
 </div>
 </main>
-<footer><p class="copyright">© 2026 Yosuke Matsuo</p><p data-ja="最終更新：2026年12月9日" data-en="Last updated: December 9, 2026" class="copyright">最終更新：2026年12月9日</p></footer>
+<footer><p class="copyright">© 2026 Yosuke Matsuo</p><p data-ja="最終更新：2026年12月11日" data-en="Last updated: December 11, 2026" class="copyright">最終更新：2026年12月11日</p></footer>
 </body>
 </html>
