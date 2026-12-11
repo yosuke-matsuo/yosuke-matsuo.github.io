@@ -75,7 +75,7 @@
 </div>
 <div class="pane" id="viewPane">
 <div class="view-head" id="viewHead" hidden><label class="inline-field" id="pickBox" hidden><span data-t="shownLabel">Structure</span><select id="structureSelect"></select></label><span id="viewInfo"></span><a href="#report" id="warnLink" hidden></a></div>
-<div class="viewer-box dark"><div id="viewer" tabindex="0" role="application" aria-label="3D view of the molecule. Drag to rotate, scroll to zoom. Arrow keys rotate, + and - zoom, 0 resets the view." data-t-label="viewerLabel"></div><p id="viewerEmpty" class="viewer-empty" data-t="viewerEmpty">The structure appears here.</p><button type="button" id="fullExit" class="full-exit" data-t="exitFullScreen" hidden>Exit full screen</button></div>
+<div class="viewer-box dark"><div id="viewer" tabindex="0" role="application" aria-label="3D view of the molecule. Drag to rotate, scroll to zoom. Arrow keys rotate, + and - zoom, 0 resets the view." data-t-label="viewerLabel"></div><p id="viewerEmpty" class="viewer-empty" data-t="viewerEmpty">The structure appears here.</p><button type="button" id="fullScreen" class="full-toggle" data-t="fullScreen" aria-pressed="false" disabled>Full screen</button></div>
 <ul id="legend" class="legend" aria-label="Element colors" data-t-label="legendLabel" hidden></ul>
 <div class="controls">
 <label class="inline-field"><span data-t="styleLabel">Style</span><select id="style"><option value="ball" data-t="styleBall">Ball and stick</option><option value="stick" data-t="styleStick">Stick</option><option value="spacefill" data-t="styleSpacefill">Space-filling</option><option value="line" data-t="styleLine">Line</option></select></label>
@@ -93,7 +93,6 @@
 <div class="controls">
 <button type="button" id="resetView" data-t="resetView">Reset view</button>
 <button type="button" id="savePng" data-t="savePng">Save image (PNG)</button>
-<button type="button" id="fullScreen" data-t="fullScreen" aria-pressed="false">Full screen</button>
 </div>
 <div class="controls" id="quickSave" hidden>
 <label class="inline-field"><span data-t="formatLabel">Format</span><select id="format"><option value="xyz" data-t="fmtXyz">XYZ (.xyz)</option><option value="gjf" data-t="fmtGjf">Gaussian input (.gjf)</option><option value="orca" data-t="fmtOrca">ORCA input (.inp)</option><option value="csv" data-t="fmtCsv">CSV (.csv)</option><option value="pdb" data-t="fmtPdb">PDB (.pdb)</option><option value="mol" data-t="fmtMol">MOL (.mol)</option><option value="sdf" data-t="fmtSdf">SDF (.sdf)</option><option value="mol2" data-t="fmtMol2">MOL2 (.mol2)</option></select></label>
@@ -101,6 +100,20 @@
 </div>
 <p id="saveError" class="error" role="status" hidden></p>
 <p id="spinWarn" class="error" role="status" hidden></p>
+<div id="save" class="save-box" hidden>
+<div class="save-fields">
+<label class="field wide"><span data-t="nameLabel">Name (used for the file name)</span><input type="text" id="name" autocomplete="off" spellcheck="false"></label>
+<label class="field narrow" data-for="gjf orca mol sdf mol2"><span data-t="chargeLabel">Charge</span><input type="number" id="charge" step="1" value="0"></label>
+<label class="field narrow" data-for="gjf orca mol sdf mol2"><span data-t="multLabel">Multiplicity</span><input type="number" id="mult" step="1" min="1" value="1"></label>
+<label class="field full" data-for="gjf"><span data-t="routeLabel">Route line</span><input type="text" id="route" autocomplete="off" spellcheck="false"></label>
+<label class="field full" data-for="orca"><span data-t="keywordsLabel">Keyword line</span><input type="text" id="keywords" autocomplete="off" spellcheck="false"></label>
+</div>
+<p class="hint" data-for="pdb" data-t="pdbNote">Bonds are found from interatomic distances and written as CONECT records (PDB has no bond orders). Coordinates have three decimals.</p>
+<p class="hint" data-for="mol sdf mol2" data-t="molNote">Bond orders and formal charges are assigned from the bonds found from distances and from the charge and multiplicity. Aromatic rings are written with alternating single and double bonds.</p>
+<p id="chargeNote" class="hint" hidden data-t="chargeFromInput">The charge and multiplicity are those of the pasted input.</p>
+<details id="previewBox"><summary data-t="previewLabel">File contents</summary><pre id="preview" tabindex="0" aria-label="File contents" data-t-label="previewLabel"></pre></details>
+<p class="hint" data-t="settingsNote">The display settings, the route line, and the keyword line are stored in this browser and used next time. Pasted coordinates are not stored.</p>
+</div>
 <details id="figure"><summary data-t="figureHead">High-resolution image (SVG, PNG)</summary>
 <p class="hint" data-t="figureNote">Drawn in the current orientation, style, colors and background, with the whole molecule in the frame. No perspective.</p>
 <div class="controls">
@@ -120,20 +133,6 @@
 </div>
 
 <div id="results" hidden>
-<section id="save"><h2 data-t="save">Save settings</h2>
-<div class="save-fields">
-<label class="field wide"><span data-t="nameLabel">Name (used for the file name)</span><input type="text" id="name" autocomplete="off" spellcheck="false"></label>
-<label class="field narrow" data-for="gjf orca mol sdf mol2"><span data-t="chargeLabel">Charge</span><input type="number" id="charge" step="1" value="0"></label>
-<label class="field narrow" data-for="gjf orca mol sdf mol2"><span data-t="multLabel">Multiplicity</span><input type="number" id="mult" step="1" min="1" value="1"></label>
-<label class="field full" data-for="gjf"><span data-t="routeLabel">Route line</span><input type="text" id="route" autocomplete="off" spellcheck="false"></label>
-<label class="field full" data-for="orca"><span data-t="keywordsLabel">Keyword line</span><input type="text" id="keywords" autocomplete="off" spellcheck="false"></label>
-</div>
-<p class="hint" data-for="pdb" data-t="pdbNote">Bonds are found from interatomic distances and written as CONECT records (PDB has no bond orders). Coordinates have three decimals.</p>
-<p class="hint" data-for="mol sdf mol2" data-t="molNote">Bond orders and formal charges are assigned from the bonds found from distances and from the charge and multiplicity. Aromatic rings are written with alternating single and double bonds.</p>
-<p id="chargeNote" class="hint" hidden data-t="chargeFromInput">The charge and multiplicity are those of the pasted input.</p>
-<details id="previewBox"><summary data-t="previewLabel">File contents</summary><pre id="preview" tabindex="0" aria-label="File contents" data-t-label="previewLabel"></pre></details>
-<p class="hint" data-t="settingsNote">The display settings, the route line, and the keyword line are stored in this browser and used next time. Pasted coordinates are not stored.</p>
-</section>
 
 <div class="results-top">
 <section id="structures"><h2 data-t="structures">Structures</h2>

@@ -182,12 +182,13 @@ $('viewer').addEventListener('keydown', e => {
   else if (k === '0') fitView(); else return;
   e.preventDefault(); viewer.render();
 });
-// Full screen: the view box fills the screen (Fullscreen API); where the browser has none (iPhone Safari), it fills the window.
+// Full screen: the button in the corner of the view (shown on hover or focus) toggles it.
+// The view box fills the screen (Fullscreen API); where the browser has none (iPhone Safari), it fills the window.
 const box = () => $('viewer').parentElement;
 const isFull = () => document.fullscreenElement === box() || box().classList.contains('full');
 function showFull() {
   const on = isFull(); $('fullScreen').textContent = on ? t.exitFullScreen : t.fullScreen; $('fullScreen').setAttribute('aria-pressed', String(on));
-  $('fullExit').hidden = !on; document.documentElement.classList.toggle('view-full', box().classList.contains('full'));
+  document.documentElement.classList.toggle('view-full', box().classList.contains('full'));
   // leaving full screen (button, Esc): the focus goes back to the button unless it is already elsewhere on the page
   if (!on && (document.activeElement === document.body || box().contains(document.activeElement))) $('fullScreen').focus();
   if (viewer) { viewer.resize(); viewer.render(); }
@@ -204,7 +205,6 @@ function toggleFull(on = !isFull()) {
 document.addEventListener('fullscreenchange', showFull);
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && box().classList.contains('full')) { box().classList.remove('full'); showFull(); } });
 $('fullScreen').onclick = () => toggleFull();
-$('fullExit').onclick = () => toggleFull(false);
 $('resetView').onclick = () => { if (viewer && structure()) { fitView(); viewer.render(); renderFigurePreview(); } };
 
 // ---- files ----

@@ -74,7 +74,7 @@
 </div>
 <div class="pane" id="viewPane">
 <div class="view-head" id="viewHead" hidden><label class="inline-field" id="pickBox" hidden><span data-t="shownLabel">構造</span><select id="structureSelect"></select></label><span id="viewInfo"></span><a href="#report" id="warnLink" hidden></a></div>
-<div class="viewer-box dark"><div id="viewer" tabindex="0" role="application" aria-label="分子の3D表示。ドラッグで回転、ホイールで拡大・縮小。矢印キーで回転、+ と - で拡大・縮小、0 で視点を戻します。" data-t-label="viewerLabel"></div><p id="viewerEmpty" class="viewer-empty" data-t="viewerEmpty">読み取った構造をここに表示します</p><button type="button" id="fullExit" class="full-exit" data-t="exitFullScreen" hidden>全画面を終了</button></div>
+<div class="viewer-box dark"><div id="viewer" tabindex="0" role="application" aria-label="分子の3D表示。ドラッグで回転、ホイールで拡大・縮小。矢印キーで回転、+ と - で拡大・縮小、0 で視点を戻します。" data-t-label="viewerLabel"></div><p id="viewerEmpty" class="viewer-empty" data-t="viewerEmpty">読み取った構造をここに表示します</p><button type="button" id="fullScreen" class="full-toggle" data-t="fullScreen" aria-pressed="false" disabled>全画面</button></div>
 <ul id="legend" class="legend" aria-label="元素の色" data-t-label="legendLabel" hidden></ul>
 <div class="controls">
 <label class="inline-field"><span data-t="styleLabel">表示</span><select id="style"><option value="ball" data-t="styleBall">球と棒</option><option value="stick" data-t="styleStick">棒</option><option value="spacefill" data-t="styleSpacefill">空間充填</option><option value="line" data-t="styleLine">線</option></select></label>
@@ -92,7 +92,6 @@
 <div class="controls">
 <button type="button" id="resetView" data-t="resetView">視点を戻す</button>
 <button type="button" id="savePng" data-t="savePng">画像を保存（PNG）</button>
-<button type="button" id="fullScreen" data-t="fullScreen" aria-pressed="false">全画面</button>
 </div>
 <div class="controls" id="quickSave" hidden>
 <label class="inline-field"><span data-t="formatLabel">形式</span><select id="format"><option value="xyz" data-t="fmtXyz">XYZ（.xyz）</option><option value="gjf" data-t="fmtGjf">Gaussian 入力（.gjf）</option><option value="orca" data-t="fmtOrca">ORCA 入力（.inp）</option><option value="csv" data-t="fmtCsv">CSV（.csv）</option><option value="pdb" data-t="fmtPdb">PDB（.pdb）</option><option value="mol" data-t="fmtMol">MOL（.mol）</option><option value="sdf" data-t="fmtSdf">SDF（.sdf）</option><option value="mol2" data-t="fmtMol2">MOL2（.mol2）</option></select></label>
@@ -100,6 +99,20 @@
 </div>
 <p id="saveError" class="error" role="status" hidden></p>
 <p id="spinWarn" class="error" role="status" hidden></p>
+<div id="save" class="save-box" hidden>
+<div class="save-fields">
+<label class="field wide"><span data-t="nameLabel">名前（ファイル名に使います）</span><input type="text" id="name" autocomplete="off" spellcheck="false"></label>
+<label class="field narrow" data-for="gjf orca mol sdf mol2"><span data-t="chargeLabel">電荷</span><input type="number" id="charge" step="1" value="0"></label>
+<label class="field narrow" data-for="gjf orca mol sdf mol2"><span data-t="multLabel">多重度</span><input type="number" id="mult" step="1" min="1" value="1"></label>
+<label class="field full" data-for="gjf"><span data-t="routeLabel">ルートの行</span><input type="text" id="route" autocomplete="off" spellcheck="false"></label>
+<label class="field full" data-for="orca"><span data-t="keywordsLabel">キーワードの行</span><input type="text" id="keywords" autocomplete="off" spellcheck="false"></label>
+</div>
+<p class="hint" data-for="pdb" data-t="pdbNote">結合は原子間の距離から決めたもので、CONECT の行に書きます（PDB には結合次数がありません）。座標は小数点以下3桁です。</p>
+<p class="hint" data-for="mol sdf mol2" data-t="molNote">結合次数と形式電荷は、距離から決めた結合と、電荷・多重度の値から推定します。芳香環は単結合と二重結合を交互に書きます。</p>
+<p id="chargeNote" class="hint" hidden data-t="chargeFromInput">電荷と多重度は、貼り付けた入力の値です。</p>
+<details id="previewBox"><summary data-t="previewLabel">保存する内容</summary><pre id="preview" tabindex="0" aria-label="保存する内容" data-t-label="previewLabel"></pre></details>
+<p class="hint" data-t="settingsNote">表示の設定、ルートの行、キーワードの行は、このブラウザーに保存され、次回も使われます。貼り付けた座標は保存しません。</p>
+</div>
 <details id="figure"><summary data-t="figureHead">高解像度の画像（SVG・PNG）</summary>
 <p class="hint" data-t="figureNote">表示中の向き・表示・配色・背景で、分子全体が入るように描きます。遠近法は使いません。</p>
 <div class="controls">
@@ -119,20 +132,6 @@
 </div>
 
 <div id="results" hidden>
-<section id="save"><h2 data-t="save">保存の設定</h2>
-<div class="save-fields">
-<label class="field wide"><span data-t="nameLabel">名前（ファイル名に使います）</span><input type="text" id="name" autocomplete="off" spellcheck="false"></label>
-<label class="field narrow" data-for="gjf orca mol sdf mol2"><span data-t="chargeLabel">電荷</span><input type="number" id="charge" step="1" value="0"></label>
-<label class="field narrow" data-for="gjf orca mol sdf mol2"><span data-t="multLabel">多重度</span><input type="number" id="mult" step="1" min="1" value="1"></label>
-<label class="field full" data-for="gjf"><span data-t="routeLabel">ルートの行</span><input type="text" id="route" autocomplete="off" spellcheck="false"></label>
-<label class="field full" data-for="orca"><span data-t="keywordsLabel">キーワードの行</span><input type="text" id="keywords" autocomplete="off" spellcheck="false"></label>
-</div>
-<p class="hint" data-for="pdb" data-t="pdbNote">結合は原子間の距離から決めたもので、CONECT の行に書きます（PDB には結合次数がありません）。座標は小数点以下3桁です。</p>
-<p class="hint" data-for="mol sdf mol2" data-t="molNote">結合次数と形式電荷は、距離から決めた結合と、電荷・多重度の値から推定します。芳香環は単結合と二重結合を交互に書きます。</p>
-<p id="chargeNote" class="hint" hidden data-t="chargeFromInput">電荷と多重度は、貼り付けた入力の値です。</p>
-<details id="previewBox"><summary data-t="previewLabel">保存する内容</summary><pre id="preview" tabindex="0" aria-label="保存する内容" data-t-label="previewLabel"></pre></details>
-<p class="hint" data-t="settingsNote">表示の設定、ルートの行、キーワードの行は、このブラウザーに保存され、次回も使われます。貼り付けた座標は保存しません。</p>
-</section>
 
 <div class="results-top">
 <section id="structures"><h2 data-t="structures">構造</h2>

@@ -68,7 +68,7 @@ export const strings = {
   reason: {
    tooFew: '座標の数値が足りません', unclear: 'どの数値が座標か決められません', badNumber: '数値として読めない項目があります', noElement: '元素がありません',
    unknownElement: '元素記号を認識できません', zmatrix: '内部座標（Z-matrix）は読み取れません', column: '列ごとに並んだ表を組み直せませんでした' },
-  save: '保存の設定', nameLabel: '名前（ファイル名に使います）', formatLabel: '形式',
+  nameLabel: '名前（ファイル名に使います）', formatLabel: '形式',
   fmtXyz: 'XYZ（.xyz）', fmtGjf: 'Gaussian 入力（.gjf）', fmtOrca: 'ORCA 入力（.inp）', fmtCsv: 'CSV（.csv）', fmtPdb: 'PDB（.pdb）', fmtMol: 'MOL（.mol）', fmtSdf: 'SDF（.sdf）', fmtMol2: 'MOL2（.mol2）',
   pdbNote: '結合は原子間の距離から決めたもので、CONECT の行に書きます（PDB には結合次数がありません）。座標は小数点以下3桁です。',
   pdbRange: '座標が PDB の欄（−999.999〜9999.999 Å）に収まらないか、原子が 99999 個を超えるため、PDB では保存できません。',
@@ -172,7 +172,7 @@ export const strings = {
   reason: {
    tooFew: 'Too few coordinate values', unclear: 'Cannot tell which values are the coordinates', badNumber: 'An item is not a readable number', noElement: 'No element',
    unknownElement: 'Unknown element symbol', zmatrix: 'Internal coordinates (Z-matrix) cannot be read', column: 'A table copied column by column could not be rebuilt' },
-  save: 'Save settings', nameLabel: 'Name (used for the file name)', formatLabel: 'Format',
+  nameLabel: 'Name (used for the file name)', formatLabel: 'Format',
   fmtXyz: 'XYZ (.xyz)', fmtGjf: 'Gaussian input (.gjf)', fmtOrca: 'ORCA input (.inp)', fmtCsv: 'CSV (.csv)', fmtPdb: 'PDB (.pdb)', fmtMol: 'MOL (.mol)', fmtSdf: 'SDF (.sdf)', fmtMol2: 'MOL2 (.mol2)',
   pdbNote: 'Bonds are found from interatomic distances and written as CONECT records (PDB has no bond orders). Coordinates have three decimals.',
   pdbRange: 'This structure cannot be saved as PDB: a coordinate does not fit the PDB columns (−999.999 to 9999.999 Å) or there are more than 99999 atoms.',
