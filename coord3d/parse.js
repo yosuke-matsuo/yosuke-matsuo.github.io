@@ -183,7 +183,10 @@ function nameOf(raw) {
 // "電荷 0、多重度 2". Returns { charge, mult, rest } (rest: the line without them) or null.
 const reTitleCharge = /(?:\bcharge|電荷)\s*[=:：]?\s*([+\-]?\d{1,2})(?![\d.])/i;
 const reTitleMult = /(?:\b(?:spin\s+)?mult(?:iplicity)?\.?|多重度)\s*[=:：]?\s*(\d{1,2})(?![\d.])/i;
-function chargeMultOf(text) {
+const reTitleMinus = new RegExp(`[${MINUS_CLASS}]`, 'g');
+// full-width characters and the minus signs of PDFs are read as in coordinate lines ("charge −1", "多重度 ２")
+function chargeMultOf(raw) {
+  const text = raw.replace(/[！-～]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(reTitleMinus, '-');
   const c = reTitleCharge.exec(text), m = reTitleMult.exec(text);
   if (!c && !m) return null;
   const mult = m ? parseInt(m[1], 10) : null;
