@@ -1,6 +1,6 @@
 // Composition, molecular weight, bonds from distances, and checks of a structure read by parse.js.
-import { SYMBOLS, covalentRadius, BOND_TOLERANCE } from './elements.js';
-import { ATOMIC_WEIGHTS } from './atomic-weights.js';
+import { SYMBOLS, covalentRadius, BOND_TOLERANCE } from './elements.js?v=20261211-44';
+import { ATOMIC_WEIGHTS } from './atomic-weights.js?v=20261211-44';
 
 export const CLOSE_LIMIT = 0.5; // angstrom: two atoms closer than this are reported
 
@@ -16,14 +16,16 @@ export const formulaText = atoms => composition(atoms).map(([s, n]) => s + (n > 
 
 // Molecular weight from the abridged standard atomic weights, as text. Decimals: those of the coarsest
 // atomic weight used, at most two. null if an element has no standard atomic weight.
+// The sum is taken in whole units of 0.0001 and rounded half up, as in HRMS Calc (108.005 -> 108.01, not 108.00).
 export function molecularWeight(atoms) {
-  let sum = 0, decimals = 2;
+  let units = 0, decimals = 2;
   for (const [sym, n] of composition(atoms)) {
     const w = ATOMIC_WEIGHTS[sym];
     if (!w) return null;
-    sum += Number(w) * n; decimals = Math.min(decimals, (w.split('.')[1] || '').length);
+    units += Math.round(Number(w) * 10000) * n; decimals = Math.min(decimals, (w.split('.')[1] || '').length);
   }
-  return sum.toFixed(decimals);
+  const step = 10 ** (4 - decimals);
+  return (Math.floor(units / step + 0.5) / 10 ** decimals).toFixed(decimals);
 }
 
 export const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.zc - b.zc);
@@ -65,7 +67,7 @@ export function analyze(structure) {
 export const spinPossible = (electrons, charge, mult) => Number.isInteger(charge) && Number.isInteger(mult) && mult >= 1 && electrons - charge >= 0 && (electrons - charge - (mult - 1)) % 2 === 0 && mult - 1 <= electrons - charge;
 
 // Corrections grouped by kind: [{ kind, lines: [..], examples: [text, ...] }] in a fixed order.
-const ORDER = ['column', 'sideBySide', 'joined', 'pageSplit', 'skippedInside', 'minus', 'signSpace', 'spacedDigits', 'fullwidth', 'decimalComma', 'dExponent', 'extraColumns', 'frozen', 'isotope', 'dummy'];
+const ORDER = ['column', 'sideBySide', 'joined', 'pageSplit', 'skippedInside', 'minus', 'signSpace', 'minusJoined', 'spacedDigits', 'fullwidth', 'decimalComma', 'dExponent', 'extraColumns', 'comment', 'frozen', 'isotope', 'dummy', 'altLoc'];
 export function summarizeFixes(fixes) {
   const by = new Map();
   for (const f of fixes) { if (!by.has(f.kind)) by.set(f.kind, { kind: f.kind, lines: [], items: [] }); const g = by.get(f.kind); if (!g.lines.includes(f.line)) { g.lines.push(f.line); g.items.push(f); } }

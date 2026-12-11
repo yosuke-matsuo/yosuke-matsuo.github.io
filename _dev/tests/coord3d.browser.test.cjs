@@ -143,6 +143,14 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
     ok(gjf.name === 'TS_1_H2O_test.gjf' && gjf.text.startsWith('# opt freq b3lyp/6-31g(d)\n\nTS 1: H2O / test\n\n0 1\n O       0.00000000      0.00000000      0.11730000\n') && gjf.text.endsWith('-0.46920000\n\n'), `Gaussian input file with a safe file name (${gjf.name})`);
     await p.fill('#mult', '2'); ok(await p.isVisible('#spinWarn') && (await p.textContent('#spinWarn')).includes('電子 10 個'), 'an impossible multiplicity is reported');
     await p.fill('#charge', '1'); ok(await p.isHidden('#spinWarn') && (await p.textContent('#preview')).includes('\n1 2\n'), 'charge 1 and multiplicity 2 fit 9 electrons');
+    // an empty or fractional charge, or a multiplicity below 1, is not written into an input file (review 2026-12-11)
+    const refused = [];
+    for (const [q, m] of [['', '2'], ['0.5', '2'], ['1', '0']]) {
+      await p.fill('#charge', q); await p.fill('#mult', m);
+      refused.push([q, m, await p.isDisabled('#saveFile'), await p.isDisabled('#copyText'), await p.isVisible('#saveError'), (await p.textContent('#saveError')).includes('整数'), await p.isHidden('#spinWarn')]);
+    }
+    await p.fill('#charge', '1'); await p.fill('#mult', '2');
+    ok(refused.every(r => r.slice(2).every(Boolean)) && !(await p.isDisabled('#saveFile')) && await p.isHidden('#saveError'), `Gaussian input: a charge or multiplicity that is not a whole number is refused with the reason (${JSON.stringify(refused)})`);
     await p.selectOption('#format', 'mol');
     ok(await p.isVisible('#saveError') && (await p.textContent('#saveError')).length > 5 && await p.isDisabled('#saveFile'), `a file that cannot be written says why next to the buttons (${await p.textContent('#saveError')})`);
     await p.selectOption('#format', 'orca'); const inp = await saved(p, () => p.click('#saveFile'));
@@ -213,7 +221,8 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
     await p.ctx.close();
   }
   // 4. phone width, and text at 150 %
-  for (const [name, opts, big] of [['390 px', { viewport: { width: 390, height: 800 } }, false], ['390 px, text 150 %', { viewport: { width: 390, height: 800 } }, true], ['1280 px, text 150 %', { viewport: { width: 1280, height: 800 } }, true]]) {
+  let wideSeen = 0;
+  for (const [name, opts, big] of [['390 px', { viewport: { width: 390, height: 800 } }, false], ['390 px, text 150 %', { viewport: { width: 390, height: 800 } }, true], ['1280 px, text 150 %', { viewport: { width: 1280, height: 800 } }, true], ['1280 px', { viewport: { width: 1280, height: 800 } }, false]]) {
     for (const path of ['', 'en/']) {
       const p = await open(path, opts);
       if (big) await p.addStyleTag({ content: 'html{font-size:150%}' });
@@ -221,9 +230,15 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
       const over = await overflow(p);
       const cut = await p.$$eval('button:not([hidden]), select, input, textarea, #viewer', (els, w) => els.filter(e => e.offsetParent && !e.closest('.tableWrap')).filter(e => { const r = e.getBoundingClientRect(); return r.left < -1 || r.right > w + 1; }).map(e => e.id || e.textContent), opts.viewport.width);
       ok(over <= 0 && cut.length === 0, `${name} (${path || 'ja'}): no horizontal overflow, no control cut off (${over}; ${cut.join(', ')})`);
+      // a table that scrolls sideways takes the keyboard focus and has a name
+      await p.click('#atomDetails summary'); await p.waitForTimeout(100);
+      const wraps = await p.$$eval('.tableWrap', els => els.filter(e => e.offsetParent).map(e => [e.scrollWidth > e.clientWidth + 1, e.tabIndex, e.getAttribute('role'), e.getAttribute('aria-label')]));
+      if (wraps.some(w => w[0])) wideSeen++;
+      ok(wraps.length === 2 && wraps.every(([wide, tab, role, label]) => (wide ? tab === 0 && role === 'region' && /\S/.test(label || '') : tab === -1 && role === null)), `${name} (${path || 'ja'}): tables that scroll sideways can be focused and are named (${JSON.stringify(wraps)})`);
       await p.ctx.close();
     }
   }
+  ok(wideSeen > 0 && wideSeen < 8, `a table scrolls sideways at some widths, not at all (${wideSeen} of 8)`);
   // 4b. notes of the report are counted above the view and link to it
   {
     const p = await open('');

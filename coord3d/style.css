@@ -30,7 +30,7 @@ button{cursor:pointer;background:var(--surface);color:var(--text)}button:hover{b
 button.primary{background:var(--blue);border-color:var(--blue);color:#fff;padding:.4rem 1.3rem}button.primary:hover{background:var(--blue-dark)}
 textarea,pre{font:.86rem/1.55 ui-monospace,Consolas,"Courier New",monospace}
 textarea{display:block;width:100%;padding:.5rem .65rem;border:1px solid #b6c0c9;border-radius:.2rem;color:var(--text);background:#fff;resize:vertical;white-space:pre;overflow:auto;tab-size:8}
-textarea::placeholder{color:#8d98a3;opacity:1}
+textarea::placeholder{color:#6f7780;opacity:1}
 
 /* paste on the left, 3D view on the right */
 .workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1.4rem;padding-bottom:2rem;align-items:start}
@@ -39,7 +39,7 @@ textarea::placeholder{color:#8d98a3;opacity:1}
 #paste{height:26rem;min-height:10rem}#inputPane.drop #paste{border-color:var(--blue);background:#eef3ec}
 #fileStatus:empty{display:none}
 .viewer-box{position:relative;height:26rem;margin-top:1.88rem;border:1px solid #b6c0c9;border-radius:.2rem;background:#fff;overflow:hidden}
-.viewer-box.dark{background:#101418}
+.viewer-box.dark{background:#101418}.viewer-box.dark .viewer-empty{color:#aab4bd}
 .viewer-box.transparent{background:repeating-conic-gradient(#e9ece6 0 25%,#fff 0 50%) 0 0/20px 20px}
 /* one line above the view: structure, formula and atom count, checks; it takes the place of the top margin */
 .view-head{display:flex;flex-wrap:wrap;align-items:center;gap:.25rem .9rem;min-height:1.53rem;margin-bottom:.35rem;font-size:.9rem}.view-head:not([hidden])+.viewer-box{margin-top:0}

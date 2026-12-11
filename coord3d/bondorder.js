@@ -6,6 +6,8 @@
 //   1. Groups drawn one way only get their form first: a nitro (or nitrate) N is N+(=O)O-; sulfur bonded to two or
 //      more atoms keeps single bonds to the rest (thioether, sulfonium S+) and =O to its terminal O (sulfoxide,
 //      sulfone, sulfonate with O- beyond S(VI)); a P(V) with terminal O gets one P=O and O- for the others.
+//      When no structure fits the charge, a sulfur with three neighbours that took S(VI) is tried as S(IV): one S=O
+//      and O- for its other terminal O (sulfite SO3 2-).
 //   2. Every other atom gets a valence (C 4, N 3, O 2, ...; charged atoms N+ 4, O- 1, ...). The free valence of each
 //      atom (valence minus the number of bonds) is shared out as extra bond orders between bonded neighbours, so that
 //      every atom ends with no free valence. Charged atoms are tried when the uncharged ones give no structure:
@@ -35,7 +37,8 @@ const MAX_PAIRS = 3;
 class TooComplex extends Error {}
 
 // Fixed form of a centre: { charge, double: terminal O with =O, minus: terminal O with O- } or null.
-function fixedForm(z, degree, terminalO) {
+// sulfur4: a sulfur with three neighbours and terminal O gets the S(IV) form in place of S(VI).
+function fixedForm(z, degree, terminalO, sulfur4 = false) {
   const others = degree - terminalO;
   if (z === 7) return degree === 3 && terminalO === 2 ? { charge: 1, double: 1, minus: 1 } : null;
   if (z === 15) {
@@ -45,6 +48,7 @@ function fixedForm(z, degree, terminalO) {
   if (z !== 16 || degree < 2) return null;
   if (!terminalO) return others === 2 ? { charge: 0, double: 0, minus: 0 } : others === 3 ? { charge: 1, double: 0, minus: 0 } : null;
   const valence = others + 2 * terminalO;
+  if (sulfur4 && valence === 6 && degree === 3) return { charge: 0, double: 1, minus: terminalO - 1, alternative: true };
   if (valence === 4 || valence === 6) return { charge: 0, double: terminalO, minus: 0 };
   if (valence > 6 && valence - 6 <= terminalO) return { charge: 0, double: terminalO - (valence - 6), minus: valence - 6 };
   return null;
@@ -133,14 +137,25 @@ export function perceiveBondOrders(atoms, bonds, charge = 0, mult = 1) {
   const degree = nb.map(l => l.length);
   if (atoms.some((a, i) => a.z === 1 && degree[i] !== 1)) return { ok: false, reason: 'hydrogen' };
   if (atoms.some((a, i) => degree[i] === 0) && n > 1) return { ok: false, reason: 'noStructure' };
+  const first = assign(atoms, bonds, charge, nb, degree, false);
+  if (first.ok || first.reason !== 'noStructure' || !first.sulfur4) return first;
+  const second = assign(atoms, bonds, charge, nb, degree, true);
+  return second.ok ? second : first;
+}
 
+// Steps 1 to 3 of perceiveBondOrders; sulfur4: the S(IV) form for sulfur with three neighbours (see fixedForm).
+// A failed result has sulfur4: true when such a sulfur took the S(VI) form, so that the other form can be tried.
+function assign(atoms, bonds, charge, nb, degree, sulfur4) {
+  const n = atoms.length;
+  let couldBeSulfur4 = false;
   const orders = bonds.map(() => 1), charges = atoms.map(() => 0), done = atoms.map(() => false);
   // 1. fixed groups
   atoms.forEach((a, c) => {
     if (done[c]) return;
     const terminal = nb[c].filter(([j]) => atoms[j].z === 8 && degree[j] === 1 && !done[j]);
-    const form = fixedForm(a.z, degree[c], terminal.length);
+    const form = fixedForm(a.z, degree[c], terminal.length, sulfur4);
     if (!form) return;
+    if (!sulfur4 && fixedForm(a.z, degree[c], terminal.length, true)?.alternative) couldBeSulfur4 = true;
     done[c] = true; charges[c] = form.charge;
     terminal.forEach(([j, k], t) => { done[j] = true; if (t < form.double) orders[k] = 2; else if (t < form.double + form.minus) charges[j] = -1; else orders[k] = 1; });
   });
@@ -208,7 +223,7 @@ export function perceiveBondOrders(atoms, bonds, charge = 0, mult = 1) {
     if (e instanceof TooComplex) return { ok: false, reason: 'tooComplex' };
     throw e;
   }
-  if (!found) return { ok: false, reason: 'noStructure' };
+  if (!found) return { ok: false, reason: 'noStructure', sulfur4: couldBeSulfur4 };
   for (const [k, e] of found.extra) orders[k] = 1 + e;
   for (const [i, s] of found.q) charges[i] = s;
   if (!fitsShape(atoms, bonds, orders)) return { ok: false, reason: 'shape' };

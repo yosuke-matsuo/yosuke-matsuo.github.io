@@ -1,4 +1,5 @@
 // Files written by Coord3D: XYZ, Gaussian input, ORCA input, CSV, PDB, MOL, SDF, MOL2. Coordinates are in angstrom.
+import { BOHR } from './elements.js?v=20261211-44';
 const num = (v, d = 8, w = 16) => (Object.is(Number(v.toFixed(d)), -0) ? 0 : v).toFixed(d).padStart(w);
 const sym = a => a.sym.padEnd(2);
 const oneLine = s => String(s || '').replace(/\s+/g, ' ').trim();
@@ -19,10 +20,20 @@ export function toXyz(structure, name) {
 }
 export const toXyzAll = (structures, names) => structures.map((s, i) => toXyz(s, names[i])).join('');
 
+// Unit of the coordinates set by the Units keyword of a Gaussian route line (Units=AU, Units(AU), Units=(AU,Rad),
+// Units=Ang): 'bohr', 'angstrom' or null when the keyword is absent. Commas may already be spaces.
+export function gaussianUnits(route) {
+  const m = /\bunits\s*(?:=\s*(\([^)]*\)|[^\s/()]+)|(\([^)]*\)))/i.exec(String(route));
+  if (!m) return null;
+  const opts = (m[1] || m[2]).replace(/[()]/g, ' ');
+  return /\bau\b/i.test(opts) ? 'bohr' : /\bang\b/i.test(opts) ? 'angstrom' : null;
+}
+
 // Gaussian input: route, blank, title, blank, charge and multiplicity, atoms, blank.
+// With Units=AU in the route, the coordinates are written in Bohr.
 export function toGjf(structure, name, { route, charge = 0, mult = 1 }) {
-  const r = oneLine(route) || '#';
-  return [r.startsWith('#') ? r : '# ' + r, '', oneLine(name) || 'Title', '', `${charge} ${mult}`, ...structure.atoms.map(a => ` ${sym(a)}${num(a.x)}${num(a.y)}${num(a.zc)}`), '', ''].join('\n');
+  const r = oneLine(route) || '#', k = gaussianUnits(r) === 'bohr' ? 1 / BOHR : 1;
+  return [r.startsWith('#') ? r : '# ' + r, '', oneLine(name) || 'Title', '', `${charge} ${mult}`, ...structure.atoms.map(a => ` ${sym(a)}${num(a.x * k)}${num(a.y * k)}${num(a.zc * k)}`), '', ''].join('\n');
 }
 
 // ORCA input: keyword line, "* xyz charge multiplicity", atoms, "*".

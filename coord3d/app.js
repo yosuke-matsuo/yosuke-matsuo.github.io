@@ -1,12 +1,12 @@
 // Coord3D: the page. Reading is in parse.js, checks in analyze.js, files in export.js; this file shows them.
 // Nothing is sent anywhere: the page makes no network requests and loads no external resource (checked by the tests).
-import { strings } from './text.js?v=20261211-43';
-import { parseCoordinates } from './parse.js?v=20261211-43';
-import { analyze, spinPossible, summarizeFixes, lineRanges } from './analyze.js?v=20261211-43';
-import { toXyz, toXyzAll, toGjf, toOrca, toCsv, toPdb, toMol, toSdf, toMol2, fileName, defaultName } from './export.js?v=20261211-43';
-import { perceiveBondOrders } from './bondorder.js?v=20261211-43';
-import { Z_OF, vdwRadius } from './elements.js?v=20261211-43';
-import { paletteColor, geometryOf, buildScene, figureSvg, drawFigure, setPngDpi } from './figure.js?v=20261211-43';
+import { strings } from './text.js?v=20261211-44';
+import { parseCoordinates } from './parse.js?v=20261211-44';
+import { analyze, spinPossible, summarizeFixes, lineRanges } from './analyze.js?v=20261211-44';
+import { toXyz, toXyzAll, toGjf, toOrca, toCsv, toPdb, toMol, toSdf, toMol2, fileName, defaultName } from './export.js?v=20261211-44';
+import { perceiveBondOrders } from './bondorder.js?v=20261211-44';
+import { Z_OF, vdwRadius } from './elements.js?v=20261211-44';
+import { paletteColor, geometryOf, buildScene, figureSvg, drawFigure, setPngDpi } from './figure.js?v=20261211-44';
 
 const $ = id => document.getElementById(id);
 const lang = document.documentElement.lang === 'en' ? 'en' : 'ja';
@@ -251,6 +251,7 @@ function output() {
   const s = structure(); if (!s) return { text: '' };
   const f = settings.format, name = label(current), bonds = analyses[current].bonds;
   const opt = { charge: charges[current], mult: mults[current], route: settings.route, keywords: settings.keywords };
+  if ((f === 'gjf' || f === 'orca') && !(Number.isInteger(opt.charge) && Number.isInteger(opt.mult) && opt.mult >= 1)) return { error: t.spinInput };
   if (WITH_ORDERS.includes(f)) {
     const bo = perceived(current);
     if (!bo.ok) return { error: t.boFailed(bo.reason, bo.sym) };
@@ -269,7 +270,7 @@ function renderSave() {
   $('saveError').hidden = out.text != null; $('saveError').textContent = out.text == null ? out.error : '';
   $('saveFile').disabled = $('copyText').disabled = out.text == null;
   const needSpin = f === 'gjf' || f === 'orca', q = charges[current], m = mults[current];
-  const bad = needSpin && !spinPossible(analyses[current].electrons, q, m);
+  const bad = needSpin && out.text != null && !spinPossible(analyses[current].electrons, q, m);
   $('spinWarn').hidden = !bad; if (bad) $('spinWarn').textContent = t.spinWarn(Number.isFinite(q) ? q : '?', Number.isFinite(m) ? m : '?', analyses[current].electrons);
   $('chargeNote').hidden = !((needSpin || WITH_ORDERS.includes(f)) && s.charge != null && q === s.charge && m === s.mult);
   const all = $('saveAll'); all.hidden = !(n > 1 && (f === 'xyz' || f === 'csv' || f === 'sdf')); if (!all.hidden) all.textContent = f === 'xyz' ? t.saveAllXyz(n) : f === 'sdf' ? t.saveAllSdf(n) : t.saveAllCsv(n);
@@ -333,6 +334,16 @@ function renderStructures() {
   $('structureTable').classList.toggle('no-notes', result.structures.every((s, i) => !notesOf(i).length));
   $('pickBox').hidden = one; $('structureTable').parentElement.hidden = one; $('structures').querySelector('h2').hidden = one;
 }
+// A table wider than its box scrolls sideways; it then takes the keyboard focus (arrow keys scroll it) and gets a name.
+function markScrollable() {
+  for (const el of document.querySelectorAll('.tableWrap')) {
+    if (!el.offsetParent || el.scrollWidth <= el.clientWidth + 1) { if ('scroll' in el.dataset) for (const a of ['tabindex', 'role', 'aria-label', 'data-scroll']) el.removeAttribute(a); continue; }
+    el.tabIndex = 0; el.setAttribute('role', 'region'); el.dataset.scroll = '';
+    el.setAttribute('aria-label', t.scrollTable(el.querySelector('#atomTable') ? t.atomTable : t.structures));
+  }
+}
+addEventListener('resize', markScrollable);
+$('atomDetails').addEventListener('toggle', markScrollable);
 function renderAtoms() {
   const body = $('atomTable').tBodies[0], s = structure(); body.textContent = ''; if (!s) return;
   const html = s.atoms.map((a, i) => `<tr data-i="${i}"><td class="num"><button type="button" class="pick">${i + 1}</button></td><td>${a.sym}</td><td class="num">${fmt(a.x)}</td><td class="num">${fmt(a.y)}</td><td class="num">${fmt(a.zc)}</td></tr>`).join('');
@@ -365,6 +376,7 @@ function renderReport() {
     else if (x.kind === 'sideBySide') strong.push(x.separate ? t.warnSideBySideSeparate(x.from, x.to, x.cols) : t.warnSideBySide(x.from, x.to, x.cols, x.atoms));
     else if (x.kind === 'columnSuspect') strong.push(t.warnColumnSuspect(x.from, x.to));
     else if (x.kind === 'serialAsZ') strong.push(t.warnSerialAsZ(label(x.structure)));
+    else if (x.kind === 'pdbName') strong.push(t.warnPdbName(label(x.structure), x.names.join(', ')));
     else if (x.kind === 'doubleSpaced') plain.push(t.warnDoubleSpaced);
     else if (x.kind === 'flat') strong.push(t.warnFlat(label(x.structure)));
     else if (x.kind === 'cifAsym' && !plain.includes(t.warnCifAsym)) plain.push(t.warnCifAsym);
@@ -394,7 +406,7 @@ function select(i) {
   const s = structure();
   $('name').value = names[i]; $('charge').value = Number.isFinite(charges[i]) ? charges[i] : ''; $('mult').value = Number.isFinite(mults[i]) ? mults[i] : '';
   $('structureSelect').value = String(i);
-  renderAtoms(); renderSave(); renderHead(); draw(true);
+  renderAtoms(); renderSave(); renderHead(); draw(true); markScrollable();
   return s;
 }
 
@@ -412,7 +424,7 @@ function read() {
   if (!any) $('saveError').hidden = $('spinWarn').hidden = true;
   $('savePng').disabled = $('resetView').disabled = $('fullScreen').disabled = !any;
   if (!any && isFull()) toggleFull(false);
-  renderStructures(); renderReport();
+  renderStructures(); renderReport(); markScrollable();
   if (any) select(0); else { $('picked').textContent = t.pickHint; renderHead(); draw(false); }
 }
 $('structureSelect').onchange = () => select(Number($('structureSelect').value));
