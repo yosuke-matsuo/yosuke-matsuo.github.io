@@ -11,7 +11,7 @@ export const strings = {
  ja: {
   title: 'Coord3D：分子座標の3D表示・変換ツール', brandSep: '：', brandSub: '分子座標の3D表示・変換ツール', toolsPage: 'ツール', skip: '本文へ移動', languageLabel: '言語',
   metaDescription: '論文の補足資料（SI）からコピーした分子の直交座標や、XYZ・Gaussian の出力・MOL・PDB・CIF などのファイルを3Dで表示し、XYZ・PDB・MOL・SDF・MOL2・Gaussian 入力・ORCA 入力・CSV・画像に変換して保存するブラウザー用ツール。',
-  lead: '論文の補足資料（SI）などからコピーした分子の直交座標を貼り付けるか、座標のファイルを開くと、3Dで表示し、ファイルとして保存できます。原子の数の行がない座標、Gaussian の出力の表、PDF からコピーして崩れた行も読み取ります。',
+  lead: '論文の補足資料（Supporting Information、雑誌によっては Supplementary Material。以下 SI）などからコピーした分子の直交座標を貼り付けるか、座標のファイルを開くと、3Dで表示し、ファイルとして保存できます。原子の数の行がない座標、Gaussian の出力の表、PDF からコピーして崩れた行も読み取ります。',
   privacy: '処理はすべてブラウザー内で行い、貼り付けた内容や開いたファイルはどこにも送信しません。',
   pasteLabel: '座標を貼り付け、またはファイルをドロップ', pastePlaceholder: 'SI の座標を貼り付けてください。\n\n例：\nC   -0.7560   0.0000   0.0000\nC    0.7560   0.0000   0.0000\nH   -1.1404   1.0164   0.0000\n…',
   unitLabel: '単位', unitAuto: '自動（記載がなければ Å）', unitAngstrom: 'Å', unitBohr: 'Bohr',
@@ -115,7 +115,7 @@ export const strings = {
  en: {
   title: 'Coord3D: 3D Viewer and Converter for Molecular Coordinates', brandSep: ':', brandSub: '3D Viewer and Converter for Molecular Coordinates', toolsPage: 'Tools', skip: 'Skip to content', languageLabel: 'Language',
   metaDescription: 'A browser tool that shows molecular Cartesian coordinates in 3D and converts them to XYZ, PDB, MOL, SDF, MOL2, Gaussian input, ORCA input, CSV, or images. It reads coordinates pasted from the supporting information of papers and XYZ, Gaussian output, MOL, PDB, CIF, and other files.',
-  lead: 'Paste Cartesian coordinates of molecules copied from the supporting information (SI) of a paper, or open coordinate files, to view them in 3D and save them as files. Coordinates without an atom-count line, Gaussian orientation tables, and lines garbled by copying from a PDF are also read.',
+  lead: 'Paste Cartesian coordinates of molecules copied from the supporting information (SI; Supplementary Material in some journals) of a paper, or open coordinate files, to view them in 3D and save them as files. Coordinates without an atom-count line, Gaussian orientation tables, and lines garbled by copying from a PDF are also read.',
   privacy: 'Everything runs in your browser; nothing you paste or open is sent anywhere.',
   pasteLabel: 'Paste coordinates or drop files', pastePlaceholder: 'Paste coordinates from an SI here.\n\nExample:\nC   -0.7560   0.0000   0.0000\nC    0.7560   0.0000   0.0000\nH   -1.1404   1.0164   0.0000\n…',
   unitLabel: 'Unit', unitAuto: 'Auto (Å unless stated)', unitAngstrom: 'Å', unitBohr: 'Bohr',

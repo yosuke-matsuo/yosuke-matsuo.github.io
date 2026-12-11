@@ -264,8 +264,10 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
       const m = [a * h + d * e + b * g - c * f, b * h + d * f + c * e - a * g, c * h + d * g + a * f - b * e, d * h - a * e - b * f - c * g], sg = Math.sign(m[3]) || 1, n = Math.hypot(m[0], m[1], m[2]) || 1;
       return [...m.slice(0, 3).map(v => sg * v / n), 2 * Math.acos(Math.min(1, Math.abs(m[3]))) * 180 / Math.PI];
     };
-    // a click on an atom picks it (modelToScreen gives page coordinates; an atom behind another one picks the front one)
-    const spots = await p.evaluate(() => { const v = window.__viewer; return v.getModel().selectedAtoms({}).map(a => ({ ...v.modelToScreen({ x: a.x, y: a.y, z: a.z }), serial: a.serial })); });
+    // a click on an atom picks it (modelToScreen gives page coordinates, the mouse takes window coordinates; an atom
+    // behind another one picks the front one)
+    await p.locator('#viewer').scrollIntoViewIfNeeded();
+    const spots = await p.evaluate(() => { const v = window.__viewer; return v.getModel().selectedAtoms({}).map(a => { const q = v.modelToScreen({ x: a.x, y: a.y, z: a.z }); return { x: q.x - scrollX, y: q.y - scrollY, serial: a.serial }; }); });
     let hit = '';
     for (const at of spots) { await p.mouse.click(at.x, at.y); await p.waitForTimeout(150); hit = await p.textContent('#picked'); if (/^原子 \d+：/.test(hit)) break; }
     ok(/^原子 \d+：/.test(hit), `a click on an atom still picks it (${hit})`);
