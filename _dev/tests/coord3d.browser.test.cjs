@@ -36,13 +36,25 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
     const drawn = await view(p);
     ok(drawn > 500, `the 3D view draws the molecule (${drawn} pixels)`);
     ok(await p.isHidden('#viewerEmpty'), 'the empty message is hidden once a structure is shown');
+    const head = await p.evaluate(() => [[...document.querySelector('#structureSelect').options].map(o => o.textContent).join(','), document.querySelector('#viewInfo').textContent, document.querySelector('#warnLink').hidden]);
+    ok(head[0] === 'Ethanol,Water' && head[1] === 'C2H6O · 9 原子' && head[2], `above the view: the structures to choose from, formula and atom count, no notes (${JSON.stringify(head)})`);
+    ok((await p.$$eval('#legend li', l => l.map(x => x.textContent))).join(' ') === 'C H O', 'the legend lists the elements of the structure');
+    const save = await p.evaluate(() => document.querySelector('#save').getBoundingClientRect().top < document.querySelector('#structures').getBoundingClientRect().top);
+    ok(save, 'saving comes before the list of structures and the report');
     // switch structure, style, hydrogens
     await p.click('#structureTable tbody tr:nth-child(2) .select'); await p.waitForTimeout(300);
     ok((await p.inputValue('#name')) === 'Water' && (await p.getAttribute('#structureTable tbody tr:nth-child(2)', 'aria-current')) === 'true' && (await p.textContent('#preview')).startsWith('3\nWater\nO'), 'choosing a structure in the list shows it and its file');
     const ball = await view(p); await p.selectOption('#style', 'spacefill'); await p.waitForTimeout(300); const fill = await view(p);
     ok(fill > ball * 1.5, `space-filling style draws larger atoms (${ball} -> ${fill})`);
+    ok((await p.inputValue('#structureSelect')) === '1' && (await p.$$eval('#legend li', l => l.map(x => x.textContent))).join(' ') === 'H O', 'choosing in the list also changes the structure above the view and the legend');
     await p.selectOption('#style', 'ball'); await p.uncheck('#showH'); await p.waitForTimeout(300); const noH = await view(p);
-    ok(noH < ball, `hiding hydrogens draws less (${ball} -> ${noH})`); await p.check('#showH');
+    ok(noH < ball, `hiding hydrogens draws less (${ball} -> ${noH})`);
+    ok((await p.$$eval('#legend li', l => l.map(x => x.textContent))).join(' ') === 'O', 'hidden hydrogens are left out of the legend'); await p.check('#showH');
+    const swatch = () => p.$eval('#legend li:last-child .sw', e => getComputedStyle(e).backgroundColor);
+    const red = await swatch(); await p.selectOption('#palette', 'mono'); await p.waitForTimeout(200); const grey = await swatch(); await p.selectOption('#palette', 'standard');
+    ok(red !== grey, `the legend follows the palette (${red} -> ${grey})`);
+    await p.selectOption('#structureSelect', '0'); await p.waitForTimeout(300);
+    ok((await p.inputValue('#name')) === 'Ethanol' && (await p.getAttribute('#structureTable tbody tr:nth-child(1)', 'aria-current')) === 'true', 'a structure can be chosen above the view'); await p.selectOption('#structureSelect', '1'); await p.waitForTimeout(300);
     ok(!(await p.isChecked('#outline')) && (await p.isChecked('#showH')) && !(await p.isChecked('#showNumbers')) && (await p.inputValue('#background')) === 'dark', 'defaults: dark background, hydrogens shown, no numbers, no outline');
     // keyboard: the view rotates with the arrow keys
     await p.focus('#viewer'); const before = await p.evaluate(() => document.querySelector('#viewer canvas').toDataURL());
@@ -166,6 +178,16 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
       ok(over <= 0 && cut.length === 0, `${name} (${path || 'ja'}): no horizontal overflow, no control cut off (${over}; ${cut.join(', ')})`);
       await p.ctx.close();
     }
+  }
+  // 4b. notes of the report are counted above the view and link to it
+  {
+    const p = await open('');
+    await p.fill('#paste', 'C 0 0 0\nC 0.3 0 0\n'); await p.waitForTimeout(500);
+    const link = await p.evaluate(() => { const l = document.querySelector('#warnLink'); return [document.querySelector('#viewInfo').textContent, l.hidden, l.textContent, l.classList.contains('flag'), document.querySelector('#pickBox').hidden]; });
+    ok(link[0] === '構造 1 · C2 · 2 原子' && !link[1] && /^読み取りの報告：\d+ 件$/.test(link[2]) && link[3] && link[4], `one structure: name, formula and a flagged link to the report (${JSON.stringify(link)})`);
+    await p.click('#warnLink'); await p.waitForTimeout(200);
+    ok(await p.evaluate(() => Math.abs(document.querySelector('#report').getBoundingClientRect().top) < 40), 'the link goes to the report');
+    await p.ctx.close();
   }
   // 5. keyboard only: example, structure, format, save
   {

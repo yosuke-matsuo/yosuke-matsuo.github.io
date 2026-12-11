@@ -1,12 +1,12 @@
 // Coord3D: the page. Reading is in parse.js, checks in analyze.js, files in export.js; this file shows them.
 // Nothing is sent anywhere: the page makes no network requests and loads no external resource (checked by the tests).
-import { strings } from './text.js?v=20261211-38';
-import { parseCoordinates } from './parse.js?v=20261211-38';
-import { analyze, spinPossible, summarizeFixes, lineRanges } from './analyze.js?v=20261211-38';
-import { toXyz, toXyzAll, toGjf, toOrca, toCsv, toPdb, toMol, toSdf, toMol2, fileName, defaultName } from './export.js?v=20261211-38';
-import { perceiveBondOrders } from './bondorder.js?v=20261211-38';
-import { Z_OF, vdwRadius } from './elements.js?v=20261211-38';
-import { paletteColor, geometryOf, buildScene, figureSvg, drawFigure, setPngDpi } from './figure.js?v=20261211-38';
+import { strings } from './text.js?v=20261211-39';
+import { parseCoordinates } from './parse.js?v=20261211-39';
+import { analyze, spinPossible, summarizeFixes, lineRanges } from './analyze.js?v=20261211-39';
+import { toXyz, toXyzAll, toGjf, toOrca, toCsv, toPdb, toMol, toSdf, toMol2, fileName, defaultName } from './export.js?v=20261211-39';
+import { perceiveBondOrders } from './bondorder.js?v=20261211-39';
+import { Z_OF, vdwRadius } from './elements.js?v=20261211-39';
+import { paletteColor, geometryOf, buildScene, figureSvg, drawFigure, setPngDpi } from './figure.js?v=20261211-39';
 
 const $ = id => document.getElementById(id);
 const lang = document.documentElement.lang === 'en' ? 'en' : 'ja';
@@ -72,7 +72,7 @@ function applyBackground() {
 function draw(fit) {
   const s = structure();
   $('viewerEmpty').hidden = !!s && !viewerFailed;
-  if (!s) { if (viewer) { viewer.removeAllModels(); viewer.removeAllLabels(); viewer.removeAllShapes(); viewer.render(); } renderFigurePreview(); return; }
+  if (!s) { $('legend').hidden = true; if (viewer) { viewer.removeAllModels(); viewer.removeAllLabels(); viewer.removeAllShapes(); viewer.render(); } renderFigurePreview(); return; }
   if (!makeViewer()) { renderFigurePreview(); return; }
   viewer.removeAllModels(); viewer.removeAllLabels(); viewer.removeAllShapes();
   applyBackground();
@@ -84,6 +84,7 @@ function draw(fit) {
     bonds[place.get(i)].push(place.get(j)); bonds[place.get(j)].push(place.get(i));
     orders[place.get(i)].push(orderOf(k)); orders[place.get(j)].push(orderOf(k));
   });
+  renderLegend(shown);
   const model = viewer.addModel();
   model.addAtoms(shown.map((i, k) => ({ elem: s.atoms[i].sym, x: s.atoms[i].x, y: s.atoms[i].y, z: s.atoms[i].zc, serial: i + 1, bonds: bonds[k], bondOrder: orders[k] })));
   const colorfunc = a => elementColor(a.elem), lone = shown.filter((i, k) => !bonds[k].length).map(i => i + 1);
@@ -109,6 +110,18 @@ function draw(fit) {
   if (fit) fitView();
   viewer.render();
   renderFigurePreview();
+}
+// colors of the elements shown, in the order of the formula
+function renderLegend(shown) {
+  const present = new Set(shown.map(i => structure().atoms[i].sym)), ul = $('legend');
+  ul.textContent = '';
+  for (const [sym] of analyses[current].composition) {
+    if (!present.has(sym)) continue;
+    const li = document.createElement('li'), sw = document.createElement('span');
+    sw.className = 'sw'; sw.style.background = elementColor(sym); sw.setAttribute('aria-hidden', 'true');
+    li.append(sw, sym); ul.append(li);
+  }
+  ul.hidden = !ul.childElementCount;
 }
 // zoomTo() fits a perspective view; the orthographic camera of 3Dmol.js shows the same fit about 0.6 times as large
 function fitView() { viewer.zoomTo(); if (!settings.perspective) viewer.zoom(1.6); }
@@ -213,7 +226,7 @@ $('copyText').onclick = async () => {
   try { await navigator.clipboard.writeText(text); status(t.copied); }
   catch (e) { const r = document.createRange(); r.selectNodeContents($('preview')); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); let ok = false; try { ok = document.execCommand('copy'); } catch (e2) { ok = false; } status(ok ? t.copied : t.copyFailed, !ok); }
 };
-$('name').oninput = () => { names[current] = $('name').value; const b = $('structureTable').tBodies[0].rows[current]; if (b) b.querySelector('.select').textContent = label(current); status(''); renderSave(); };
+$('name').oninput = () => { names[current] = $('name').value; const b = $('structureTable').tBodies[0].rows[current]; if (b) b.querySelector('.select').textContent = label(current); const o = $('structureSelect').options[current]; if (o) o.textContent = label(current); renderHead(); status(''); renderSave(); };
 $('format').onchange = () => { settings.format = $('format').value; saveSettings(); status(''); renderSave(); };
 $('charge').oninput = () => { charges[current] = $('charge').value.trim() === '' ? NaN : Number($('charge').value); renderSave(); draw(false); };
 $('mult').oninput = () => { mults[current] = $('mult').value.trim() === '' ? NaN : Number($('mult').value); renderSave(); draw(false); };
@@ -242,6 +255,9 @@ function renderStructures() {
     row.innerHTML = `<td><button type="button" class="select" aria-label="${esc(t.selectStructure(i + 1))}">${esc(label(i))}</button></td><td class="num">${s.atoms.length}</td><td>${formulaHtml(a.composition)}</td><td class="num">${a.weight ?? '—'}</td><td>${esc(unitText(s))}</td><td class="notes">${notes.length ? `<span class="flag">${notes.map(esc).join('<br>')}</span>` : esc(t.ok)}</td>`;
     row.querySelector('.select').onclick = () => select(i);
   });
+  const sel = $('structureSelect'); sel.textContent = '';
+  result.structures.forEach((s, i) => sel.add(new Option(label(i), String(i))));
+  $('pickBox').hidden = result.structures.length < 2;
 }
 function renderAtoms() {
   const body = $('atomTable').tBodies[0], s = structure(); body.textContent = ''; if (!s) return;
@@ -250,6 +266,16 @@ function renderAtoms() {
 }
 $('atomTable').addEventListener('click', e => { const b = e.target.closest('.pick'); if (b) pick(Number(b.closest('tr').dataset.i)); });
 const lineItem = (no, text, extra = '') => `<li><span class="no">${esc(t.lineNo(no))}</span><code>${esc(text)}</code>${extra}</li>`;
+let reportNotes = 0, reportStrong = false;
+// the line above the view: structure (when there are several), formula, atom count and a link to the report
+function renderHead() {
+  const s = structure(), a = analyses[current];
+  $('viewHead').hidden = !s; if (!s) return;
+  const one = result.structures.length < 2;
+  $('viewInfo').innerHTML = (one ? `${esc(label(current))} · ` : '') + `${formulaHtml(a.composition)} · ${esc(t.viewAtoms(s.atoms.length))}`;
+  const link = $('warnLink');
+  link.hidden = !reportNotes; link.textContent = t.reportLink(reportNotes); link.classList.toggle('flag', reportStrong);
+}
 function renderReport() {
   const n = result.structures.length, atoms = result.structures.reduce((s, x) => s + x.atoms.length, 0);
   $('summary').textContent = n ? t.summaryFmt(n, atoms) : t.nothingFound;
@@ -277,6 +303,7 @@ function renderReport() {
     if (result.structures.some(s => s.unit === 'bohr')) plain.push(t.warnBohr);
     if (result.structures.some(s => !s.unitStated)) plain.push(t.warnUnitAssumed);
   } else if ($('unit').value === 'bohr' && n) plain.push(t.warnBohr);
+  reportNotes = strong.length + plain.length + (result.unread.length ? 1 : 0); reportStrong = strong.length > 0 || result.unread.length > 0;
   $('warnings').innerHTML = strong.map(x => `<li class="strong">${esc(x)}</li>`).join('') + plain.map(x => `<li>${esc(x)}</li>`).join('');
   $('unreadBox').hidden = !result.unread.length;
   $('unread').innerHTML = result.unread.map(u => lineItem(u.line, u.text, `<span class="why">${esc(t.reason[u.reason] || u.reason)}</span>`)).join('');
@@ -292,7 +319,8 @@ function select(i) {
   [...$('structureTable').tBodies[0].rows].forEach((row, k) => row.setAttribute('aria-current', String(k === i)));
   const s = structure();
   $('name').value = names[i]; $('charge').value = Number.isFinite(charges[i]) ? charges[i] : ''; $('mult').value = Number.isFinite(mults[i]) ? mults[i] : '';
-  renderAtoms(); renderSave(); draw(true);
+  $('structureSelect').value = String(i);
+  renderAtoms(); renderSave(); renderHead(); draw(true);
   return s;
 }
 
@@ -309,8 +337,9 @@ function read() {
   for (const id of ['structures', 'save']) $(id).hidden = !any;
   $('savePng').disabled = $('resetView').disabled = !any;
   renderStructures(); renderReport();
-  if (any) select(0); else { $('picked').textContent = t.pickHint; draw(false); }
+  if (any) select(0); else { $('picked').textContent = t.pickHint; renderHead(); draw(false); }
 }
+$('structureSelect').onchange = () => select(Number($('structureSelect').value));
 let timer = 0;
 $('paste').addEventListener('input', () => { $('fileStatus').textContent = ''; clearTimeout(timer); timer = setTimeout(read, 200); });
 $('paste').addEventListener('paste', () => { clearTimeout(timer); timer = setTimeout(read, 0); });
