@@ -95,6 +95,9 @@ footer { display: flex; justify-content: space-between; align-items: center; gap
 .home-section { padding: 1rem 0; border-top: 1px solid var(--line); }
 .content-section.home-section > h2 { margin-bottom: .2rem; padding-bottom: 0; border-bottom: 0; font-size: 1.1rem; }
 .reading.home-section > p:only-of-type { max-width: none; margin-bottom: 0; }
+.home-head { display: inline-flex; align-items: center; gap: .5rem; }
+.home-icon { flex: none; width: 1.5rem; height: 1.5rem; }
+#tools > p { padding-left: 2rem; }
 
 /* ---------- publications ---------- */
 .pub-card { margin: 0; padding: 1.4rem 0; border-top: 1px solid #e2e6dd; }
