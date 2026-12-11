@@ -1,12 +1,12 @@
 // Coord3D: the page. Reading is in parse.js, checks in analyze.js, files in export.js; this file shows them.
 // Nothing is sent anywhere: the page makes no network requests and loads no external resource (checked by the tests).
-import { strings } from './text.js?v=20261211-41';
-import { parseCoordinates } from './parse.js?v=20261211-41';
-import { analyze, spinPossible, summarizeFixes, lineRanges } from './analyze.js?v=20261211-41';
-import { toXyz, toXyzAll, toGjf, toOrca, toCsv, toPdb, toMol, toSdf, toMol2, fileName, defaultName } from './export.js?v=20261211-41';
-import { perceiveBondOrders } from './bondorder.js?v=20261211-41';
-import { Z_OF, vdwRadius } from './elements.js?v=20261211-41';
-import { paletteColor, geometryOf, buildScene, figureSvg, drawFigure, setPngDpi } from './figure.js?v=20261211-41';
+import { strings } from './text.js?v=20261211-42';
+import { parseCoordinates } from './parse.js?v=20261211-42';
+import { analyze, spinPossible, summarizeFixes, lineRanges } from './analyze.js?v=20261211-42';
+import { toXyz, toXyzAll, toGjf, toOrca, toCsv, toPdb, toMol, toSdf, toMol2, fileName, defaultName } from './export.js?v=20261211-42';
+import { perceiveBondOrders } from './bondorder.js?v=20261211-42';
+import { Z_OF, vdwRadius } from './elements.js?v=20261211-42';
+import { paletteColor, geometryOf, buildScene, figureSvg, drawFigure, setPngDpi } from './figure.js?v=20261211-42';
 
 const $ = id => document.getElementById(id);
 const lang = document.documentElement.lang === 'en' ? 'en' : 'ja';
@@ -242,6 +242,8 @@ function renderSave() {
   const f = settings.format, n = result.structures.length;
   for (const el of document.querySelectorAll('#save [data-for]')) el.hidden = !el.dataset.for.split(' ').includes(f);
   const out = output(); $('preview').textContent = out.text ?? out.error;
+  // the reason a file cannot be written is shown next to the buttons, since the contents are folded away
+  $('saveError').hidden = out.text != null; $('saveError').textContent = out.text == null ? out.error : '';
   $('saveFile').disabled = $('copyText').disabled = out.text == null;
   const needSpin = f === 'gjf' || f === 'orca', q = charges[current], m = mults[current];
   const bad = needSpin && !spinPossible(analyses[current].electrons, q, m);
@@ -292,12 +294,16 @@ function renderStructures() {
   result.structures.forEach((s, i) => {
     const a = analyses[i], row = body.insertRow(), notes = notesOf(i);
     row.setAttribute('aria-current', String(i === current));
-    row.innerHTML = `<td><button type="button" class="select" aria-label="${esc(t.selectStructure(i + 1))}">${esc(label(i))}</button></td><td class="num">${s.atoms.length}</td><td>${formulaHtml(a.composition)}</td><td class="num">${a.weight ?? '—'}</td><td>${esc(unitText(s))}</td><td class="notes">${notes.length ? `<span class="flag">${notes.map(esc).join('<br>')}</span>` : esc(t.ok)}</td>`;
+    row.innerHTML = `<td><button type="button" class="select" aria-label="${esc(t.selectStructure(i + 1))}">${esc(label(i))}</button></td><td class="num">${s.atoms.length}</td><td>${formulaHtml(a.composition)}</td><td class="num">${a.weight ?? '—'}</td><td>${esc(unitText(s))}</td><td class="notes">${notes.length ? `<span class="flag">${notes.map(esc).join('<br>')}</span>` : ''}</td>`;
     row.querySelector('.select').onclick = () => select(i);
   });
   const sel = $('structureSelect'); sel.textContent = '';
   result.structures.forEach((s, i) => sel.add(new Option(label(i), String(i))));
-  $('pickBox').hidden = result.structures.length < 2;
+  // with one structure the line above the view says the same; the list of atoms stays
+  const one = result.structures.length < 2;
+  // the column of checks only when some structure has a problem
+  $('structureTable').classList.toggle('no-notes', result.structures.every((s, i) => !notesOf(i).length));
+  $('pickBox').hidden = one; $('structureTable').parentElement.hidden = one; $('structures').querySelector('h2').hidden = one;
 }
 function renderAtoms() {
   const body = $('atomTable').tBodies[0], s = structure(); body.textContent = ''; if (!s) return;
@@ -312,7 +318,7 @@ function renderHead() {
   const s = structure(), a = analyses[current];
   $('viewHead').hidden = !s; if (!s) return;
   const one = result.structures.length < 2;
-  $('viewInfo').innerHTML = (one ? `${esc(label(current))} · ` : '') + `${formulaHtml(a.composition)} · ${esc(t.viewAtoms(s.atoms.length))}`;
+  $('viewInfo').innerHTML = (one ? `${esc(label(current))} · ` : '') + `${formulaHtml(a.composition)} · ${esc(t.viewAtoms(s.atoms.length))}` + (a.weight != null ? ` · ${esc(t.viewWeight(a.weight))}` : '');
   const link = $('warnLink');
   link.hidden = !reportNotes; link.textContent = t.reportLink(reportNotes); link.classList.toggle('flag', reportStrong);
 }
@@ -348,7 +354,7 @@ function renderReport() {
   $('unreadBox').hidden = !result.unread.length;
   $('unread').innerHTML = result.unread.map(u => lineItem(u.line, u.text, `<span class="why">${esc(t.reason[u.reason] || u.reason)}</span>`)).join('');
   const groups = summarizeFixes(result.fixes);
-  $('fixesBox').hidden = !groups.length;
+  $('fixesBox').hidden = !groups.length; $('fixesHead').textContent = t.fixesHead;
   $('fixes').innerHTML = groups.map(g => `<details><summary>${esc(t.fix[g.kind] || g.kind)} <span>${esc(t.linesFmt(lineRanges(g.lines), g.lines.length))}</span></summary><ul class="line-list">${g.items.slice(0, 200).map(f => lineItem(f.line, f.text)).join('')}</ul></details>`).join('');
   $('ignoredBox').hidden = !result.ignored.length;
   $('ignoredHead').textContent = t.ignoredHead(result.ignored.length);
@@ -374,7 +380,7 @@ function read() {
   current = 0; picked = -1;
   const any = result.structures.length > 0, typed = text.trim() !== '';
   $('results').hidden = !typed;
-  for (const id of ['structures', 'save']) $(id).hidden = !any;
+  for (const id of ['structures', 'save', 'quickSave']) $(id).hidden = !any;
   $('savePng').disabled = $('resetView').disabled = !any;
   renderStructures(); renderReport();
   if (any) select(0); else { $('picked').textContent = t.pickHint; renderHead(); draw(false); }
