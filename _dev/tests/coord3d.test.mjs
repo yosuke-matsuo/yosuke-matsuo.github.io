@@ -473,6 +473,8 @@ test('PDB: HETATM columns, CONECT from the bonds found, read back within 0.0005 
   assert.deepEqual(t.filter(L => L.startsWith('CONECT    1')), ['CONECT    1    2    3    4    5', 'CONECT    1    6    7']);
   assert.equal(toPdb(one('C -1000.5 0 0\nH -1001.5 0 0\n'), 'x', []), null);
   assert.ok(toPdb(one('C 9999.9994 0 0\nH 9999.0 0 0\n'), 'x', []) !== null);
+  assert.equal(toPdb(one('C -999.9995 0 0\nH -999.0 0 0\n'), 'x', []), null);
+  assert.ok(toPdb(one('C -999.9994 0 0\nH -999.0 0 0\n'), 'x', []) !== null);
 });
 
 test('file names from structure names', () => {

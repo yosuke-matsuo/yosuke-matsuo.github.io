@@ -44,8 +44,9 @@ export function toCsv(structures, names) {
 // between -999.999 and 9999.999; atom serial numbers have five columns. Returns null when the structure does not fit.
 export function toPdb(structure, name, bonds) {
   const atoms = structure.atoms;
-  if (atoms.length > 99999 || atoms.some(a => [a.x, a.y, a.zc].some(v => !(Math.round(v * 1000) / 1000 >= -999.999 && Math.round(v * 1000) / 1000 <= 9999.999)))) return null;
   const f3 = v => (Object.is(Number(v.toFixed(3)), -0) ? 0 : v).toFixed(3).padStart(8);
+  // check the written text itself, so values such as -999.9995 that round to -1000.000 are refused
+  if (atoms.length > 99999 || atoms.some(a => [a.x, a.y, a.zc].some(v => !Number.isFinite(v) || f3(v).length > 8))) return null;
   const count = {}, lines = [];
   const title = oneLine(name).replace(/[^\x20-\x7E]/g, '?').slice(0, 70);
   if (title) lines.push(('COMPND    ' + title).padEnd(80).trimEnd());
