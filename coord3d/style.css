@@ -41,6 +41,11 @@ textarea::placeholder{color:#8d98a3;opacity:1}
 .viewer-box{position:relative;height:26rem;margin-top:1.88rem;border:1px solid #b6c0c9;border-radius:.2rem;background:#fff;overflow:hidden}
 .viewer-box.dark{background:#101418}
 .viewer-box.transparent{background:repeating-conic-gradient(#e9ece6 0 25%,#fff 0 50%) 0 0/20px 20px}
+/* one line above the view: structure, formula and atom count, checks; it takes the place of the top margin */
+.view-head{display:flex;flex-wrap:wrap;align-items:center;gap:.25rem .9rem;min-height:1.53rem;margin-bottom:.35rem;font-size:.9rem}.view-head:not([hidden])+.viewer-box{margin-top:0}
+.view-head select{max-width:16rem}#warnLink.flag{color:var(--warn)}
+.legend{display:flex;flex-wrap:wrap;gap:.25rem .9rem;margin:.5rem 0 0;padding:0;list-style:none;font-size:.86rem}.legend li{display:flex;align-items:center;gap:.3rem}
+.legend .sw{width:.85rem;height:.85rem;border:1px solid #8a949d;border-radius:50%}
 #viewer{position:absolute;inset:0;touch-action:none}
 #viewer:focus-visible{outline-offset:-3px}
 .viewer-empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;margin:0;padding:1rem;text-align:center;color:var(--muted);pointer-events:none}
@@ -57,7 +62,7 @@ th{background:var(--surface);font-weight:600;white-space:nowrap}
 td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 #structureTable tr[aria-current=true] td{background:#e8efe7}
 #structureTable td:first-child{min-width:7rem}
-/* list of structures and the reading report side by side, then saving */
+/* saving, then the list of structures and the reading report side by side */
 .results-top{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:1.4rem;border-top:1px solid var(--line)}.results-top>section{border-top:0;padding:1.4rem 0}#report h3{margin-top:1rem}
 @media(max-width:820px){.results-top{grid-template-columns:minmax(0,1fr);gap:0}.results-top>#report{border-top:1px solid var(--line)}}
 #structureTable .select{border:0;padding:0;background:none;color:var(--blue);text-align:left;text-decoration:underline;text-underline-offset:.18em;overflow-wrap:anywhere}

@@ -43,14 +43,14 @@
  }
 }
 </script>
-<link rel="icon" href="../icon.svg?v=20261211-38" type="image/svg+xml">
-<link rel="apple-touch-icon" href="../apple-touch-icon.png?v=20261211-38">
-<link rel="stylesheet" href="../style.css?v=20261211-38">
+<link rel="icon" href="../icon.svg?v=20261211-39" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png?v=20261211-39">
+<link rel="stylesheet" href="../style.css?v=20261211-39">
 </head>
 <body>
 <a class="skip-link" href="#main" data-t="skip">Skip to content</a>
 <header class="site-header">
-<h1 class="brand"><img class="brand-icon" src="../icon.svg?v=20261211-38" alt="" width="26" height="26">Coord3D<span class="brand-sep" data-t="brandSep">:</span><span class="brand-sub" data-t="brandSub">3D Viewer and Converter for Molecular Coordinates</span></h1>
+<h1 class="brand"><img class="brand-icon" src="../icon.svg?v=20261211-39" alt="" width="26" height="26">Coord3D<span class="brand-sep" data-t="brandSep">:</span><span class="brand-sub" data-t="brandSub">3D Viewer and Converter for Molecular Coordinates</span></h1>
 <a class="home-link" href="../../en/tools.html" data-home="tools">← <span data-t="toolsPage">Tools</span></a>
 <div class="language-switch" role="group" aria-label="Language" data-t-label="languageLabel"><button type="button" id="langJa" lang="ja" aria-pressed="false">日本語</button><button type="button" id="langEn" lang="en" aria-pressed="true">English</button></div>
 </header>
@@ -73,7 +73,9 @@
 <p id="fileStatus" class="hint" role="status"></p>
 </div>
 <div class="pane" id="viewPane">
+<div class="view-head" id="viewHead" hidden><label class="inline-field" id="pickBox" hidden><span data-t="shownLabel">Structure</span><select id="structureSelect"></select></label><span id="viewInfo"></span><a href="#report" id="warnLink" hidden></a></div>
 <div class="viewer-box dark"><div id="viewer" tabindex="0" role="application" aria-label="3D view of the molecule. Drag to rotate, scroll to zoom. Arrow keys rotate, + and - zoom, 0 resets the view." data-t-label="viewerLabel"></div><p id="viewerEmpty" class="viewer-empty" data-t="viewerEmpty">The structure appears here.</p></div>
+<ul id="legend" class="legend" aria-label="Element colors" data-t-label="legendLabel" hidden></ul>
 <div class="controls">
 <label class="inline-field"><span data-t="styleLabel">Style</span><select id="style"><option value="ball" data-t="styleBall">Ball and stick</option><option value="stick" data-t="styleStick">Stick</option><option value="spacefill" data-t="styleSpacefill">Space-filling</option><option value="line" data-t="styleLine">Line</option></select></label>
 <label class="inline-field"><span data-t="backgroundLabel">Background</span><select id="background"><option value="white" data-t="bgWhite">White</option><option value="dark" data-t="bgDark" selected>Black</option><option value="transparent" data-t="bgTransparent">Transparent (image)</option></select></label>
@@ -110,21 +112,6 @@
 </div>
 
 <div id="results" hidden>
-<div class="results-top">
-<section id="structures"><h2 data-t="structures">Structures</h2>
-<div class="tableWrap"><table id="structureTable"><thead><tr><th data-t="colName">Name</th><th data-t="colAtoms">Atoms</th><th data-t="colFormula">Formula</th><th data-t="colWeight">Mol. weight</th><th data-t="colUnit">Original unit</th><th data-t="colNotes">Checks</th></tr></thead><tbody></tbody></table></div>
-<details id="atomDetails"><summary data-t="atomTable">List of atoms</summary><div class="tableWrap"><table id="atomTable" class="compact"><thead><tr><th data-t="colNo">No.</th><th data-t="colElement">Element</th><th>X / Å</th><th>Y / Å</th><th>Z / Å</th></tr></thead><tbody></tbody></table></div></details>
-</section>
-
-<section id="report"><h2 data-t="report">Reading report</h2>
-<p id="summary" role="status"></p>
-<ul id="warnings" class="warn-list"></ul>
-<div id="unreadBox" hidden><h3 data-t="unreadHead">Lines that could not be read</h3><ul id="unread" class="line-list"></ul></div>
-<div id="fixesBox" hidden><h3 data-t="fixesHead">Corrections made while reading</h3><div id="fixes"></div></div>
-<details id="ignoredBox" hidden><summary id="ignoredHead"></summary><ul id="ignored" class="line-list"></ul></details>
-</section>
-</div>
-
 <section id="save"><h2 data-t="save">Save</h2>
 <div class="save-fields">
 <label class="field wide"><span data-t="nameLabel">Name (used for the file name)</span><input type="text" id="name" autocomplete="off" spellcheck="false"></label>
@@ -143,6 +130,22 @@
 <div class="controls"><button type="button" class="primary" id="saveFile" data-t="saveFile">Save</button><button type="button" id="copyText" data-t="copyText">Copy</button><button type="button" id="saveAll" hidden></button><span id="saveStatus" class="hint" role="status"></span></div>
 <p class="hint" data-t="settingsNote">The display settings, the route line, and the keyword line are stored in this browser and used next time. Pasted coordinates are not stored.</p>
 </section>
+
+<div class="results-top">
+<section id="structures"><h2 data-t="structures">Structures</h2>
+<div class="tableWrap"><table id="structureTable"><thead><tr><th data-t="colName">Name</th><th data-t="colAtoms">Atoms</th><th data-t="colFormula">Formula</th><th data-t="colWeight">Mol. weight</th><th data-t="colUnit">Original unit</th><th data-t="colNotes">Checks</th></tr></thead><tbody></tbody></table></div>
+<details id="atomDetails"><summary data-t="atomTable">List of atoms</summary><div class="tableWrap"><table id="atomTable" class="compact"><thead><tr><th data-t="colNo">No.</th><th data-t="colElement">Element</th><th>X / Å</th><th>Y / Å</th><th>Z / Å</th></tr></thead><tbody></tbody></table></div></details>
+</section>
+
+<section id="report"><h2 data-t="report">Reading report</h2>
+<p id="summary" role="status"></p>
+<ul id="warnings" class="warn-list"></ul>
+<div id="unreadBox" hidden><h3 data-t="unreadHead">Lines that could not be read</h3><ul id="unread" class="line-list"></ul></div>
+<div id="fixesBox" hidden><h3 data-t="fixesHead">Corrections made while reading</h3><div id="fixes"></div></div>
+<details id="ignoredBox" hidden><summary id="ignoredHead"></summary><ul id="ignored" class="line-list"></ul></details>
+</section>
+</div>
+
 </div>
 
 <p class="note privacy-note" data-t="privacy">Everything runs in your browser; nothing you paste or open is sent anywhere.</p>
@@ -167,7 +170,7 @@
 
 <footer><p>© 2026 <a href="../../en/index.html" data-home="index">Yosuke Matsuo</a> · <a href="../../en/tools.html" data-home="tools" data-t="toolsPage">Tools</a></p><p><a href="https://github.com/yosuke-matsuo/yosuke-matsuo.github.io/tree/main/coord3d" data-t="sourceCode" target="_blank" rel="noopener noreferrer">Source code</a> · <span data-t="codeLicense">Coord3D program: </span><a href="../LICENSE.txt">MIT License</a></p></footer>
 </main>
-<script src="../vendor/3Dmol-min.js?v=20261211-38"></script>
-<script type="module" src="../app.js?v=20261211-38"></script>
+<script src="../vendor/3Dmol-min.js?v=20261211-39"></script>
+<script type="module" src="../app.js?v=20261211-39"></script>
 </body>
 </html>
