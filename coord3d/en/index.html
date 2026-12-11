@@ -43,14 +43,14 @@
  }
 }
 </script>
-<link rel="icon" href="../icon.svg?v=20261211-10" type="image/svg+xml">
-<link rel="apple-touch-icon" href="../apple-touch-icon.png?v=20261211-10">
-<link rel="stylesheet" href="../style.css?v=20261211-10">
+<link rel="icon" href="../icon.svg?v=20261211-13" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png?v=20261211-13">
+<link rel="stylesheet" href="../style.css?v=20261211-13">
 </head>
 <body>
 <a class="skip-link" href="#main" data-t="skip">Skip to content</a>
 <header class="site-header">
-<h1 class="brand"><img class="brand-icon" src="../icon.svg?v=20261211-10" alt="" width="26" height="26">Coord3D<span class="brand-sub" data-t="brandSub"> (3D Viewer for Pasted Coordinates)</span></h1>
+<h1 class="brand"><img class="brand-icon" src="../icon.svg?v=20261211-13" alt="" width="26" height="26">Coord3D<span class="brand-sub" data-t="brandSub"> (3D Viewer for Pasted Coordinates)</span></h1>
 <a class="home-link" href="../../en/tools.html" data-home="tools">← <span data-t="toolsPage">Tools</span></a>
 <div class="language-switch" role="group" aria-label="Language" data-t-label="languageLabel"><button type="button" id="langJa" lang="ja" aria-pressed="false">日本語</button><button type="button" id="langEn" lang="en" aria-pressed="true">English</button></div>
 </header>
@@ -82,9 +82,29 @@
 <label class="check"><input type="checkbox" id="outline"><span data-t="outline">Outline</span></label>
 </div>
 <div class="controls">
+<label class="inline-field"><span data-t="paletteLabel">Colors</span><select id="palette"><option value="standard" data-t="palStandard">Standard</option><option value="publication" data-t="palPublication">Publication</option><option value="pastel" data-t="palPastel">Pastel</option><option value="contrast" data-t="palContrast">High contrast</option><option value="mono" data-t="palMono">Grayscale</option></select></label>
+<label class="inline-field"><span data-t="shadingLabel">Shading</span><select id="shading"><option value="off" data-t="shadeOff">None</option><option value="weak" data-t="shadeWeak">Weak</option><option value="strong" data-t="shadeStrong">Strong</option></select></label>
+<label class="check"><input type="checkbox" id="perspective" checked><span data-t="perspective">Perspective</span></label>
+<label class="check"><input type="checkbox" id="fog" checked><span data-t="fog">Fade the back</span></label>
+</div>
+<div class="controls">
 <button type="button" id="resetView" data-t="resetView">Reset view</button>
 <button type="button" id="savePng" data-t="savePng">Save image (PNG)</button>
 </div>
+<details id="figure"><summary data-t="figureHead">Figure for papers (SVG, high-resolution PNG)</summary>
+<p class="hint" data-t="figureNote">Drawn in the current orientation, style, colors and background, with the whole molecule in the frame. No perspective.</p>
+<div class="controls">
+<label class="inline-field"><span data-t="materialLabel">Finish</span><select id="material"><option value="smooth" data-t="matSmooth">Smooth</option><option value="matte" data-t="matMatte">Matte</option><option value="glossy" data-t="matGlossy">Glossy</option><option value="classic" data-t="matClassic">Gradient (with outline)</option><option value="outlined" data-t="matOutlined">Outlined (stepped shading)</option></select></label>
+<label class="inline-field"><span data-t="highlightLabel">Highlight</span><select id="highlight"><option value="0.5" data-t="hlWeak">Weak</option><option value="1" data-t="hlNormal">Normal</option><option value="1.5" data-t="hlStrong">Strong</option></select></label>
+<label class="inline-field"><span data-t="figureWidthLabel">PNG width</span><select id="figureWidth"><option value="1200">1200 px</option><option value="2400">2400 px</option><option value="4800">4800 px</option></select></label>
+</div>
+<img id="figurePreview" class="figure-preview" alt="Preview of the figure to save" data-t-alt="figurePreviewAlt">
+<div class="controls">
+<button type="button" id="saveSvg" data-t="saveSvg">Save figure (SVG)</button>
+<button type="button" id="saveFigurePng" data-t="saveFigurePng">Save figure (PNG)</button>
+</div>
+<p id="figureStatus" class="hint" role="status"></p>
+</details>
 <p id="picked" class="hint" role="status" data-t="pickHint">Click an atom to see its number and element.</p>
 </div>
 </div>
@@ -142,7 +162,7 @@
 
 <footer><p>© 2026 <a href="../../en/index.html" data-home="index">Yosuke Matsuo</a> · <a href="../../en/tools.html" data-home="tools" data-t="toolsPage">Tools</a></p><p><a href="https://github.com/yosuke-matsuo/yosuke-matsuo.github.io/tree/main/coord3d" data-t="sourceCode" target="_blank" rel="noopener noreferrer">Source code</a> · <span data-t="codeLicense">Coord3D program: </span><a href="../LICENSE.txt">MIT License</a></p></footer>
 </main>
-<script src="../vendor/3Dmol-min.js?v=20261211-10"></script>
-<script type="module" src="../app.js?v=20261211-10"></script>
+<script src="../vendor/3Dmol-min.js?v=20261211-13"></script>
+<script type="module" src="../app.js?v=20261211-13"></script>
 </body>
 </html>

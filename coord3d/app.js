@@ -1,10 +1,11 @@
 // Coord3D: the page. Reading is in parse.js, checks in analyze.js, files in export.js; this file shows them.
 // Nothing is sent anywhere: the page makes no network requests and loads no external resource (checked by the tests).
-import { strings } from './text.js?v=20261211-10';
-import { parseCoordinates } from './parse.js?v=20261211-10';
-import { analyze, spinPossible, summarizeFixes, lineRanges } from './analyze.js?v=20261211-10';
-import { toXyz, toXyzAll, toGjf, toOrca, toCsv, fileName, defaultName } from './export.js?v=20261211-10';
-import { Z_OF, colorOf, vdwRadius } from './elements.js?v=20261211-10';
+import { strings } from './text.js?v=20261211-13';
+import { parseCoordinates } from './parse.js?v=20261211-13';
+import { analyze, spinPossible, summarizeFixes, lineRanges } from './analyze.js?v=20261211-13';
+import { toXyz, toXyzAll, toGjf, toOrca, toCsv, fileName, defaultName } from './export.js?v=20261211-13';
+import { Z_OF, vdwRadius } from './elements.js?v=20261211-13';
+import { paletteColor, geometryOf, buildScene, figureSvg, drawFigure, setPngDpi } from './figure.js?v=20261211-13';
 
 const $ = id => document.getElementById(id);
 const lang = document.documentElement.lang === 'en' ? 'en' : 'ja';
@@ -22,7 +23,7 @@ if (lang === 'en') for (const a of document.querySelectorAll('a[data-home]')) a.
 
 // Settings kept in this browser (never the pasted text)
 const STORE = 'coord3d-settings';
-const DEFAULTS = { style: 'ball', background: 'white', showH: true, showNumbers: false, outline: false, route: '# B3LYP/6-31G(d) Opt Freq', keywords: '! B3LYP def2-SVP Opt Freq', format: 'xyz' };
+const DEFAULTS = { style: 'ball', background: 'white', showH: true, showNumbers: false, outline: false, palette: 'standard', shading: 'off', perspective: true, fog: true, material: 'smooth', highlight: '1', figureWidth: '2400', route: '# B3LYP/6-31G(d) Opt Freq', keywords: '! B3LYP def2-SVP Opt Freq', format: 'xyz' };
 const settings = { ...DEFAULTS };
 try { const v = JSON.parse(localStorage.getItem(STORE) || '{}'); for (const k of Object.keys(DEFAULTS)) if (typeof v[k] === typeof DEFAULTS[k]) settings[k] = v[k]; } catch (e) { /* storage blocked or damaged */ }
 const saveSettings = () => { try { localStorage.setItem(STORE, JSON.stringify(settings)); } catch (e) { /* storage blocked */ } };
@@ -37,8 +38,8 @@ const fmt = v => (Math.abs(v) < 5e-7 ? 0 : v).toFixed(6);
 
 // ---- 3D view ----
 let viewer = null, viewerFailed = false;
-const DARK = { 1: '#eeeeee', 6: '#94b3cc', 8: '#fa4738' };
-const elementColor = sym => { const z = Z_OF[sym]; return settings.background === 'dark' && DARK[z] ? DARK[z] : colorOf(z); };
+const elementColor = sym => paletteColor(Z_OF[sym], settings.palette, settings.background === 'dark');
+const AO = { weak: 0.6, strong: 1.4 };
 function makeViewer() {
   if (viewer || viewerFailed) return viewer;
   try {
@@ -58,8 +59,8 @@ function applyBackground() {
 function draw(fit) {
   const s = structure();
   $('viewerEmpty').hidden = !!s && !viewerFailed;
-  if (!s) { if (viewer) { viewer.removeAllModels(); viewer.removeAllLabels(); viewer.removeAllShapes(); viewer.render(); } return; }
-  if (!makeViewer()) return;
+  if (!s) { if (viewer) { viewer.removeAllModels(); viewer.removeAllLabels(); viewer.removeAllShapes(); viewer.render(); } renderFigurePreview(); return; }
+  if (!makeViewer()) { renderFigurePreview(); return; }
   viewer.removeAllModels(); viewer.removeAllLabels(); viewer.removeAllShapes();
   applyBackground();
   const shown = s.atoms.map((a, i) => i).filter(i => settings.showH || s.atoms[i].z !== 1 || s.atoms.every(a => a.z === 1));
@@ -80,13 +81,19 @@ function draw(fit) {
     viewer.setStyle({}, { stick: { radius: 0.12, colorfunc }, sphere: { radius: 0.36, colorfunc } });
     viewer.setStyle({ elem: 'H' }, { stick: { radius: 0.12, colorfunc }, sphere: { radius: 0.25, colorfunc } });
   }
-  viewer.setViewStyle(settings.outline && settings.style !== 'line' ? { style: 'outline', color: settings.background === 'dark' ? 'white' : 'black', width: 0.04 } : {});
+  const outline = settings.outline && settings.style !== 'line', ao = AO[settings.shading];
+  viewer.setViewStyle({ style: [outline ? 'outline' : '', ao ? 'ambientOcclusion' : ''].join(' '), color: settings.background === 'dark' ? 'white' : 'black', width: 0.04, strength: ao });
+  viewer.setProjection(settings.perspective ? 'perspective' : 'orthographic');
+  viewer.enableFog(settings.fog);
   if (settings.showNumbers && shown.length <= 600) for (const i of shown) viewer.addLabel(String(i + 1), { position: { x: s.atoms[i].x, y: s.atoms[i].y, z: s.atoms[i].zc }, fontSize: 12, fontColor: settings.background === 'dark' ? 'white' : 'black', showBackground: true, backgroundColor: settings.background === 'dark' ? 'black' : 'white', backgroundOpacity: 0.55, alignment: 'center', inFront: true });
   viewer.setClickable({}, true, a => pick(a.serial - 1));
   if (picked >= 0 && place.has(picked)) { const a = s.atoms[picked]; viewer.addSphere({ center: { x: a.x, y: a.y, z: a.zc }, radius: settings.style === 'spacefill' ? vdwRadius(a.z) + 0.15 : 0.55, color: '#06b6d4', opacity: 0.55 }); }
-  if (fit) viewer.zoomTo();
+  if (fit) fitView();
   viewer.render();
+  renderFigurePreview();
 }
+// zoomTo() fits a perspective view; the orthographic camera of 3Dmol.js shows the same fit about 0.6 times as large
+function fitView() { viewer.zoomTo(); if (!settings.perspective) viewer.zoom(1.6); }
 function pick(i) {
   const s = structure(); if (!s || !s.atoms[i]) return;
   picked = picked === i ? -1 : i;
@@ -101,20 +108,48 @@ $('viewer').addEventListener('keydown', e => {
   if (k === 'ArrowLeft') viewer.rotate(-15, 'y'); else if (k === 'ArrowRight') viewer.rotate(15, 'y');
   else if (k === 'ArrowUp') viewer.rotate(-15, 'x'); else if (k === 'ArrowDown') viewer.rotate(15, 'x');
   else if (k === '+' || k === '=' || k === ';') viewer.zoom(1.2); else if (k === '-') viewer.zoom(1 / 1.2);
-  else if (k === '0') viewer.zoomTo(); else return;
+  else if (k === '0') fitView(); else return;
   e.preventDefault(); viewer.render();
 });
-$('resetView').onclick = () => { if (viewer && structure()) { viewer.zoomTo(); viewer.render(); } };
+$('resetView').onclick = () => { if (viewer && structure()) { fitView(); viewer.render(); renderFigurePreview(); } };
 
 // ---- files ----
 const status = (text, error = false) => { const el = $('saveStatus'); el.textContent = text; el.classList.toggle('error', error); };
-function download(name, data, type) {
+function download(name, data, type, el = 'saveStatus') {
   const url = typeof data === 'string' && data.startsWith('data:') ? data : URL.createObjectURL(new Blob([data], { type }));
   const a = document.createElement('a'); a.href = url; a.download = name; document.body.append(a); a.click(); a.remove();
   if (url.startsWith('blob:')) setTimeout(() => URL.revokeObjectURL(url), 2000);
-  status(t.savedFmt(name));
+  if (el === 'saveStatus') status(t.savedFmt(name)); else $(el).textContent = t.savedFmt(name);
 }
 $('savePng').onclick = () => { if (!viewer || !structure()) return; viewer.render(); download(fileName(label(current), defaultName(current)) + '.png', viewer.pngURI()); };
+// ---- figures for papers (SVG, PNG): the current orientation, style, colors and hydrogens of the 3D view ----
+function figureScene() {
+  const s = structure(); if (!s) return null;
+  const shown = s.atoms.map((a, i) => i).filter(i => settings.showH || s.atoms[i].z !== 1 || s.atoms.every(a => a.z === 1));
+  const place = new Map(shown.map((i, k) => [i, k])), degree = shown.map(() => 0), bonds = [];
+  for (const [i, j] of analyses[current].bonds) if (place.has(i) && place.has(j)) { bonds.push([place.get(i), place.get(j)]); degree[place.get(i)]++; degree[place.get(j)]++; }
+  const style = settings.style, dark = settings.background === 'dark';
+  const atoms = shown.map((i, k) => { const a = s.atoms[i]; return { pos: [a.x, a.y, a.zc], color: paletteColor(a.z, settings.palette, dark), r: geometryOf(style, a.z, !degree[k], vdwRadius(a.z)).r, label: i + 1 }; });
+  const q = viewer ? viewer.getView().slice(4, 8) : [0, 0, 0, 1];
+  return buildScene(atoms, style === 'spacefill' ? [] : bonds, q, { width: 800, bondWidth: geometryOf(style, 6, false, 1.7).bond, numbers: settings.showNumbers });
+}
+const figureOptions = () => ({ material: settings.material, highlight: Number(settings.highlight), background: settings.background === 'transparent' ? null : settings.background === 'dark' ? '#101418' : '#ffffff', title: label(current) });
+function renderFigurePreview() {
+  const box = $('figurePreview'); if (!$('figure').open) return;
+  const scene = figureScene(); if (!scene) { box.removeAttribute('src'); return; }
+  const url = URL.createObjectURL(new Blob([figureSvg(scene, figureOptions())], { type: 'image/svg+xml' }));
+  const old = box.src; box.src = url; if (old && old.startsWith('blob:')) URL.revokeObjectURL(old);
+}
+$('saveSvg').onclick = () => { const scene = figureScene(); if (scene) download(fileName(label(current), defaultName(current)) + '.svg', figureSvg(scene, figureOptions()), 'image/svg+xml', 'figureStatus'); };
+$('saveFigurePng').onclick = () => {
+  const scene = figureScene(); if (!scene) return;
+  const width = Number(settings.figureWidth), sample = width <= 2400 ? 2 : 1, f = width / scene.width;
+  const big = document.createElement('canvas'); big.width = Math.round(scene.width * f * sample); big.height = Math.round(scene.height * f * sample);
+  drawFigure(big.getContext('2d'), scene, { ...figureOptions(), scale: f * sample });
+  let out = big;
+  if (sample > 1) { out = document.createElement('canvas'); out.width = Math.round(big.width / sample); out.height = Math.round(big.height / sample); const c = out.getContext('2d'); c.imageSmoothingQuality = 'high'; c.drawImage(big, 0, 0, out.width, out.height); }
+  out.toBlob(async blob => { if (!blob) { $('figureStatus').textContent = t.figureFailed; return; } download(fileName(label(current), defaultName(current)) + '.png', setPngDpi(new Uint8Array(await blob.arrayBuffer()), 300), 'image/png', 'figureStatus'); }, 'image/png');
+};
 const EXT = { xyz: 'xyz', gjf: 'gjf', orca: 'inp', csv: 'csv' };
 function output() {
   const s = structure(); if (!s) return '';
@@ -297,10 +332,15 @@ Water
 $('example').onclick = () => { $('paste').value = EXAMPLE; read(); };
 
 // ---- start ----
-for (const [id, key] of [['style', 'style'], ['background', 'background'], ['format', 'format']]) { $(id).value = settings[key]; if ($(id).value !== settings[key]) { settings[key] = DEFAULTS[key]; $(id).value = settings[key]; } }
-for (const id of ['showH', 'showNumbers', 'outline']) { $(id).checked = settings[id]; $(id).onchange = () => { settings[id] = $(id).checked; saveSettings(); draw(false); }; }
-$('style').onchange = () => { settings.style = $('style').value; saveSettings(); draw(false); };
-$('background').onchange = () => { settings.background = $('background').value; saveSettings(); draw(false); };
+for (const [id, key] of [['style', 'style'], ['background', 'background'], ['format', 'format'], ['palette', 'palette'], ['shading', 'shading'], ['material', 'material'], ['highlight', 'highlight'], ['figureWidth', 'figureWidth']]) { $(id).value = settings[key]; if ($(id).value !== settings[key]) { settings[key] = DEFAULTS[key]; $(id).value = settings[key]; } }
+// a change of projection refits the view
+for (const id of ['showH', 'showNumbers', 'outline', 'perspective', 'fog']) { $(id).checked = settings[id]; $(id).onchange = () => { settings[id] = $(id).checked; saveSettings(); draw(id === 'perspective'); }; }
+for (const id of ['style', 'background', 'palette', 'shading']) $(id).onchange = () => { settings[id] = $(id).value; saveSettings(); draw(false); };
+for (const id of ['material', 'highlight', 'figureWidth']) $(id).onchange = () => { settings[id] = $(id).value; saveSettings(); $('figureStatus').textContent = ''; renderFigurePreview(); };
+$('figure').ontoggle = renderFigurePreview;
+// the preview follows rotation and zoom of the 3D view
+let previewTimer = 0;
+for (const ev of ['pointerup', 'wheel', 'keyup']) $('viewer').addEventListener(ev, () => { clearTimeout(previewTimer); previewTimer = setTimeout(renderFigurePreview, 150); });
 $('route').value = settings.route; $('keywords').value = settings.keywords;
 applyBackground();
 read();
