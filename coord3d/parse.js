@@ -32,7 +32,28 @@ export function cleanLine(raw) {
   if (!/\d\.\d/.test(s) && (s.match(/\d,\d/g) || []).length >= 3) { fixes.add('decimalComma'); s = s.replace(/(\d),(?=\d)/g, '$1.'); }
   s = s.replace(/[,;|]/g, ' ');
   s = s.replace(/(\d\.?\d*)[dD]([+-]?\d+)(?![\w.])/g, (m, a, b) => { fixes.add('dExponent'); return a + 'E' + b; });
+  const joined = joinSpacedNumbers(s.trim());
+  if (joined) { fixes.add('spacedDigits'); s = joined; }
   return { text: s.trim(), fixes };
+}
+
+// Text copied from some PDFs has spaces inside numbers: "C 2 . 6 70845 -0.406676 0.101199" or "N -1 .419704 0.264676 0.529651".
+// After a label (a token with a letter), the remaining pieces of digits, signs and points are joined into exactly three
+// numbers. Only done when a piece is a lone "." or starts or ends with ".", the three numbers have the same count of
+// decimals, and there is a single way to join the pieces. Returns the joined line or null.
+function joinSpacedNumbers(s) {
+  const t = s.split(' ');
+  let i0 = t.length; while (i0 > 0 && /^[+-]?[\d.]+$/.test(t[i0 - 1])) i0--;
+  const head = t.slice(0, i0), parts = t.slice(i0), n = parts.length;
+  if (!head.length || !/[A-Za-z]/.test(head[head.length - 1]) || n < 4 || n > 12) return null;
+  if (!parts.some(p => p === '.' || /^\.|\.$/.test(p))) return null;
+  const ok = g => /^[+-]?\d+\.\d+$/.test(g) && !/.[+-]/.test(g), places = g => g.split('.')[1].length;
+  let found = null, count = 0;
+  for (let a = 1; a < n - 1; a++) for (let b = a + 1; b < n; b++) {
+    const g = [parts.slice(0, a).join(''), parts.slice(a, b).join(''), parts.slice(b).join('')];
+    if (g.every(ok) && places(g[0]) === places(g[1]) && places(g[1]) === places(g[2])) { found = g; count++; }
+  }
+  return count === 1 ? [...head, ...found].join(' ') : null;
 }
 
 // Element of a token such as C, c, CL, C1, H12, C(1), C_3, H1', C(Fragment=1), C-CT-0.12. null if it is not one.

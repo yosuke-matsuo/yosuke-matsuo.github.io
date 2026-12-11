@@ -457,6 +457,16 @@ test('written files are read back with the same atoms and coordinates', () => {
   assert.ok(!toXyz(one('H -0.0000000001 0 0\nH 0 0 0.74\n'), 'h2').includes('-0.00000000'));
 });
 
+test('spaces inside numbers from PDF text are removed only when there is one way to join the pieces', () => {
+  // synthetic water: "0 . 0 00000" is 0.000000, "- 0 .757200" is -0.757200 (the space after the sign is removed first)
+  const r = parseCoordinates('O 0 . 0 00000 0.000000 0.117300\nH 0.000000 0 . 7 57200 -0.469200\nH 0.000000 - 0 .757200 -0.469200\n');
+  assert.equal(r.structures.length, 1); same(r.structures[0], WATER, 1e-9);
+  assert.ok(r.fixes.some(f => f.kind === 'spacedDigits' && f.line === 1) && r.fixes.some(f => f.kind === 'spacedDigits' && f.line === 3));
+  assert.equal(cleanLine('C 1 2 . 5 3.0').text, 'C 1 2 . 5 3.0');            // decimals of different lengths: not joined
+  assert.equal(cleanLine('C 0 1.0 2.0 3.0').text, 'C 0 1.0 2.0 3.0');      // freeze code: no lone point, not joined
+  assert.equal(cleanLine('C 1 . 5 1 . 5 1 . 5').text, 'C 1.5 1.5 1.5');
+});
+
 test('PDB: HETATM columns, CONECT from the bonds found, read back within 0.0005 A', () => {
   const s = one(`ethane\n${rows(ETHANE)}`), bonds = analyze(s).bonds;
   const pdb = toPdb(s, 'ethane', bonds), lines = pdb.split('\n');

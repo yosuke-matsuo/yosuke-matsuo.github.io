@@ -51,7 +51,7 @@ export const strings = {
   linesFmt: (ranges, n) => `${n} 行（${ranges} 行目）`, lineNo: n => `${n} 行目`, usedAsName: '構造の名前',
   fix: {
    column: '列ごとに並んだ表を行に組み直しました', sideBySide: '複数の列に並んだ原子を、列の順に読みました', joined: '複数の行に分かれた原子の行をつなぎました', skippedInside: '構造の途中にあった行を飛ばしました（ページ番号など）',
-   minus: '負号（−・–・‐ など）を「-」に置き換えました', signSpace: '符号と数字の間の空白を詰めました', fullwidth: '全角の数字・記号を半角にしました',
+   minus: '負号（−・–・‐ など）を「-」に置き換えました', signSpace: '符号と数字の間の空白を詰めました', spacedDigits: '数の途中に入った空白を詰めました（2 . 6 70845 → 2.670845 など）', fullwidth: '全角の数字・記号を半角にしました',
    decimalComma: '小数点のカンマをピリオドにしました', dExponent: '指数の D を E にしました', extraColumns: '座標の後ろの列は使っていません',
    frozen: '固定の指定（0・-1）は読み飛ばしました', isotope: 'D・T は H として読みました', dummy: 'ダミー原子（X・Bq など）は除きました', altLoc: '位置が複数ある原子（altLoc）は、最初の1つだけを読みました' },
   reason: {
@@ -138,7 +138,7 @@ export const strings = {
   linesFmt: (ranges, n) => `${n} line${n === 1 ? '' : 's'} (line${n === 1 ? '' : 's'} ${ranges})`, lineNo: n => `Line ${n}`, usedAsName: 'structure name',
   fix: {
    column: 'Rebuilt rows from a table copied column by column', sideBySide: 'Read atoms set side by side in columns, column by column', joined: 'Joined atom lines that were split across lines', skippedInside: 'Skipped lines inside a structure (page numbers, etc.)',
-   minus: 'Replaced minus signs (−, –, ‐, etc.) with "-"', signSpace: 'Removed a space between a sign and its number', fullwidth: 'Converted full-width digits and signs',
+   minus: 'Replaced minus signs (−, –, ‐, etc.) with "-"', signSpace: 'Removed a space between a sign and its number', spacedDigits: 'Removed spaces inside numbers (2 . 6 70845 → 2.670845, etc.)', fullwidth: 'Converted full-width digits and signs',
    decimalComma: 'Read decimal commas as decimal points', dExponent: 'Read the exponent letter D as E', extraColumns: 'Ignored the columns after the coordinates',
    frozen: 'Skipped freeze codes (0, -1)', isotope: 'Read D and T as H', dummy: 'Left out dummy atoms (X, Bq, etc.)', altLoc: 'Read only the first of the alternate locations (altLoc) of an atom' },
   reason: {
