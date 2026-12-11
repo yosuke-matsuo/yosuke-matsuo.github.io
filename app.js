@@ -19,6 +19,7 @@ function setLanguage(lang) {
   document.documentElement.lang = sel;
   document.querySelectorAll('[data-ja][data-en]').forEach(n => { if (n.tagName === 'META') n.content = n.dataset[sel]; else if (n.tagName === 'IMG') n.alt = n.dataset[sel]; else n.textContent = n.dataset[sel]; });
   document.querySelectorAll('[data-lang]').forEach(n => { n.hidden = n.dataset.lang !== sel; });
+  document.querySelectorAll('[data-ja-label][data-en-label]').forEach(n => n.setAttribute('aria-label', sel === 'en' ? n.dataset.enLabel : n.dataset.jaLabel));
   const title = document.querySelector('title'); if (title) document.title = title.dataset[sel];
   // page title and locale for sharing follow the language as well (the description has data-ja / data-en)
   const og = p => document.querySelector(`meta[property="og:${p}"]`);

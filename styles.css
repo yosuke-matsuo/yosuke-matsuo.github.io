@@ -110,7 +110,6 @@ footer { display: flex; justify-content: space-between; align-items: center; gap
 .toc-wrap img { display: block; height: auto; max-width: min(100%, 760px); max-height: 320px; object-fit: contain; background: #fff; }
 .toc-wrap .cover img { width: auto; height: 220px; max-height: none; border: 1px solid var(--line); }
 .cover .toc-hint { max-width: 12rem; }
-.toc-missing { width: 240px; aspect-ratio: 4 / 3; display: flex; align-items: center; justify-content: center; padding: .6rem; border: 1px dashed var(--line); border-radius: .3rem; color: var(--muted); font-size: .75rem; text-align: center; background: repeating-linear-gradient(135deg, #f0f3ec, #f0f3ec 10px, #e7ece3 10px, #e7ece3 20px); }
 .pres-list { list-style: none; padding: 0; margin: 0; }
 .pres-list li { display: grid; grid-template-columns: 5rem 1fr; gap: 1rem; padding: .6rem 0; border-bottom: 1px solid #e5e9e1; }
 .pres-list time { align-self: start; justify-self: start; color: var(--muted); font-size: .9rem; font-variant-numeric: tabular-nums; }
