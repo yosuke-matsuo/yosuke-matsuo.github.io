@@ -113,6 +113,12 @@ test('8. text copied from a PDF: minus signs, full-width characters, split lines
   same(g, ETHANE.slice(0, 3)); assert.deepEqual(kinds(g.result), ['skippedInside']);
   // only a page number between atom lines, no count line
   const n = one(`${rows(ETHANE.slice(0, 4))}\n17\n${rows(ETHANE.slice(4))}\n`); same(n, ETHANE);
+  // a compound number right above the atoms and page numbers between them, none of them the number of atoms
+  const c = one(`Table S1. Optimized structures\n2\n${rows(ETHANE.slice(0, 4))}\n42\n${rows(ETHANE.slice(4, 6))}\n43\n${rows(ETHANE.slice(6))}\n`);
+  same(c, ETHANE); assert.equal(c.declared, null); assert.equal(analyze(c).countMismatch, false);
+  assert.deepEqual(c.result.fixes.map(x => [x.line, x.kind]), [[7, 'skippedInside'], [10, 'skippedInside']]);
+  // a count line right above the atoms that agrees with them is still the number of atoms
+  const w = one(`3\n${rows(WATER)}\n`); assert.equal(w.declared, 3);
   // a blank line or a name between atom lines starts another structure
   assert.equal(parseCoordinates(`${rows(WATER)}\n\n${rows(WATER)}\n`).structures.length, 2);
   assert.deepEqual(parseCoordinates(`A\n${rows(WATER)}\nB\n${rows(WATER)}\n`).structures.map(x => x.name), ['A', 'B']);

@@ -8,10 +8,10 @@
 //   ignored = other lines that are not coordinates, each { line, text }
 //   notices = things to tell the user, each { kind, ... }
 // Line numbers are 1-based. Coordinates are returned in angstrom.
-import { SYMBOLS, Z_OF, BOHR } from './elements.js?v=20261211-47';
-import { readFormat } from './formats.js?v=20261211-47';
-import { findBonds } from './analyze.js?v=20261211-47';
-import { gaussianUnits } from './export.js?v=20261211-47';
+import { SYMBOLS, Z_OF, BOHR } from './elements.js?v=20261211-48';
+import { readFormat } from './formats.js?v=20261211-48';
+import { findBonds } from './analyze.js?v=20261211-48';
+import { gaussianUnits } from './export.js?v=20261211-48';
 
 const DUMMY = new Set(['X', 'Xx', 'Bq', 'Tv', 'Q', 'Du', 'Lp', 'Gh']);
 const MINUS_CLASS = '−–—‐‑‒﹣˗➖';
@@ -591,6 +591,9 @@ function parseLines(rawLines, options) {
       if (total === declared) { for (let k = r + 1; k <= e; k++) members.push(runs[k]); end = e; count = total; }
       else if (rec[countLine].page && countLine < start - 1 && rec[start - 1].cls !== 'blank' && count !== declared) { /* keep as declared: mismatch is reported */ }
     }
+    // a lone number right above the atoms (no comment line, as an XYZ block has) that the atoms do not agree with
+    // is a page number or a compound number, not a number of atoms
+    if (declared !== null && count !== declared && countLine === start - 1 && rec[countLine].page) declared = null;
     if (declared === null || count >= declared) {
       while (end + 1 < runs.length) {
         const prev = runs[end], next = runs[end + 1], g = gapOf(prev.to, next.from);
