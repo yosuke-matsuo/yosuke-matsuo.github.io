@@ -1,6 +1,6 @@
 // Composition, molecular weight, bonds from distances, and checks of a structure read by parse.js.
-import { SYMBOLS, covalentRadius, BOND_TOLERANCE } from './elements.js?v=20261211-51';
-import { ATOMIC_WEIGHTS } from './atomic-weights.js?v=20261211-51';
+import { SYMBOLS, covalentRadius, BOND_TOLERANCE } from './elements.js?v=20261211-52';
+import { ATOMIC_WEIGHTS } from './atomic-weights.js?v=20261211-52';
 
 export const CLOSE_LIMIT = 0.5; // angstrom: two atoms closer than this are reported
 

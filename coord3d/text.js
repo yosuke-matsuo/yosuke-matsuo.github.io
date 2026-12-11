@@ -9,7 +9,7 @@ const share = (got, want, lang) => {
 
 export const strings = {
  ja: {
-  title: 'Coord3D：分子座標の3D表示・変換ツール', brandSep: '：', brandSub: '分子座標の3D表示・変換ツール', toolsPage: 'ツール', skip: '本文へ移動', languageLabel: '言語',
+  title: 'Coord3D（分子座標の3D表示・変換ツール）', brandSub: '（分子座標の3D表示・変換ツール）', toolsPage: 'ツール', skip: '本文へ移動', languageLabel: '言語',
   metaDescription: '論文の補足資料（SI）からコピーした分子の直交座標や、XYZ・Gaussian の出力・MOL・PDB・CIF などのファイルを3Dで表示し、XYZ・PDB・MOL・SDF・MOL2・Gaussian 入力・ORCA 入力・CSV・画像に変換して保存するブラウザー用ツール。',
   lead: '論文の SI（Supporting Information / Supplementary Material）からコピーした座標を貼り付けて、3Dで表示・保存できます。',
   feat1: '原子数の行がない座標、Gaussian の出力の表も読める',
@@ -110,7 +110,7 @@ export const strings = {
   noscript: 'このツールにはJavaScriptが必要です。 / This tool requires JavaScript.',
  },
  en: {
-  title: 'Coord3D: 3D Viewer and Converter for Molecular Coordinates', brandSep: ':', brandSub: '3D Viewer and Converter for Molecular Coordinates', toolsPage: 'Tools', skip: 'Skip to content', languageLabel: 'Language',
+  title: 'Coord3D (3D Viewer and Converter for Molecular Coordinates)', brandSub: ' (3D Viewer and Converter for Molecular Coordinates)', toolsPage: 'Tools', skip: 'Skip to content', languageLabel: 'Language',
   metaDescription: 'A browser tool that shows molecular Cartesian coordinates in 3D and converts them to XYZ, PDB, MOL, SDF, MOL2, Gaussian input, ORCA input, CSV, or images. It reads coordinates pasted from the supporting information of papers and XYZ, Gaussian output, MOL, PDB, CIF, and other files.',
   lead: 'Paste coordinates copied from the SI (Supporting Information / Supplementary Material) of a paper to view them in 3D and save them.',
   feat1: 'Reads coordinates without an atom-count line and Gaussian orientation tables',
