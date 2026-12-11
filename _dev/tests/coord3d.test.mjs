@@ -478,6 +478,11 @@ test('side-by-side columns with different molecules become one structure each', 
     'H -1.140400 1.016400 0.000000 H 1.140400 -0.508200 -0.880300', 'H -1.140400 -0.508200 -0.880300 H 1.140400 -0.508200 0.880300'].join('\n');
   const one1 = parseCoordinates(cut); assert.equal(one1.structures.length, 1); assert.equal(one1.structures[0].atoms.length, 8);
   assert.ok(!one1.notices.find(n => n.kind === 'sideBySide').separate);
+  // a two-word title over a molecule cut into columns is not two names: the columns are not each one molecule
+  const titled = parseCoordinates('Ethane geometry\n' + cut); assert.equal(titled.structures.length, 1); assert.equal(titled.structures[0].atoms.length, 8);
+  // bonds are found after the unit is applied: H2 in Bohr (1.4 Bohr = 0.74 A) set in two columns stays one molecule
+  const h2 = parseCoordinates('H 0.000 0.000 0.000 H 1.398 0.000 0.000', { unit: 'bohr' });
+  assert.equal(h2.structures.length, 1); assert.equal(h2.structures[0].atoms.length, 2);
 });
 
 test('spaces inside numbers from PDF text are removed only when there is one way to join the pieces', () => {
@@ -488,6 +493,13 @@ test('spaces inside numbers from PDF text are removed only when there is one way
   assert.equal(cleanLine('C 1 2 . 5 3.0').text, 'C 1 2 . 5 3.0');            // decimals of different lengths: not joined
   assert.equal(cleanLine('C 0 1.0 2.0 3.0').text, 'C 0 1.0 2.0 3.0');      // freeze code: no lone point, not joined
   assert.equal(cleanLine('C 1 . 5 1 . 5 1 . 5').text, 'C 1.5 1.5 1.5');
+  // a row that already reads as serial number or freeze code and three coordinates is kept
+  assert.equal(cleanLine('C 12 .500 1.500 2.500').text, 'C 12 .500 1.500 2.500');
+  assert.equal(cleanLine('C -1 .500 1.500 2.500').text, 'C -1 .500 1.500 2.500');
+  assert.equal(one('C -1 .500 1.500 2.500\nH -1 .500 1.500 3.590\n').atoms[0].x, 0.5);
+  // ... unless the line shows a split: a leading zero elsewhere, or a sign apart from its digits
+  assert.equal(cleanLine('N -1 .419704 0.264676 0.529651').text, 'N -1.419704 0.264676 0.529651');
+  assert.equal(cleanLine('N - 1 .419704 1.264676 1.529651').text, 'N -1.419704 1.264676 1.529651');
 });
 
 test('PDB: HETATM columns, CONECT from the bonds found, read back within 0.0005 A', () => {

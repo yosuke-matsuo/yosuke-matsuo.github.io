@@ -33,7 +33,7 @@ export function cleanLine(raw) {
   if (!/\d\.\d/.test(s) && (s.match(/\d,\d/g) || []).length >= 3) { fixes.add('decimalComma'); s = s.replace(/(\d),(?=\d)/g, '$1.'); }
   s = s.replace(/[,;|]/g, ' ');
   s = s.replace(/(\d\.?\d*)[dD]([+-]?\d+)(?![\w.])/g, (m, a, b) => { fixes.add('dExponent'); return a + 'E' + b; });
-  const joined = joinSpacedNumbers(s.trim());
+  const joined = joinSpacedNumbers(s.trim(), fixes.has('signSpace'));
   if (joined) { fixes.add('spacedDigits'); s = joined; }
   return { text: s.trim(), fixes };
 }
@@ -41,13 +41,18 @@ export function cleanLine(raw) {
 // Text copied from some PDFs has spaces inside numbers: "C 2 . 6 70845 -0.406676 0.101199" or "N -1 .419704 0.264676 0.529651".
 // After a label (a token with a letter), the remaining pieces of digits, signs and points are joined into exactly three
 // numbers. Only done when a piece is a lone "." or starts or ends with ".", the three numbers have the same count of
-// decimals, and there is a single way to join the pieces. Returns the joined line or null.
-function joinSpacedNumbers(s) {
+// decimals, and there is a single way to join the pieces. A line that already reads as a label, a serial number or
+// freeze code and three coordinates ("C 12 .500 1.500 2.500", "C -1 .5 1.5 2.5") is kept, unless the line shows a split:
+// a sign that stood apart from its digits, or another coordinate written with a leading zero ("N -1 .419704 0.264676").
+// Returns the joined line or null.
+function joinSpacedNumbers(s, signWasApart) {
   const t = s.split(' ');
   let i0 = t.length; while (i0 > 0 && /^[+-]?[\d.]+$/.test(t[i0 - 1])) i0--;
   const head = t.slice(0, i0), parts = t.slice(i0), n = parts.length;
   if (!head.length || !/[A-Za-z]/.test(head[head.length - 1]) || n < 4 || n > 12) return null;
   if (!parts.some(p => p === '.' || /^\.|\.$/.test(p))) return null;
+  const readable = n === 4 && /^[+-]?\d+$/.test(parts[0]) && parts.slice(1).every(p => /^[+-]?(?:\d+\.\d*|\.\d+)$/.test(p));
+  if (readable && !signWasApart && !parts.slice(1).some(p => /^[+-]?0\.\d/.test(p))) return null;
   const ok = g => /^[+-]?\d+\.\d+$/.test(g) && !/.[+-]/.test(g), places = g => g.split('.')[1].length;
   let found = null, count = 0;
   for (let a = 1; a < n - 1; a++) for (let b = a + 1; b < n; b++) {
@@ -55,6 +60,20 @@ function joinSpacedNumbers(s) {
     if (g.every(ok) && places(g[0]) === places(g[1]) && places(g[1]) === places(g[2])) { found = g; count++; }
   }
   return count === 1 ? [...head, ...found].join(' ') : null;
+}
+
+// Columns of a side-by-side table are separate molecules when no bond joins two columns (a molecule cut into columns
+// has bonds between the end of one column and the start of the next), or when the headings give each column its own
+// name and every column is one connected molecule (named molecules may overlap in space). Coordinates in angstrom.
+function columnsSeparate(atoms, partOf, named) {
+  const { bonds } = findBonds(atoms);
+  if (!bonds.some(([p, q]) => partOf(atoms[p]) !== partOf(atoms[q]))) return true;
+  if (!named) return false;
+  const root = atoms.map((a, i) => i), find = i => (root[i] === i ? i : (root[i] = find(root[i])));
+  for (const [p, q] of bonds) if (partOf(atoms[p]) === partOf(atoms[q])) root[find(p)] = find(q);
+  const groups = new Map();
+  atoms.forEach((a, i) => { const k = partOf(a); if (!groups.has(k)) groups.set(k, new Set()); groups.get(k).add(find(i)); });
+  return [...groups.values()].every(g => g.size === 1) && [...groups.keys()].every(k => atoms.filter(a => partOf(a) === k).length >= 2);
 }
 
 // Element of a token such as C, c, CL, C1, H12, C(1), C_3, H1', C(Fragment=1), C-CT-0.12. null if it is not one.
@@ -278,21 +297,17 @@ function parseLines(rawLines, options) {
     }
     const cols = first.length, grid = rows.map(groupsOf), atoms = [];
     for (let c = 0; c < cols; c++) for (const g of grid) if (g[c]) atoms.push(Object.assign(g[c], { part: c }));
-    // columns with no bond between them are separate molecules set side by side (one structure per column);
-    // a molecule cut into columns has bonds between the end of one column and the start of the next
-    const placed = atoms.map(a => ({ z: a.el.z || 0, x: Number(a.coords[0]), y: Number(a.coords[1]), zc: Number(a.coords[2]) }));
-    // (also when headings above the table give each column its own name: such molecules may overlap in space)
-    const names = columnNames(i, cols), named = names.every(Boolean) && new Set(names).size === cols;
-    const separate = cols > 1 && (named || !findBonds(placed).bonds.some(([p, q]) => atoms[p].part !== atoms[q].part));
-    if (separate) for (const a of atoms) a.partName = names[a.part];
-    else for (const a of atoms) delete a.part;
+    // whether the columns are separate molecules is decided with the structure (section 5), once the unit is known
+    const names = columnNames(i, cols), notice = { kind: 'sideBySide', from: i + 1, to: rows[rows.length - 1] + 1, cols, atoms: atoms.length, separate: false };
+    const table = { names, named: names.every(Boolean) && new Set(names).size === cols, notice };
+    for (const a of atoms) a.table = table;
     rec[i] = { cls: 'columnRow', atoms };
     for (const k of rows) noteFixes(k, cleaned[k].fixes);
     for (const k of rows.slice(1)) rec[k] = { cls: 'cont' };
     for (const k of gaps) { rec[k] = { cls: 'cont' }; fixes.push({ line: k + 1, kind: 'skippedInside', text: rawLines[k].trim() }); }
     const last = rows[rows.length - 1] + 1;
     fixes.push({ line: i + 1, kind: 'sideBySide', text: `${i + 1}–${last}` });
-    notices.push({ kind: 'sideBySide', from: i + 1, to: last, cols, atoms: atoms.length, separate });
+    notices.push(notice);
     i = rows[rows.length - 1];
   }
   // long runs of single numbers that were not put together
@@ -451,10 +466,12 @@ function parseLines(rawLines, options) {
       const s = { name, atoms, unit, unitStated: stated, declared, charge, mult, from: start + 1, to: last.to + 1 };
       if (zOnly && z0.every((z, k) => z === k + 1)) notices.push({ kind: 'serialAsZ', structure: structures.length, from: s.from, to: s.to });
       const parts = [...new Set(atoms.map(a => partOf.get(a)?.part).filter(p => p != null))];
-      if (parts.length > 1 && atoms.every(a => partOf.has(a))) {
+      const table = partOf.get(atoms[0])?.table;
+      if (parts.length > 1 && atoms.every(a => partOf.has(a) && partOf.get(a).table === table) && columnsSeparate(atoms, a => partOf.get(a).part, table.named)) {
         // separate molecules set side by side: one structure per column
+        table.notice.separate = true;
         for (const p of parts) {
-          const own = atoms.filter(a => partOf.get(a).part === p), label = partOf.get(own[0]).partName;
+          const own = atoms.filter(a => partOf.get(a).part === p), label = table.names[p];
           structures.push({ ...s, atoms: own, name: label || (name ? `${name} (${p + 1})` : ''), declared: null });
         }
       } else structures.push(s);
