@@ -3,16 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Coord3D（座標の3D表示・保存ツール）</title>
-<meta name="description" content="論文の補足資料（SI）などからコピーした分子の直交座標を貼り付けると、3Dで表示し、XYZ・Gaussian 入力・ORCA 入力・CSV・画像として保存できるブラウザー用ツール。">
+<title>Coord3D：分子座標の3D表示・変換ツール</title>
+<meta name="description" content="論文の補足資料（SI）からコピーした分子の直交座標や、XYZ・Gaussian の出力・MOL・PDB・CIF などのファイルを3Dで表示し、XYZ・Gaussian 入力・ORCA 入力・CSV・画像に変換して保存するブラウザー用ツール。">
 <link rel="canonical" href="https://yosuke-matsuo.github.io/coord3d/">
 <link rel="alternate" hreflang="ja" href="https://yosuke-matsuo.github.io/coord3d/">
 <link rel="alternate" hreflang="en" href="https://yosuke-matsuo.github.io/coord3d/en/">
 <link rel="alternate" hreflang="x-default" href="https://yosuke-matsuo.github.io/coord3d/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Yosuke Matsuo（松尾洋介）">
-<meta property="og:title" content="Coord3D（座標の3D表示・保存ツール）">
-<meta property="og:description" content="論文の補足資料（SI）などからコピーした分子の直交座標を貼り付けると、3Dで表示し、XYZ・Gaussian 入力・ORCA 入力・CSV・画像として保存できるブラウザー用ツール。">
+<meta property="og:title" content="Coord3D：分子座標の3D表示・変換ツール">
+<meta property="og:description" content="論文の補足資料（SI）からコピーした分子の直交座標や、XYZ・Gaussian の出力・MOL・PDB・CIF などのファイルを3Dで表示し、XYZ・Gaussian 入力・ORCA 入力・CSV・画像に変換して保存するブラウザー用ツール。">
 <meta property="og:url" content="https://yosuke-matsuo.github.io/coord3d/">
 <meta property="og:locale" content="ja_JP">
 <meta property="og:image" content="https://yosuke-matsuo.github.io/images/og-image.png">
@@ -25,7 +25,7 @@
  "@type": "WebApplication",
  "name": "Coord3D",
  "url": "https://yosuke-matsuo.github.io/coord3d/",
- "description": "",
+ "description": "論文の補足資料（SI）からコピーした分子の直交座標や、XYZ・Gaussian の出力・MOL・PDB・CIF などのファイルを3Dで表示し、XYZ・Gaussian 入力・ORCA 入力・CSV・画像に変換して保存するブラウザー用ツール。",
  "applicationCategory": "Science",
  "operatingSystem": "Any (web browser)",
  "browserRequirements": "Requires JavaScript",
@@ -42,14 +42,14 @@
  }
 }
 </script>
-<link rel="icon" href="icon.svg?v=20261211-15" type="image/svg+xml">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=20261211-15">
-<link rel="stylesheet" href="style.css?v=20261211-15">
+<link rel="icon" href="icon.svg?v=20261211-16" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=20261211-16">
+<link rel="stylesheet" href="style.css?v=20261211-16">
 </head>
 <body>
 <a class="skip-link" href="#main" data-t="skip">本文へ移動</a>
 <header class="site-header">
-<h1 class="brand"><img class="brand-icon" src="icon.svg?v=20261211-15" alt="" width="26" height="26">Coord3D<span class="brand-sub" data-t="brandSub">（座標の3D表示・保存ツール）</span></h1>
+<h1 class="brand"><img class="brand-icon" src="icon.svg?v=20261211-16" alt="" width="26" height="26">Coord3D<span class="brand-sep" data-t="brandSep">：</span><span class="brand-sub" data-t="brandSub">分子座標の3D表示・変換ツール</span></h1>
 <a class="home-link" href="../tools.html" data-home="tools">← <span data-t="toolsPage">ツール</span></a>
 <div class="language-switch" role="group" aria-label="言語" data-t-label="languageLabel"><button type="button" id="langJa" lang="ja" aria-pressed="true">日本語</button><button type="button" id="langEn" lang="en" aria-pressed="false">English</button></div>
 </header>
@@ -161,7 +161,7 @@
 
 <footer><p>© 2026 <a href="../index.html" data-home="index">Yosuke Matsuo</a> · <a href="../tools.html" data-home="tools" data-t="toolsPage">ツール</a></p><p><a href="https://github.com/yosuke-matsuo/yosuke-matsuo.github.io/tree/main/coord3d" data-t="sourceCode" target="_blank" rel="noopener noreferrer">ソースコード</a> · <span data-t="codeLicense">Coord3D のプログラム：</span><a href="LICENSE.txt">MIT License</a></p></footer>
 </main>
-<script src="vendor/3Dmol-min.js?v=20261211-15"></script>
-<script type="module" src="app.js?v=20261211-15"></script>
+<script src="vendor/3Dmol-min.js?v=20261211-16"></script>
+<script type="module" src="app.js?v=20261211-16"></script>
 </body>
 </html>

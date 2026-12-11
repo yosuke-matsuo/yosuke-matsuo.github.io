@@ -1,11 +1,11 @@
 // Coord3D: the page. Reading is in parse.js, checks in analyze.js, files in export.js; this file shows them.
 // Nothing is sent anywhere: the page makes no network requests and loads no external resource (checked by the tests).
-import { strings } from './text.js?v=20261211-15';
-import { parseCoordinates } from './parse.js?v=20261211-15';
-import { analyze, spinPossible, summarizeFixes, lineRanges } from './analyze.js?v=20261211-15';
-import { toXyz, toXyzAll, toGjf, toOrca, toCsv, fileName, defaultName } from './export.js?v=20261211-15';
-import { Z_OF, vdwRadius } from './elements.js?v=20261211-15';
-import { paletteColor, geometryOf, buildScene, figureSvg, drawFigure, setPngDpi } from './figure.js?v=20261211-15';
+import { strings } from './text.js?v=20261211-16';
+import { parseCoordinates } from './parse.js?v=20261211-16';
+import { analyze, spinPossible, summarizeFixes, lineRanges } from './analyze.js?v=20261211-16';
+import { toXyz, toXyzAll, toGjf, toOrca, toCsv, fileName, defaultName } from './export.js?v=20261211-16';
+import { Z_OF, vdwRadius } from './elements.js?v=20261211-16';
+import { paletteColor, geometryOf, buildScene, figureSvg, drawFigure, setPngDpi } from './figure.js?v=20261211-16';
 
 const $ = id => document.getElementById(id);
 const lang = document.documentElement.lang === 'en' ? 'en' : 'ja';

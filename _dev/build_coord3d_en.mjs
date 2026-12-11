@@ -54,6 +54,7 @@ function page(lang) {
   set(/(<meta name="description" content=")[^"]*(">)/, esc(t.metaDescription));
   set(/(<meta property="og:title" content=")[^"]*(">)/, esc(t.title));
   set(/(<meta property="og:description" content=")[^"]*(">)/, esc(t.metaDescription));
+  set(/("description": ")[^"]*(",)/, t.metaDescription.replace(/"/g, '\\"'));
   set(/(<meta property="og:locale" content=")[^"]*(">)/, en ? 'en_US' : 'ja_JP');
   set(/(<link rel="canonical" href=")[^"]*(">)/, BASE + (en ? 'en/' : ''));
   set(/(<meta property="og:url" content=")[^"]*(">)/, BASE + (en ? 'en/' : ''));
@@ -64,7 +65,6 @@ function page(lang) {
     h = h.replace(`"url": "${BASE}",`, `"url": "${BASE}en/",`);
     h = h.replace('<meta property="og:site_name" content="Yosuke Matsuo（松尾洋介）">', '<meta property="og:site_name" content="Yosuke Matsuo">');
     h = h.replace('2.5.5（<a href="vendor/3Dmol-LICENSE.txt">BSD 3-Clause License</a>）', '2.5.5 (<a href="vendor/3Dmol-LICENSE.txt">BSD 3-Clause License</a>)');
-    h = h.replace(/("description": ")[^"]*(",)/, (m0, a, b) => a + t.metaDescription.replace(/"/g, '\\"') + b);
     // one folder deeper: files of Coord3D are in ../, the personal pages in ../../en/
     h = h.replace(/\b(href|src)="(?!https?:|#|\.\.\/|\/)([^"]+)"/g, (m0, a, v) => `${a}="../${v}"`);
     h = h.replace(/\bhref="\.\.\/(index|research|publications|tools)\.html"/g, (m0, f) => `href="../../en/${f}.html"`);
