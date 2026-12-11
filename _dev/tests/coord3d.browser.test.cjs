@@ -30,7 +30,7 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
     ok((await p.innerHTML('#structureTable tbody tr td:nth-child(3)')) === 'C<sub>2</sub>H<sub>6</sub>O', 'atom counts of the formula are subscripts');
     ok((await p.textContent('#summary')) === '2 個の構造、12 個の原子を読み取りました。', 'summary of the reading');
     const fixes = await p.$$eval('#fixes summary', s => s.map(x => x.textContent));
-    ok(fixes.length === 2 && fixes[0].includes('飛ばしました') && fixes[0].includes('9 行目') && fixes[1].includes('負号') && fixes[1].includes('8 行'), `corrections are listed with line numbers (${fixes.join(' | ')})`);
+    ok(fixes.length === 2 && fixes[0].includes('飛ばしました') && fixes[0].includes('9 行目') && fixes[1].includes('マイナス記号') && fixes[1].includes('8 行'), `corrections are listed with line numbers (${fixes.join(' | ')})`);
     await p.waitForFunction(() => !!document.querySelector('#viewer canvas'));
     await p.waitForTimeout(500);
     const drawn = await view(p);
