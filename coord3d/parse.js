@@ -173,10 +173,30 @@ function nameOf(raw) {
   const s = raw.replace(/[　 \t]/g, ' ').trim().replace(/^[•●■*\-–]\s+/, '');
   if (!s) return '';
   if (reEnergyWord.test(s) && /\d/.test(s)) {
-    const lead = s.split(/[:=：]|\s[-−]?\d+\.\d/)[0].trim();
+    let lead = s.split(/[:=：]|\s[-−]?\d+\.\d/)[0].trim();
+    // "Ion, energy = -75.0": the energy label after the name is dropped
+    const tail = /^(.*?)\s*[,;、，(]\s*([^,;、，(]*)$/.exec(lead);
+    if (tail && tail[1] && reEnergyLead.test(tail[2])) lead = tail[1].trim();
     return lead.length >= 2 && lead.length < s.length && !reEnergyLead.test(lead) && /[A-Za-z぀-ヿ一-鿿]/.test(lead) ? lead : '';
   }
   return s.replace(/[:：]\s*$/, '').slice(0, 120);
+}
+
+// Charge and multiplicity written in a title line: "I12, charge 0, mult 2", "TS1 (charge = +1, multiplicity = 2)",
+// "電荷 0、多重度 2". Returns { charge, mult, rest } (rest: the line without them) or null.
+const reTitleCharge = /(?:\bcharge|電荷)\s*[=:：]?\s*([+\-]?\d{1,2})(?![\d.])/i;
+const reTitleMult = /(?:\b(?:spin\s+)?mult(?:iplicity)?\.?|多重度)\s*[=:：]?\s*(\d{1,2})(?![\d.])/i;
+const reTitleMinus = new RegExp(`[${MINUS_CLASS}]`, 'g');
+// full-width characters and the minus signs of PDFs are read as in coordinate lines ("charge −1", "多重度 ２")
+function chargeMultOf(raw) {
+  const text = raw.replace(/[！-～]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(reTitleMinus, '-');
+  const c = reTitleCharge.exec(text), m = reTitleMult.exec(text);
+  if (!c && !m) return null;
+  const mult = m ? parseInt(m[1], 10) : null;
+  if (mult === 0) return null;
+  const rest = text.replace(reTitleCharge, '').replace(reTitleMult, '').replace(/\(\s*[,;、，]?\s*\)|\[\s*[,;、，]?\s*\]/g, '')
+    .replace(/(?:\s*[,;、，]\s*)+$/, '').replace(/^\s*[,;、，]\s*/, '').replace(/\s*[,;、，]\s*(?=[,;、，])/g, '').trim();
+  return { charge: c ? parseInt(c[1], 10) : null, mult, rest };
 }
 
 // A line that starts a file in the box: "=== name.ext ===" (written by the page when files are opened).
@@ -422,7 +442,15 @@ function parseLines(rawLines, options) {
       if (q.kind !== 'other' || q.suspect || reNotCoordUnit.test(cleaned[k].text)) { if (q.kind !== 'separator') seen++; continue; }
       seen++;
       if (q.unit && unitOnly(cleaned[k].text)) continue;
-      name = nameOf(rawLines[k]); if (name) { q.usedAsName = true; break; }
+      // charge and multiplicity in the title line are taken from the whole line, before an energy is cut off the name
+      const cm = chargeMultOf(rawLines[k]);
+      name = nameOf(cm ? cm.rest : rawLines[k]);
+      if (name || cm) {
+        q.usedAsName = true;
+        // used when no "0 1" line gives them
+        if (cm && charge === null && mult === null) { charge = cm.charge ?? 0; mult = cm.mult ?? 1; }
+        break;
+      }
     }
     // a page number two lines above is not a number of atoms unless the atoms agree with it
     const members = [first]; let count = first.atoms.length, end = r;

@@ -649,3 +649,23 @@ test('atoms set side by side in columns are read column by column, also across a
   const zero = parseCoordinates('C 0 0 0   H 1.0 0 0\nH 0.0 1 0   H 0.0 0 1');
   assert.deepEqual(zero.structures[0].atoms.map(a => [a.sym, a.x, a.y, a.zc]), [['C', 0, 0, 0], ['H', 0, 1, 0], ['H', 1, 0, 0], ['H', 0, 0, 1]]);
 });
+
+test('charge and multiplicity written in the title line', () => {
+  const w = 'O 0 0 0.1173\nH 0 0.7572 -0.4692\nH 0 -0.7572 -0.4692\n', read = t => { const s = parseCoordinates(`3\n${t}\n${w}`).structures[0]; return [s.name, s.charge, s.mult]; };
+  assert.deepEqual(read('I12, charge 0, mult 2'), ['I12', 0, 2]);
+  assert.deepEqual(read('TS1 (charge = +1, multiplicity = 2)'), ['TS1', 1, 2]);
+  assert.deepEqual(read('水 電荷 -1、多重度 2'), ['水', -1, 2]);
+  assert.deepEqual(read('Cation charge 1'), ['Cation', 1, 1]);
+  assert.deepEqual(read('Water'), ['Water', null, null]);
+  // partial charges and decimals are not a charge
+  assert.deepEqual(read('Mulliken charges 0.12'), ['Mulliken charges 0.12', null, null]);
+  // PDF minus signs and full-width digits (review 2026-12)
+  assert.deepEqual(read('Ion charge −1, mult 2'), ['Ion', -1, 2]);
+  assert.deepEqual(read('Ion charge -1, mult ２'), ['Ion', -1, 2]);
+  assert.deepEqual(read('陽イオン　電荷　＋１、多重度　２'), ['陽イオン', 1, 2]);
+  // an energy after them does not cut them off (review 2026-12)
+  assert.deepEqual(read('Ion charge = -1, mult = 2, energy = -75.0 Hartree'), ['Ion', -1, 2]);
+  assert.deepEqual(read('charge 0 mult 2'), ['', 0, 2]);
+  // a "0 1" line wins over the title
+  const g = parseCoordinates(`Title, charge 1, mult 2\n\n0 1\n${w}`).structures[0]; assert.deepEqual([g.charge, g.mult], [0, 1]);
+});
