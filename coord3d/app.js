@@ -1,12 +1,12 @@
 // Coord3D: the page. Reading is in parse.js, checks in analyze.js, files in export.js; this file shows them.
 // Nothing is sent anywhere: the page makes no network requests and loads no external resource (checked by the tests).
-import { strings } from './text.js?v=20261211-48';
-import { parseCoordinates } from './parse.js?v=20261211-48';
-import { analyze, spinPossible, summarizeFixes, lineRanges } from './analyze.js?v=20261211-48';
-import { toXyz, toXyzAll, toGjf, toOrca, toCsv, toPdb, toMol, toSdf, toMol2, fileName, defaultName } from './export.js?v=20261211-48';
-import { perceiveBondOrders } from './bondorder.js?v=20261211-48';
-import { Z_OF, vdwRadius } from './elements.js?v=20261211-48';
-import { paletteColor, setPngDpi } from './figure.js?v=20261211-48';
+import { strings } from './text.js?v=20261211-49';
+import { parseCoordinates } from './parse.js?v=20261211-49';
+import { analyze, spinPossible, summarizeFixes, lineRanges } from './analyze.js?v=20261211-49';
+import { toXyz, toXyzAll, toGjf, toOrca, toCsv, toPdb, toMol, toSdf, toMol2, fileName, defaultName } from './export.js?v=20261211-49';
+import { perceiveBondOrders } from './bondorder.js?v=20261211-49';
+import { Z_OF, vdwRadius } from './elements.js?v=20261211-49';
+import { paletteColor, setPngDpi } from './figure.js?v=20261211-49';
 
 const $ = id => document.getElementById(id);
 const lang = document.documentElement.lang === 'en' ? 'en' : 'ja';
@@ -24,9 +24,11 @@ if (lang === 'en') for (const a of document.querySelectorAll('a[data-home]')) a.
 
 // Settings kept in this browser (never the pasted text)
 const STORE = 'coord3d-settings';
-const DEFAULTS = { style: 'ball', background: 'dark', showH: true, showNumbers: false, outline: false, palette: 'standard', shading: 'off', perspective: true, fog: true, route: '# B3LYP/6-31G(d) Opt Freq', keywords: '! B3LYP def2-SVP Opt Freq', format: 'xyz' };
-const settings = { ...DEFAULTS };
+const DEFAULTS = { style: 'ball', background: 'dark', showH: true, showNumbers: false, outline: false, palette: 'standard', shading: 'off', perspective: true, fog: true, route: '# B3LYP/6-31G(d) Opt Freq', keywords: '! B3LYP def2-SVP Opt Freq', format: 'xyz', colors: {} };
+const settings = { ...DEFAULTS, colors: {} };
 try { const v = JSON.parse(localStorage.getItem(STORE) || '{}'); for (const k of Object.keys(DEFAULTS)) if (typeof v[k] === typeof DEFAULTS[k]) settings[k] = v[k]; } catch (e) { /* storage blocked or damaged */ }
+// element colors chosen in the legend: { symbol: '#rrggbb' }
+{ const c = {}; for (const [k, v] of Object.entries(settings.colors && !Array.isArray(settings.colors) ? settings.colors : {})) if (Object.hasOwn(Z_OF, k) && /^#[0-9a-f]{6}$/i.test(v)) c[k] = v.toLowerCase(); settings.colors = c; }
 const saveSettings = () => { try { localStorage.setItem(STORE, JSON.stringify(settings)); } catch (e) { /* storage blocked */ } };
 
 // State
@@ -51,7 +53,7 @@ const fmt = v => (Math.abs(v) < 5e-7 ? 0 : v).toFixed(6);
 
 // ---- 3D view ----
 let viewer = null, viewerFailed = false;
-const elementColor = sym => paletteColor(Z_OF[sym], settings.palette, settings.background === 'dark');
+const elementColor = sym => settings.colors[sym] || paletteColor(Z_OF[sym], settings.palette, settings.background === 'dark');
 const AO = { weak: 0.6, strong: 1.4 };
 function makeViewer() {
   if (viewer || viewerFailed) return viewer;
@@ -110,17 +112,30 @@ function draw(fit) {
   if (fit) fitView();
   viewer.render();
 }
-// colors of the elements shown, in the order of the formula
+// colors of the elements shown, in the order of the formula; each color can be changed
+let recolor = 0;
 function renderLegend(shown) {
   const present = new Set(shown.map(i => structure().atoms[i].sym)), ul = $('legend');
-  ul.textContent = '';
-  for (const [sym] of analyses[current].composition) {
-    if (!present.has(sym)) continue;
-    const li = document.createElement('li'), sw = document.createElement('span');
-    sw.className = 'sw'; sw.style.background = elementColor(sym); sw.setAttribute('aria-hidden', 'true');
-    li.append(sw, sym); ul.append(li);
+  const syms = analyses[current].composition.map(([sym]) => sym).filter(sym => present.has(sym)), key = syms.join(' ');
+  // the same elements: only the colors change (rebuilding would close an open color picker)
+  if (ul.dataset.key !== key) {
+    ul.textContent = ''; ul.dataset.key = key;
+    for (const sym of syms) {
+      const li = document.createElement('li'), lab = document.createElement('label'), input = document.createElement('input');
+      input.type = 'color'; input.className = 'sw'; input.dataset.sym = sym; input.setAttribute('aria-label', t.colorOf(sym)); input.title = t.colorOf(sym);
+      input.oninput = () => { settings.colors[sym] = input.value; saveSettings(); cancelAnimationFrame(recolor); recolor = requestAnimationFrame(() => draw(false)); };
+      lab.append(input, sym); li.append(lab); ul.append(li);
+    }
+    const li = document.createElement('li'), reset = document.createElement('button');
+    reset.type = 'button'; reset.id = 'resetColors'; reset.className = 'link-button'; reset.textContent = t.resetColors;
+    reset.onclick = () => { settings.colors = {}; saveSettings(); draw(false); };
+    const hint = document.createElement('li'); hint.id = 'colorHint'; hint.className = 'legend-hint'; hint.textContent = t.colorHint;
+    li.append(reset); ul.append(li, hint);
   }
-  ul.hidden = !ul.childElementCount;
+  for (const input of ul.querySelectorAll('input[type=color]')) { const c = elementColor(input.dataset.sym); if (input.value !== c) input.value = c; }
+  const changed = syms.some(sym => settings.colors[sym]);
+  $('resetColors').parentElement.hidden = !changed; $('colorHint').hidden = changed;
+  ul.hidden = !syms.length;
 }
 // zoomTo() fits a perspective view; the orthographic camera of 3Dmol.js shows the same fit about 0.6 times as large
 function fitView() { viewer.zoomTo(); if (!settings.perspective) viewer.zoom(1.6); }
