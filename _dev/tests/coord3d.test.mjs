@@ -457,6 +457,62 @@ test('written files are read back with the same atoms and coordinates', () => {
   assert.ok(!toXyz(one('H -0.0000000001 0 0\nH 0 0 0.74\n'), 'h2').includes('-0.00000000'));
 });
 
+test('side-by-side columns with different molecules become one structure each', () => {
+  // synthetic: water and ammonia side by side under a name for each column, a page line between rows,
+  // and an atom of the left column after a page break
+  const text = ['Ammonia Water', 'X Y Z X Y Z',
+    'N 0.000000 0.000000 0.110000 O 0.000000 0.000000 0.117300',
+    'H 0.000000 0.940000 -0.260000 H 0.000000 0.757200 -0.469200',
+    'S - 8',
+    'H 0.814000 -0.470000 -0.260000 H 0.000000 -0.757200 -0.469200',
+    'S-9', 'H -0.814000 -0.470000 -0.260000'].join('\n');
+  const r = parseCoordinates(text);
+  assert.deepEqual(r.structures.map(s => [s.name, s.atoms.map(a => a.sym).join('')]), [['Ammonia', 'NHHH'], ['Water', 'OHH']]);
+  same(r.structures[1], WATER, 1e-9);
+  assert.ok(r.notices.some(n => n.kind === 'sideBySide' && n.separate && n.cols === 2));
+  // without names: columns far apart are split, a molecule cut into columns (bonds across) is not
+  const far = ['N 10.000000 0.000000 0.110000 O 0.000000 0.000000 0.117300', 'H 10.000000 0.940000 -0.260000 H 0.000000 0.757200 -0.469200',
+    'H 10.814000 -0.470000 -0.260000 H 0.000000 -0.757200 -0.469200', 'H 9.186000 -0.470000 -0.260000'].join('\n');
+  assert.deepEqual(parseCoordinates(far).structures.map(s => s.atoms.length), [4, 3]);
+  const cut = ['C -0.756000 0.000000 0.000000 H -1.140400 -0.508200 0.880300', 'C 0.756000 0.000000 0.000000 H 1.140400 1.016400 0.000000',
+    'H -1.140400 1.016400 0.000000 H 1.140400 -0.508200 -0.880300', 'H -1.140400 -0.508200 -0.880300 H 1.140400 -0.508200 0.880300'].join('\n');
+  const one1 = parseCoordinates(cut); assert.equal(one1.structures.length, 1); assert.equal(one1.structures[0].atoms.length, 8);
+  assert.ok(!one1.notices.find(n => n.kind === 'sideBySide').separate);
+  // a two-word title over a molecule cut into columns is not two names: the columns are not each one molecule
+  const titled = parseCoordinates('Ethane geometry\n' + cut); assert.equal(titled.structures.length, 1); assert.equal(titled.structures[0].atoms.length, 8);
+  // bonds are found after the unit is applied: H2 in Bohr (1.4 Bohr = 0.74 A) set in two columns stays one molecule
+  const h2 = parseCoordinates('H 0.000 0.000 0.000 H 1.398 0.000 0.000', { unit: 'bohr' });
+  assert.equal(h2.structures.length, 1); assert.equal(h2.structures[0].atoms.length, 2);
+  // atoms of two columns closer than 0.5 A stay in one structure, which reports them as too close
+  const near = parseCoordinates('H 0.000 0.000 0.000 H 0.100 0.000 0.000');
+  assert.equal(near.structures.length, 1); assert.equal(analyze(near.structures[0]).close.length, 1);
+});
+
+test('spaces inside numbers from PDF text are removed only when there is one way to join the pieces', () => {
+  // synthetic water: "0 . 0 00000" is 0.000000, "- 0 .757200" is -0.757200 (the space after the sign is removed first)
+  const r = parseCoordinates('O 0 . 0 00000 0.000000 0.117300\nH 0.000000 0 . 7 57200 -0.469200\nH 0.000000 - 0 .757200 -0.469200\n');
+  assert.equal(r.structures.length, 1); same(r.structures[0], WATER, 1e-9);
+  assert.ok(r.fixes.some(f => f.kind === 'spacedDigits' && f.line === 1) && r.fixes.some(f => f.kind === 'spacedDigits' && f.line === 3));
+  assert.equal(cleanLine('C 1 2 . 5 3.0').text, 'C 1 2 . 5 3.0');            // decimals of different lengths: not joined
+  assert.equal(cleanLine('C 0 1.0 2.0 3.0').text, 'C 0 1.0 2.0 3.0');      // freeze code: no lone point, not joined
+  assert.equal(cleanLine('C 1 . 5 1 . 5 1 . 5').text, 'C 1.5 1.5 1.5');
+  assert.equal(cleanLine('C   2 . 6 70845   -0.406676  0.101199').text, 'C 2.670845 -0.406676 0.101199'); // runs of spaces
+  // a Z-matrix row is not joined, and is reported as a Z-matrix
+  assert.equal(cleanLine('H 1 1.09 2 109.50 3 .00').text, 'H 1 1.09 2 109.50 3 .00');
+  // a MOPAC row with optimization flags is kept
+  assert.equal(cleanLine('C 1. 1 2. 1 3. 1').text, 'C 1. 1 2. 1 3. 1');
+  const mo = one('C 1. 1 2. 1 3. 1\nH 1. 1 2. 1 4.09 1\n'); assert.deepEqual([mo.atoms[0].x, mo.atoms[0].y, mo.atoms[0].zc], [1, 2, 3]);
+  const zm = parseCoordinates('C\nH 1 1.09\nH 1 1.09 2 109.50\nH 1 1.09 2 109.50 3 .00\n');
+  assert.equal(zm.structures.length, 0); assert.ok(zm.unread.some(u => u.reason === 'zmatrix'));
+  // a row that already reads as serial number or freeze code and three coordinates is kept
+  assert.equal(cleanLine('C 12 .500 1.500 2.500').text, 'C 12 .500 1.500 2.500');
+  assert.equal(cleanLine('C -1 .500 1.500 2.500').text, 'C -1 .500 1.500 2.500');
+  assert.equal(one('C -1 .500 1.500 2.500\nH -1 .500 1.500 3.590\n').atoms[0].x, 0.5);
+  // ... unless the line shows a split: a leading zero elsewhere, or a sign apart from its digits
+  assert.equal(cleanLine('N -1 .419704 0.264676 0.529651').text, 'N -1.419704 0.264676 0.529651');
+  assert.equal(cleanLine('N - 1 .419704 1.264676 1.529651').text, 'N -1.419704 1.264676 1.529651');
+});
+
 test('PDB: HETATM columns, CONECT from the bonds found, read back within 0.0005 A', () => {
   const s = one(`ethane\n${rows(ETHANE)}`), bonds = analyze(s).bonds;
   const pdb = toPdb(s, 'ethane', bonds), lines = pdb.split('\n');
@@ -577,7 +633,7 @@ test('atoms set side by side in columns are read column by column, also across a
   const r = parseCoordinates(text), s = r.structures[0];
   assert.equal(r.structures.length, 1); assert.equal(s.name, 'Ethane'); assert.equal(r.unread.length, 0);
   assert.deepEqual(s.atoms.map(a => [a.sym, a.x, a.y, a.zc]), A.map(a => [a[0], ...a.slice(1).map(Number)]));
-  assert.deepEqual(r.notices.find(n => n.kind === 'sideBySide'), { kind: 'sideBySide', from: 2, to: 7, cols: 3, atoms: 8 });
+  assert.deepEqual(r.notices.find(n => n.kind === 'sideBySide'), { kind: 'sideBySide', from: 2, to: 7, cols: 3, atoms: 8, separate: false });
   assert.ok(r.fixes.some(f => f.kind === 'skippedInside' && f.text === 'S12'));
   assert.equal(analyze(s).bonds.length, 7);
   // two columns with PDF minus signs; one ordinary atom line is not a table

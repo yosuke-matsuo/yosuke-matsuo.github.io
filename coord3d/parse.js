@@ -10,6 +10,7 @@
 // Line numbers are 1-based. Coordinates are returned in angstrom.
 import { SYMBOLS, Z_OF, BOHR } from './elements.js';
 import { readFormat } from './formats.js';
+import { findBonds } from './analyze.js';
 
 const DUMMY = new Set(['X', 'Xx', 'Bq', 'Tv', 'Q', 'Du', 'Lp', 'Gh']);
 const MINUS_CLASS = '−–—‐‑‒﹣˗➖';
@@ -32,7 +33,53 @@ export function cleanLine(raw) {
   if (!/\d\.\d/.test(s) && (s.match(/\d,\d/g) || []).length >= 3) { fixes.add('decimalComma'); s = s.replace(/(\d),(?=\d)/g, '$1.'); }
   s = s.replace(/[,;|]/g, ' ');
   s = s.replace(/(\d\.?\d*)[dD]([+-]?\d+)(?![\w.])/g, (m, a, b) => { fixes.add('dExponent'); return a + 'E' + b; });
+  const joined = joinSpacedNumbers(s.trim(), fixes.has('signSpace'));
+  if (joined) { fixes.add('spacedDigits'); s = joined; }
   return { text: s.trim(), fixes };
+}
+
+// Text copied from some PDFs has spaces inside numbers: "C 2 . 6 70845 -0.406676 0.101199" or "N -1 .419704 0.264676 0.529651".
+// After a label (a token with a letter), the remaining pieces of digits, signs and points are joined into exactly three
+// numbers. Only done when a piece is a lone "." or starts or ends with ".", the three numbers have the same count of
+// decimals, and there is a single way to join the pieces. A line that already reads as an atom ("C 12 .500 1.500 2.500"
+// with a serial number, "C -1 .5 1.5 2.5" with a freeze code, "C 1. 1 2. 1 3. 1" with MOPAC flags) is kept, unless the
+// line shows a split: a lone ".", a sign that stood apart from its digits, or a coordinate written with a leading zero
+// ("N -1 .419704 0.264676").
+// Returns the joined line or null.
+function joinSpacedNumbers(s, signWasApart) {
+  const t = s.split(/\s+/);
+  let i0 = t.length; while (i0 > 0 && /^[+-]?[\d.]+$/.test(t[i0 - 1])) i0--;
+  const head = t.slice(0, i0), parts = t.slice(i0), n = parts.length;
+  if (!head.length || !/[A-Za-z]/.test(head[head.length - 1]) || n < 4 || n > 12) return null;
+  if (!parts.some(p => p === '.' || /^\.|\.$/.test(p))) return null;
+  // a Z-matrix row (reference atom and value in pairs: "H 1 1.09 2 109.50 3 .00") is left for the Z-matrix check
+  if (n % 2 === 0 && n <= 6 && parts.every((p, k) => (k % 2 ? /^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(p) : /^\d+$/.test(p)))) return null;
+  // a line that already reads as an atom (serial number, freeze code, MOPAC flags) is kept unless it shows a split
+  const split = signWasApart || parts.includes('.') || parts.some(p => /^[+-]?0\.\d/.test(p));
+  if (readAtom(t) && !split) return null;
+  const ok = g => /^[+-]?\d+\.\d+$/.test(g) && !/.[+-]/.test(g), places = g => g.split('.')[1].length;
+  let found = null, count = 0;
+  for (let a = 1; a < n - 1; a++) for (let b = a + 1; b < n; b++) {
+    const g = [parts.slice(0, a).join(''), parts.slice(a, b).join(''), parts.slice(b).join('')];
+    if (g.every(ok) && places(g[0]) === places(g[1]) && places(g[1]) === places(g[2])) { found = g; count++; }
+  }
+  return count === 1 ? [...head, ...found].join(' ') : null;
+}
+
+// Columns of a side-by-side table are separate molecules when no bond or close contact joins two columns (a molecule cut into columns
+// has bonds between the end of one column and the start of the next), or when the headings give each column its own
+// name and every column is one connected molecule (named molecules may overlap in space). Coordinates in angstrom.
+function columnsSeparate(atoms, partOf, named) {
+  const { bonds, close } = findBonds(atoms);
+  // without names, atoms of two columns closer than 0.5 A keep the columns together, so that they are reported
+  const across = ([p, q]) => partOf(atoms[p]) !== partOf(atoms[q]);
+  if (!bonds.some(across) && !close.some(across)) return true;
+  if (!named) return false;
+  const root = atoms.map((a, i) => i), find = i => (root[i] === i ? i : (root[i] = find(root[i])));
+  for (const [p, q] of bonds) if (partOf(atoms[p]) === partOf(atoms[q])) root[find(p)] = find(q);
+  const groups = new Map();
+  atoms.forEach((a, i) => { const k = partOf(a); if (!groups.has(k)) groups.set(k, new Set()); groups.get(k).add(find(i)); });
+  return [...groups.values()].every(g => g.size === 1) && [...groups.keys()].every(k => atoms.filter(a => partOf(a) === k).length >= 2);
 }
 
 // Element of a token such as C, c, CL, C1, H12, C(1), C_3, H1', C(Fragment=1), C-CT-0.12. null if it is not one.
@@ -101,7 +148,7 @@ export function readAtom(t) {
 
 const reSeparator = /^[-=_*#~.─-╿\s]{3,}$/;
 const reHeader = /standard orientation|input orientation|z-matrix orientation|center\s+atomic|number\s+number|coordinates?\s*[([]|^cartesian\s+coordinates?:?$|^(?:atom|atoms|element|symbol|label|center|no\.?|#)?\s*x\s+y\s+z\b|^(?:atom|element|symbol|label|no\.?)\b.*\bx\b.*\by\b.*\bz\b|^xyz:?$|^\$|^\*\s*xyz|^\*$|^end$|^(?:#|%)\S|^-{2,}\s*link1|^no\s+lb\s+za/i;
-const rePageJunk = /^(?:\d{1,4}|S-?\d{1,4}|(?:page|p\.)\s*S?-?\d+(?:\s*(?:\/|of)\s*\d+)?|\d+\s*(?:\/|of)\s*\d+|[-–—]\s*S?\d+\s*[-–—])$/i;
+const rePageJunk = /^(?:\d{1,4}|S\s?-?\s?\d{1,4}|(?:page|p\.)\s*S?-?\d+(?:\s*(?:\/|of)\s*\d+)?|\d+\s*(?:\/|of)\s*\d+|[-–—]\s*S?\d+\s*[-–—])$/i;
 const reEnergyWord = /hartree|\ba\.u\.|kcal|kj\b|\bev\b|cm-1|cm−1|scf done|energy|energies|enthalpy|gibbs|imaginary|frequenc|nimag|zpe|zpve|\bE\s*[(=:]|\bG\s*[(=:]|\bH\s*[(=:]|エネルギー|振動数/i;
 const reEnergyLead = /^(?:E|G|H|U|S|ZPE|ZPVE|SCF|energy|energies|electronic|gibbs|free|enthalpy|sum|total|thermal|zero|imaginary|lowest|freq|nimag|number|charge|multiplicity|エネルギー|電荷)/i;
 const reBohr = /\bbohrs?\b|ボーア/i, reAu = /\ba\.?u\.?(?![\w])|atomic units|原子単位/i, reCoordWord = /coordinat|cartesian|geometr|xyz|座標/i;
@@ -218,6 +265,21 @@ function parseLines(rawLines, options) {
   // 1b. tables with several atoms side by side (two or three columns of "C x y z" on a page). A PDF copies them
   //     row by row; the atoms are read column by column (the left column from top to bottom, then the next),
   //     the order of such tables, also across a page break (a line with only a page number between rows).
+  // names of side-by-side molecules from the heading lines above the table ("Linear Macrocycle"): each line whose
+  // words split evenly into the columns gives a part of every name; a line of X Y Z headings is passed over
+  const columnNames = (i, cols) => {
+    const parts = Array.from({ length: cols }, () => []);
+    for (let k = i - 1, seen = 0; k >= 0 && seen < 3; k--) {
+      const t = tokens[k]; if (!t.length) { if (seen) break; continue; }
+      if (rec[k] && rec[k].cls !== 'text') break;
+      seen++;
+      if (t.every(w => /^[XYZxyz](?:\/|\(|$)/.test(w) || /^\(?(?:Å|A|Angstroms?|Bohr)\)?$/i.test(w))) continue;
+      if (t.length % cols) break;
+      const w = t.length / cols;
+      for (let c = 0; c < cols; c++) parts[c].unshift(t.slice(c * w, c * w + w).join(' '));
+    }
+    return parts.map(p => p.join(' '));
+  };
   const groupsOf = i => {
     const t = tokens[i]; if (t.length < 4 || t.length % 4 || !t.some(hasDot)) return null;
     const g = [];
@@ -234,20 +296,24 @@ function parseLines(rawLines, options) {
     const rows = [i], gaps = []; let j = i + 1, pend = [], width = first.length;
     while (j < N) {
       if (rec[j]) break;
-      if (!tokens[j].length || (tokens[j].length === 1 && rePageJunk.test(cleaned[j].text))) { pend.push(j); j++; continue; }
+      if (!tokens[j].length || (tokens[j].length <= 3 && rePageJunk.test(cleaned[j].text))) { pend.push(j); j++; continue; }
       // the right columns may run out first: rows get shorter, never longer
       const g = groupsOf(j); if (!g || g.length > width) break;
       rows.push(j); gaps.push(...pend.filter(k => tokens[k].length)); pend = []; j++; width = g.length;
     }
     const cols = first.length, grid = rows.map(groupsOf), atoms = [];
-    for (let c = 0; c < cols; c++) for (const g of grid) if (g[c]) atoms.push(g[c]);
+    for (let c = 0; c < cols; c++) for (const g of grid) if (g[c]) atoms.push(Object.assign(g[c], { part: c }));
+    // whether the columns are separate molecules is decided with the structure (section 5), once the unit is known
+    const names = columnNames(i, cols), notice = { kind: 'sideBySide', from: i + 1, to: rows[rows.length - 1] + 1, cols, atoms: atoms.length, separate: false };
+    const table = { names, named: names.every(Boolean) && new Set(names).size === cols, notice };
+    for (const a of atoms) a.table = table;
     rec[i] = { cls: 'columnRow', atoms };
     for (const k of rows) noteFixes(k, cleaned[k].fixes);
     for (const k of rows.slice(1)) rec[k] = { cls: 'cont' };
     for (const k of gaps) { rec[k] = { cls: 'cont' }; fixes.push({ line: k + 1, kind: 'skippedInside', text: rawLines[k].trim() }); }
     const last = rows[rows.length - 1] + 1;
     fixes.push({ line: i + 1, kind: 'sideBySide', text: `${i + 1}–${last}` });
-    notices.push({ kind: 'sideBySide', from: i + 1, to: last, cols, atoms: atoms.length });
+    notices.push(notice);
     i = rows[rows.length - 1];
   }
   // long runs of single numbers that were not put together
@@ -390,7 +456,7 @@ function parseLines(rawLines, options) {
     if (rows.some(a => a.bohr)) { unit = 'bohr'; stated = true; }
     if (options.unit === 'angstrom' || options.unit === 'bohr') { unit = options.unit; stated = true; }
     if (!unit) unit = 'angstrom';
-    const f = unit === 'bohr' ? BOHR : 1, atoms = [];
+    const f = unit === 'bohr' ? BOHR : 1, atoms = [], partOf = new Map();
     for (const a of rows) {
       const c = a.coords.map(Number);
       if (a.el.dummy) { fixes.push({ line: a.line, kind: 'dummy', text: rawLines[a.line - 1].trim() }); continue; }
@@ -399,12 +465,22 @@ function parseLines(rawLines, options) {
       if (a.extraColumns) fixes.push({ line: a.line, kind: 'extraColumns', text: rawLines[a.line - 1].trim() });
       if (a.frozen != null) fixes.push({ line: a.line, kind: 'frozen', text: rawLines[a.line - 1].trim() });
       atoms.push({ z: a.el.z, sym: a.el.sym, x: c[0] * f, y: c[1] * f, zc: c[2] * f, label: a.el.label || '', line: a.line });
+      if (a.part != null) partOf.set(atoms[atoms.length - 1], a);
     }
     const zOnly = rows.length >= 3 && rows.every(a => a.zOnly), z0 = rows.map(a => a.el.z);
     if (atoms.length) {
       const s = { name, atoms, unit, unitStated: stated, declared, charge, mult, from: start + 1, to: last.to + 1 };
       if (zOnly && z0.every((z, k) => z === k + 1)) notices.push({ kind: 'serialAsZ', structure: structures.length, from: s.from, to: s.to });
-      structures.push(s);
+      const parts = [...new Set(atoms.map(a => partOf.get(a)?.part).filter(p => p != null))];
+      const table = partOf.get(atoms[0])?.table;
+      if (parts.length > 1 && atoms.every(a => partOf.has(a) && partOf.get(a).table === table) && columnsSeparate(atoms, a => partOf.get(a).part, table.named)) {
+        // separate molecules set side by side: one structure per column
+        table.notice.separate = true;
+        for (const p of parts) {
+          const own = atoms.filter(a => partOf.get(a).part === p), label = table.names[p];
+          structures.push({ ...s, atoms: own, name: label || (name ? `${name} (${p + 1})` : ''), declared: null });
+        }
+      } else structures.push(s);
     }
     prevEnd = last.to; r = end + 1;
   }

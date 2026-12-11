@@ -65,7 +65,7 @@ export function analyze(structure) {
 export const spinPossible = (electrons, charge, mult) => Number.isInteger(charge) && Number.isInteger(mult) && mult >= 1 && electrons - charge >= 0 && (electrons - charge - (mult - 1)) % 2 === 0 && mult - 1 <= electrons - charge;
 
 // Corrections grouped by kind: [{ kind, lines: [..], examples: [text, ...] }] in a fixed order.
-const ORDER = ['column', 'sideBySide', 'joined', 'skippedInside', 'minus', 'signSpace', 'fullwidth', 'decimalComma', 'dExponent', 'extraColumns', 'frozen', 'isotope', 'dummy'];
+const ORDER = ['column', 'sideBySide', 'joined', 'skippedInside', 'minus', 'signSpace', 'spacedDigits', 'fullwidth', 'decimalComma', 'dExponent', 'extraColumns', 'frozen', 'isotope', 'dummy'];
 export function summarizeFixes(fixes) {
   const by = new Map();
   for (const f of fixes) { if (!by.has(f.kind)) by.set(f.kind, { kind: f.kind, lines: [], items: [] }); const g = by.get(f.kind); if (!g.lines.includes(f.line)) { g.lines.push(f.line); g.items.push(f); } }
