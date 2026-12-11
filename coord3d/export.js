@@ -1,4 +1,4 @@
-// Files written by Coord3D: XYZ, Gaussian input, ORCA input, CSV, PDB. Coordinates are in angstrom.
+// Files written by Coord3D: XYZ, Gaussian input, ORCA input, CSV, PDB, MOL, SDF, MOL2. Coordinates are in angstrom.
 const num = (v, d = 8, w = 16) => (Object.is(Number(v.toFixed(d)), -0) ? 0 : v).toFixed(d).padStart(w);
 const sym = a => a.sym.padEnd(2);
 const oneLine = s => String(s || '').replace(/\s+/g, ' ').trim();
@@ -64,5 +64,96 @@ export function toPdb(structure, name, bonds) {
   for (const [i, j] of bonds || []) { partners[i].push(j + 1); partners[j].push(i + 1); }
   partners.forEach((list, i) => { list.sort((p, q) => p - q); for (let k = 0; k < list.length; k += 4) lines.push('CONECT' + [i + 1, ...list.slice(k, k + 4)].map(v => String(v).padStart(5)).join('')); });
   lines.push('END');
+  return lines.join('\n') + '\n';
+}
+
+// MOL (CTfile V2000) with the bond orders and formal charges from perceiveBondOrders (aromatic rings in one Kekulé
+// form, charges in M  CHG lines). V2000 holds at most 999 atoms and bonds, and coordinates in 10.4 columns.
+// Returns null when the structure does not fit.
+export function toMol(structure, name, bonds, { orders, charges }) {
+  const atoms = structure.atoms;
+  const f4 = v => (Object.is(Number(v.toFixed(4)), -0) ? 0 : v).toFixed(4).padStart(10);
+  if (atoms.length > 999 || bonds.length > 999 || atoms.some(a => [a.x, a.y, a.zc].some(v => !Number.isFinite(v) || f4(v).length > 10))) return null;
+  const p3 = v => String(v).padStart(3);
+  const lines = [oneLine(name).replace(/[^\x20-\x7E]/g, '?').slice(0, 80), '  Coord3D' + ' '.repeat(11) + '3D', '',
+    `${p3(atoms.length)}${p3(bonds.length)}  0  0  0  0  0  0  0  0999 V2000`];
+  for (const a of atoms) lines.push(`${f4(a.x)}${f4(a.y)}${f4(a.zc)} ${a.sym.padEnd(3)} 0  0  0  0  0  0  0  0  0  0  0  0`);
+  bonds.forEach(([i, j], k) => lines.push(`${p3(i + 1)}${p3(j + 1)}${p3(orders[k])}  0`));
+  const charged = charges.map((q, i) => [i + 1, q]).filter(([, q]) => q);
+  for (let k = 0; k < charged.length; k += 8) {
+    const part = charged.slice(k, k + 8);
+    lines.push('M  CHG' + p3(part.length) + part.map(([i, q]) => ` ${String(i).padStart(3)} ${String(q).padStart(3)}`).join(''));
+  }
+  lines.push('M  END');
+  return lines.join('\n') + '\n';
+}
+
+// SDF: MOL blocks, each followed by $$$$. items: [{ structure, name, bonds, perceived }]. Null when one does not fit.
+export function toSdf(items) {
+  const blocks = items.map(x => toMol(x.structure, x.name, x.bonds, x.perceived));
+  return blocks.some(b => b == null) ? null : blocks.map(b => b + '$$$$\n').join('');
+}
+
+// SYBYL atom type (Tripos MOL2) from the element, bond orders and formal charges.
+function sybylType(i, atoms, nb, charges) {
+  const a = atoms[i], list = nb[i], degree = list.length;
+  const double = list.filter(x => x.order === 2).length, triple = list.filter(x => x.order === 3).length;
+  const multipleAt = j => nb[j].some(x => x.order > 1);
+  switch (a.sym) {
+    case 'C':
+      if (triple || double >= 2) return 'C.1';
+      if (double) return 'C.2';
+      if (charges[i] > 0 && degree === 3) return 'C.cat';
+      return 'C.3';
+    case 'N':
+      if (triple || double >= 2) return 'N.1';
+      if (degree === 4) return 'N.4';
+      if (double) return charges[i] > 0 && degree === 3 ? 'N.pl3' : 'N.2';
+      // amide N: bonded to a carbon with =O or =S
+      if (list.some(x => atoms[x.j].sym === 'C' && nb[x.j].some(y => y.order === 2 && (atoms[y.j].sym === 'O' || atoms[y.j].sym === 'S')))) return 'N.am';
+      if (degree === 3 && list.some(x => multipleAt(x.j))) return 'N.pl3';
+      return 'N.3';
+    case 'O': {
+      if (degree === 1) {
+        const c = list[0].j, s = atoms[c].sym;
+        // carboxylate, phosphate and sulfonate O (terminal O on a centre that also carries O-)
+        const terminal = nb[c].filter(x => atoms[x.j].sym === 'O' && nb[x.j].length === 1);
+        if ((s === 'C' || s === 'P' || s === 'S') && terminal.length >= 2 && terminal.some(x => charges[x.j] < 0)) return 'O.co2';
+      }
+      return double ? 'O.2' : 'O.3';
+    }
+    case 'S': {
+      const oxo = list.filter(x => x.order === 2 && atoms[x.j].sym === 'O' && nb[x.j].length === 1).length;
+      const oMinus = list.filter(x => atoms[x.j].sym === 'O' && nb[x.j].length === 1 && charges[x.j] < 0).length;
+      if (oxo + oMinus >= 2 && oxo >= 1) return 'S.O2';
+      if (oxo === 1) return 'S.O';
+      if (double) return 'S.2';
+      return 'S.3';
+    }
+    case 'P': return 'P.3';
+    default: return a.sym;
+  }
+}
+
+// MOL2 (Tripos): SYBYL atom types, bond orders 1, 2, 3 (aromatic rings in one Kekulé form) and formal charges in
+// UNITY_ATOM_ATTR. The partial charge column is 0 (NO_CHARGES).
+export function toMol2(structure, name, bonds, { orders, charges }) {
+  const atoms = structure.atoms;
+  const f4 = v => (Object.is(Number(v.toFixed(4)), -0) ? 0 : v).toFixed(4).padStart(11);
+  if (atoms.some(a => [a.x, a.y, a.zc].some(v => !Number.isFinite(v)))) return null;
+  const nb = atoms.map(() => []);
+  bonds.forEach(([i, j], k) => { nb[i].push({ j, order: orders[k] }); nb[j].push({ j: i, order: orders[k] }); });
+  const count = {}, w = String(Math.max(atoms.length, bonds.length)).length + 1;
+  const title = oneLine(name).replace(/[^\x20-\x7E]/g, '?') || 'structure';
+  const lines = ['@<TRIPOS>MOLECULE', title, ` ${atoms.length} ${bonds.length} 1 0 0`, 'SMALL', 'NO_CHARGES', '', '@<TRIPOS>ATOM'];
+  atoms.forEach((a, i) => {
+    const n = (count[a.sym] = (count[a.sym] || 0) + 1);
+    lines.push(`${String(i + 1).padStart(w)} ${(a.sym + n).padEnd(5)}${f4(a.x)}${f4(a.y)}${f4(a.zc)} ${sybylType(i, atoms, nb, charges).padEnd(5)}  1 UNL1    0.0000`);
+  });
+  // formal charges in the UNITY_ATOM_ATTR section (read by Open Babel and RDKit)
+  const charged = charges.map((q, i) => [i + 1, q]).filter(([, q]) => q);
+  if (charged.length) { lines.push('@<TRIPOS>UNITY_ATOM_ATTR'); for (const [i, q] of charged) lines.push(`${i} 1`, `charge ${q}`); }
+  lines.push('@<TRIPOS>BOND');
+  bonds.forEach(([i, j], k) => lines.push(`${String(k + 1).padStart(w)}${String(i + 1).padStart(w)}${String(j + 1).padStart(w)} ${orders[k]}`));
   return lines.join('\n') + '\n';
 }

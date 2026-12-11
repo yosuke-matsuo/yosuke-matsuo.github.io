@@ -9,7 +9,8 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { parseCoordinates, cleanLine, elementOf, readAtom } from '../../coord3d/parse.js';
 import { analyze, formulaText, molecularWeight, findBonds, spinPossible, summarizeFixes, lineRanges } from '../../coord3d/analyze.js';
-import { toXyz, toXyzAll, toGjf, toOrca, toCsv, toPdb, fileName } from '../../coord3d/export.js';
+import { toXyz, toXyzAll, toGjf, toOrca, toCsv, toPdb, toMol, toSdf, toMol2, fileName } from '../../coord3d/export.js';
+import { perceiveBondOrders } from '../../coord3d/bondorder.js';
 import { blend, shades, rotate, buildScene, primitives, figureSvg, setPngDpi, crc32, paletteColor, contrastColor } from '../../coord3d/figure.js';
 import { BOHR, SYMBOLS, covalentRadius } from '../../coord3d/elements.js';
 import { ATOMIC_WEIGHTS } from '../../coord3d/atomic-weights.js';
@@ -704,4 +705,118 @@ test('charge and multiplicity written in the title line', () => {
   assert.deepEqual(read('charge 0 mult 2'), ['', 0, 2]);
   // a "0 1" line wins over the title
   const g = parseCoordinates(`Title, charge 1, mult 2\n\n0 1\n${w}`).structures[0]; assert.deepEqual([g.charge, g.mult], [0, 1]);
+});
+
+// synthetic geometries (RDKit ETKDG + MMFF of textbook molecules), angstrom
+const BO = {
+  benzene: { charge: 0, xyz: `C -0.7974 1.1439 0.0332
+C -1.3888 -0.1160 -0.0579
+C -0.5914 -1.2600 -0.0911
+C 0.7974 -1.1439 -0.0332
+C 1.3888 0.1160 0.0579
+C 0.5914 1.2600 0.0911
+H -1.4187 2.0352 0.0591
+H -2.4708 -0.2064 -0.1030
+H -1.0522 -2.2416 -0.1620
+H 1.4187 -2.0352 -0.0591
+H 2.4708 0.2064 0.1030
+H 1.0522 2.2416 0.1620` },
+  acetate: { charge: -1, xyz: `C -0.6360 -0.0778 -0.0011
+C 0.8723 0.1001 0.0008
+O 1.5408 -0.9635 -0.1223
+O 1.2646 1.2942 0.1258
+H -1.0540 0.2927 0.9397
+H -0.9133 -1.1305 -0.1121
+H -1.0745 0.4847 -0.8308` },
+  dmso: { charge: 0, xyz: `C -1.2696 0.1461 -0.4618
+S -0.0772 -1.0257 0.2294
+C 1.3528 0.0754 0.1045
+O -0.3961 -1.1873 1.6862
+H -2.2592 -0.3169 -0.4507
+H -0.9930 0.3829 -1.4918
+H -1.2893 1.0575 0.1406
+H 1.1693 0.9912 0.6714
+H 2.2244 -0.4378 0.5174
+H 1.5380 0.3146 -0.9453` },
+  acetonitrile: { charge: 0, xyz: `C -0.4862 0.0037 -0.0080
+C 0.9754 -0.0075 0.0161
+N 2.1355 -0.0164 0.0353
+H -0.8696 -0.7591 -0.6922
+H -0.8930 -0.1973 0.9875
+H -0.8621 0.9765 -0.3387` },
+  isocyanide: { charge: 0, xyz: `C 2.1116 0.0284 0.0246
+N 0.9407 0.0127 0.0110
+C -0.4849 -0.0065 -0.0057
+H -0.8375 -0.7431 -0.7328
+H -0.8639 -0.2718 0.9851
+H -0.8660 0.9803 -0.2822` },
+  pyridinium: { charge: 1, xyz: `C 1.3912 -0.0082 0.0296
+C 0.6991 1.1991 0.0209
+C -0.6894 1.1812 -0.0088
+N -1.3432 0.0079 -0.0286
+C -0.7030 -1.1730 -0.0208
+C 0.6852 -1.2072 0.0086
+H 2.4809 -0.0146 0.0528
+H 1.2402 2.1429 0.0371
+H -1.2941 2.0819 -0.0173
+H -2.3640 0.0139 -0.0504
+H -1.3181 -2.0665 -0.0384
+H 1.2153 -2.1574 0.0152` },
+  nitromethane: { charge: 0, xyz: `C -0.6479 -0.0863 -0.0036
+N 0.8267 0.1087 -0.0029
+O 1.5257 -0.8911 0.2001
+O 1.2414 1.2594 -0.1856
+H -0.9920 0.0524 1.0230
+H -0.8613 -1.0968 -0.3585
+H -1.0926 0.6537 -0.6725` },
+};
+
+const boAtoms = xyz => one(xyz).atoms;
+const perceive = (key, charge = BO[key].charge, mult = 1) => { const atoms = boAtoms(BO[key].xyz), { bonds } = findBonds(atoms); return { atoms, bonds, r: perceiveBondOrders(atoms, bonds, charge, mult) }; };
+// bond orders as "C-O:2" counts, without H
+const orderList = ({ atoms, bonds, r }) => bonds.map(([i, j], k) => [atoms[i].sym, atoms[j].sym].sort().join('') + r.orders[k]).filter(s => !s.includes('H')).sort().join(' ');
+const chargeList = ({ atoms, r }) => atoms.map((a, i) => (r.charges[i] ? a.sym + (r.charges[i] > 0 ? '+' : '-') : '')).filter(Boolean).sort().join(' ');
+
+test('bond orders: textbook molecules get one Lewis structure', () => {
+  const b = perceive('benzene'); assert.ok(b.r.ok);
+  assert.equal(orderList(b), 'CC1 CC1 CC1 CC2 CC2 CC2');
+  // every carbon of benzene has exactly one double bond (one Kekulé form)
+  assert.ok(b.atoms.every((a, i) => a.sym !== 'C' || b.bonds.filter(([p, q], k) => (p === i || q === i) && b.r.orders[k] === 2).length === 1));
+  const ac = perceive('acetate'); assert.equal(orderList(ac), 'CC1 CO1 CO2'); assert.equal(chargeList(ac), 'O-');
+  const no = perceive('nitromethane'); assert.equal(orderList(no), 'CN1 NO1 NO2'); assert.equal(chargeList(no), 'N+ O-');
+  const so = perceive('dmso'); assert.equal(orderList(so), 'CS1 CS1 OS2'); assert.equal(chargeList(so), '');
+  const py = perceive('pyridinium'); assert.equal(chargeList(py), 'N+'); assert.equal(orderList(py).split(' ').filter(s => s.endsWith('2')).length, 3);
+  const nc = perceive('isocyanide'); assert.equal(orderList(nc), 'CN1 CN3'); assert.equal(chargeList(nc), 'C- N+');
+  const cn = perceive('acetonitrile'); assert.equal(orderList(cn), 'CC1 CN3');
+});
+
+test('bond orders: refused with a reason outside what can be decided', () => {
+  assert.equal(perceive('acetate', 0).r.reason, 'oddElectrons');
+  assert.equal(perceive('benzene', 0, 3).r.reason, 'openShell');
+  // benzene without its H atoms: no Lewis structure for C6 as a ring of CH-less carbons with charge 0 fits the shape
+  const bare = boAtoms(BO.benzene.xyz).filter(a => a.sym !== 'H'), r = perceiveBondOrders(bare, findBonds(bare).bonds, 0, 1);
+  assert.equal(r.ok, false); assert.ok(['noStructure', 'shape'].includes(r.reason), r.reason);
+  const fe = one('Fe 0 0 0\nC 0 0 1.8\nO 0 0 2.95\n'); assert.deepEqual(perceiveBondOrders(fe.atoms, findBonds(fe.atoms).bonds, 0, 1), { ok: false, reason: 'element', sym: 'Fe' });
+  const h3 = one('H 0 0 0\nH 0 0 0.74\nH 0 0.74 0.37\nH 5 5 5\n'); assert.equal(perceiveBondOrders(h3.atoms, findBonds(h3.atoms).bonds, 0, 1).reason, 'hydrogen');
+});
+
+test('MOL, SDF and MOL2: bond orders, charges and atom types; read back by Coord3D', () => {
+  const no = perceive('nitromethane'), s = { atoms: no.atoms };
+  const mol = toMol(s, 'nitromethane', no.bonds, no.r), lines = mol.split('\n');
+  assert.equal(lines[3], '  7  6  0  0  0  0  0  0  0  0999 V2000');
+  assert.match(lines[2 + 2], /^ {0,4}-?\d+\.\d{4} {0,4}-?\d+\.\d{4} {0,4}-?\d+\.\d{4} C   0  0/);
+  assert.equal(lines.filter(l => l.startsWith('M  CHG')).length, 1);
+  assert.match(mol, /M  CHG  2 +\d+ +1 +\d+ +-1\nM  END\n$/);
+  same(one(mol), no.atoms.map(a => [a.sym, a.x, a.y, a.zc]), 5e-5 + 1e-9);
+  const sdf = toSdf([{ structure: s, name: 'a', bonds: no.bonds, perceived: no.r }, { structure: s, name: 'b', bonds: no.bonds, perceived: no.r }]);
+  assert.equal(sdf.split('$$$$\n').length, 3); assert.equal(parseCoordinates(sdf).structures.length, 2);
+  const mol2 = toMol2(s, 'nitromethane', no.bonds, no.r);
+  const types = mol2.split('@<TRIPOS>ATOM\n')[1].split('@<TRIPOS>')[0].trim().split('\n').map(l => l.trim().split(/\s+/)[5]).sort().join(' ');
+  assert.equal(types, 'C.3 H H H N.pl3 O.2 O.3');
+  assert.match(mol2, /@<TRIPOS>UNITY_ATOM_ATTR\n\d+ 1\ncharge 1\n\d+ 1\ncharge -1\n@<TRIPOS>BOND/);
+  same(one(mol2), no.atoms.map(a => [a.sym, a.x, a.y, a.zc]), 5e-5 + 1e-9);
+  const ac = perceive('acetate'), t2 = toMol2({ atoms: ac.atoms }, 'acetate', ac.bonds, ac.r);
+  assert.equal((t2.match(/ O\.co2 /g) || []).length, 2);
+  const far = one('C 0 0 0\nC 1.5 0 0\n'); far.atoms[0].x = 100000;
+  assert.equal(toMol(far, 'x', [], { orders: [], charges: [0, 0] }), null);
 });

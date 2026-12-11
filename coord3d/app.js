@@ -1,11 +1,12 @@
 // Coord3D: the page. Reading is in parse.js, checks in analyze.js, files in export.js; this file shows them.
 // Nothing is sent anywhere: the page makes no network requests and loads no external resource (checked by the tests).
-import { strings } from './text.js?v=20261211-35';
-import { parseCoordinates } from './parse.js?v=20261211-35';
-import { analyze, spinPossible, summarizeFixes, lineRanges } from './analyze.js?v=20261211-35';
-import { toXyz, toXyzAll, toGjf, toOrca, toCsv, toPdb, fileName, defaultName } from './export.js?v=20261211-35';
-import { Z_OF, vdwRadius } from './elements.js?v=20261211-35';
-import { paletteColor, geometryOf, buildScene, figureSvg, drawFigure, setPngDpi } from './figure.js?v=20261211-35';
+import { strings } from './text.js?v=20261211-36';
+import { parseCoordinates } from './parse.js?v=20261211-36';
+import { analyze, spinPossible, summarizeFixes, lineRanges } from './analyze.js?v=20261211-36';
+import { toXyz, toXyzAll, toGjf, toOrca, toCsv, toPdb, toMol, toSdf, toMol2, fileName, defaultName } from './export.js?v=20261211-36';
+import { perceiveBondOrders } from './bondorder.js?v=20261211-36';
+import { Z_OF, vdwRadius } from './elements.js?v=20261211-36';
+import { paletteColor, geometryOf, buildScene, figureSvg, drawFigure, setPngDpi } from './figure.js?v=20261211-36';
 
 const $ = id => document.getElementById(id);
 const lang = document.documentElement.lang === 'en' ? 'en' : 'ja';
@@ -31,6 +32,18 @@ const saveSettings = () => { try { localStorage.setItem(STORE, JSON.stringify(se
 // State
 let result = { structures: [], fixes: [], unread: [], ignored: [], notices: [] };
 let analyses = [], names = [], charges = [], mults = [], current = 0, picked = -1;
+// bond orders and formal charges of each structure, for the charge and multiplicity they were found with
+let perceptions = [];
+const MAX_PERCEIVE = 1000;
+function perceived(i) {
+  const q = charges[i], m = mults[i], key = `${q} ${m}`, s = result.structures[i];
+  if (perceptions[i]?.key !== key) {
+    const r = !Number.isInteger(q) || !Number.isInteger(m) || m < 1 ? { ok: false, reason: 'input' }
+      : s.atoms.length > MAX_PERCEIVE ? { ok: false, reason: 'tooComplex' } : perceiveBondOrders(s.atoms, analyses[i].bonds, q, m);
+    perceptions[i] = { key, r };
+  }
+  return perceptions[i].r;
+}
 const structure = () => result.structures[current];
 const label = i => names[i] || t.unnamed(i + 1);
 const atomTag = (s, i) => `${s.atoms[i].sym}${i + 1}`;
@@ -64,10 +77,15 @@ function draw(fit) {
   viewer.removeAllModels(); viewer.removeAllLabels(); viewer.removeAllShapes();
   applyBackground();
   const shown = s.atoms.map((a, i) => i).filter(i => settings.showH || s.atoms[i].z !== 1 || s.atoms.every(a => a.z === 1));
-  const place = new Map(shown.map((i, k) => [i, k])), bonds = shown.map(() => []);
-  for (const [i, j] of analyses[current].bonds) if (place.has(i) && place.has(j)) { bonds[place.get(i)].push(place.get(j)); bonds[place.get(j)].push(place.get(i)); }
+  const place = new Map(shown.map((i, k) => [i, k])), bonds = shown.map(() => []), orders = shown.map(() => []);
+  const bo = perceived(current), orderOf = k => (bo.ok ? bo.orders[k] : 1);
+  analyses[current].bonds.forEach(([i, j], k) => {
+    if (!place.has(i) || !place.has(j)) return;
+    bonds[place.get(i)].push(place.get(j)); bonds[place.get(j)].push(place.get(i));
+    orders[place.get(i)].push(orderOf(k)); orders[place.get(j)].push(orderOf(k));
+  });
   const model = viewer.addModel();
-  model.addAtoms(shown.map((i, k) => ({ elem: s.atoms[i].sym, x: s.atoms[i].x, y: s.atoms[i].y, z: s.atoms[i].zc, serial: i + 1, bonds: bonds[k], bondOrder: bonds[k].map(() => 1) })));
+  model.addAtoms(shown.map((i, k) => ({ elem: s.atoms[i].sym, x: s.atoms[i].x, y: s.atoms[i].y, z: s.atoms[i].zc, serial: i + 1, bonds: bonds[k], bondOrder: orders[k] })));
   const colorfunc = a => elementColor(a.elem), lone = shown.filter((i, k) => !bonds[k].length).map(i => i + 1);
   if (settings.style === 'spacefill') {
     for (const sym of new Set(s.atoms.map(a => a.sym))) viewer.setStyle({ elem: sym }, { sphere: { radius: vdwRadius(Z_OF[sym]), colorfunc } });
@@ -150,35 +168,55 @@ $('saveFigurePng').onclick = () => {
   if (sample > 1) { out = document.createElement('canvas'); out.width = Math.round(big.width / sample); out.height = Math.round(big.height / sample); const c = out.getContext('2d'); c.imageSmoothingQuality = 'high'; c.drawImage(big, 0, 0, out.width, out.height); }
   out.toBlob(async blob => { if (!blob) { $('figureStatus').textContent = t.figureFailed; return; } download(fileName(label(current), defaultName(current)) + '.png', setPngDpi(new Uint8Array(await blob.arrayBuffer()), 300), 'image/png', 'figureStatus'); }, 'image/png');
 };
-const EXT = { xyz: 'xyz', gjf: 'gjf', orca: 'inp', csv: 'csv', pdb: 'pdb' };
+const EXT = { xyz: 'xyz', gjf: 'gjf', orca: 'inp', csv: 'csv', pdb: 'pdb', mol: 'mol', sdf: 'sdf', mol2: 'mol2' };
+const WITH_ORDERS = ['mol', 'sdf', 'mol2'];
+// { text } or { error } for the selected structure and format
 function output() {
-  const s = structure(); if (!s) return '';
+  const s = structure(); if (!s) return { text: '' };
+  const f = settings.format, name = label(current), bonds = analyses[current].bonds;
   const opt = { charge: charges[current], mult: mults[current], route: settings.route, keywords: settings.keywords };
-  return settings.format === 'gjf' ? toGjf(s, label(current), opt) : settings.format === 'orca' ? toOrca(s, label(current), opt) : settings.format === 'csv' ? toCsv([s], [label(current)]) : settings.format === 'pdb' ? toPdb(s, label(current), analyses[current].bonds) : toXyz(s, label(current));
+  if (WITH_ORDERS.includes(f)) {
+    const bo = perceived(current);
+    if (!bo.ok) return { error: t.boFailed(bo.reason, bo.sym) };
+    const text = f === 'mol2' ? toMol2(s, name, bonds, bo) : f === 'sdf' ? toSdf([{ structure: s, name, bonds, perceived: bo }]) : toMol(s, name, bonds, bo);
+    return text == null ? { error: t.molRange } : { text };
+  }
+  if (f === 'pdb') { const text = toPdb(s, name, bonds); return text == null ? { error: t.pdbRange } : { text }; }
+  return { text: f === 'gjf' ? toGjf(s, name, opt) : f === 'orca' ? toOrca(s, name, opt) : f === 'csv' ? toCsv([s], [name]) : toXyz(s, name) };
 }
 function renderSave() {
   const s = structure(); if (!s) return;
   const f = settings.format, n = result.structures.length;
   for (const el of document.querySelectorAll('#save [data-for]')) el.hidden = !el.dataset.for.split(' ').includes(f);
-  const text = output(); $('preview').textContent = text ?? t.pdbRange;
-  $('saveFile').disabled = $('copyText').disabled = text == null;
+  const out = output(); $('preview').textContent = out.text ?? out.error;
+  $('saveFile').disabled = $('copyText').disabled = out.text == null;
   const needSpin = f === 'gjf' || f === 'orca', q = charges[current], m = mults[current];
   const bad = needSpin && !spinPossible(analyses[current].electrons, q, m);
   $('spinWarn').hidden = !bad; if (bad) $('spinWarn').textContent = t.spinWarn(Number.isFinite(q) ? q : '?', Number.isFinite(m) ? m : '?', analyses[current].electrons);
-  $('chargeNote').hidden = !(needSpin && s.charge != null && q === s.charge && m === s.mult);
-  const all = $('saveAll'); all.hidden = !(n > 1 && (f === 'xyz' || f === 'csv')); if (!all.hidden) all.textContent = f === 'xyz' ? t.saveAllXyz(n) : t.saveAllCsv(n);
+  $('chargeNote').hidden = !((needSpin || WITH_ORDERS.includes(f)) && s.charge != null && q === s.charge && m === s.mult);
+  const all = $('saveAll'); all.hidden = !(n > 1 && (f === 'xyz' || f === 'csv' || f === 'sdf')); if (!all.hidden) all.textContent = f === 'xyz' ? t.saveAllXyz(n) : f === 'sdf' ? t.saveAllSdf(n) : t.saveAllCsv(n);
 }
-$('saveFile').onclick = () => { if (structure() && output() != null) download(`${fileName(label(current), defaultName(current))}.${EXT[settings.format]}`, output(), settings.format === 'csv' ? 'text/csv' : 'text/plain'); };
-$('saveAll').onclick = () => { const all = result.structures.map((s, i) => label(i)); if (settings.format === 'csv') download('structures.csv', toCsv(result.structures, all), 'text/csv'); else download('structures.xyz', toXyzAll(result.structures, all), 'text/plain'); };
+$('saveFile').onclick = () => { const out = output(); if (structure() && out.text != null) download(`${fileName(label(current), defaultName(current))}.${EXT[settings.format]}`, out.text, settings.format === 'csv' ? 'text/csv' : 'text/plain'); };
+$('saveAll').onclick = () => {
+  const all = result.structures.map((s, i) => label(i));
+  if (settings.format === 'csv') { download('structures.csv', toCsv(result.structures, all), 'text/csv'); return; }
+  if (settings.format !== 'sdf') { download('structures.xyz', toXyzAll(result.structures, all), 'text/plain'); return; }
+  // SDF: the structures whose bond orders were found and that fit V2000
+  const items = result.structures.map((s, i) => ({ structure: s, name: all[i], bonds: analyses[i].bonds, perceived: perceived(i) }))
+    .filter(x => x.perceived.ok && toSdf([x]) != null);
+  if (!items.length) { status(t.sdfNone, true); return; }
+  download('structures.sdf', toSdf(items), 'text/plain');
+  if (items.length < all.length) status(t.sdfSome(items.length, all.length), true);
+};
 $('copyText').onclick = async () => {
-  const text = output(); if (text == null) return;
+  const text = output().text; if (text == null) return;
   try { await navigator.clipboard.writeText(text); status(t.copied); }
   catch (e) { const r = document.createRange(); r.selectNodeContents($('preview')); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); let ok = false; try { ok = document.execCommand('copy'); } catch (e2) { ok = false; } status(ok ? t.copied : t.copyFailed, !ok); }
 };
 $('name').oninput = () => { names[current] = $('name').value; const b = $('structureTable').tBodies[0].rows[current]; if (b) b.querySelector('.select').textContent = label(current); status(''); renderSave(); };
 $('format').onchange = () => { settings.format = $('format').value; saveSettings(); status(''); renderSave(); };
-$('charge').oninput = () => { charges[current] = $('charge').value.trim() === '' ? NaN : Number($('charge').value); renderSave(); };
-$('mult').oninput = () => { mults[current] = $('mult').value.trim() === '' ? NaN : Number($('mult').value); renderSave(); };
+$('charge').oninput = () => { charges[current] = $('charge').value.trim() === '' ? NaN : Number($('charge').value); renderSave(); draw(false); };
+$('mult').oninput = () => { mults[current] = $('mult').value.trim() === '' ? NaN : Number($('mult').value); renderSave(); draw(false); };
 $('route').oninput = () => { settings.route = $('route').value; saveSettings(); renderSave(); };
 $('keywords').oninput = () => { settings.keywords = $('keywords').value; saveSettings(); renderSave(); };
 
@@ -261,7 +299,7 @@ function select(i) {
 function read() {
   const text = $('paste').value;
   result = parseCoordinates(text, { unit: $('unit').value });
-  analyses = result.structures.map(analyze);
+  analyses = result.structures.map(analyze); perceptions = [];
   names = result.structures.map((s, i) => s.name || t.unnamed(i + 1));
   charges = result.structures.map(s => s.charge ?? 0); mults = result.structures.map(s => s.mult ?? 1);
   current = 0; picked = -1;
