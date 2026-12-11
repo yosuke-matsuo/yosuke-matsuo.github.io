@@ -426,6 +426,30 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
       `checker: +0.34 mDa is within ±1 mDa but outside ±1 ppm; unit kept after reload (${head.trim()})`);
     await p.ctx.close();
   }
+  // 19b. checker: an empty or negative tolerance stops the check with an error on the input (not a silent 5 ppm or 0)
+  for (const lang of ['ja', 'en']) {
+    const p = await page(); await p.goto(`${BASE}/hrms-calc/${lang === 'en' ? 'en/' : ''}index.html#checker`);
+    await p.fill('#checkInput', 'HRMS (ESI) m/z: [M + H]+ Calcd for C6H13O6 181.0707; Found 181.0710.');
+    const state = () => p.evaluate(() => ({ inv: document.querySelector('#checkTol').getAttribute('aria-invalid'), items: document.querySelectorAll('#checkResults li').length, sum: document.querySelector('#checkSummary').textContent }));
+    const msg = lang === 'ja' ? '許容誤差は0以上の数で入力してください。' : 'Enter a tolerance of 0 or more.';
+    await p.fill('#checkTol', '-1'); await p.click('#checkForm button.primary'); const neg = await state();
+    await p.fill('#checkTol', ''); const empty = await state();
+    await p.fill('#checkTol', '5'); const fixed = await state();
+    ok(neg.inv === 'true' && neg.items === 0 && neg.sum === msg && empty.inv === 'true' && empty.items === 0 && empty.sum === msg && fixed.inv === null && fixed.items === 1,
+      `${lang}: checker tolerance -1 and empty give an error without results; 5 checks again (${neg.sum} / ${fixed.items})`);
+    await p.ctx.close();
+  }
+  // 19c. HRMS Calc tables that scroll sideways are focusable regions with a label; tables that fit are untouched
+  for (const lang of ['ja', 'en']) {
+    const p = await page({ viewport: { width: 390, height: 800 } }); await p.goto(`${BASE}/hrms-calc/${lang === 'en' ? 'en/' : ''}index.html#batch`);
+    await p.click('#batchExample'); await p.waitForTimeout(200);
+    const wrap = () => p.$eval('#batchResults', t => { const w = t.closest('.tableWrap'); return { over: w.scrollWidth > w.clientWidth + 1, tab: w.getAttribute('tabindex'), role: w.getAttribute('role'), label: w.getAttribute('aria-label') }; });
+    const narrow = await wrap();
+    await p.setViewportSize({ width: 1600, height: 800 }); await p.waitForTimeout(200); const wide = await wrap();
+    ok(narrow.over && narrow.tab === '0' && narrow.role === 'region' && narrow.label === (lang === 'ja' ? '表（横にスクロール）' : 'Table (scrolls sideways)') && (wide.over || (wide.tab === null && wide.role === null)),
+      `${lang}: overflowing batch table at 390px is a focusable region (${narrow.label}); attributes removed when it fits (${wide.tab})`);
+    await p.ctx.close();
+  }
   // 20. formula finder: the measured m/z field has no spin buttons
   {
     const p = await page(); await p.goto(`${BASE}/hrms-calc/index.html#finder`);
