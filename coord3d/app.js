@@ -145,17 +145,26 @@ function dragTurn(q, dx, dy, width, height) {
   const r = [w * x + a * v + b * z - c * y, w * y + b * v + c * x - a * z, w * z + c * v + a * y - b * x, w * v - a * x - b * y - c * z];
   const n = Math.hypot(...r); return r.map(e => e / n);
 }
-let dragAt = null;
+let dragAt = null, leftDown = false;
 function turnTo(x, y) {
   const el = $('viewer'), view = viewer.getView();
   view.splice(4, 4, ...dragTurn(view.slice(4, 8), x - dragAt.x, y - dragAt.y, el.clientWidth, el.clientHeight));
   dragAt = { x, y }; viewer.setView(view);
 }
+const modified = e => e.shiftKey || e.ctrlKey || e.metaKey;
 // listeners on the box run before those of 3Dmol.js on its canvas (capture)
-$('viewer').addEventListener('mousedown', e => { dragAt = e.button === 0 && !e.shiftKey && !e.ctrlKey && !e.metaKey ? { x: e.clientX, y: e.clientY } : null; }, true);
+$('viewer').addEventListener('mousedown', e => {
+  leftDown = e.button === 0; dragAt = leftDown && !modified(e) ? { x: e.clientX, y: e.clientY } : null;
+}, true);
 $('viewer').addEventListener('mousemove', e => {
-  if (!dragAt) return;
-  if (!(e.buttons & 1) || !viewer) { dragAt = null; return; }
+  if (!leftDown) return;
+  if (!(e.buttons & 1) || !viewer) { leftDown = false; dragAt = null; return; }
+  if (modified(e)) {
+    // Shift or Ctrl pressed during a turn: 3Dmol.js takes over (zoom or move), starting from here and from the present view
+    if (dragAt) { dragAt = null; e.target.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, clientX: e.clientX, clientY: e.clientY, button: 0, buttons: 1, shiftKey: e.shiftKey, ctrlKey: e.ctrlKey, metaKey: e.metaKey })); }
+    return;
+  }
+  if (!dragAt) dragAt = { x: e.clientX, y: e.clientY }; // the key released: turning again from here
   e.stopPropagation(); e.preventDefault(); turnTo(e.clientX, e.clientY);
 }, true);
 $('viewer').addEventListener('touchstart', e => { dragAt = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null; }, { capture: true, passive: true });

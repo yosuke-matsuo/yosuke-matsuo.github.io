@@ -215,6 +215,17 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
     ok(square[3] > 5, `turns add up along the path: a square drag ending next to its start leaves a turn (${square[3].toFixed(2)}°)`);
     const zoom = await p.evaluate(() => window.__viewer.getView()[3]); await p.keyboard.down('Shift'); await turn([[0, 40]]); await p.keyboard.up('Shift');
     ok(await p.evaluate(z => window.__viewer.getView()[3] !== z, zoom), 'Shift and drag still zooms (3Dmol.js)');
+    // Shift pressed during a turn: 3Dmol.js zooms from that point, as much as a Shift-drag of the same length
+    const saved = await p.evaluate(() => window.__viewer.getView());
+    const zoomBy = async before => {
+      await p.evaluate(v => window.__viewer.setView(v), saved); await p.mouse.move(cx, cy); await p.mouse.down();
+      if (before) await p.mouse.move(cx + before, cy, { steps: 5 });
+      await p.keyboard.down('Shift'); const q = await p.evaluate(() => window.__viewer.getView());
+      await p.mouse.move(cx + before, cy + 40, { steps: 5 }); await p.keyboard.up('Shift'); await p.mouse.up(); await p.waitForTimeout(50);
+      const v = await p.evaluate(() => window.__viewer.getView()); return [v[3] - q[3], v.slice(4).every((x, i) => Math.abs(x - q[4 + i]) < 1e-9)];
+    };
+    const [plain] = await zoomBy(0), [mid, kept] = await zoomBy(80);
+    ok(Math.abs(mid - plain) < 1e-6 * Math.max(1, Math.abs(plain)) && plain !== 0 && kept, `Shift pressed during a turn zooms as a Shift-drag does and keeps the turn (${plain.toFixed(3)}, ${mid.toFixed(3)})`);
     ok(!p.errors.length, `no page errors (${p.errors.join('; ')})`);
     await p.ctx.close();
   }
