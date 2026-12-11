@@ -5,7 +5,7 @@
 //
 // Result: { format, structures: [{ name, rows: [{ z, sym, x, y, zc, label, line }], unit, charge, mult, from, to }],
 //           fixes, unread, notices }. Coordinates are in the unit of the file ('angstrom' or 'bohr').
-import { SYMBOLS, Z_OF } from './elements.js?v=20261211-49';
+import { SYMBOLS, Z_OF } from './elements.js?v=20261211-50';
 
 const DUMMY = new Set(['X', 'Xx', 'Du', 'Lp', 'Q', 'A', 'L', 'R', 'Bq', 'Tv', 'Any', 'Het', 'Hev', 'Hal']);
 const cap = s => s[0].toUpperCase() + s.slice(1).toLowerCase();

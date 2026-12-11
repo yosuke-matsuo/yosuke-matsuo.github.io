@@ -301,5 +301,26 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
     ok(outline && file.name === 'Water.xyz', 'keyboard: the file is saved with Enter');
     await p.ctx.close();
   }
+  // 7. measuring: two to four atoms in a row give a distance, an angle and a dihedral; the mirror image
+  {
+    const p = await open('');
+    await p.click('#example'); await p.waitForSelector('#atomTable tbody tr', { state: 'attached' }); await p.click('#atomDetails summary');
+    const pickRow = async n => { await p.click(`#atomTable tbody tr:nth-child(${n}) .pick`); await p.waitForTimeout(100); return p.textContent('#picked'); };
+    await pickRow(1); const d = await pickRow(2), a = await pickRow(3), w = await pickRow(4);
+    ok(/^距離 C1–C2：1\.\d{3} Å$/.test(d) && /^角度 C1–C2–O3：1\d\d\.\d°$/.test(a) && /^二面角 C1–C2–O3–H4：-?\d{1,3}\.\d°$/.test(w), `picked atoms give a distance, an angle and a dihedral (${d} / ${a} / ${w})`);
+    ok((await p.$$eval('#atomTable tbody tr.picked', r => r.length)) === 4, 'the four atoms are marked in the list');
+    const back = await pickRow(4);
+    ok(back.startsWith('角度 C1–C2–O3'), `clicking the last atom again takes it off (${back})`);
+    await pickRow(4); const fifth = await pickRow(5);
+    ok(/^原子 5：H/.test(fifth), `a fifth atom starts again (${fifth})`);
+    await pickRow(5);
+    ok((await p.textContent('#picked')).startsWith('原子をクリックすると'), 'clicking the only picked atom again clears the pick');
+    const xs = () => p.$$eval('#atomTable tbody tr', r => r.map(x => x.cells[2].textContent));
+    const x0 = await xs(); await p.click('#mirror'); await p.waitForTimeout(300);
+    const opts = await p.$$eval('#structureSelect option', o => o.map(x => x.textContent)), x1 = await xs();
+    ok(opts.join(',') === 'Ethanol,Water,Ethanol（鏡像）' && (await p.inputValue('#structureSelect')) === '2' && x1.every((v, k) => Number(v) === -Number(x0[k])), `the mirror image is added as another structure (${opts.join(',')})`);
+    ok(!p.errors.length, `no page errors (${p.errors.join('; ')})`);
+    await p.ctx.close();
+  }
   await browser.close(); console.log(fails ? `${fails} check(s) failed` : 'all Coord3D browser checks passed'); process.exit(fails ? 1 : 0);
 })();
