@@ -62,9 +62,9 @@
 </tr>
 </tbody></table></div>
 <ul class="compact-list">
-<li data-ja="精度を最も左右したのは、溶媒が配座の存在比に与える影響でした。旋光度そのものの計算条件（基底関数を大きくする、混成汎関数にする）を変えても結果はほとんど変わりませんでした。" data-en="The largest factor was the effect of the solvent on conformer populations. Changing the level for the rotation itself (a larger basis set or a hybrid functional) hardly changed the results.">The largest factor was the effect of the solvent on conformer populations. Changing the level for the rotation itself (a larger basis set or a hybrid functional) hardly changed the results.</li>
+<li data-ja="精度を最も左右したのは、溶媒が配座の存在率に与える影響でした。旋光度そのものの計算条件は、5分子でdef2-SVPDとaug-cc-pVTZ、PBEとB3LYPを比べても、結果はほぼ同じでした。" data-en="The largest factor was the effect of the solvent on conformer populations. For the rotation itself, def2-SVPD versus aug-cc-pVTZ and PBE versus B3LYP gave similar results for five molecules.">The largest factor was the effect of the solvent on conformer populations. For the rotation itself, def2-SVPD versus aug-cc-pVTZ and PBE versus B3LYP gave similar results for five molecules.</li>
 <li data-ja="6員環のD-グルコースでも、約15配座が必要でした。" data-en="Even D-glucose, a six-membered ring, needed about 15 conformers.">Even D-glucose, a six-membered ring, needed about 15 conformers.</li>
-<li data-ja="真の最安定配座を見つけることが最も大事で、そのうえで配座集団全体を使います。独立に配座探索をやり直して結果が変わる場合は、探索を広げます。" data-en="Finding the true lowest conformer matters most; then use the whole ensemble. If an independent repeat of the search changes the result, widen the search.">Finding the true lowest conformer matters most; then use the whole ensemble. If an independent repeat of the search changes the result, widen the search.</li>
+<li data-ja="真の最安定配座を見つけることが最も大事で、そのうえで配座集合全体を使います。独立に配座探索をやり直して結果が変わる場合は、探索を広げます。" data-en="Finding the true lowest conformer matters most; then use the whole ensemble. If an independent repeat of the search changes the result, widen the search.">Finding the true lowest conformer matters most; then use the whole ensemble. If an independent repeat of the search changes the result, widen the search.</li>
 </ul>
 
 <h3 data-ja="参考資料" data-en="References">References</h3>
@@ -75,7 +75,7 @@
 <section class="content-section reading" id="procedure">
 <h2 data-ja="手順" data-en="Procedure">Procedure</h2>
 <ol class="step-list">
-<li><strong class="step-title" data-ja="配座集団を用意する" data-en="Prepare the conformer ensemble">Prepare the conformer ensemble</strong><div class="step-body"><p><span data-lang="en">Prepare conformers optimized with a solvent model, and their populations, as in <a href="./conformers.html">Conformers and stable structures</a>.</span></p></div></li>
+<li><strong class="step-title" data-ja="配座集合を用意する" data-en="Prepare the conformer ensemble">Prepare the conformer ensemble</strong><div class="step-body"><p><span data-lang="en">Prepare conformers optimized with a solvent model, and their populations, as in <a href="./conformers.html">Conformers and stable structures</a>.</span></p></div></li>
 <li><strong class="step-title" data-ja="各配座で比旋光度を計算する" data-en="Calculate the specific rotation of each conformer">Calculate the specific rotation of each conformer</strong><div class="step-body"><p data-ja="下の入力例のように、座標の後に空行、波長の行、空行を続けます。" data-en="As in the inputs below, add a blank line, the wavelength line and another blank line after the coordinates.">As in the inputs below, add a blank line, the wavelength line and another blank line after the coordinates.</p></div></li>
 <li><strong class="step-title" data-ja="符号付きの値を存在率で平均する" data-en="Average the signed values by population">Average the signed values by population</strong><div class="step-body"><p data-ja="出力の[Alpha]の値を配座ごとに読み、存在率を掛けて足します。" data-en="Read the [Alpha] value of each conformer from the output, multiply by its population and sum.">Read the [Alpha] value of each conformer from the output, multiply by its population and sum.</p></div></li>
 <li><strong class="step-title" data-ja="実測値と比べる" data-en="Compare with experiment">Compare with experiment</strong><div class="step-body"><p><span data-lang="en">Report the measured value with its temperature, solvent and concentration. If the relative configuration is not known, calculate all stereoisomers and compare (<a href="https://doi.org/10.1021/acs.jnatprod.0c01208" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Pearce <i>et al.</i>, <i>J. Nat. Prod.</i> 2021, 84, 1163</a>).</span></p></div></li>
@@ -83,19 +83,18 @@
 </section>
 <section class="content-section reading" id="conditions">
 <h2 data-ja="論文の計算条件" data-en="Settings from published studies">Settings from published studies</h2>
-<p data-ja="旋光度は基底関数の影響を強く受けるので、aug-cc-pVDZのような拡散関数を含む基底関数を使います。" data-en="Optical rotation depends strongly on the basis set, so use one with diffuse functions, such as aug-cc-pVDZ.">Optical rotation depends strongly on the basis set, so use one with diffuse functions, such as aug-cc-pVDZ.</p>
 <article class="method-entry"><h3 id="or-cam" data-ja="CAM-B3LYP/aug-cc-pVDZ・PCM(MeOH)" data-en="CAM-B3LYP/aug-cc-pVDZ, PCM(MeOH)">CAM-B3LYP/aug-cc-pVDZ, PCM(MeOH)</h3><p><span data-lang="en">Phloroglucinols from <i>Garcinia</i>. The specific rotations of all stereoisomers were calculated at the same level as the ECD. Geometries at B3LYP/6-31G(d), PCM(MeOH).</span></p><pre class="input-block keep-lines" translate="no" data-ja="%chk=or-cam.chk
-#p CAM-B3LYP/Aug-CC-pVDZ Polar=OptRot CPHF=RdFreq
+#p CAM-B3LYP/aug-cc-pVDZ Polar=OptRot CPHF=RdFreq
    SCRF=(IEFPCM,Solvent=Methanol)
 
 （タイトル・電荷と多重度・座標・空行）
 589nm" data-en="%chk=or-cam.chk
-#p CAM-B3LYP/Aug-CC-pVDZ Polar=OptRot CPHF=RdFreq
+#p CAM-B3LYP/aug-cc-pVDZ Polar=OptRot CPHF=RdFreq
    SCRF=(IEFPCM,Solvent=Methanol)
 
 (title / charge and multiplicity / coordinates / blank line)
 589nm">%chk=or-cam.chk
-#p CAM-B3LYP/Aug-CC-pVDZ Polar=OptRot CPHF=RdFreq
+#p CAM-B3LYP/aug-cc-pVDZ Polar=OptRot CPHF=RdFreq
    SCRF=(IEFPCM,Solvent=Methanol)
 
 (title / charge and multiplicity / coordinates / blank line)
@@ -140,6 +139,6 @@
 </section>
 </div>
 </main>
-<footer><p class="copyright">© 2026 Yosuke Matsuo</p><p data-ja="最終更新：2026年12月9日" data-en="Last updated: December 9, 2026" class="copyright">Last updated: December 9, 2026</p></footer>
+<footer><p class="copyright">© 2026 Yosuke Matsuo</p><p data-ja="最終更新：2026年12月11日" data-en="Last updated: December 11, 2026" class="copyright">Last updated: December 11, 2026</p></footer>
 </body>
 </html>

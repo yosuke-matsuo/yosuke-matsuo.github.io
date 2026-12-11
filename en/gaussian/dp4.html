@@ -39,7 +39,7 @@
 <nav aria-label="On this page" class="section-nav"><a href="#idea" data-ja="考え方" data-en="The idea">The idea</a><a href="#levels" data-ja="計算条件とパラメーター" data-en="Levels of theory and parameters">Levels of theory and parameters</a><a href="#procedure" data-ja="手順" data-en="Procedure">Procedure</a><a href="#many" data-ja="候補が多いとき" data-en="When there are many candidates">When there are many candidates</a><a href="#errors" data-ja="論文で指摘されている問題" data-en="Problems pointed out in the literature">Problems pointed out in the literature</a></nav>
 <section class="content-section reading" id="idea">
 <h2 data-ja="考え方" data-en="The idea">The idea</h2>
-<p><span data-lang="en">DP4+ compares the ¹H and ¹³C chemical shifts calculated for each candidate structure with the experimental values and expresses which candidate is correct as a probability. It assumes that the calculated-minus-experimental errors follow a known statistical distribution and compares how likely the observed errors are for each candidate. It improves on DP4 (<a href="https://doi.org/10.1021/ja105035r" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Smith &amp; Goodman, <i>J. Am. Chem. Soc.</i> 2010, 132, 12946</a>) by using DFT-optimized geometries and by using both scaled shifts (corrected with a regression line) and unscaled shifts (referenced to TMS) (<a href="https://doi.org/10.1021/acs.joc.5b02396" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Grimblat <i>et al.</i>, <i>J. Org. Chem.</i> 2015, 80, 12526</a>).</span></p>
+<p><span data-lang="en">DP4+ compares the ¹H and ¹³C chemical shifts calculated for each candidate structure with the experimental values and expresses which candidate is correct as a probability. It assumes that the calculated-minus-experimental errors follow a known statistical distribution and compares how likely the observed errors are for each candidate. It improves on DP4 (<a href="https://doi.org/10.1021/ja105035r" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Smith &amp; Goodman, <i>J. Am. Chem. Soc.</i> 2010, 132, 12946</a>) by using higher levels of theory for the NMR calculation (geometry optimization and shielding calculation) and by using both scaled shifts (corrected with a regression line) and unscaled shifts (referenced to TMS) (<a href="https://doi.org/10.1021/acs.joc.5b02396" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Grimblat <i>et al.</i>, <i>J. Org. Chem.</i> 2015, 80, 12526</a>).</span></p>
 <ul class="compact-list">
 <li data-ja="確率は、計算した候補の中での相対的な値です。正しい構造が候補に入っていなければ、誤った候補に高い確率がつきます。" data-en="The probabilities are relative to the candidates calculated. If the correct structure is not among them, a wrong candidate receives a high probability.">The probabilities are relative to the candidates calculated. If the correct structure is not among them, a wrong candidate receives a high probability.</li>
 <li data-ja="¹Hと¹³Cの両方を使います。片方だけでは誤った候補を選ぶことがあります（Grimblat 2015）。" data-en="Use both ¹H and ¹³C; one nucleus alone can pick the wrong candidate (Grimblat 2015).">Use both ¹H and ¹³C; one nucleus alone can pick the wrong candidate (Grimblat 2015).</li>
@@ -68,9 +68,9 @@
 <td><a href="https://doi.org/10.1021/acs.jnatprod.3c00566" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Franco <i>et al.</i>, <i>J. Nat. Prod.</i> 2023, 86, 2360</a></td>
 </tr>
 <tr>
-<td data-ja="2026年の追加条件で最良" data-en="Best of the levels added in 2026">Best of the levels added in 2026</td>
-<td>ωB97X-D/6-31+G(d)</td>
-<td data-ja="B3LYP/6-31+G(d)（PCM）、mPW1PW91/6-31+G(d)（気相またはPCM）" data-en="B3LYP/6-31+G(d) (PCM); mPW1PW91/6-31+G(d) (gas phase or PCM)">B3LYP/6-31+G(d) (PCM); mPW1PW91/6-31+G(d) (gas phase or PCM)</td>
+<td data-ja="2026年の追加条件で最良（2つが同点）" data-en="Best of the levels added in 2026 (two tied)">Best of the levels added in 2026 (two tied)</td>
+<td data-ja="ωB97X-D/6-31+G(d)・PCM(CHCl₃)" data-en="ωB97X-D/6-31+G(d), PCM(CHCl₃)">ωB97X-D/6-31+G(d), PCM(CHCl₃)</td>
+<td data-ja="B3LYP/6-31+G(d)またはmPW1PW91/6-31+G(d)" data-en="B3LYP/6-31+G(d) or mPW1PW91/6-31+G(d)">B3LYP/6-31+G(d) or mPW1PW91/6-31+G(d)</td>
 <td><a href="https://doi.org/10.1021/acs.joc.6c01828" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Martorano <i>et al.</i>, <i>J. Org. Chem.</i> 2026</a></td>
 </tr>
 </tbody></table></div>
@@ -86,10 +86,10 @@
 <p><span data-lang="en">The procedure at the standard level (<a href="https://doi.org/10.1021/acs.joc.5b02396" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Grimblat <i>et al.</i>, <i>J. Org. Chem.</i> 2015, 80, 12526</a>; <a href="https://doi.org/10.1039/d1np00030f" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Marcarino <i>et al.</i>, <i>Nat. Prod. Rep.</i> 2022, 39, 58</a>).</span></p>
 <ol class="step-list">
 <li><strong class="step-title" data-ja="候補構造を書き出す" data-en="List the candidate structures">List the candidate structures</strong><div class="step-body"><p><span data-lang="en">List every combination of the stereocenters that NOE and <i>J</i> couplings leave open.</span></p></div></li>
-<li><strong class="step-title" data-ja="配座を探索する" data-en="Search for conformers">Search for conformers</strong><div class="step-body"><p><span data-lang="en">Search with MMFF or similar and keep conformers within a set window of the lowest (e.g., 5 kcal/mol) (<a href="./conformers.html">Conformers and stable structures</a>).</span></p></div></li>
+<li><strong class="step-title" data-ja="配座を探索する" data-en="Search for conformers">Search for conformers</strong><div class="step-body"><p><span data-lang="en">Search with MMFF or similar (for the energy window to keep, see <a href="./conformers.html#search">Conformer search</a>).</span></p></div></li>
 <li><strong class="step-title" data-ja="B3LYP/6-31G(d)で最適化する" data-en="Optimize at B3LYP/6-31G(d)">Optimize at B3LYP/6-31G(d)</strong><div class="step-body"><p data-ja="残した配座をすべて最適化し、重複を除き、振動数計算で極小であることを確かめます。" data-en="Optimize every kept conformer, remove duplicates and confirm minima with a frequency calculation.">Optimize every kept conformer, remove duplicates and confirm minima with a frequency calculation.</p></div></li>
 <li><strong class="step-title" data-ja="各配座で遮蔽定数を計算する" data-en="Calculate shieldings for each conformer">Calculate shieldings for each conformer</strong><div class="step-body"><p data-ja="存在率が無視できない配座（例：1%以上）すべてを、mPW1PW91/6-31+G(d,p)・PCMで計算します。TMSも同じ条件で計算します。" data-en="Calculate every conformer with a non-negligible population (e.g., 1% or more) at mPW1PW91/6-31+G(d,p) with PCM. Calculate TMS at the same level.">Calculate every conformer with a non-negligible population (e.g., 1% or more) at mPW1PW91/6-31+G(d,p) with PCM. Calculate TMS at the same level.</p></div></li>
-<li><strong class="step-title" data-ja="DP4+の表に入力する" data-en="Enter the values in DP4+">Enter the values in DP4+</strong><div class="step-body"><p><span data-lang="en">Enter the shieldings and energies of each conformer and the experimental shifts in the DP4+ Excel sheet or <a href="./software.html#dp4plus">DP4+ App</a>. sp² and sp³ nuclei have separate parameters, so enter them separately.</span></p></div></li>
+<li><strong class="step-title" data-ja="DP4+の表に入力する" data-en="Enter the values in DP4+">Enter the values in DP4+</strong><div class="step-body"><p><span data-lang="en">Load the Gaussian NMR output file of each conformer and the experimental shifts into <a href="./software.html#dp4plus">DP4+ App</a>. For the DP4+ Excel sheet, enter the shieldings and the experimental shifts. sp² and sp³ nuclei have separate parameters, so enter them separately.</span></p></div></li>
 <li><strong class="step-title" data-ja="結果を確かめる" data-en="Check the result">Check the result</strong><div class="step-body"><p><span data-lang="en">Recheck the assignment of nuclei with large errors, and check that the conformers of the chosen candidate agree with the NOEs and <i>J</i> couplings.</span></p></div></li>
 </ol>
 </section>
@@ -125,6 +125,6 @@
 </section>
 </div>
 </main>
-<footer><p class="copyright">© 2026 Yosuke Matsuo</p><p data-ja="最終更新：2026年12月9日" data-en="Last updated: December 9, 2026" class="copyright">Last updated: December 9, 2026</p></footer>
+<footer><p class="copyright">© 2026 Yosuke Matsuo</p><p data-ja="最終更新：2026年12月11日" data-en="Last updated: December 11, 2026" class="copyright">Last updated: December 11, 2026</p></footer>
 </body>
 </html>

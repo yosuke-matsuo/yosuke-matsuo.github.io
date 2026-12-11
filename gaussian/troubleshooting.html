@@ -38,7 +38,7 @@
 <nav aria-label="ページ内" class="section-nav"><a href="#howto" data-ja="エラーの探し方" data-en="How to find the error">エラーの探し方</a><a href="#index" data-ja="エラー一覧" data-en="Error index">エラー一覧</a><a href="#first" data-ja="入力の書式エラー" data-en="Input format errors">入力の書式エラー</a><a href="#resources" data-ja="メモリ・ディスク・チェックポイントのエラー" data-en="Memory, disk and checkpoint errors">メモリ・ディスク・チェックポイントのエラー</a></nav>
 <section class="content-section reading" id="howto">
 <h2 data-en="How to find the error" data-ja="エラーの探し方">エラーの探し方</h2>
-<p><span data-lang="ja">出力ファイル（<code translate="no">.log</code>/<code translate="no">.out</code>）の末尾を見ます。Error termination の数行上に原因の文字列があります。末尾が Error termination request processed by link 9999. なら、最適化が回数の上限で止まっています。原因の Number of steps exceeded はずっと上にあるので、検索して確かめます。終了行がなければ、まだ実行中か、時間・メモリ・ディスクの制限で強制終了された可能性があります。</span><template data-lang="en"><span data-lang="en" hidden>Look at the end of the output file (<code translate="no">.log</code>/<code translate="no">.out</code>). The cause is printed a few lines above Error termination. If the output ends with Error termination request processed by link 9999., the optimization stopped at its step limit; the cause, Number of steps exceeded, is printed much earlier, so search for it. If there is no termination line at all, the job may still be running or may have been killed by a time, memory or disk limit.</span></template></p>
+<p><span data-lang="ja">出力ファイル（<code translate="no">.log</code>/<code translate="no">.out</code>）の末尾を見ます。Error termination の数行上に原因の文字列があります。末尾が Error termination request processed by link 9999. なら、ずっと上にある Optimization stopped. を検索し、その直後の行で原因を確かめます（回数の上限なら Number of steps exceeded）。終了行がなければ、まだ実行中か、時間・メモリ・ディスクの制限で強制終了された可能性があります。</span><template data-lang="en"><span data-lang="en" hidden>Look at the end of the output file (<code translate="no">.log</code>/<code translate="no">.out</code>). The cause is printed a few lines above Error termination. If the output ends with Error termination request processed by link 9999., search for Optimization stopped., which is printed much earlier, and read the cause on the line after it (Number of steps exceeded if the step limit was reached). If there is no termination line at all, the job may still be running or may have been killed by a time, memory or disk limit.</span></template></p>
 </section>
 <section class="content-section reading" id="index">
 <h2 data-en="Error index" data-ja="エラー一覧">エラー一覧</h2>
@@ -166,6 +166,6 @@ NtrErr Called from FileIO.</pre><p><strong data-en="Cause: " data-ja="原因："
 
 </div>
 </main>
-<footer><p class="copyright">© 2026 Yosuke Matsuo</p><p data-ja="最終更新：2026年12月9日" data-en="Last updated: December 9, 2026" class="copyright">最終更新：2026年12月9日</p></footer>
+<footer><p class="copyright">© 2026 Yosuke Matsuo</p><p data-ja="最終更新：2026年12月11日" data-en="Last updated: December 11, 2026" class="copyright">最終更新：2026年12月11日</p></footer>
 </body>
 </html>
