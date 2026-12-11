@@ -42,14 +42,14 @@
  }
 }
 </script>
-<link rel="icon" href="icon.svg?v=20261211-46" type="image/svg+xml">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=20261211-46">
-<link rel="stylesheet" href="style.css?v=20261211-46">
+<link rel="icon" href="icon.svg?v=20261211-47" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=20261211-47">
+<link rel="stylesheet" href="style.css?v=20261211-47">
 </head>
 <body>
 <a class="skip-link" href="#main" data-t="skip">本文へ移動</a>
 <header class="site-header">
-<h1 class="brand"><img class="brand-icon" src="icon.svg?v=20261211-46" alt="" width="26" height="26">Coord3D<span class="brand-sep" data-t="brandSep">：</span><span class="brand-sub" data-t="brandSub">分子座標の3D表示・変換ツール</span></h1>
+<h1 class="brand"><img class="brand-icon" src="icon.svg?v=20261211-47" alt="" width="26" height="26">Coord3D<span class="brand-sep" data-t="brandSep">：</span><span class="brand-sub" data-t="brandSub">分子座標の3D表示・変換ツール</span></h1>
 <a class="home-link" href="../tools.html" data-home="tools">← <span data-t="toolsPage">ツール</span></a>
 <div class="language-switch" role="group" aria-label="言語" data-t-label="languageLabel"><button type="button" id="langJa" lang="ja" aria-pressed="true">日本語</button><button type="button" id="langEn" lang="en" aria-pressed="false">English</button></div>
 </header>
@@ -57,7 +57,7 @@
 <div class="intro">
 <noscript><p class="notice" data-t="noscript">このツールにはJavaScriptが必要です。 / This tool requires JavaScript.</p></noscript>
 <p class="lead" data-t="lead">論文の SI（Supporting Information / Supplementary Material）からコピーした座標を貼り付けて、3Dで表示・保存できます。</p>
-<ul class="features"><li data-t="feat1">原子数の行がない座標、Gaussian の出力の表も読める</li><li data-t="feat2">PDF のコピーで崩れたマイナス記号・改行・ページ番号を直して読む</li><li data-t="feat3">複数の構造の座標を横に並べた表を、構造ごとに分けて表示</li><li data-t="feat4">XYZ・MOL・SDF・MOL2・PDB・Gaussian/ORCA 入力・PNG で保存</li></ul>
+<ul class="features"><li data-t="feat1">原子数の行がない座標、Gaussian の出力の表も読める</li><li data-t="feat2">PDF のコピーで崩れたマイナス記号・改行を直し、途中に混ざったページ番号は飛ばして読む</li><li data-t="feat3">複数の構造の座標を横に並べた表を、構造ごとに分けて表示</li><li data-t="feat4">XYZ・MOL・SDF・MOL2・PDB・Gaussian/ORCA 入力・PNG で保存</li></ul>
 </div>
 
 <div class="workspace">
@@ -142,7 +142,7 @@
 
 <section id="method"><h2 data-t="method">読み取りと確認の方法</h2>
 <h3 data-t="readHead">読み取り</h3>
-<ul><li data-t="read1">元素記号（または原子番号）と X・Y・Z の行を読みます。XYZ、Gaussian・ORCA などの入力、Gaussian の出力の表（Standard orientation）、2〜3列に並んだ表も読みます。構造の名前と電荷・多重度は、座標の直前の行から読みます。</li><li data-t="read2">MOL・SDF・MOL2・PDB・CIF・CML・cube・fchk・Molden・Chemical JSON は、形式を判別して読みます。CIF は非対称単位だけを読み、対称操作は展開しません。</li><li data-t="read3">PDF からコピーして崩れたマイナス記号、全角の数字、数の途中の空白、改行、ページ番号は直して読みます。直した箇所と読めなかった行は一覧にします。</li><li data-t="read4">座標に Bohr・a.u.・Units=AU の記載があれば、Å に換算します（1 Bohr = 0.529177210544 Å）。記載がなければ Å とします。</li><li data-t="read5">内部座標（Z-matrix）とバイナリのファイル（.chk など）は読めません。</li></ul>
+<ul><li data-t="read1">元素記号（または原子番号）と X・Y・Z の行を読みます。XYZ、Gaussian・ORCA などの入力、Gaussian の出力の表（Standard orientation）、2〜3列に並んだ表も読みます。構造の名前と電荷・多重度は、座標の直前の行から読みます。</li><li data-t="read2">MOL・SDF・MOL2・PDB・CIF・CML・cube・fchk・Molden・Chemical JSON は、形式を判別して読みます。CIF は非対称単位だけを読み、対称操作は展開しません。</li><li data-t="read3">PDF からコピーして崩れたマイナス記号、全角の数字、数の途中の空白、改行は直して読みます。座標の途中に混ざったページ番号などの行は飛ばします。直した箇所と読めなかった行は一覧にします。</li><li data-t="read4">座標に Bohr・a.u.・Units=AU の記載があれば、Å に換算します（1 Bohr = 0.529177210544 Å）。記載がなければ Å とします。</li><li data-t="read5">内部座標（Z-matrix）とバイナリのファイル（.chk など）は読めません。</li></ul>
 <h3 data-t="checkHead">確認</h3>
 <ul><li data-t="check1">結合は、2原子の距離が共有結合半径の和の 1.2 倍以下のときに引きます。0.5 Å 未満の原子の組と、どの原子とも結合しない原子を知らせます。</li><li data-t="check2">分子量は、CIAAW の標準原子量（簡略値）から計算します。</li><li data-t="check3">結合次数と形式電荷は、xyz2mol（Kim・Kim 2015）と同じ考え方で、電荷・多重度から推定します。閉殻で、H, B, C, N, O, F, Si, P, S, Cl, Se, Br, I だけからなる構造が対象です。推定の結果は、3D表示と MOL・SDF・MOL2 の保存に使います。</li></ul>
 </section>
@@ -160,7 +160,7 @@
 
 <footer><p>© 2026 <a href="../index.html" data-home="index">Yosuke Matsuo</a> · <a href="../tools.html" data-home="tools" data-t="toolsPage">ツール</a></p><p><a href="https://github.com/yosuke-matsuo/yosuke-matsuo.github.io/tree/main/coord3d" data-t="sourceCode" target="_blank" rel="noopener noreferrer">ソースコード</a> · <span data-t="codeLicense">Coord3D のプログラム：</span><a href="LICENSE.txt">MIT License</a></p></footer>
 </main>
-<script src="vendor/3Dmol-min.js?v=20261211-46"></script>
-<script type="module" src="app.js?v=20261211-46"></script>
+<script src="vendor/3Dmol-min.js?v=20261211-47"></script>
+<script type="module" src="app.js?v=20261211-47"></script>
 </body>
 </html>

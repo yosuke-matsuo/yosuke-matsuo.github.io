@@ -43,14 +43,14 @@
  }
 }
 </script>
-<link rel="icon" href="../icon.svg?v=20261211-46" type="image/svg+xml">
-<link rel="apple-touch-icon" href="../apple-touch-icon.png?v=20261211-46">
-<link rel="stylesheet" href="../style.css?v=20261211-46">
+<link rel="icon" href="../icon.svg?v=20261211-47" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png?v=20261211-47">
+<link rel="stylesheet" href="../style.css?v=20261211-47">
 </head>
 <body>
 <a class="skip-link" href="#main" data-t="skip">Skip to content</a>
 <header class="site-header">
-<h1 class="brand"><img class="brand-icon" src="../icon.svg?v=20261211-46" alt="" width="26" height="26">Coord3D<span class="brand-sep" data-t="brandSep">:</span><span class="brand-sub" data-t="brandSub">3D Viewer and Converter for Molecular Coordinates</span></h1>
+<h1 class="brand"><img class="brand-icon" src="../icon.svg?v=20261211-47" alt="" width="26" height="26">Coord3D<span class="brand-sep" data-t="brandSep">:</span><span class="brand-sub" data-t="brandSub">3D Viewer and Converter for Molecular Coordinates</span></h1>
 <a class="home-link" href="../../en/tools.html" data-home="tools">← <span data-t="toolsPage">Tools</span></a>
 <div class="language-switch" role="group" aria-label="Language" data-t-label="languageLabel"><button type="button" id="langJa" lang="ja" aria-pressed="false">日本語</button><button type="button" id="langEn" lang="en" aria-pressed="true">English</button></div>
 </header>
@@ -58,7 +58,7 @@
 <div class="intro">
 <noscript><p class="notice" data-t="noscript">This tool requires JavaScript.</p></noscript>
 <p class="lead" data-t="lead">Paste coordinates copied from the SI (Supporting Information / Supplementary Material) of a paper to view them in 3D and save them.</p>
-<ul class="features"><li data-t="feat1">Reads coordinates without an atom-count line and Gaussian orientation tables</li><li data-t="feat2">Corrects minus signs, line breaks, and page numbers garbled by copying from a PDF</li><li data-t="feat3">Shows each structure separately when a table has coordinates of several structures side by side</li><li data-t="feat4">Saves XYZ, MOL, SDF, MOL2, PDB, Gaussian/ORCA input, and PNG files</li></ul>
+<ul class="features"><li data-t="feat1">Reads coordinates without an atom-count line and Gaussian orientation tables</li><li data-t="feat2">Corrects minus signs and line breaks garbled by copying from a PDF, and skips page numbers mixed in</li><li data-t="feat3">Shows each structure separately when a table has coordinates of several structures side by side</li><li data-t="feat4">Saves XYZ, MOL, SDF, MOL2, PDB, Gaussian/ORCA input, and PNG files</li></ul>
 </div>
 
 <div class="workspace">
@@ -143,7 +143,7 @@
 
 <section id="method"><h2 data-t="method">How coordinates are read and checked</h2>
 <h3 data-t="readHead">Reading</h3>
-<ul><li data-t="read1">Lines with an element symbol (or atomic number) and X, Y, Z are read, including XYZ files, Gaussian, ORCA, and other input, Gaussian orientation tables (Standard orientation), and tables with atoms in two or three columns. The name, charge, and multiplicity of a structure are read from the line just before its coordinates.</li><li data-t="read2">MOL, SDF, MOL2, PDB, CIF, CML, cube, fchk, Molden, and Chemical JSON files are recognized and read as such. For CIF, only the asymmetric unit is read; symmetry operations are not applied.</li><li data-t="read3">Minus signs, full-width digits, spaces inside numbers, line breaks, and page numbers garbled by copying from a PDF are corrected. Corrections and unreadable lines are listed.</li><li data-t="read4">Coordinates stated to be in Bohr or a.u., or given with Units=AU, are converted to Å (1 Bohr = 0.529177210544 Å). Otherwise they are taken as Å.</li><li data-t="read5">Internal coordinates (Z-matrix) and binary files (.chk and others) cannot be read.</li></ul>
+<ul><li data-t="read1">Lines with an element symbol (or atomic number) and X, Y, Z are read, including XYZ files, Gaussian, ORCA, and other input, Gaussian orientation tables (Standard orientation), and tables with atoms in two or three columns. The name, charge, and multiplicity of a structure are read from the line just before its coordinates.</li><li data-t="read2">MOL, SDF, MOL2, PDB, CIF, CML, cube, fchk, Molden, and Chemical JSON files are recognized and read as such. For CIF, only the asymmetric unit is read; symmetry operations are not applied.</li><li data-t="read3">Minus signs, full-width digits, spaces inside numbers, and line breaks garbled by copying from a PDF are corrected. Page numbers and other lines mixed into the coordinates are skipped. Corrections and unreadable lines are listed.</li><li data-t="read4">Coordinates stated to be in Bohr or a.u., or given with Units=AU, are converted to Å (1 Bohr = 0.529177210544 Å). Otherwise they are taken as Å.</li><li data-t="read5">Internal coordinates (Z-matrix) and binary files (.chk and others) cannot be read.</li></ul>
 <h3 data-t="checkHead">Checks</h3>
 <ul><li data-t="check1">Two atoms are bonded when their distance is at most 1.2 times the sum of their covalent radii. Pairs of atoms closer than 0.5 Å and atoms bonded to no other atom are reported.</li><li data-t="check2">The molecular weight is calculated from the CIAAW abridged standard atomic weights.</li><li data-t="check3">Bond orders and formal charges are assigned from the charge and multiplicity as in xyz2mol (Kim and Kim, 2015). Closed-shell structures made only of H, B, C, N, O, F, Si, P, S, Cl, Se, Br, and I are covered. The result is used in the 3D view and when saving as MOL, SDF, or MOL2.</li></ul>
 </section>
@@ -161,7 +161,7 @@
 
 <footer><p>© 2026 <a href="../../en/index.html" data-home="index">Yosuke Matsuo</a> · <a href="../../en/tools.html" data-home="tools" data-t="toolsPage">Tools</a></p><p><a href="https://github.com/yosuke-matsuo/yosuke-matsuo.github.io/tree/main/coord3d" data-t="sourceCode" target="_blank" rel="noopener noreferrer">Source code</a> · <span data-t="codeLicense">Coord3D program: </span><a href="../LICENSE.txt">MIT License</a></p></footer>
 </main>
-<script src="../vendor/3Dmol-min.js?v=20261211-46"></script>
-<script type="module" src="../app.js?v=20261211-46"></script>
+<script src="../vendor/3Dmol-min.js?v=20261211-47"></script>
+<script type="module" src="../app.js?v=20261211-47"></script>
 </body>
 </html>
