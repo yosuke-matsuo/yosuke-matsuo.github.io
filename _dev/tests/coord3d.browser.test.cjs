@@ -43,6 +43,15 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
     ok(save, 'saving comes before the list of structures and the report');
     const quick = await p.evaluate(() => { const q = document.querySelector('#quickSave'), png = document.querySelector('#savePng'); return [!q.hidden && document.querySelector('#viewPane').contains(q), q.getBoundingClientRect().top - png.getBoundingClientRect().bottom, document.querySelector('#saveFile').textContent, document.querySelector('#previewBox').open]; });
     ok(quick[0] && quick[1] >= 0 && quick[1] < 30 && quick[2] === 'ファイルを保存' && !quick[3], `format, save and copy sit under the image button; the file contents are folded (${JSON.stringify(quick)})`);
+    const fallback = await p.evaluate(async () => {
+      navigator.clipboard.writeText = () => Promise.reject(new Error('blocked'));
+      let copied = null; const orig = document.execCommand.bind(document);
+      document.execCommand = cmd => { if (cmd !== 'copy') return orig(cmd); copied = String(getSelection()) || (document.activeElement && document.activeElement.value) || ''; return copied.length > 0; };
+      document.querySelector('#copyText').click(); await new Promise(r => setTimeout(r, 100));
+      document.execCommand = orig;
+      return [copied, document.querySelector('#saveStatus').textContent, document.querySelector('#preview').textContent, document.querySelector('#previewBox').open];
+    });
+    ok(fallback[0] && fallback[0] === fallback[2] && fallback[1] === 'コピーしました' && !fallback[3], `without the Clipboard API the copy still takes the whole file while it is folded (${JSON.stringify([fallback[0] && fallback[0].length, fallback[1], fallback[3]])})`);
     ok((await p.$$eval('#structureTable td.notes', c => c.map(x => x.textContent).join('|'))) === '|' && await p.isVisible('#structureTable') && await p.isHidden('#structureTable th:last-child'), 'with two structures the list is shown; the column of checks is left out when there is no problem');
     ok(await p.isHidden('#fixes') && (await p.textContent('#fixesHead')) === '直して読んだ箇所', 'corrections are folded under one line');
     // switch structure, style, hydrogens

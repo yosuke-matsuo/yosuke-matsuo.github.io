@@ -266,7 +266,12 @@ $('saveAll').onclick = () => {
 $('copyText').onclick = async () => {
   const text = output().text; if (text == null) return;
   try { await navigator.clipboard.writeText(text); status(t.copied); }
-  catch (e) { const r = document.createRange(); r.selectNodeContents($('preview')); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); let ok = false; try { ok = document.execCommand('copy'); } catch (e2) { ok = false; } status(ok ? t.copied : t.copyFailed, !ok); }
+  catch (e) {
+    // without the Clipboard API: copy from a temporary text box (the file contents may be folded away and not selectable)
+    const box = document.createElement('textarea'); box.value = text; box.setAttribute('readonly', ''); box.style.cssText = 'position:fixed;top:0;left:-9999px;opacity:0';
+    document.body.append(box); box.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e2) { ok = false; } box.remove(); $('copyText').focus();
+    status(ok ? t.copied : t.copyFailed, !ok);
+  }
 };
 $('name').oninput = () => { names[current] = $('name').value; const b = $('structureTable').tBodies[0].rows[current]; if (b) b.querySelector('.select').textContent = label(current); const o = $('structureSelect').options[current]; if (o) o.textContent = label(current); renderHead(); status(''); renderSave(); };
 $('format').onchange = () => { settings.format = $('format').value; saveSettings(); status(''); renderSave(); };
