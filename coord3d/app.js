@@ -1,12 +1,12 @@
 // Coord3D: the page. Reading is in parse.js, checks in analyze.js, files in export.js; this file shows them.
 // Nothing is sent anywhere: the page makes no network requests and loads no external resource (checked by the tests).
-import { strings } from './text.js?v=20261211-50';
-import { parseCoordinates } from './parse.js?v=20261211-50';
-import { analyze, spinPossible, summarizeFixes, lineRanges, distance, angle, dihedral, mirrorImage } from './analyze.js?v=20261211-50';
-import { toXyz, toXyzAll, toGjf, toOrca, toCsv, toPdb, toMol, toSdf, toMol2, fileName, defaultName } from './export.js?v=20261211-50';
-import { perceiveBondOrders } from './bondorder.js?v=20261211-50';
-import { Z_OF, vdwRadius } from './elements.js?v=20261211-50';
-import { paletteColor, setPngDpi } from './figure.js?v=20261211-50';
+import { strings } from './text.js?v=20261211-51';
+import { parseCoordinates } from './parse.js?v=20261211-51';
+import { analyze, spinPossible, summarizeFixes, lineRanges, distance, angle, dihedral, mirrorImage } from './analyze.js?v=20261211-51';
+import { toXyz, toXyzAll, toGjf, toOrca, toCsv, toPdb, toMol, toSdf, toMol2, fileName, defaultName } from './export.js?v=20261211-51';
+import { perceiveBondOrders } from './bondorder.js?v=20261211-51';
+import { Z_OF, vdwRadius } from './elements.js?v=20261211-51';
+import { paletteColor, setPngDpi } from './figure.js?v=20261211-51';
 
 const $ = id => document.getElementById(id);
 const lang = document.documentElement.lang === 'en' ? 'en' : 'ja';
@@ -74,6 +74,7 @@ function applyBackground() {
 function draw(fit) {
   const s = structure();
   $('viewerEmpty').hidden = !!s && !viewerFailed;
+  $('clearPick').hidden = !s || !picked.length;
   if (!s) { $('legend').hidden = true; if (viewer) { viewer.removeAllModels(); viewer.removeAllLabels(); viewer.removeAllShapes(); viewer.render(); } return; }
   if (!makeViewer()) { return; }
   viewer.removeAllModels(); viewer.removeAllLabels(); viewer.removeAllShapes();
@@ -151,6 +152,14 @@ function pick(i) {
   else picked = [...picked, i];
   showPicked();
   draw(false);
+}
+// the button in the view and Esc take off all the picked atoms
+function clearPick() {
+  if (!picked.length) return false;
+  const inBox = box().contains(document.activeElement);
+  picked = []; showPicked(); draw(false);
+  if (inBox) $('viewer').focus({ preventScroll: true }); // the button is hidden: the focus stays in the view
+  return true;
 }
 function showPicked() {
   const s = structure(), p = picked.map(i => s.atoms[i]), tag = picked.map(i => atomTag(s, i)).join('–');
@@ -232,7 +241,14 @@ function toggleFull(on = !isFull()) {
   if (on) $('viewer').focus({ preventScroll: true });
 }
 document.addEventListener('fullscreenchange', showFull);
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && box().classList.contains('full')) { box().classList.remove('full'); showFull(); } });
+// Esc takes off the picked atoms first and then leaves the window-filling view (the browser's full screen leaves at once);
+// not in text fields, lists and dialogs
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || e.defaultPrevented) return;
+  if (!e.target.closest('input, textarea, select, dialog') && clearPick()) { e.preventDefault(); return; }
+  if (box().classList.contains('full')) { box().classList.remove('full'); showFull(); }
+});
+$('clearPick').onclick = clearPick;
 $('fullScreen').onclick = () => toggleFull();
 // the mirror image of the structure shown, added as another structure
 $('mirror').onclick = () => {

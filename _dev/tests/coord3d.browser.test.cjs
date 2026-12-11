@@ -315,6 +315,23 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
     ok(/^原子 5：H/.test(fifth), `a fifth atom starts again (${fifth})`);
     await pickRow(5);
     ok((await p.textContent('#picked')).startsWith('原子をクリックすると'), 'clicking the only picked atom again clears the pick');
+    const marked = () => p.$$eval('#atomTable tbody tr.picked', r => r.length);
+    ok(await p.isHidden('#clearPick'), 'no clear button without a pick');
+    await pickRow(1); await pickRow(2); await pickRow(3);
+    ok(await p.isVisible('#clearPick'), 'the clear button shows with a pick');
+    await p.click('#clearPick'); await p.waitForTimeout(100);
+    ok((await p.textContent('#picked')).startsWith('原子をクリックすると') && (await marked()) === 0 && await p.isHidden('#clearPick') && await p.evaluate(() => document.activeElement.id === 'viewer'), 'the clear button takes off all the picked atoms and leaves the focus in the view');
+    await pickRow(1); await pickRow(2); await p.keyboard.press('Escape'); await p.waitForTimeout(100);
+    ok((await p.textContent('#picked')).startsWith('原子をクリックすると') && (await marked()) === 0, 'Esc takes off all the picked atoms');
+    await pickRow(1); await p.focus('#name'); await p.keyboard.press('Escape'); await p.waitForTimeout(100);
+    ok((await marked()) === 1, 'Esc in a text field keeps the pick');
+    await p.focus('#viewer'); await p.keyboard.press('Escape'); await p.waitForTimeout(100);
+    // the window-filling view: the first Esc takes off the pick, the second leaves the view
+    await pickRow(1); await p.evaluate(() => document.querySelector('.viewer-box').classList.add('full'));
+    await p.keyboard.press('Escape'); await p.waitForTimeout(100);
+    const first = await p.evaluate(() => document.querySelector('.viewer-box').classList.contains('full'));
+    await p.keyboard.press('Escape'); await p.waitForTimeout(100);
+    ok(first && (await marked()) === 0 && !(await p.evaluate(() => document.querySelector('.viewer-box').classList.contains('full'))), 'in the window-filling view Esc first takes off the pick, then leaves the view');
     const xs = () => p.$$eval('#atomTable tbody tr', r => r.map(x => x.cells[2].textContent));
     const x0 = await xs(); await p.click('#mirror'); await p.waitForTimeout(300);
     const opts = await p.$$eval('#structureSelect option', o => o.map(x => x.textContent)), x1 = await xs();
