@@ -218,11 +218,19 @@ function reflowWrappedRows(rawLines, cleaned, tokens, fixes) {
   };
   for (let i = 0; i < N; i++) {
     if (!piece(i)) continue;
-    let j = i, last = i; const lines = [];
-    while (j < N && (piece(j) || !tokens[j].length || page(j))) { if (piece(j)) { lines.push(j); last = j; } j++; }
+    // the run ends at a blank line, unless the blank line is next to a page number (a page break)
+    const nextFilled = k => { while (k < N && !tokens[k].length) k++; return k; };
+    let j = i, last = i, prevPage = false; const lines = [];
+    while (j < N) {
+      if (piece(j)) { lines.push(j); last = j; prevPage = false; j++; continue; }
+      if (page(j)) { prevPage = true; j++; continue; }
+      if (!tokens[j].length && (prevPage || (nextFilled(j) < N && page(nextFilled(j))))) { j++; continue; }
+      break;
+    }
     i = last;
-    const width = Math.max(0, ...lines.map(k => groups(tokens[k])));
-    if (width < 2 || lines.every(k => groups(tokens[k]))) continue;
+    let width = 0; for (const k of lines) width = Math.max(width, groups(tokens[k]));
+    // only where a sign stands alone on its line (the mark of a wrapped cell)
+    if (width < 2 || !lines.some(k => { const t = raw(k); return t.length === 1 && isSign(t[0]); })) continue;
     // stream of [token, line]; a page number is kept as a mark
     const items = [];
     for (let k = lines[0]; k <= last; k++) {
@@ -262,12 +270,10 @@ function reflowWrappedRows(rawLines, cleaned, tokens, fixes) {
     }
     if (!ok || !atoms.length) continue;
     // rows: an atom that starts a line starts a row (the left column); rows have width atoms, and the right columns
-    // may run out first (rows get shorter, never longer). Otherwise the atoms are taken width at a time.
-    let rows = [];
+    // may run out first (rows get shorter, never longer)
+    const rows = [];
     for (const a of atoms) { if (a.start || !rows.length) rows.push([a]); else rows[rows.length - 1].push(a); }
-    const shape = rs => rs.length >= 2 && rs[0].length === width && rs.every((r, n) => r.length <= (n ? rs[n - 1].length : width));
-    if (!shape(rows)) { rows = []; for (let k = 0, w = width; k < atoms.length; k += w) { w = Math.min(w, atoms.length - k); rows.push(atoms.slice(k, k + w)); } }
-    if (!shape(rows)) continue;
+    if (rows.length < 2 || rows[0].length !== width || !rows.every((r, n) => r.length <= (n ? rows[n - 1].length : width))) continue;
     for (let q = lines[0]; q <= last; q++) if (!page(q) && tokens[q].length) { tokens[q] = []; cleaned[q] = { text: '', fixes: new Set() }; }
     for (const row of rows) {
       const at = row[0].line, from = Math.min(...row.map(a => a.line)), to = Math.max(...row.map(a => a.line));

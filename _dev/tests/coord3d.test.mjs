@@ -481,6 +481,14 @@ test('side-by-side rows wrapped over lines: lone minus signs and a row split by 
   // the numbers after the page number do not match the lone signs: the lines are not put together
   const bad = parseCoordinates(['C -0.7560 0.0000 0.0000 C', '-', '6.7560 0.0000 0.0000', 'C 0.7560 0.0000 - C - 0.0000 0.0000', 'S - 3', '5.2440'].join('\n'));
   assert.ok(!kinds(bad).includes('pageSplit'));
+  // structures apart from the table are kept, also when they are next to it (review 2026-12)
+  const apart = parseCoordinates('H 0.0 0.0 0.0\nH 0.0 0.0 0.74\n\nO 10.0 0.0 0.0 N 20.0 0.0 0.0\nH 10.0 0.0 0.96 H 20.0 0.0 1.0');
+  assert.deepEqual(apart.structures.map(s => s.atoms.length), [2, 2, 2]);
+  const before = parseCoordinates(['H 0.0000 0.0000 0.0000', 'H 0.0000 0.0000 0.7400', '', 'C -0.7560 0.0000 0.0000 C', '-', '6.7560 0.0000 0.0000',
+    'C 0.7560 0.0000 0.0000 C -5.2440 0.0000 0.0000'].join('\n'));
+  assert.deepEqual(before.structures.map(s => s.atoms.length), [2, 2, 2]);
+  // a long single-column list does not overflow (review 2026-12)
+  assert.equal(parseCoordinates('C 0.0 0.0 0.0\n'.repeat(130000)).structures[0].atoms.length, 130000);
 });
 
 test('side-by-side columns with different molecules become one structure each', () => {
