@@ -139,7 +139,8 @@ function sybylType(i, atoms, nb, charges) {
 // UNITY_ATOM_ATTR. The partial charge column is 0 (NO_CHARGES).
 export function toMol2(structure, name, bonds, { orders, charges }) {
   const atoms = structure.atoms;
-  const f4 = v => (Object.is(Number(v.toFixed(4)), -0) ? 0 : v).toFixed(4).padStart(11);
+  // a space before each coordinate, also when a value fills its width (-20000.0000)
+  const f4 = v => ' ' + (Object.is(Number(v.toFixed(4)), -0) ? 0 : v).toFixed(4).padStart(10);
   if (atoms.some(a => [a.x, a.y, a.zc].some(v => !Number.isFinite(v)))) return null;
   const nb = atoms.map(() => []);
   bonds.forEach(([i, j], k) => { nb[i].push({ j, order: orders[k] }); nb[j].push({ j: i, order: orders[k] }); });

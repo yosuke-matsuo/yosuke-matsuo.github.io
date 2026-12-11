@@ -30,6 +30,8 @@ const SHAPE_CHECKED = new Set([5, 6, 7, 8]);
 const SP_MIN_ANGLE = 150, SP2_MIN_ANGLE_SUM = 340;
 const STEP_LIMIT = 400000;
 
+// pairs of opposite formal charges tried beyond the net charge
+const MAX_PAIRS = 3;
 class TooComplex extends Error {}
 
 // Fixed form of a centre: { charge, double: terminal O with =O, minus: terminal O with O- } or null.
@@ -188,13 +190,15 @@ export function perceiveBondOrders(atoms, bonds, charge = 0, mult = 1) {
   };
   let found = null;
   try {
-    // fewest charges first: |left| of one sign, then one more pair of opposite charges
-    for (let pairs = 0; pairs <= 1 && !found; pairs++) {
+    // fewest charges first: |left| of one sign, then one, two or three more pairs of opposite charges (a molecule
+    // with several charge-separated groups, such as two isocyanides); every try counts toward the step limit
+    for (let pairs = 0; pairs <= MAX_PAIRS && !found; pairs++) {
       const nPlus = Math.max(left, 0) + pairs, nMinus = Math.max(-left, 0) + pairs;
       if (nPlus > plusSites.length || nMinus > minusSites.length) continue;
       outer: for (const P of combinations(plusSites, nPlus)) {
         for (const M of combinations(minusSites, nMinus)) {
           if (P.some(i => M.includes(i))) continue;
+          if (++counter.steps > STEP_LIMIT) throw new TooComplex();
           const r = attempt([...P.map(i => [i, 1]), ...M.map(i => [i, -1])]);
           if (r) { found = r; break outer; }
         }

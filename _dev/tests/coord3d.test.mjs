@@ -788,6 +788,10 @@ test('bond orders: textbook molecules get one Lewis structure', () => {
   const py = perceive('pyridinium'); assert.equal(chargeList(py), 'N+'); assert.equal(orderList(py).split(' ').filter(s => s.endsWith('2')).length, 3);
   const nc = perceive('isocyanide'); assert.equal(orderList(nc), 'CN1 CN3'); assert.equal(chargeList(nc), 'C- N+');
   const cn = perceive('acetonitrile'); assert.equal(orderList(cn), 'CC1 CN3');
+  // two charge-separated groups need two pairs of opposite charges (review 2026-12)
+  const di = one('C 2.9335 -0.2419 0.1588\nN 1.8248 0.1335 0.1197\nC 0.4710 0.5900 0.0719\nC -0.4710 -0.5900 -0.0719\nN -1.8248 -0.1335 -0.1197\nC -2.9335 0.2419 -0.1588\nH 0.2512 1.1505 0.9876\nH 0.3571 1.2805 -0.7714\nH -0.2512 -1.1505 -0.9876\nH -0.3571 -1.2805 0.7714');
+  const dib = findBonds(di.atoms).bonds, dr = perceiveBondOrders(di.atoms, dib, 0, 1); assert.ok(dr.ok, dr.reason);
+  assert.equal(orderList({ atoms: di.atoms, bonds: dib, r: dr }), 'CC1 CN1 CN1 CN3 CN3'); assert.equal(chargeList({ atoms: di.atoms, r: dr }), 'C- C- N+ N+');
 });
 
 test('bond orders: refused with a reason outside what can be decided', () => {
@@ -817,6 +821,11 @@ test('MOL, SDF and MOL2: bond orders, charges and atom types; read back by Coord
   same(one(mol2), no.atoms.map(a => [a.sym, a.x, a.y, a.zc]), 5e-5 + 1e-9);
   const ac = perceive('acetate'), t2 = toMol2({ atoms: ac.atoms }, 'acetate', ac.bonds, ac.r);
   assert.equal((t2.match(/ O\.co2 /g) || []).length, 2);
+  // a coordinate that fills its width is still a separate field (review 2026-12)
+  const wide = { atoms: no.atoms.map(a => ({ ...a, x: a.x - 20000, y: a.y - 20000, zc: a.zc - 20000 })) };
+  const row = toMol2(wide, 'w', no.bonds, no.r).split('@<TRIPOS>ATOM\n')[1].split('\n')[0].trim().split(/\s+/);
+  assert.equal(row.length, 9); assert.ok(row.slice(2, 5).every(v => Number(v) < -19990));
+  same(one(toMol2(wide, 'w', no.bonds, no.r)), wide.atoms.map(a => [a.sym, a.x, a.y, a.zc]), 5e-5 + 1e-9);
   const far = one('C 0 0 0\nC 1.5 0 0\n'); far.atoms[0].x = 100000;
   assert.equal(toMol(far, 'x', [], { orders: [], charges: [0, 0] }), null);
 });
