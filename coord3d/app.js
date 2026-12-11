@@ -386,6 +386,7 @@ function read() {
   const any = result.structures.length > 0, typed = text.trim() !== '';
   $('results').hidden = !typed;
   for (const id of ['structures', 'save', 'quickSave']) $(id).hidden = !any;
+  if (!any) $('saveError').hidden = $('spinWarn').hidden = true;
   $('savePng').disabled = $('resetView').disabled = !any;
   renderStructures(); renderReport();
   if (any) select(0); else { $('picked').textContent = t.pickHint; renderHead(); draw(false); }

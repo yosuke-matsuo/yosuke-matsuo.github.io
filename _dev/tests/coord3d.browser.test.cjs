@@ -141,6 +141,13 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
     const all = await saved(p, () => p.click('#saveAll'));
     ok(all.name === 'structures.xyz' && all.text.startsWith('2\nA\nO') && all.text.includes('\n3\nB\nH'), 'all structures in one XYZ file');
     await p.click('#clear'); ok(await p.isHidden('#results') && await p.isVisible('#viewerEmpty'), 'Clear empties the page');
+    const water = '3\nW\nO 0 0 0.1173\nH 0 0.7572 -0.4692\nH 0 -0.7572 -0.4692\n', shown = [];
+    for (const format of ['mol', 'gjf']) {
+      await p.fill('#paste', water); await p.waitForSelector('#quickSave', { state: 'visible' });
+      await p.selectOption('#format', format); await p.fill('#mult', '2'); const id = format === 'mol' ? '#saveError' : '#spinWarn';
+      const before = await p.isVisible(id); await p.click('#clear'); shown.push([id, before, await p.isHidden(id)]);
+    }
+    ok(shown.every(([, before, after]) => before && after), `Clear also hides the messages about saving (${JSON.stringify(shown)})`);
     ok(p.other.length === 0 && p.errors.length === 0, `no request to another host and no script error (${p.other.concat(p.errors).join(' ')})`);
     await p.ctx.close();
   }
