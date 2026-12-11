@@ -64,7 +64,7 @@ function page(lang) {
     h = h.replace('<!doctype html>\n', '<!doctype html>\n<!-- English page generated from ../index.html and ../text.js by _dev/build_coord3d_en.mjs. Do not edit by hand. -->\n');
     h = h.replace(`"url": "${BASE}",`, `"url": "${BASE}en/",`);
     h = h.replace('<meta property="og:site_name" content="Yosuke Matsuo（松尾洋介）">', '<meta property="og:site_name" content="Yosuke Matsuo">');
-    h = h.replace('2.5.5（<a href="vendor/3Dmol-LICENSE.txt">BSD 3-Clause License</a>）', '2.5.5 (<a href="vendor/3Dmol-LICENSE.txt">BSD 3-Clause License</a>)');
+    h = h.replace('2.5.5（<a href="vendor/3Dmol-LICENSE.txt">BSD 3-Clause License</a>、同梱の部品 <a href="vendor/3Dmol-third-party-LICENSES.txt">pako・UPNG.js・netcdfjs・iobuffer</a> は MIT License ほか）', '2.5.5 (<a href="vendor/3Dmol-LICENSE.txt">BSD 3-Clause License</a>; the bundled parts <a href="vendor/3Dmol-third-party-LICENSES.txt">pako, UPNG.js, netcdfjs and iobuffer</a> are under the MIT License and others)');
     // one folder deeper: files of Coord3D are in ../, the personal pages in ../../en/
     h = h.replace(/\b(href|src)="(?!https?:|#|\.\.\/|\/)([^"]+)"/g, (m0, a, v) => `${a}="../${v}"`);
     h = h.replace(/\bhref="\.\.\/(index|research|publications|tools)\.html"/g, (m0, f) => `href="../../en/${f}.html"`);

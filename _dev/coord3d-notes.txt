@@ -18,6 +18,9 @@ Coord3D のメモ（_dev/ は GitHub Pages では公開されません）
 
 3Dmol.js
 - npm の 3dmol 2.5.5 の build/3Dmol-min.js と LICENSE を coord3d/vendor/ に同梱（BSD 3-Clause）。
+- 3Dmol-min.js には依存パッケージ pako 2.1.0・upng-js 2.1.0・netcdfjs 3.0.0・iobuffer 5 が含まれる（それぞれに特有の文字列で確認）。
+  3Dmol.js の LICENSE にはこれらの表示がないため、npm の各パッケージの LICENSE（pako は zlib の移植部分の
+  zlib License も）を 3Dmol-third-party-LICENSES.txt にまとめた。更新するときは含まれる依存を確かめ直す。
 - 同梱した 3Dmol-min.js に含まれる URL は、PDB・PubChem からの取得（呼び出したときだけ使われる機能）と
   コメント中の出典だけで、利用状況を送る処理はない。Coord3D はこれらの取得機能を呼ばない。
   ブラウザーテストで、ページがほかのホストへ通信しないことを確認している。
