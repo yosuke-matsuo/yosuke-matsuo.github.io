@@ -10,6 +10,7 @@
 // Line numbers are 1-based. Coordinates are returned in angstrom.
 import { SYMBOLS, Z_OF, BOHR } from './elements.js';
 import { readFormat } from './formats.js';
+import { findBonds } from './analyze.js';
 
 const DUMMY = new Set(['X', 'Xx', 'Bq', 'Tv', 'Q', 'Du', 'Lp', 'Gh']);
 const MINUS_CLASS = '−–—‐‑‒﹣˗➖';
@@ -122,7 +123,7 @@ export function readAtom(t) {
 
 const reSeparator = /^[-=_*#~.─-╿\s]{3,}$/;
 const reHeader = /standard orientation|input orientation|z-matrix orientation|center\s+atomic|number\s+number|coordinates?\s*[([]|^cartesian\s+coordinates?:?$|^(?:atom|atoms|element|symbol|label|center|no\.?|#)?\s*x\s+y\s+z\b|^(?:atom|element|symbol|label|no\.?)\b.*\bx\b.*\by\b.*\bz\b|^xyz:?$|^\$|^\*\s*xyz|^\*$|^end$|^(?:#|%)\S|^-{2,}\s*link1|^no\s+lb\s+za/i;
-const rePageJunk = /^(?:\d{1,4}|S-?\d{1,4}|(?:page|p\.)\s*S?-?\d+(?:\s*(?:\/|of)\s*\d+)?|\d+\s*(?:\/|of)\s*\d+|[-–—]\s*S?\d+\s*[-–—])$/i;
+const rePageJunk = /^(?:\d{1,4}|S\s?-?\s?\d{1,4}|(?:page|p\.)\s*S?-?\d+(?:\s*(?:\/|of)\s*\d+)?|\d+\s*(?:\/|of)\s*\d+|[-–—]\s*S?\d+\s*[-–—])$/i;
 const reEnergyWord = /hartree|\ba\.u\.|kcal|kj\b|\bev\b|cm-1|cm−1|scf done|energy|energies|enthalpy|gibbs|imaginary|frequenc|nimag|zpe|zpve|\bE\s*[(=:]|\bG\s*[(=:]|\bH\s*[(=:]|エネルギー|振動数/i;
 const reEnergyLead = /^(?:E|G|H|U|S|ZPE|ZPVE|SCF|energy|energies|electronic|gibbs|free|enthalpy|sum|total|thermal|zero|imaginary|lowest|freq|nimag|number|charge|multiplicity|エネルギー|電荷)/i;
 const reBohr = /\bbohrs?\b|ボーア/i, reAu = /\ba\.?u\.?(?![\w])|atomic units|原子単位/i, reCoordWord = /coordinat|cartesian|geometr|xyz|座標/i;
@@ -239,6 +240,21 @@ function parseLines(rawLines, options) {
   // 1b. tables with several atoms side by side (two or three columns of "C x y z" on a page). A PDF copies them
   //     row by row; the atoms are read column by column (the left column from top to bottom, then the next),
   //     the order of such tables, also across a page break (a line with only a page number between rows).
+  // names of side-by-side molecules from the heading lines above the table ("Linear Macrocycle"): each line whose
+  // words split evenly into the columns gives a part of every name; a line of X Y Z headings is passed over
+  const columnNames = (i, cols) => {
+    const parts = Array.from({ length: cols }, () => []);
+    for (let k = i - 1, seen = 0; k >= 0 && seen < 3; k--) {
+      const t = tokens[k]; if (!t.length) { if (seen) break; continue; }
+      if (rec[k] && rec[k].cls !== 'text') break;
+      seen++;
+      if (t.every(w => /^[XYZxyz](?:\/|\(|$)/.test(w) || /^\(?(?:Å|A|Angstroms?|Bohr)\)?$/i.test(w))) continue;
+      if (t.length % cols) break;
+      const w = t.length / cols;
+      for (let c = 0; c < cols; c++) parts[c].unshift(t.slice(c * w, c * w + w).join(' '));
+    }
+    return parts.map(p => p.join(' '));
+  };
   const groupsOf = i => {
     const t = tokens[i]; if (t.length < 4 || t.length % 4 || !t.some(hasDot)) return null;
     const g = [];
@@ -255,20 +271,28 @@ function parseLines(rawLines, options) {
     const rows = [i], gaps = []; let j = i + 1, pend = [], width = first.length;
     while (j < N) {
       if (rec[j]) break;
-      if (!tokens[j].length || (tokens[j].length === 1 && rePageJunk.test(cleaned[j].text))) { pend.push(j); j++; continue; }
+      if (!tokens[j].length || (tokens[j].length <= 3 && rePageJunk.test(cleaned[j].text))) { pend.push(j); j++; continue; }
       // the right columns may run out first: rows get shorter, never longer
       const g = groupsOf(j); if (!g || g.length > width) break;
       rows.push(j); gaps.push(...pend.filter(k => tokens[k].length)); pend = []; j++; width = g.length;
     }
     const cols = first.length, grid = rows.map(groupsOf), atoms = [];
-    for (let c = 0; c < cols; c++) for (const g of grid) if (g[c]) atoms.push(g[c]);
+    for (let c = 0; c < cols; c++) for (const g of grid) if (g[c]) atoms.push(Object.assign(g[c], { part: c }));
+    // columns with no bond between them are separate molecules set side by side (one structure per column);
+    // a molecule cut into columns has bonds between the end of one column and the start of the next
+    const placed = atoms.map(a => ({ z: a.el.z || 0, x: Number(a.coords[0]), y: Number(a.coords[1]), zc: Number(a.coords[2]) }));
+    // (also when headings above the table give each column its own name: such molecules may overlap in space)
+    const names = columnNames(i, cols), named = names.every(Boolean) && new Set(names).size === cols;
+    const separate = cols > 1 && (named || !findBonds(placed).bonds.some(([p, q]) => atoms[p].part !== atoms[q].part));
+    if (separate) for (const a of atoms) a.partName = names[a.part];
+    else for (const a of atoms) delete a.part;
     rec[i] = { cls: 'columnRow', atoms };
     for (const k of rows) noteFixes(k, cleaned[k].fixes);
     for (const k of rows.slice(1)) rec[k] = { cls: 'cont' };
     for (const k of gaps) { rec[k] = { cls: 'cont' }; fixes.push({ line: k + 1, kind: 'skippedInside', text: rawLines[k].trim() }); }
     const last = rows[rows.length - 1] + 1;
     fixes.push({ line: i + 1, kind: 'sideBySide', text: `${i + 1}–${last}` });
-    notices.push({ kind: 'sideBySide', from: i + 1, to: last, cols, atoms: atoms.length });
+    notices.push({ kind: 'sideBySide', from: i + 1, to: last, cols, atoms: atoms.length, separate });
     i = rows[rows.length - 1];
   }
   // long runs of single numbers that were not put together
@@ -411,7 +435,7 @@ function parseLines(rawLines, options) {
     if (rows.some(a => a.bohr)) { unit = 'bohr'; stated = true; }
     if (options.unit === 'angstrom' || options.unit === 'bohr') { unit = options.unit; stated = true; }
     if (!unit) unit = 'angstrom';
-    const f = unit === 'bohr' ? BOHR : 1, atoms = [];
+    const f = unit === 'bohr' ? BOHR : 1, atoms = [], partOf = new Map();
     for (const a of rows) {
       const c = a.coords.map(Number);
       if (a.el.dummy) { fixes.push({ line: a.line, kind: 'dummy', text: rawLines[a.line - 1].trim() }); continue; }
@@ -420,12 +444,20 @@ function parseLines(rawLines, options) {
       if (a.extraColumns) fixes.push({ line: a.line, kind: 'extraColumns', text: rawLines[a.line - 1].trim() });
       if (a.frozen != null) fixes.push({ line: a.line, kind: 'frozen', text: rawLines[a.line - 1].trim() });
       atoms.push({ z: a.el.z, sym: a.el.sym, x: c[0] * f, y: c[1] * f, zc: c[2] * f, label: a.el.label || '', line: a.line });
+      if (a.part != null) partOf.set(atoms[atoms.length - 1], a);
     }
     const zOnly = rows.length >= 3 && rows.every(a => a.zOnly), z0 = rows.map(a => a.el.z);
     if (atoms.length) {
       const s = { name, atoms, unit, unitStated: stated, declared, charge, mult, from: start + 1, to: last.to + 1 };
       if (zOnly && z0.every((z, k) => z === k + 1)) notices.push({ kind: 'serialAsZ', structure: structures.length, from: s.from, to: s.to });
-      structures.push(s);
+      const parts = [...new Set(atoms.map(a => partOf.get(a)?.part).filter(p => p != null))];
+      if (parts.length > 1 && atoms.every(a => partOf.has(a))) {
+        // separate molecules set side by side: one structure per column
+        for (const p of parts) {
+          const own = atoms.filter(a => partOf.get(a).part === p), label = partOf.get(own[0]).partName;
+          structures.push({ ...s, atoms: own, name: label || (name ? `${name} (${p + 1})` : ''), declared: null });
+        }
+      } else structures.push(s);
     }
     prevEnd = last.to; r = end + 1;
   }

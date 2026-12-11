@@ -457,6 +457,29 @@ test('written files are read back with the same atoms and coordinates', () => {
   assert.ok(!toXyz(one('H -0.0000000001 0 0\nH 0 0 0.74\n'), 'h2').includes('-0.00000000'));
 });
 
+test('side-by-side columns with different molecules become one structure each', () => {
+  // synthetic: water and ammonia side by side under a name for each column, a page line between rows,
+  // and an atom of the left column after a page break
+  const text = ['Ammonia Water', 'X Y Z X Y Z',
+    'N 0.000000 0.000000 0.110000 O 0.000000 0.000000 0.117300',
+    'H 0.000000 0.940000 -0.260000 H 0.000000 0.757200 -0.469200',
+    'S - 8',
+    'H 0.814000 -0.470000 -0.260000 H 0.000000 -0.757200 -0.469200',
+    'S-9', 'H -0.814000 -0.470000 -0.260000'].join('\n');
+  const r = parseCoordinates(text);
+  assert.deepEqual(r.structures.map(s => [s.name, s.atoms.map(a => a.sym).join('')]), [['Ammonia', 'NHHH'], ['Water', 'OHH']]);
+  same(r.structures[1], WATER, 1e-9);
+  assert.ok(r.notices.some(n => n.kind === 'sideBySide' && n.separate && n.cols === 2));
+  // without names: columns far apart are split, a molecule cut into columns (bonds across) is not
+  const far = ['N 10.000000 0.000000 0.110000 O 0.000000 0.000000 0.117300', 'H 10.000000 0.940000 -0.260000 H 0.000000 0.757200 -0.469200',
+    'H 10.814000 -0.470000 -0.260000 H 0.000000 -0.757200 -0.469200', 'H 9.186000 -0.470000 -0.260000'].join('\n');
+  assert.deepEqual(parseCoordinates(far).structures.map(s => s.atoms.length), [4, 3]);
+  const cut = ['C -0.756000 0.000000 0.000000 H -1.140400 -0.508200 0.880300', 'C 0.756000 0.000000 0.000000 H 1.140400 1.016400 0.000000',
+    'H -1.140400 1.016400 0.000000 H 1.140400 -0.508200 -0.880300', 'H -1.140400 -0.508200 -0.880300 H 1.140400 -0.508200 0.880300'].join('\n');
+  const one1 = parseCoordinates(cut); assert.equal(one1.structures.length, 1); assert.equal(one1.structures[0].atoms.length, 8);
+  assert.ok(!one1.notices.find(n => n.kind === 'sideBySide').separate);
+});
+
 test('spaces inside numbers from PDF text are removed only when there is one way to join the pieces', () => {
   // synthetic water: "0 . 0 00000" is 0.000000, "- 0 .757200" is -0.757200 (the space after the sign is removed first)
   const r = parseCoordinates('O 0 . 0 00000 0.000000 0.117300\nH 0.000000 0 . 7 57200 -0.469200\nH 0.000000 - 0 .757200 -0.469200\n');
@@ -587,7 +610,7 @@ test('atoms set side by side in columns are read column by column, also across a
   const r = parseCoordinates(text), s = r.structures[0];
   assert.equal(r.structures.length, 1); assert.equal(s.name, 'Ethane'); assert.equal(r.unread.length, 0);
   assert.deepEqual(s.atoms.map(a => [a.sym, a.x, a.y, a.zc]), A.map(a => [a[0], ...a.slice(1).map(Number)]));
-  assert.deepEqual(r.notices.find(n => n.kind === 'sideBySide'), { kind: 'sideBySide', from: 2, to: 7, cols: 3, atoms: 8 });
+  assert.deepEqual(r.notices.find(n => n.kind === 'sideBySide'), { kind: 'sideBySide', from: 2, to: 7, cols: 3, atoms: 8, separate: false });
   assert.ok(r.fixes.some(f => f.kind === 'skippedInside' && f.text === 'S12'));
   assert.equal(analyze(s).bonds.length, 7);
   // two columns with PDF minus signs; one ordinary atom line is not a table
