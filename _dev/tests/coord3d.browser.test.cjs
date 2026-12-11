@@ -43,6 +43,7 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
     ok(fill > ball * 1.5, `space-filling style draws larger atoms (${ball} -> ${fill})`);
     await p.selectOption('#style', 'ball'); await p.uncheck('#showH'); await p.waitForTimeout(300); const noH = await view(p);
     ok(noH < ball, `hiding hydrogens draws less (${ball} -> ${noH})`); await p.check('#showH');
+    ok(!(await p.isChecked('#outline')) && (await p.isChecked('#showH')) && !(await p.isChecked('#showNumbers')), 'defaults: hydrogens shown, no numbers, no outline');
     // keyboard: the view rotates with the arrow keys
     await p.focus('#viewer'); const before = await p.evaluate(() => document.querySelector('#viewer canvas').toDataURL());
     await p.keyboard.press('ArrowRight'); await p.keyboard.press('ArrowUp'); await p.waitForTimeout(200);
@@ -120,6 +121,8 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
     await Promise.all([p.waitForURL(u => u.toString() !== before), p.click('#langEn')]); await p.waitForLoadState('load');
     const u = new URL(p.url());
     ok(u.pathname === '/coord3d/en/' && u.searchParams.get('x') === '1' && (await p.evaluate(() => document.documentElement.lang)) === 'en' && (await p.title()) === 'Coord3D (3D Viewer for Pasted Coordinates)', `English button opens the English page (${p.url()})`);
+    const gap = await p.$eval('h1.brand', h => { const r = document.createRange(); r.selectNodeContents(h.childNodes[1]); return h.querySelector('.brand-sub').getBoundingClientRect().left - r.getBoundingClientRect().right; });
+    ok(gap >= 3, `a space is shown between Coord3D and the English subtitle (${gap.toFixed(1)} px)`);
     ok((await p.getAttribute('header a.home-link', 'href')) === '../../en/tools.html' && (await p.getAttribute('footer a[data-home="index"]', 'href')) === '../../en/index.html', 'links of the English page go to the English personal pages');
     await p.click('#example'); await p.waitForSelector('#structureTable tbody tr');
     ok((await p.textContent('#summary')) === 'Read 2 structures with 12 atoms.' && (await p.textContent('.privacy-note')).includes('nothing you paste or open is sent anywhere'), 'English report and privacy note');
