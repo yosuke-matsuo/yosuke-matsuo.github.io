@@ -1,13 +1,20 @@
 Coord3D のメモ（_dev/ は GitHub Pages では公開されません）
 
-保存の形式に MOL・SDF を加えなかった理由（2026-12-11 に確認）
-- RDKit.js（npm の @rdkit/rdkit 2026.9.3、RDKit_minimal）の型定義（RDKit_minimal.d.ts）と JS・WASM に、
-  座標から結合を決める機能（Python の rdDetermineBonds に当たるもの）は見当たらない。
-  get_mol() に XYZ のブロックを渡すと null が返る（Node.js で実行して確認）。
-- RDKit_minimal.wasm は約 7.5 MB あり、同梱するとページが重くなる。
-- 座標からの結合次数の判定は、全体の電荷が必要で、金属錯体・遷移状態・ラジカルでは決まらないことがある。
-  誤った結合次数のファイルを出すより、出さない方がよいと判断した。
-- 結合を全部単結合にした MOL は、結合次数付きのファイルと誤解されるので加えていない。
+結合次数の推定と MOL・SDF・MOL2 の保存（bondorder.js・export.js、2026-12-11 に持ち主の判断で追加）
+- 以前は加えなかった（RDKit.js に座標から結合を決める機能がなく、RDKit_minimal.wasm は約 7.5 MB。
+  結合次数は全体の電荷が必要で、金属錯体・遷移状態・ラジカルでは決まらない）。持ち主の依頼で、決まる範囲だけを
+  JS で推定し、決まらない構造は理由を出して保存しない形にした。
+- 方法は xyz2mol（Kim, Y.; Kim, W. Y. Bull. Korean Chem. Soc. 2015, 36, 1769–1777、DOI 10.1002/bkcs.10334）と同じ考え方。
+  距離から決めた結合（共有結合半径の和の 1.2 倍）に、各原子の価数を満たすよう結合次数を割り当てる（b-matching の探索）。
+  電荷は少ない順、ヘテロ原子を先に試す。ニトロ・スルホニル・リン酸などは作者のデスクトップソフトと同じ決まった書き方。
+  推定した多重結合が原子の配置（sp は 150° 以上、sp2 は角の和 340° 以上）に合わないときは推定しない
+  （H の欠けた構造を別の分子として書かないため）。閉殻で H, B, C, N, O, F, Si, P, S, Cl, Se, Br, I だけが対象。
+- 芳香環はケクレ構造（単結合と二重結合を交互）で書く。MOL2 の原子の型は C.ar ではなく C.2 など、結合は 1・2・3。
+  MOL2 の形式電荷は Open Babel と同じ @<TRIPOS>UNITY_ATOM_ATTR の charge で書く（部分電荷の欄は 0、NO_CHARGES）。
+  ホウ素の型は Tripos の表にないので、Open Babel と同じく B と書く。
+- 確認：_dev/tests/coord3d_bondorder_check.py（RDKit で作った 81 分子。推定結果と、書いた MOL・MOL2 を RDKit と
+  Open Babel 3.1 で読み直して元の分子と一致。N2O は N#[N+][O-] の形になる）。RDKit は、スルホン酸イオン・硫酸イオン・
+  炭酸イオンなどの MOL2 の電荷を読めない（Open Babel が書いた MOL2 でも同じ）。
 
 3Dmol.js
 - npm の 3dmol 2.5.5 の build/3Dmol-min.js と LICENSE を coord3d/vendor/ に同梱（BSD 3-Clause）。
@@ -57,7 +64,6 @@ Coord3D のメモ（_dev/ は GitHub Pages では公開されません）
 
 PDB の保存（export.js の toPdb、2026-12-11）
 - wwPDB 3.3 の HETATM（残基 UNL 1、鎖 A、原子名は元素と元素ごとの番号）と CONECT（距離から決めた結合、1行に4個まで）。
-  PDB には結合次数がないので、結合次数を判定しない方針と両立する。MOL2 は結合を un にできるが、原子の型（C.3・C.ar など）
-  に混成の判定が要るので加えていない。
+  PDB には結合次数を書かない。
 - 座標は 8.3 の欄なので −999.999〜9999.999 Å、原子番号の欄は 5 桁。収まらない構造は保存しない（画面に理由を出す）。
 - 合成したエタノールを書き、RDKit・Open Babel 3.1（結合 8 本、SMILES CCO）・ASE で読み直して原子と座標が一致することを確認。
