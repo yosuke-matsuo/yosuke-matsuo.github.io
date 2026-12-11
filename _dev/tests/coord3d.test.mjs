@@ -493,6 +493,7 @@ test('spaces inside numbers from PDF text are removed only when there is one way
   assert.equal(cleanLine('C 1 2 . 5 3.0').text, 'C 1 2 . 5 3.0');            // decimals of different lengths: not joined
   assert.equal(cleanLine('C 0 1.0 2.0 3.0').text, 'C 0 1.0 2.0 3.0');      // freeze code: no lone point, not joined
   assert.equal(cleanLine('C 1 . 5 1 . 5 1 . 5').text, 'C 1.5 1.5 1.5');
+  assert.equal(cleanLine('C   2 . 6 70845   -0.406676  0.101199').text, 'C 2.670845 -0.406676 0.101199'); // runs of spaces
   // a row that already reads as serial number or freeze code and three coordinates is kept
   assert.equal(cleanLine('C 12 .500 1.500 2.500').text, 'C 12 .500 1.500 2.500');
   assert.equal(cleanLine('C -1 .500 1.500 2.500').text, 'C -1 .500 1.500 2.500');

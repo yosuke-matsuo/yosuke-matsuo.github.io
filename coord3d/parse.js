@@ -46,7 +46,7 @@ export function cleanLine(raw) {
 // a sign that stood apart from its digits, or another coordinate written with a leading zero ("N -1 .419704 0.264676").
 // Returns the joined line or null.
 function joinSpacedNumbers(s, signWasApart) {
-  const t = s.split(' ');
+  const t = s.split(/\s+/);
   let i0 = t.length; while (i0 > 0 && /^[+-]?[\d.]+$/.test(t[i0 - 1])) i0--;
   const head = t.slice(0, i0), parts = t.slice(i0), n = parts.length;
   if (!head.length || !/[A-Za-z]/.test(head[head.length - 1]) || n < 4 || n > 12) return null;
