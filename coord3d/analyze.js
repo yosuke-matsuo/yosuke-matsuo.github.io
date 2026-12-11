@@ -1,8 +1,27 @@
 // Composition, molecular weight, bonds from distances, and checks of a structure read by parse.js.
-import { SYMBOLS, covalentRadius, BOND_TOLERANCE } from './elements.js?v=20261211-49';
-import { ATOMIC_WEIGHTS } from './atomic-weights.js?v=20261211-49';
+import { SYMBOLS, covalentRadius, BOND_TOLERANCE } from './elements.js?v=20261211-50';
+import { ATOMIC_WEIGHTS } from './atomic-weights.js?v=20261211-50';
 
 export const CLOSE_LIMIT = 0.5; // angstrom: two atoms closer than this are reported
+
+// Geometry of atoms picked in the view (with distance below): angle a-b-c and dihedral a-b-c-d (degrees).
+// The dihedral is in (-180, 180], positive when, looking along b->c, a turns clockwise onto d (IUPAC).
+const sub = (p, q) => [p.x - q.x, p.y - q.y, p.zc - q.zc];
+const dot = (u, v) => u[0] * v[0] + u[1] * v[1] + u[2] * v[2];
+const cross = (u, v) => [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+const DEG = 180 / Math.PI;
+export function angle(a, b, c) {
+  const u = sub(a, b), v = sub(c, b), n = Math.hypot(...u) * Math.hypot(...v);
+  return n ? Math.acos(Math.max(-1, Math.min(1, dot(u, v) / n))) * DEG : NaN;
+}
+export function dihedral(a, b, c, d) {
+  const b1 = sub(b, a), b2 = sub(c, b), b3 = sub(d, c), n1 = cross(b1, b2), n2 = cross(b2, b3), l = Math.hypot(...b2);
+  if (!l || !Math.hypot(...n1) || !Math.hypot(...n2)) return NaN;
+  const x = dot(n1, n2), y = dot(cross(n1, n2), b2) / l, w = Math.atan2(y, x) * DEG;
+  return w <= -180 ? 180 : w;
+}
+// the mirror image: x changes sign
+export function mirrorImage(structure) { return { ...structure, atoms: structure.atoms.map(a => ({ ...a, x: a.x === 0 ? 0 : -a.x })) }; }
 
 // Hill order: C, H, then the other symbols in alphabetical order (all alphabetical without carbon).
 export function composition(atoms) {

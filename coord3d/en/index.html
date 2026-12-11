@@ -43,14 +43,14 @@
  }
 }
 </script>
-<link rel="icon" href="../icon.svg?v=20261211-49" type="image/svg+xml">
-<link rel="apple-touch-icon" href="../apple-touch-icon.png?v=20261211-49">
-<link rel="stylesheet" href="../style.css?v=20261211-49">
+<link rel="icon" href="../icon.svg?v=20261211-50" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png?v=20261211-50">
+<link rel="stylesheet" href="../style.css?v=20261211-50">
 </head>
 <body>
 <a class="skip-link" href="#main" data-t="skip">Skip to content</a>
 <header class="site-header">
-<h1 class="brand"><img class="brand-icon" src="../icon.svg?v=20261211-49" alt="" width="26" height="26">Coord3D<span class="brand-sep" data-t="brandSep">:</span><span class="brand-sub" data-t="brandSub">3D Viewer and Converter for Molecular Coordinates</span></h1>
+<h1 class="brand"><img class="brand-icon" src="../icon.svg?v=20261211-50" alt="" width="26" height="26">Coord3D<span class="brand-sep" data-t="brandSep">:</span><span class="brand-sub" data-t="brandSub">3D Viewer and Converter for Molecular Coordinates</span></h1>
 <a class="home-link" href="../../en/tools.html" data-home="tools">← <span data-t="toolsPage">Tools</span></a>
 <div class="language-switch" role="group" aria-label="Language" data-t-label="languageLabel"><button type="button" id="langJa" lang="ja" aria-pressed="false">日本語</button><button type="button" id="langEn" lang="en" aria-pressed="true">English</button></div>
 </header>
@@ -78,6 +78,7 @@
 <div class="view-head" id="viewHead" hidden><label class="inline-field" id="pickBox" hidden><span data-t="shownLabel">Structure</span><select id="structureSelect"></select></label><span id="viewInfo"></span><a href="#report" id="warnLink" hidden></a></div>
 <div class="viewer-box dark"><div id="viewer" tabindex="0" role="application" aria-label="3D view of the molecule. Drag to rotate, scroll to zoom. Arrow keys rotate, + and - zoom, 0 resets the view." data-t-label="viewerLabel"></div><p id="viewerEmpty" class="viewer-empty" data-t="viewerEmpty">The structure appears here.</p><button type="button" id="fullScreen" class="full-toggle" data-t="fullScreen" aria-pressed="false" disabled>Full screen</button></div>
 <ul id="legend" class="legend" aria-label="Element colors" data-t-label="legendLabel" hidden></ul>
+<p id="picked" class="hint" role="status" data-t="pickHint">Click an atom to see its number and element; click two to four atoms in a row to see a distance, angle or dihedral.</p>
 <div class="controls">
 <label class="inline-field"><span data-t="styleLabel">Style</span><select id="style"><option value="ball" data-t="styleBall">Ball and stick</option><option value="stick" data-t="styleStick">Stick</option><option value="spacefill" data-t="styleSpacefill">Space-filling</option><option value="line" data-t="styleLine">Line</option></select></label>
 <label class="inline-field"><span data-t="backgroundLabel">Background</span><select id="background"><option value="white" data-t="bgWhite">White</option><option value="dark" data-t="bgDark" selected>Black</option><option value="transparent" data-t="bgTransparent">Transparent (image)</option></select></label>
@@ -93,6 +94,7 @@
 </div>
 <div class="controls">
 <button type="button" id="resetView" data-t="resetView">Reset view</button>
+<button type="button" id="mirror" data-t="mirror" disabled>Mirror image</button>
 <button type="button" id="savePng" data-t="savePng">Save image (PNG)</button>
 <button type="button" id="savePngLarge" data-t="savePngLarge">Save high resolution (PNG)</button>
 </div>
@@ -116,7 +118,6 @@
 <details id="previewBox"><summary data-t="previewLabel">File contents</summary><pre id="preview" tabindex="0" aria-label="File contents" data-t-label="previewLabel"></pre></details>
 <p class="hint" data-t="settingsNote">The display settings, the route line, and the keyword line are stored in this browser and used next time. Pasted coordinates are not stored.</p>
 </div>
-<p id="picked" class="hint" role="status" data-t="pickHint">Click an atom to see its number and element.</p>
 </div>
 </div>
 
@@ -161,7 +162,7 @@
 
 <footer><p>© 2026 <a href="../../en/index.html" data-home="index">Yosuke Matsuo</a> · <a href="../../en/tools.html" data-home="tools" data-t="toolsPage">Tools</a></p><p><a href="https://github.com/yosuke-matsuo/yosuke-matsuo.github.io/tree/main/coord3d" data-t="sourceCode" target="_blank" rel="noopener noreferrer">Source code</a> · <span data-t="codeLicense">Coord3D program: </span><a href="../LICENSE.txt">MIT License</a></p></footer>
 </main>
-<script src="../vendor/3Dmol-min.js?v=20261211-49"></script>
-<script type="module" src="../app.js?v=20261211-49"></script>
+<script src="../vendor/3Dmol-min.js?v=20261211-50"></script>
+<script type="module" src="../app.js?v=20261211-50"></script>
 </body>
 </html>

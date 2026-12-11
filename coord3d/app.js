@@ -1,12 +1,12 @@
 // Coord3D: the page. Reading is in parse.js, checks in analyze.js, files in export.js; this file shows them.
 // Nothing is sent anywhere: the page makes no network requests and loads no external resource (checked by the tests).
-import { strings } from './text.js?v=20261211-49';
-import { parseCoordinates } from './parse.js?v=20261211-49';
-import { analyze, spinPossible, summarizeFixes, lineRanges } from './analyze.js?v=20261211-49';
-import { toXyz, toXyzAll, toGjf, toOrca, toCsv, toPdb, toMol, toSdf, toMol2, fileName, defaultName } from './export.js?v=20261211-49';
-import { perceiveBondOrders } from './bondorder.js?v=20261211-49';
-import { Z_OF, vdwRadius } from './elements.js?v=20261211-49';
-import { paletteColor, setPngDpi } from './figure.js?v=20261211-49';
+import { strings } from './text.js?v=20261211-50';
+import { parseCoordinates } from './parse.js?v=20261211-50';
+import { analyze, spinPossible, summarizeFixes, lineRanges, distance, angle, dihedral, mirrorImage } from './analyze.js?v=20261211-50';
+import { toXyz, toXyzAll, toGjf, toOrca, toCsv, toPdb, toMol, toSdf, toMol2, fileName, defaultName } from './export.js?v=20261211-50';
+import { perceiveBondOrders } from './bondorder.js?v=20261211-50';
+import { Z_OF, vdwRadius } from './elements.js?v=20261211-50';
+import { paletteColor, setPngDpi } from './figure.js?v=20261211-50';
 
 const $ = id => document.getElementById(id);
 const lang = document.documentElement.lang === 'en' ? 'en' : 'ja';
@@ -33,7 +33,7 @@ const saveSettings = () => { try { localStorage.setItem(STORE, JSON.stringify(se
 
 // State
 let result = { structures: [], fixes: [], unread: [], ignored: [], notices: [] };
-let analyses = [], names = [], charges = [], mults = [], current = 0, picked = -1;
+let analyses = [], names = [], charges = [], mults = [], current = 0, picked = [];
 // bond orders and formal charges of each structure, for the charge and multiplicity they were found with
 let perceptions = [];
 const MAX_PERCEIVE = 1000;
@@ -108,7 +108,10 @@ function draw(fit) {
   viewer.enableFog(settings.fog);
   if (settings.showNumbers && shown.length <= 600) for (const i of shown) viewer.addLabel(String(i + 1), { position: { x: s.atoms[i].x, y: s.atoms[i].y, z: s.atoms[i].zc }, fontSize: 12, fontColor: settings.background === 'dark' ? 'white' : 'black', showBackground: true, backgroundColor: settings.background === 'dark' ? 'black' : 'white', backgroundOpacity: 0.55, alignment: 'center', inFront: true });
   viewer.setClickable({}, true, a => pick(a.serial - 1));
-  if (picked >= 0 && place.has(picked)) { const a = s.atoms[picked]; viewer.addSphere({ center: { x: a.x, y: a.y, z: a.zc }, radius: settings.style === 'spacefill' ? vdwRadius(a.z) + 0.15 : 0.55, color: '#06b6d4', opacity: 0.55 }); }
+  // atoms picked for a measurement, joined in the order they were picked
+  const at = i => ({ x: s.atoms[i].x, y: s.atoms[i].y, z: s.atoms[i].zc });
+  for (const i of picked) if (place.has(i)) viewer.addSphere({ center: at(i), radius: settings.style === 'spacefill' ? vdwRadius(s.atoms[i].z) + 0.15 : 0.55, color: '#06b6d4', opacity: 0.55 });
+  for (let k = 1; k < picked.length; k++) viewer.addCylinder({ start: at(picked[k - 1]), end: at(picked[k]), radius: 0.04, color: '#06b6d4', dashed: true, fromCap: 1, toCap: 1 });
   if (fit) fitView();
   viewer.render();
 }
@@ -139,13 +142,25 @@ function renderLegend(shown) {
 }
 // zoomTo() fits a perspective view; the orthographic camera of 3Dmol.js shows the same fit about 0.6 times as large
 function fitView() { viewer.zoomTo(); if (!settings.perspective) viewer.zoom(1.6); }
+// Up to four atoms in a row: their distance, angle or dihedral. Clicking the last atom again takes it off;
+// a fifth atom starts again.
 function pick(i) {
   const s = structure(); if (!s || !s.atoms[i]) return;
-  picked = picked === i ? -1 : i;
-  const a = s.atoms[i];
-  $('picked').textContent = picked < 0 ? t.pickHint : t.pickedFmt(i + 1, a.sym, fmt(a.x), fmt(a.y), fmt(a.zc));
-  for (const row of $('atomTable').tBodies[0].rows) row.classList.toggle('picked', Number(row.dataset.i) === picked);
+  if (picked[picked.length - 1] === i) picked = picked.slice(0, -1);
+  else if (picked.includes(i) || picked.length >= 4) picked = [i];
+  else picked = [...picked, i];
+  showPicked();
   draw(false);
+}
+function showPicked() {
+  const s = structure(), p = picked.map(i => s.atoms[i]), tag = picked.map(i => atomTag(s, i)).join('–');
+  let text = t.pickHint;
+  if (p.length === 1) text = t.pickedFmt(picked[0] + 1, p[0].sym, fmt(p[0].x), fmt(p[0].y), fmt(p[0].zc));
+  else if (p.length === 2) text = t.distanceFmt(tag, distance(...p).toFixed(3));
+  else if (p.length === 3) text = t.angleFmt(tag, angle(...p).toFixed(1));
+  else if (p.length === 4) { const w = dihedral(...p); text = t.dihedralFmt(tag, Number.isFinite(w) ? w.toFixed(1) : '—'); }
+  $('picked').textContent = text;
+  for (const row of $('atomTable').tBodies[0].rows) row.classList.toggle('picked', picked.includes(Number(row.dataset.i)));
 }
 // Dragging turns the view about the screen axis at right angles to the movement, by an angle
 // proportional to the distance moved (a drag across the shorter side of the view turns it 180°), added up move by move.
@@ -219,6 +234,13 @@ function toggleFull(on = !isFull()) {
 document.addEventListener('fullscreenchange', showFull);
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && box().classList.contains('full')) { box().classList.remove('full'); showFull(); } });
 $('fullScreen').onclick = () => toggleFull();
+// the mirror image of the structure shown, added as another structure
+$('mirror').onclick = () => {
+  const s = structure(); if (!s) return;
+  const m = mirrorImage(s), i = result.structures.length;
+  result.structures.push(m); analyses.push(analyze(m)); names.push(t.mirrorName(label(current))); charges.push(charges[current]); mults.push(mults[current]);
+  renderStructures(); select(i); status(t.mirrorDone);
+};
 $('resetView').onclick = () => { if (viewer && structure()) { fitView(); viewer.render(); } };
 
 // ---- files ----
@@ -412,7 +434,7 @@ function renderReport() {
   $('ignored').innerHTML = result.ignored.slice(0, 500).map(x => lineItem(x.line, x.text, x.name ? `<span class="tag">${esc(t.usedAsName)}</span>` : '')).join('');
 }
 function select(i) {
-  current = i; picked = -1; $('picked').textContent = t.pickHint; status('');
+  current = i; picked = []; $('picked').textContent = t.pickHint; status('');
   [...$('structureTable').tBodies[0].rows].forEach((row, k) => row.setAttribute('aria-current', String(k === i)));
   const s = structure();
   $('name').value = names[i]; $('charge').value = Number.isFinite(charges[i]) ? charges[i] : ''; $('mult').value = Number.isFinite(mults[i]) ? mults[i] : '';
@@ -428,12 +450,12 @@ function read() {
   analyses = result.structures.map(analyze); perceptions = [];
   names = result.structures.map((s, i) => s.name || t.unnamed(i + 1));
   charges = result.structures.map(s => s.charge ?? 0); mults = result.structures.map(s => s.mult ?? 1);
-  current = 0; picked = -1;
+  current = 0; picked = [];
   const any = result.structures.length > 0, typed = text.trim() !== '';
   $('results').hidden = !typed;
   for (const id of ['structures', 'save', 'quickSave']) $(id).hidden = !any;
   if (!any) $('saveError').hidden = $('spinWarn').hidden = true;
-  $('savePng').disabled = $('savePngLarge').disabled = $('resetView').disabled = $('fullScreen').disabled = !any;
+  $('savePng').disabled = $('savePngLarge').disabled = $('resetView').disabled = $('mirror').disabled = $('fullScreen').disabled = !any;
   if (!any && isFull()) toggleFull(false);
   renderStructures(); renderReport(); markScrollable();
   if (any) select(0); else { $('picked').textContent = t.pickHint; renderHead(); draw(false); }

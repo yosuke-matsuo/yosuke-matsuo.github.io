@@ -8,7 +8,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { parseCoordinates, cleanLine, elementOf, readAtom } from '../../coord3d/parse.js';
-import { analyze, formulaText, molecularWeight, findBonds, spinPossible, summarizeFixes, lineRanges } from '../../coord3d/analyze.js';
+import { analyze, formulaText, molecularWeight, findBonds, spinPossible, summarizeFixes, lineRanges, distance, angle, dihedral, mirrorImage } from '../../coord3d/analyze.js';
 import { toXyz, toXyzAll, toGjf, toOrca, toCsv, toPdb, toMol, toSdf, toMol2, fileName } from '../../coord3d/export.js';
 import { perceiveBondOrders } from '../../coord3d/bondorder.js';
 import { setPngDpi, crc32, paletteColor } from '../../coord3d/figure.js';
@@ -961,4 +961,26 @@ test('style: placeholder text and the message on the black view have a contrast 
   const placeholder = /textarea::placeholder\{color:(#[0-9a-f]{6})/i.exec(css), dark = /\.viewer-box\.dark \.viewer-empty\{color:(#[0-9a-f]{6})/i.exec(css);
   assert.ok(placeholder && ratio(placeholder[1], '#ffffff') >= 4.5, 'placeholder on white');
   assert.ok(dark && ratio(dark[1], '#101418') >= 4.5, 'empty-view message on #101418');
+});
+
+test('distance, angle and dihedral of picked atoms; the mirror image', () => {
+  const P = (x, y, zc) => ({ x, y, zc });
+  assert.equal(distance(P(0, 0, 0), P(1, 2, 2)), 3);
+  assert.ok(Math.abs(angle(P(1, 0, 0), P(0, 0, 0), P(0, 1, 0)) - 90) < 1e-12);
+  assert.ok(Math.abs(angle(P(1, 0, 0), P(0, 0, 0), P(-1, 0, 0)) - 180) < 1e-12);
+  assert.ok(Number.isNaN(angle(P(0, 0, 0), P(0, 0, 0), P(1, 0, 0))));
+  // looking along b->c (+z), a on +x turns clockwise by 90 degrees onto d on +y: +90 (IUPAC sign)
+  const a = P(1, 0, 0), b = P(0, 0, 0), c = P(0, 0, 1);
+  assert.ok(Math.abs(dihedral(a, b, c, P(0, 1, 1)) - 90) < 1e-9);
+  assert.ok(Math.abs(dihedral(a, b, c, P(0, -1, 1)) + 90) < 1e-9);
+  assert.ok(Math.abs(dihedral(a, b, c, P(1, 0, 1))) < 1e-9);
+  assert.equal(dihedral(a, b, c, P(-1, 0, 1)), 180);
+  assert.ok(Number.isNaN(dihedral(P(0, 0, -1), b, c, P(1, 0, 1))));
+  // the mirror image changes the sign of x and of every dihedral, and keeps distances and angles
+  const s = one(rows(ETHANE)), m = mirrorImage(s), k = [2, 0, 1, 5];
+  assert.deepEqual(m.atoms.map(q => [q.sym, -q.x, q.y, q.zc]), s.atoms.map(q => [q.sym, q.x, q.y, q.zc]));
+  assert.ok(m.atoms.every(q => !Object.is(q.x, -0)));
+  assert.ok(Math.abs(dihedral(...k.map(i => m.atoms[i])) + dihedral(...k.map(i => s.atoms[i]))) < 1e-9);
+  assert.ok(Math.abs(distance(m.atoms[0], m.atoms[2]) - distance(s.atoms[0], s.atoms[2])) < 1e-12);
+  assert.equal(s.atoms[0].x, -0.756);
 });
