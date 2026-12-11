@@ -308,6 +308,24 @@ N N . GLY A 3 9.000 0.000 0.000
   same(one('HETATM 1 O1 UNL 1 0.000 0.000 0.117 1.00 0.00 O\nHETATM 2 H1 UNL 1 0.000 0.757 -0.469 1.00 0.00 H\n'), [['O', 0, 0, 0.117], ['H', 0, 0.757, -0.469]]);
 });
 
+test('formats: a CIF with fewer atoms than its formula is flagged as part of a molecule', () => {
+  // synthetic: half of ethylene (an inversion center at the origin), hydrogen not counted
+  const cell = '_cell_length_a 5\n_cell_length_b 5\n_cell_length_c 5\n_cell_angle_alpha 90\n_cell_angle_beta 90\n_cell_angle_gamma 90\n';
+  const atoms = 'loop_\n_atom_site_label\n_atom_site_type_symbol\n_atom_site_fract_x\n_atom_site_fract_y\n_atom_site_fract_z\nC1 C 0.1334 0 0\nH1 H 0.2468 0.1847 0\nH2 H 0.2468 -0.1847 0\n';
+  const half = parseCoordinates(`data_half\n_chemical_formula_sum 'C2 H4'\n${cell}${atoms}`);
+  assert.deepEqual(half.notices.filter(n => n.kind.startsWith('cif')), [{ kind: 'cifPart', structure: 0, got: 1, want: 2 }]);
+  // the whole molecule in the file, hydrogen missing from the file, or no formula: the usual note only
+  const whole = parseCoordinates(`data_whole\n_chemical_formula_sum 'C1 H2'\n${cell}${atoms}`);
+  assert.deepEqual(whole.notices.filter(n => n.kind.startsWith('cif')).map(n => n.kind), ['cifAsym']);
+  const noH = parseCoordinates(`data_noh\n_chemical_formula_sum 'C H6'\n${cell}${atoms}`);
+  assert.deepEqual(noH.notices.filter(n => n.kind.startsWith('cif')).map(n => n.kind), ['cifAsym']);
+  const none = parseCoordinates(`data_none\n${cell}${atoms}`);
+  assert.deepEqual(none.notices.filter(n => n.kind.startsWith('cif')).map(n => n.kind), ['cifAsym']);
+  // the notice gives the share when it is close to 1/2, 1/3, 1/4 or 1/6
+  assert.ok(strings.ja.warnCifPart('half', 1, 2).includes('約 1/2')); assert.ok(strings.en.warnCifPart('half', 1, 2).includes('about 1/2'));
+  assert.ok(!strings.en.warnCifPart('x', 5, 7).includes('about'));
+});
+
 test('formats: CIF fractional coordinates in a triclinic cell, mmCIF Cartesian coordinates', () => {
   // expected values: fractional coordinates times the cell matrix, computed with ASE (Cell.fromcellpar)
   let r = parseCoordinates(`data_sample1
