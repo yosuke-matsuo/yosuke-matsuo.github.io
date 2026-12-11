@@ -557,4 +557,12 @@ test('atoms set side by side in columns are read column by column, also across a
   const two = parseCoordinates(['O   0.000000   0.000000   0.117300      H   0.000000   −0.757200   −0.469200', 'H   0.000000   0.757200   −0.469200'].join('\n'));
   assert.deepEqual(two.structures[0].atoms.map(a => a.sym), ['O', 'H', 'H']); assert.deepEqual(two.structures[0].atoms.map(a => a.y), [0, 0.7572, -0.7572]);
   assert.ok(!parseCoordinates('O 0.0 0.0 0.1173\nH 0.0 -0.7572 -0.4692').notices.some(n => n.kind === 'sideBySide'));
+  // the last column shorter by two rows (lengths 5, 5, 3): one table, atoms 1-13 in order
+  const P = Array.from({ length: 13 }, (_, k) => `C ${k + 1}.000 0.000 0.000`);
+  const rows13 = [0, 1, 2, 3, 4].map(r => [P[r], P[r + 5], r < 3 ? P[r + 10] : ''].join('   ').trim());
+  const r13 = parseCoordinates(rows13.join('\n'));
+  assert.equal(r13.structures.length, 1); assert.deepEqual(r13.structures[0].atoms.map(a => a.x), Array.from({ length: 13 }, (_, k) => k + 1));
+  // integer coordinates of one atom in a table row (atom at the origin)
+  const zero = parseCoordinates('C 0 0 0   H 1.0 0 0\nH 0.0 1 0   H 0.0 0 1');
+  assert.deepEqual(zero.structures[0].atoms.map(a => [a.sym, a.x, a.y, a.zc]), [['C', 0, 0, 0], ['H', 0, 1, 0], ['H', 1, 0, 0], ['H', 0, 0, 1]]);
 });

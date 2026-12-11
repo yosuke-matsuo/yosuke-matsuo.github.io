@@ -219,11 +219,11 @@ function parseLines(rawLines, options) {
   //     row by row; the atoms are read column by column (the left column from top to bottom, then the next),
   //     the order of such tables, also across a page break (a line with only a page number between rows).
   const groupsOf = i => {
-    const t = tokens[i]; if (t.length < 4 || t.length % 4) return null;
+    const t = tokens[i]; if (t.length < 4 || t.length % 4 || !t.some(hasDot)) return null;
     const g = [];
     for (let k = 0; k < t.length; k += 4) {
       const el = !isNum(t[k]) && elementOf(t[k]);
-      if (!el || !t.slice(k + 1, k + 4).every(isNum) || !t.slice(k + 1, k + 4).some(hasDot)) return null;
+      if (!el || !t.slice(k + 1, k + 4).every(isNum)) return null; // an atom at 0 0 0 may have integer coordinates
       g.push(atom(el, t.slice(k + 1, k + 4)));
     }
     return g;
@@ -231,13 +231,13 @@ function parseLines(rawLines, options) {
   for (let i = 0; i < N; i++) {
     if (rec[i] || !tokens[i].length) continue;
     const first = groupsOf(i); if (!first || first.length < 2) continue;
-    const rows = [i], gaps = []; let j = i + 1, pend = [];
+    const rows = [i], gaps = []; let j = i + 1, pend = [], width = first.length;
     while (j < N) {
       if (rec[j]) break;
       if (!tokens[j].length || (tokens[j].length === 1 && rePageJunk.test(cleaned[j].text))) { pend.push(j); j++; continue; }
-      const g = groupsOf(j); if (!g || g.length > first.length) break;
-      rows.push(j); gaps.push(...pend.filter(k => tokens[k].length)); pend = []; j++;
-      if (g.length < first.length) break; // a shorter row ends the table
+      // the right columns may run out first: rows get shorter, never longer
+      const g = groupsOf(j); if (!g || g.length > width) break;
+      rows.push(j); gaps.push(...pend.filter(k => tokens[k].length)); pend = []; j++; width = g.length;
     }
     const cols = first.length, grid = rows.map(groupsOf), atoms = [];
     for (let c = 0; c < cols; c++) for (const g of grid) if (g[c]) atoms.push(g[c]);
