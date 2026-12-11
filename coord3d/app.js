@@ -1,12 +1,12 @@
 // Coord3D: the page. Reading is in parse.js, checks in analyze.js, files in export.js; this file shows them.
 // Nothing is sent anywhere: the page makes no network requests and loads no external resource (checked by the tests).
-import { strings } from './text.js?v=20261211-39';
-import { parseCoordinates } from './parse.js?v=20261211-39';
-import { analyze, spinPossible, summarizeFixes, lineRanges } from './analyze.js?v=20261211-39';
-import { toXyz, toXyzAll, toGjf, toOrca, toCsv, toPdb, toMol, toSdf, toMol2, fileName, defaultName } from './export.js?v=20261211-39';
-import { perceiveBondOrders } from './bondorder.js?v=20261211-39';
-import { Z_OF, vdwRadius } from './elements.js?v=20261211-39';
-import { paletteColor, geometryOf, buildScene, figureSvg, drawFigure, setPngDpi } from './figure.js?v=20261211-39';
+import { strings } from './text.js?v=20261211-40';
+import { parseCoordinates } from './parse.js?v=20261211-40';
+import { analyze, spinPossible, summarizeFixes, lineRanges } from './analyze.js?v=20261211-40';
+import { toXyz, toXyzAll, toGjf, toOrca, toCsv, toPdb, toMol, toSdf, toMol2, fileName, defaultName } from './export.js?v=20261211-40';
+import { perceiveBondOrders } from './bondorder.js?v=20261211-40';
+import { Z_OF, vdwRadius } from './elements.js?v=20261211-40';
+import { paletteColor, geometryOf, buildScene, figureSvg, drawFigure, setPngDpi } from './figure.js?v=20261211-40';
 
 const $ = id => document.getElementById(id);
 const lang = document.documentElement.lang === 'en' ? 'en' : 'ja';
@@ -133,6 +133,46 @@ function pick(i) {
   for (const row of $('atomTable').tBodies[0].rows) row.classList.toggle('picked', Number(row.dataset.i) === picked);
   draw(false);
 }
+// Dragging turns the view about the screen axis at right angles to the movement, by an angle
+// proportional to the distance moved (a drag across the shorter side of the view turns it 180°), added up move by move.
+// One-finger touch does the same. 3Dmol.js keeps zooming and moving (right or middle button, Shift, Ctrl, two or three
+// fingers) and picking atoms by a click.
+function dragTurn(q, dx, dy, width, height) {
+  const d = Math.hypot(dx, dy); if (!d) return q;
+  const half = d * Math.PI / Math.min(width, height) / 2, s = Math.sin(half);
+  // the turn (axis dy, dx, 0 in 3Dmol.js view axes; x, y, z, w) applied after the present one
+  const [a, b, c, w] = [dy / d * s, dx / d * s, 0, Math.cos(half)], [x, y, z, v] = q;
+  const r = [w * x + a * v + b * z - c * y, w * y + b * v + c * x - a * z, w * z + c * v + a * y - b * x, w * v - a * x - b * y - c * z];
+  const n = Math.hypot(...r); return r.map(e => e / n);
+}
+let dragAt = null, leftDown = false;
+function turnTo(x, y) {
+  const el = $('viewer'), view = viewer.getView();
+  view.splice(4, 4, ...dragTurn(view.slice(4, 8), x - dragAt.x, y - dragAt.y, el.clientWidth, el.clientHeight));
+  dragAt = { x, y }; viewer.setView(view);
+}
+const modified = e => e.shiftKey || e.ctrlKey || e.metaKey;
+// listeners on the box run before those of 3Dmol.js on its canvas (capture)
+$('viewer').addEventListener('mousedown', e => {
+  leftDown = e.button === 0; dragAt = leftDown && !modified(e) ? { x: e.clientX, y: e.clientY } : null;
+}, true);
+$('viewer').addEventListener('mousemove', e => {
+  if (!leftDown) return;
+  if (!(e.buttons & 1) || !viewer) { leftDown = false; dragAt = null; return; }
+  if (modified(e)) {
+    // Shift or Ctrl pressed during a turn: 3Dmol.js takes over (zoom or move), starting from here and from the present view
+    if (dragAt) { dragAt = null; e.target.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, clientX: e.clientX, clientY: e.clientY, button: 0, buttons: 1, shiftKey: e.shiftKey, ctrlKey: e.ctrlKey, metaKey: e.metaKey })); }
+    return;
+  }
+  if (!dragAt) dragAt = { x: e.clientX, y: e.clientY }; // the key released: turning again from here
+  e.stopPropagation(); e.preventDefault(); turnTo(e.clientX, e.clientY);
+}, true);
+$('viewer').addEventListener('touchstart', e => { dragAt = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null; }, { capture: true, passive: true });
+$('viewer').addEventListener('touchmove', e => {
+  if (!dragAt) return;
+  if (e.touches.length !== 1 || !viewer) { dragAt = null; return; }
+  e.stopPropagation(); e.preventDefault(); turnTo(e.touches[0].clientX, e.touches[0].clientY);
+}, { capture: true, passive: false });
 $('viewer').addEventListener('keydown', e => {
   if (!viewer || !structure()) return;
   const k = e.key;
