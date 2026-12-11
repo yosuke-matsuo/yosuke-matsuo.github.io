@@ -51,6 +51,8 @@ function joinSpacedNumbers(s, signWasApart) {
   const head = t.slice(0, i0), parts = t.slice(i0), n = parts.length;
   if (!head.length || !/[A-Za-z]/.test(head[head.length - 1]) || n < 4 || n > 12) return null;
   if (!parts.some(p => p === '.' || /^\.|\.$/.test(p))) return null;
+  // a Z-matrix row (reference atom and value in pairs: "H 1 1.09 2 109.50 3 .00") is left for the Z-matrix check
+  if (n % 2 === 0 && n <= 6 && parts.every((p, k) => (k % 2 ? /^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(p) : /^\d+$/.test(p)))) return null;
   const readable = n === 4 && /^[+-]?\d+$/.test(parts[0]) && parts.slice(1).every(p => /^[+-]?(?:\d+\.\d*|\.\d+)$/.test(p));
   if (readable && !signWasApart && !parts.slice(1).some(p => /^[+-]?0\.\d/.test(p))) return null;
   const ok = g => /^[+-]?\d+\.\d+$/.test(g) && !/.[+-]/.test(g), places = g => g.split('.')[1].length;
