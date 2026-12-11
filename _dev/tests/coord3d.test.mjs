@@ -474,6 +474,8 @@ test('side-by-side rows wrapped over lines: lone minus signs and a row split by 
   same(r.structures[0], ETHANE); same(r.structures[1], ETHANE.map(([el, x, y, z]) => [el, x - 6, y, z]));
   assert.deepEqual(r.unread, []);
   assert.ok(['joined', 'pageSplit', 'sideBySide'].every(k => kinds(r).includes(k)));
+  // a run that is not accepted lists no page-split correction (review 2026-12)
+  assert.ok(!kinds(parseCoordinates(text + '\nH 1.0000')).includes('pageSplit'));
   // the right column runs out first: the last rows hold one atom each (a complete row shows the width)
   const short = parseCoordinates(['C -0.7560 0.0000 0.0000 O', '-', '6.0000 0.0000 0.1173', 'C 0.7560 0.0000 0.0000 H', '-', '6.0000 0.7572 -0.4692',
     'H -1.1404 0.6586 0.7845 H -6.0000 -0.7572 -0.4692', ...ETHANE.slice(3).map(([el, x, y, z]) => `${el} ${x.toFixed(4)} ${y.toFixed(4)} ${z.toFixed(4)}`)].join('\n'));

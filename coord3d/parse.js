@@ -248,7 +248,7 @@ function reflowWrappedRows(rawLines, cleaned, tokens, fixes) {
       else items[k][0] = x.slice(1);
     }
     // cut into atoms; at a page mark, the lone signs of the row before it take the numbers after it
-    const atoms = []; let ok = true, filled = 0;
+    const atoms = [], pend = []; let ok = true;
     for (let k = 0; k < items.length && ok;) {
       if (items[k][0] === null) { k++; continue; }
       const el = items[k][0];
@@ -265,8 +265,8 @@ function reflowWrappedRows(rawLines, cleaned, tokens, fixes) {
       signs.forEach((v, n) => { items[v][0] = items[v][0] + items[extra[n]][0]; });
       // a number written right after a lone sign was not its digits ("- 2.11055"): the sign stood for a moved value
       const moved = extra.map(e => items[e][1]);
-      items.splice(mark + 1, extra.length); filled += signs.length;
-      fixes.push({ line: items[k][1] + 1, kind: 'pageSplit', text: rawLines[items[k][1]].trim() + ' ⏎ ' + [...new Set(moved)].map(q => rawLines[q].trim()).join(' ⏎ ') });
+      items.splice(mark + 1, extra.length);
+      pend.push({ line: items[k][1] + 1, kind: 'pageSplit', text: rawLines[items[k][1]].trim() + ' ⏎ ' + [...new Set(moved)].map(q => rawLines[q].trim()).join(' ⏎ ') });
     }
     if (!ok || !atoms.length) continue;
     // rows: an atom that starts a line starts a row (the left column); rows have width atoms, and the right columns
@@ -274,13 +274,14 @@ function reflowWrappedRows(rawLines, cleaned, tokens, fixes) {
     const rows = [];
     for (const a of atoms) { if (a.start || !rows.length) rows.push([a]); else rows[rows.length - 1].push(a); }
     if (rows.length < 2 || rows[0].length !== width || !rows.every((r, n) => r.length <= (n ? rows[n - 1].length : width))) continue;
+    // accepted: the corrections are listed only now
+    fixes.push(...pend);
     for (let q = lines[0]; q <= last; q++) if (!page(q) && tokens[q].length) { tokens[q] = []; cleaned[q] = { text: '', fixes: new Set() }; }
     for (const row of rows) {
       const at = row[0].line, from = Math.min(...row.map(a => a.line)), to = Math.max(...row.map(a => a.line));
       tokens[at] = row.flatMap(a => a.t); cleaned[at] = { text: tokens[at].join(' '), fixes: new Set() };
       if (from !== to) fixes.push({ line: at + 1, kind: 'joined', text: rawLines.slice(from, to + 1).map(x => x.trim()).filter(Boolean).join(' ⏎ ') });
     }
-    void filled;
   }
 }
 
