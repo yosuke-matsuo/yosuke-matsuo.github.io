@@ -189,6 +189,35 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
     ok(await p.evaluate(() => Math.abs(document.querySelector('#report').getBoundingClientRect().top) < 40), 'the link goes to the report');
     await p.ctx.close();
   }
+  // 4c. dragging turns the view about screen axes, the same amount in both directions; a click still picks an atom
+  {
+    const p = await open('');
+    // the viewer object of 3Dmol.js, for reading the view (test only)
+    await p.evaluate(() => { const P = window.$3Dmol.GLViewer.prototype, show = P.show; P.show = function (...a) { window.__viewer = this; return show.apply(this, a); }; });
+    await p.click('#example'); await p.waitForFunction(() => !!window.__viewer);
+    const box = await p.locator('#viewer').boundingBox(), short = Math.min(box.width, box.height), cx = box.x + box.width / 2, cy = box.y + box.height / 2;
+    // turn between two views: [axis x, y, z, angle in degrees], with q1 = turn * q0
+    const turn = async moves => {
+      const q0 = await p.evaluate(() => window.__viewer.getView().slice(4));
+      await p.mouse.move(cx, cy); await p.mouse.down(); for (const [x, y] of moves) await p.mouse.move(cx + x, cy + y, { steps: 5 }); await p.mouse.up(); await p.waitForTimeout(50);
+      const [a, b, c, d] = await p.evaluate(() => window.__viewer.getView().slice(4)), [e, f, g, h] = [-q0[0], -q0[1], -q0[2], q0[3]];
+      const m = [a * h + d * e + b * g - c * f, b * h + d * f + c * e - a * g, c * h + d * g + a * f - b * e, d * h - a * e - b * f - c * g], sg = Math.sign(m[3]) || 1, n = Math.hypot(m[0], m[1], m[2]) || 1;
+      return [...m.slice(0, 3).map(v => sg * v / n), 2 * Math.acos(Math.min(1, Math.abs(m[3]))) * 180 / Math.PI];
+    };
+    // a click on an atom picks it (modelToScreen gives page coordinates; an atom behind another one picks the front one)
+    const spots = await p.evaluate(() => { const v = window.__viewer; return v.getModel().selectedAtoms({}).map(a => ({ ...v.modelToScreen({ x: a.x, y: a.y, z: a.z }), serial: a.serial })); });
+    let hit = '';
+    for (const at of spots) { await p.mouse.click(at.x, at.y); await p.waitForTimeout(150); hit = await p.textContent('#picked'); if (/^原子 \d+：/.test(hit)) break; }
+    ok(/^原子 \d+：/.test(hit), `a click on an atom still picks it (${hit})`);
+    const right = await turn([[40, 0]]), down = await turn([[0, 40]]), want = 40 * 180 / short;
+    ok(Math.abs(right[3] - want) < 0.5 && right[1] > 0.99 && Math.abs(down[3] - want) < 0.5 && down[0] > 0.99, `a drag across the shorter side turns 180°, the same for both directions (${right[3].toFixed(2)}°, ${down[3].toFixed(2)}°, expected ${want.toFixed(2)}°)`);
+    const square = await turn([[60, 0], [60, 60], [0, 60], [1, 0]]);
+    ok(square[3] > 5, `turns add up along the path: a square drag ending next to its start leaves a turn (${square[3].toFixed(2)}°)`);
+    const zoom = await p.evaluate(() => window.__viewer.getView()[3]); await p.keyboard.down('Shift'); await turn([[0, 40]]); await p.keyboard.up('Shift');
+    ok(await p.evaluate(z => window.__viewer.getView()[3] !== z, zoom), 'Shift and drag still zooms (3Dmol.js)');
+    ok(!p.errors.length, `no page errors (${p.errors.join('; ')})`);
+    await p.ctx.close();
+  }
   // 5. keyboard only: example, structure, format, save
   {
     const p = await open('');
