@@ -519,6 +519,14 @@ test('figure: colors, rotation, projection and depth order', () => {
     assert.ok(back >= 0 && list.findIndex(q => q[0] === 'polygon') > back, `${material}: the bond is drawn after the atom behind it`);
   }
   assert.equal(primitives(cross, { material: 'classic' }).filter(q => q[0] === 'sphere').length, 3);
+  // stick style (bond as wide as the atoms, 1.5 A apart): the bond reaches the sphere silhouette, no gap at the joint
+  const stick = buildScene([{ pos: [0, 0, 0], color: '#374151', r: 0.17 }, { pos: [1.5, 0, 0], color: '#374151', r: 0.17 }], [[0, 1]], [0, 0, 0, 1], { bondWidth: 0.34 });
+  const xs = primitives(stick, { material: 'smooth' }).filter(q => q[0] === 'polygon').flatMap(q => [q[1][0], q[1][2], q[1][4], q[1][6]]);
+  assert.ok(Math.min(...xs) <= stick.atoms[0].x + 1e-9 && Math.max(...xs) >= stick.atoms[1].x - 1e-9, 'stick bonds start at the atom centers');
+  // ball style: the bond starts where its edge meets the sphere, sqrt(0.36^2 - 0.12^2) A from the center
+  const ball = buildScene([{ pos: [0, 0, 0], color: '#374151', r: 0.36 }, { pos: [1.5, 0, 0], color: '#374151', r: 0.36 }], [[0, 1]], [0, 0, 0, 1], { bondWidth: 0.24 });
+  const bx = Math.min(...primitives(ball, { material: 'smooth' }).filter(q => q[0] === 'polygon').map(q => q[1][0]));
+  assert.ok(Math.abs((bx - ball.atoms[0].x) / ball.k - Math.sqrt(0.36 ** 2 - 0.12 ** 2)) < 1e-9);
 });
 
 test('figure: the PNG records the resolution in a pHYs chunk', () => {

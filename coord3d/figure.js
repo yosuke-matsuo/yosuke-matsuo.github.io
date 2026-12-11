@@ -82,12 +82,10 @@ export function buildScene(atoms, bonds, quaternion, { width = 800, bondWidth = 
   return { width, height, k, atoms: projected, bonds: bonds.map(([i, j]) => [projected[i], projected[j]]), bondWidth: bondWidth * k, numbers };
 }
 
-// Length of the line, from the endpoint inward, that lies inside the atom's sphere.
-function inside(atom, x, y, dx, dy, length, inward, unit) {
-  const ox = x - atom.x, oy = y - atom.y, along = (ox * dx + oy * dy) / length;
-  const perp2 = Math.max(0, ox * ox + oy * oy - along * along), r = Math.max(0, atom.radius - 0.25 * unit);
-  return Math.max(0, Math.sqrt(Math.max(0, r * r - perp2)) - inward * along);
-}
+// Fraction of the bond inside an endpoint sphere: the cylinder (half-width h) leaves a sphere of radius r at
+// sqrt(r^2 - h^2) from the center along the bond in 3D. Clipping there leaves no gap at the joint, also when
+// the bond is as wide as the sphere (stick style); the bond is foreshortened in the figure like any 3D length.
+function inside(r, h, length3d) { return Math.sqrt(Math.max(0, r * r - h * h)) / length3d; }
 
 // Drawing primitives in depth order: ['polygon', [x1, y1, ...], fill] or ['ellipse', [cx, cy, r], fill].
 // The classic material gives flat bond pieces and ['sphere', [cx, cy, r], color] for gradient spheres with an outline.
@@ -97,7 +95,8 @@ export function primitives(scene, { material = 'smooth', strength = 1, highlight
   if (width > 0) for (const [a, b] of scene.bonds) {
     const dx = b.x - a.x, dy = b.y - a.y, length = Math.hypot(dx, dy);
     if (length < 1e-9) continue;
-    const start = inside(a, a.x, a.y, dx, dy, length, 1, unit) / length, stop = 1 - inside(b, b.x, b.y, dx, dy, length, -1, unit) / length;
+    const length3d = Math.hypot(dx / scene.k, dy / scene.k, b.depth - a.depth), h = width / 2;
+    const start = inside(a.radius, h, length3d * scene.k), stop = 1 - inside(b.radius, h, length3d * scene.k);
     if (start >= stop) continue;
     const colors = [blend(a.color, '#000000', 0.12), blend(b.color, '#000000', 0.12)];
     let steps = Math.max(4, Math.min(32, Math.ceil(length / Math.max(width, 4 * unit)))); if (steps % 2) steps++;
