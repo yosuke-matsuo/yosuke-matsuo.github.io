@@ -15,7 +15,7 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
     await p.goto(`${BASE}/coord3d/${path}`); await p.waitForLoadState('load'); return p;
   };
   const saved = async (p, click) => { const [d] = await Promise.all([p.waitForEvent('download'), click()]); return { name: d.suggestedFilename(), text: fs.readFileSync(await d.path(), 'utf8'), bytes: fs.readFileSync(await d.path()) }; };
-  const view = p => p.evaluate(() => { const c = document.querySelector('#viewer canvas'); if (!c) return null; const g = document.createElement('canvas'); g.width = c.width; g.height = c.height; const x = g.getContext('2d'); x.drawImage(c, 0, 0); const d = x.getImageData(0, 0, g.width, g.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 0 && (d[i] < 240 || d[i + 1] < 240 || d[i + 2] < 240)) n++; return n; });
+  const view = p => p.evaluate(() => { const c = document.querySelector('#viewer canvas'); if (!c) return null; const g = document.createElement('canvas'); g.width = c.width; g.height = c.height; const x = g.getContext('2d'); x.drawImage(c, 0, 0); const d = x.getImageData(0, 0, g.width, g.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 0 && (Math.abs(d[i] - d[0]) > 15 || Math.abs(d[i + 1] - d[1]) > 15 || Math.abs(d[i + 2] - d[2]) > 15)) n++; return n; }); // pixels that differ from the background (top-left corner)
   const overflow = p => p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 
   // 1. empty page, example, report, 3D view
@@ -43,7 +43,7 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
     ok(fill > ball * 1.5, `space-filling style draws larger atoms (${ball} -> ${fill})`);
     await p.selectOption('#style', 'ball'); await p.uncheck('#showH'); await p.waitForTimeout(300); const noH = await view(p);
     ok(noH < ball, `hiding hydrogens draws less (${ball} -> ${noH})`); await p.check('#showH');
-    ok(!(await p.isChecked('#outline')) && (await p.isChecked('#showH')) && !(await p.isChecked('#showNumbers')), 'defaults: hydrogens shown, no numbers, no outline');
+    ok(!(await p.isChecked('#outline')) && (await p.isChecked('#showH')) && !(await p.isChecked('#showNumbers')) && (await p.inputValue('#background')) === 'dark', 'defaults: dark background, hydrogens shown, no numbers, no outline');
     // keyboard: the view rotates with the arrow keys
     await p.focus('#viewer'); const before = await p.evaluate(() => document.querySelector('#viewer canvas').toDataURL());
     await p.keyboard.press('ArrowRight'); await p.keyboard.press('ArrowUp'); await p.waitForTimeout(200);
