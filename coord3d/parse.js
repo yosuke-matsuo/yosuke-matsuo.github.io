@@ -203,6 +203,81 @@ function chargeMultOf(raw) {
 const reFileLine = /^=== (.+) ===\s*$/;
 
 // The whole text: files are read one by one, each as a known file format or line by line.
+// Section 1a of parseLines (see there). Changes tokens and cleaned in place; returns nothing.
+const isSign = t => t === '-' || t === '+';
+const isBare = t => isNum(t) && !/^[+-]/.test(t);
+function reflowWrappedRows(rawLines, cleaned, tokens, fixes) {
+  const N = tokens.length;
+  const raw = i => rawLines[i].replace(new RegExp(`[${MINUS_CLASS}]`, 'g'), '-').trim().split(/\s+/).filter(Boolean);
+  const page = i => tokens[i].length && tokens[i].length <= 3 && rePageJunk.test(cleaned[i].text);
+  const piece = i => tokens[i].length && !page(i) && raw(i).every(t => isSign(t) || isNum(t) || (!isNum(t) && elementOf(t)));
+  const groups = t => {
+    if (t.length < 8 || t.length % 4 || !t.some(hasDot)) return 0;
+    for (let k = 0; k < t.length; k += 4) if (isNum(t[k]) || !elementOf(t[k]) || !t.slice(k + 1, k + 4).every(isNum)) return 0;
+    return t.length / 4;
+  };
+  for (let i = 0; i < N; i++) {
+    if (!piece(i)) continue;
+    let j = i, last = i; const lines = [];
+    while (j < N && (piece(j) || !tokens[j].length || page(j))) { if (piece(j)) { lines.push(j); last = j; } j++; }
+    i = last;
+    const width = Math.max(0, ...lines.map(k => groups(tokens[k])));
+    if (width < 2 || lines.every(k => groups(tokens[k]))) continue;
+    // stream of [token, line]; a page number is kept as a mark
+    const items = [];
+    for (let k = lines[0]; k <= last; k++) {
+      if (page(k)) { items.push([null, k]); continue; }
+      if (!tokens[k].length) continue;
+      const t = raw(k);
+      if (t.length === 1 && isSign(t[0])) { items.push(['\n' + t[0], k]); continue; } // a sign alone on its line
+      t.forEach((x, n) => items.push([x, k, n === 0]));
+    }
+    // a sign alone on its line goes to the bare number that starts the next line
+    for (let k = 0; k < items.length; k++) {
+      const [x] = items[k]; if (x === null || x[0] !== '\n') continue;
+      const n = items[k + 1];
+      if (n && n[0] !== null && isBare(n[0]) && n[1] !== items[k][1]) { n[0] = x.slice(1) + n[0]; items.splice(k, 1); k--; }
+      else items[k][0] = x.slice(1);
+    }
+    // cut into atoms; at a page mark, the lone signs of the row before it take the numbers after it
+    const atoms = []; let ok = true, filled = 0;
+    for (let k = 0; k < items.length && ok;) {
+      if (items[k][0] === null) { k++; continue; }
+      const el = items[k][0];
+      if (isNum(el) || !elementOf(el)) { ok = false; break; }
+      const vals = []; let m = k + 1;
+      while (m < items.length && vals.length < 3 && items[m][0] !== null && (isNum(items[m][0]) || isSign(items[m][0]))) { vals.push(m); m++; }
+      if (vals.length === 3 && vals.every(v => isNum(items[v][0]))) { atoms.push({ line: items[k][1], start: items[k][2], t: [el, ...vals.map(v => items[v][0])] }); k = m; continue; }
+      // the row with lone signs ends at the page mark; the numbers after the mark fill the signs in order
+      let mark = k; while (mark < items.length && items[mark][0] !== null) mark++;
+      const signs = []; for (let v = k; v < mark; v++) if (isSign(items[v][0])) signs.push(v);
+      let after = mark + 1; const extra = [];
+      while (after < items.length && items[after][0] !== null && isBare(items[after][0])) { extra.push(after); after++; }
+      if (!signs.length || mark >= items.length || signs.length !== extra.length) { ok = false; break; }
+      signs.forEach((v, n) => { items[v][0] = items[v][0] + items[extra[n]][0]; });
+      // a number written right after a lone sign was not its digits ("- 2.11055"): the sign stood for a moved value
+      const moved = extra.map(e => items[e][1]);
+      items.splice(mark + 1, extra.length); filled += signs.length;
+      fixes.push({ line: items[k][1] + 1, kind: 'pageSplit', text: rawLines[items[k][1]].trim() + ' ⏎ ' + [...new Set(moved)].map(q => rawLines[q].trim()).join(' ⏎ ') });
+    }
+    if (!ok || !atoms.length) continue;
+    // rows: an atom that starts a line starts a row (the left column); rows have width atoms, and the right columns
+    // may run out first (rows get shorter, never longer). Otherwise the atoms are taken width at a time.
+    let rows = [];
+    for (const a of atoms) { if (a.start || !rows.length) rows.push([a]); else rows[rows.length - 1].push(a); }
+    const shape = rs => rs.length >= 2 && rs[0].length === width && rs.every((r, n) => r.length <= (n ? rs[n - 1].length : width));
+    if (!shape(rows)) { rows = []; for (let k = 0, w = width; k < atoms.length; k += w) { w = Math.min(w, atoms.length - k); rows.push(atoms.slice(k, k + w)); } }
+    if (!shape(rows)) continue;
+    for (let q = lines[0]; q <= last; q++) if (!page(q) && tokens[q].length) { tokens[q] = []; cleaned[q] = { text: '', fixes: new Set() }; }
+    for (const row of rows) {
+      const at = row[0].line, from = Math.min(...row.map(a => a.line)), to = Math.max(...row.map(a => a.line));
+      tokens[at] = row.flatMap(a => a.t); cleaned[at] = { text: tokens[at].join(' '), fixes: new Set() };
+      if (from !== to) fixes.push({ line: at + 1, kind: 'joined', text: rawLines.slice(from, to + 1).map(x => x.trim()).filter(Boolean).join(' ⏎ ') });
+    }
+    void filled;
+  }
+}
+
 export function parseCoordinates(input, options = {}) {
   const lines = String(input).replace(/\r\n?/g, '\n').split('\n');
   const marks = []; lines.forEach((l, i) => { if (reFileLine.test(l)) marks.push(i); });
@@ -282,6 +357,14 @@ function parseLines(rawLines, options) {
       }
     }
   }
+  // 1a. side-by-side rows wrapped over several lines. A PDF table whose cells are too narrow for "−1.801307" puts the
+  //     sign on a line of its own and the digits on the next ("C -5.570087 0.144609 0.000019 C ⏎ - ⏎ 1.801307 …"). The
+  //     lines are read as one stream of tokens, a lone sign goes to the number after it, and the stream is cut into
+  //     rows of the same number of atoms as the complete rows. A row at the foot of a page can keep only the sign of
+  //     a value whose digits come after the page number ("S 4.383369 1.125181 - S - 2.11055 -1.173859 ⏎ S - 10 ⏎
+  //     0.000063 5.108536"): the lone signs of that row take the numbers after the page number, in order. Done only
+  //     when the whole run of lines is used and every row is complete (the right columns may run out first).
+  reflowWrappedRows(rawLines, cleaned, tokens, fixes);
   // 1b. tables with several atoms side by side (two or three columns of "C x y z" on a page). A PDF copies them
   //     row by row; the atoms are read column by column (the left column from top to bottom, then the next),
   //     the order of such tables, also across a page break (a line with only a page number between rows).
