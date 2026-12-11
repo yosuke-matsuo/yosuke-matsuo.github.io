@@ -499,6 +499,9 @@ test('spaces inside numbers from PDF text are removed only when there is one way
   assert.equal(cleanLine('C   2 . 6 70845   -0.406676  0.101199').text, 'C 2.670845 -0.406676 0.101199'); // runs of spaces
   // a Z-matrix row is not joined, and is reported as a Z-matrix
   assert.equal(cleanLine('H 1 1.09 2 109.50 3 .00').text, 'H 1 1.09 2 109.50 3 .00');
+  // a MOPAC row with optimization flags is kept
+  assert.equal(cleanLine('C 1. 1 2. 1 3. 1').text, 'C 1. 1 2. 1 3. 1');
+  const mo = one('C 1. 1 2. 1 3. 1\nH 1. 1 2. 1 4.09 1\n'); assert.deepEqual([mo.atoms[0].x, mo.atoms[0].y, mo.atoms[0].zc], [1, 2, 3]);
   const zm = parseCoordinates('C\nH 1 1.09\nH 1 1.09 2 109.50\nH 1 1.09 2 109.50 3 .00\n');
   assert.equal(zm.structures.length, 0); assert.ok(zm.unread.some(u => u.reason === 'zmatrix'));
   // a row that already reads as serial number or freeze code and three coordinates is kept

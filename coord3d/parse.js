@@ -41,9 +41,10 @@ export function cleanLine(raw) {
 // Text copied from some PDFs has spaces inside numbers: "C 2 . 6 70845 -0.406676 0.101199" or "N -1 .419704 0.264676 0.529651".
 // After a label (a token with a letter), the remaining pieces of digits, signs and points are joined into exactly three
 // numbers. Only done when a piece is a lone "." or starts or ends with ".", the three numbers have the same count of
-// decimals, and there is a single way to join the pieces. A line that already reads as a label, a serial number or
-// freeze code and three coordinates ("C 12 .500 1.500 2.500", "C -1 .5 1.5 2.5") is kept, unless the line shows a split:
-// a sign that stood apart from its digits, or another coordinate written with a leading zero ("N -1 .419704 0.264676").
+// decimals, and there is a single way to join the pieces. A line that already reads as an atom ("C 12 .500 1.500 2.500"
+// with a serial number, "C -1 .5 1.5 2.5" with a freeze code, "C 1. 1 2. 1 3. 1" with MOPAC flags) is kept, unless the
+// line shows a split: a lone ".", a sign that stood apart from its digits, or a coordinate written with a leading zero
+// ("N -1 .419704 0.264676").
 // Returns the joined line or null.
 function joinSpacedNumbers(s, signWasApart) {
   const t = s.split(/\s+/);
@@ -53,8 +54,9 @@ function joinSpacedNumbers(s, signWasApart) {
   if (!parts.some(p => p === '.' || /^\.|\.$/.test(p))) return null;
   // a Z-matrix row (reference atom and value in pairs: "H 1 1.09 2 109.50 3 .00") is left for the Z-matrix check
   if (n % 2 === 0 && n <= 6 && parts.every((p, k) => (k % 2 ? /^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(p) : /^\d+$/.test(p)))) return null;
-  const readable = n === 4 && /^[+-]?\d+$/.test(parts[0]) && parts.slice(1).every(p => /^[+-]?(?:\d+\.\d*|\.\d+)$/.test(p));
-  if (readable && !signWasApart && !parts.slice(1).some(p => /^[+-]?0\.\d/.test(p))) return null;
+  // a line that already reads as an atom (serial number, freeze code, MOPAC flags) is kept unless it shows a split
+  const split = signWasApart || parts.includes('.') || parts.some(p => /^[+-]?0\.\d/.test(p));
+  if (readAtom(t) && !split) return null;
   const ok = g => /^[+-]?\d+\.\d+$/.test(g) && !/.[+-]/.test(g), places = g => g.split('.')[1].length;
   let found = null, count = 0;
   for (let a = 1; a < n - 1; a++) for (let b = a + 1; b < n; b++) {
