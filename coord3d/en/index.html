@@ -43,21 +43,21 @@
  }
 }
 </script>
-<link rel="icon" href="../icon.svg?v=20261211-43" type="image/svg+xml">
-<link rel="apple-touch-icon" href="../apple-touch-icon.png?v=20261211-43">
-<link rel="stylesheet" href="../style.css?v=20261211-43">
+<link rel="icon" href="../icon.svg?v=20261211-44" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png?v=20261211-44">
+<link rel="stylesheet" href="../style.css?v=20261211-44">
 </head>
 <body>
 <a class="skip-link" href="#main" data-t="skip">Skip to content</a>
 <header class="site-header">
-<h1 class="brand"><img class="brand-icon" src="../icon.svg?v=20261211-43" alt="" width="26" height="26">Coord3D<span class="brand-sep" data-t="brandSep">:</span><span class="brand-sub" data-t="brandSub">3D Viewer and Converter for Molecular Coordinates</span></h1>
+<h1 class="brand"><img class="brand-icon" src="../icon.svg?v=20261211-44" alt="" width="26" height="26">Coord3D<span class="brand-sep" data-t="brandSep">:</span><span class="brand-sub" data-t="brandSub">3D Viewer and Converter for Molecular Coordinates</span></h1>
 <a class="home-link" href="../../en/tools.html" data-home="tools">← <span data-t="toolsPage">Tools</span></a>
 <div class="language-switch" role="group" aria-label="Language" data-t-label="languageLabel"><button type="button" id="langJa" lang="ja" aria-pressed="false">日本語</button><button type="button" id="langEn" lang="en" aria-pressed="true">English</button></div>
 </header>
 <main id="main">
 <div class="intro">
 <noscript><p class="notice" data-t="noscript">This tool requires JavaScript.</p></noscript>
-<p class="lead" data-t="lead">Paste Cartesian coordinates of molecules copied from the supporting information (SI) of a paper, or open coordinate files, to view them in 3D and save them as files. Coordinates without an atom-count line, Gaussian orientation tables, and lines garbled by copying from a PDF are also read.</p>
+<p class="lead" data-t="lead">Paste Cartesian coordinates of molecules copied from the supporting information (SI; Supplementary Material in some journals) of a paper, or open coordinate files, to view them in 3D and save them as files. Coordinates without an atom-count line, Gaussian orientation tables, and lines garbled by copying from a PDF are also read.</p>
 </div>
 
 <div class="workspace">
@@ -75,7 +75,7 @@
 </div>
 <div class="pane" id="viewPane">
 <div class="view-head" id="viewHead" hidden><label class="inline-field" id="pickBox" hidden><span data-t="shownLabel">Structure</span><select id="structureSelect"></select></label><span id="viewInfo"></span><a href="#report" id="warnLink" hidden></a></div>
-<div class="viewer-box dark"><div id="viewer" tabindex="0" role="application" aria-label="3D view of the molecule. Drag to rotate, scroll to zoom. Arrow keys rotate, + and - zoom, 0 resets the view." data-t-label="viewerLabel"></div><p id="viewerEmpty" class="viewer-empty" data-t="viewerEmpty">The structure appears here.</p><button type="button" id="fullExit" class="full-exit" data-t="exitFullScreen" hidden>Exit full screen</button></div>
+<div class="viewer-box dark"><div id="viewer" tabindex="0" role="application" aria-label="3D view of the molecule. Drag to rotate, scroll to zoom. Arrow keys rotate, + and - zoom, 0 resets the view." data-t-label="viewerLabel"></div><p id="viewerEmpty" class="viewer-empty" data-t="viewerEmpty">The structure appears here.</p><button type="button" id="fullScreen" class="full-toggle" data-t="fullScreen" aria-pressed="false" disabled>Full screen</button></div>
 <ul id="legend" class="legend" aria-label="Element colors" data-t-label="legendLabel" hidden></ul>
 <div class="controls">
 <label class="inline-field"><span data-t="styleLabel">Style</span><select id="style"><option value="ball" data-t="styleBall">Ball and stick</option><option value="stick" data-t="styleStick">Stick</option><option value="spacefill" data-t="styleSpacefill">Space-filling</option><option value="line" data-t="styleLine">Line</option></select></label>
@@ -93,7 +93,7 @@
 <div class="controls">
 <button type="button" id="resetView" data-t="resetView">Reset view</button>
 <button type="button" id="savePng" data-t="savePng">Save image (PNG)</button>
-<button type="button" id="fullScreen" data-t="fullScreen" aria-pressed="false">Full screen</button>
+<button type="button" id="savePngLarge" data-t="savePngLarge">Save high resolution (PNG)</button>
 </div>
 <div class="controls" id="quickSave" hidden>
 <label class="inline-field"><span data-t="formatLabel">Format</span><select id="format"><option value="xyz" data-t="fmtXyz">XYZ (.xyz)</option><option value="gjf" data-t="fmtGjf">Gaussian input (.gjf)</option><option value="orca" data-t="fmtOrca">ORCA input (.inp)</option><option value="csv" data-t="fmtCsv">CSV (.csv)</option><option value="pdb" data-t="fmtPdb">PDB (.pdb)</option><option value="mol" data-t="fmtMol">MOL (.mol)</option><option value="sdf" data-t="fmtSdf">SDF (.sdf)</option><option value="mol2" data-t="fmtMol2">MOL2 (.mol2)</option></select></label>
@@ -101,26 +101,7 @@
 </div>
 <p id="saveError" class="error" role="status" hidden></p>
 <p id="spinWarn" class="error" role="status" hidden></p>
-<details id="figure"><summary data-t="figureHead">High-resolution image (SVG, PNG)</summary>
-<p class="hint" data-t="figureNote">Drawn in the current orientation, style, colors and background, with the whole molecule in the frame. No perspective.</p>
-<div class="controls">
-<label class="inline-field"><span data-t="materialLabel">Finish</span><select id="material"><option value="smooth" data-t="matSmooth">Smooth</option><option value="matte" data-t="matMatte">Matte</option><option value="glossy" data-t="matGlossy">Glossy</option><option value="classic" data-t="matClassic">Gradient (with outline)</option><option value="outlined" data-t="matOutlined">Outlined (stepped shading)</option></select></label>
-<label class="inline-field"><span data-t="highlightLabel">Highlight</span><select id="highlight"><option value="0.5" data-t="hlWeak">Weak</option><option value="1" data-t="hlNormal">Normal</option><option value="1.5" data-t="hlStrong">Strong</option></select></label>
-<label class="inline-field"><span data-t="figureWidthLabel">PNG width</span><select id="figureWidth"><option value="1200">1200 px</option><option value="2400">2400 px</option><option value="4800">4800 px</option></select></label>
-</div>
-<img id="figurePreview" class="figure-preview" alt="Preview of the figure to save" data-t-alt="figurePreviewAlt">
-<div class="controls">
-<button type="button" id="saveSvg" data-t="saveSvg">Save SVG</button>
-<button type="button" id="saveFigurePng" data-t="saveFigurePng">Save PNG</button>
-</div>
-<p id="figureStatus" class="hint" role="status"></p>
-</details>
-<p id="picked" class="hint" role="status" data-t="pickHint">Click an atom to see its number and element.</p>
-</div>
-</div>
-
-<div id="results" hidden>
-<section id="save"><h2 data-t="save">Save settings</h2>
+<div id="save" class="save-box" hidden>
 <div class="save-fields">
 <label class="field wide"><span data-t="nameLabel">Name (used for the file name)</span><input type="text" id="name" autocomplete="off" spellcheck="false"></label>
 <label class="field narrow" data-for="gjf orca mol sdf mol2"><span data-t="chargeLabel">Charge</span><input type="number" id="charge" step="1" value="0"></label>
@@ -133,7 +114,12 @@
 <p id="chargeNote" class="hint" hidden data-t="chargeFromInput">The charge and multiplicity are those of the pasted input.</p>
 <details id="previewBox"><summary data-t="previewLabel">File contents</summary><pre id="preview" tabindex="0" aria-label="File contents" data-t-label="previewLabel"></pre></details>
 <p class="hint" data-t="settingsNote">The display settings, the route line, and the keyword line are stored in this browser and used next time. Pasted coordinates are not stored.</p>
-</section>
+</div>
+<p id="picked" class="hint" role="status" data-t="pickHint">Click an atom to see its number and element.</p>
+</div>
+</div>
+
+<div id="results" hidden>
 
 <div class="results-top">
 <section id="structures"><h2 data-t="structures">Structures</h2>
@@ -156,7 +142,7 @@
 
 <section id="method"><h2 data-t="method">How coordinates are read and checked</h2>
 <h3 data-t="readHead">Formats that can be read</h3>
-<ul><li data-t="read1">Lines with an element symbol and X, Y, Z (<code>C -0.7560 0.0000 0.0000</code>), XYZ files with an atom-count line and a title line, several structures in a row, and tables with atoms in two or three columns (read from the left column; when each column holds a different molecule, each becomes a structure of its own).</li><li data-t="read2">Atomic numbers in place of symbols (<code>6 -0.756 0.000 0.000</code>) and numbered labels (<code>C1</code>, <code>H12</code>, <code>C(1)</code>, <code>1 C</code>).</li><li data-t="read3">Gaussian orientation tables (Standard orientation, Input orientation) and the molecule specification of Gaussian input (charge and multiplicity line, freeze codes <code>C 0 x y z</code> and <code>C -1 x y z</code>).</li><li data-t="read4">Tabs, spaces, or commas as separators. Minus signs from PDFs (−, –, ‐), full-width digits, spaces inside numbers (<code>2 . 6 70845</code>), atom lines split in two, signs left alone on the line above their digits, and page numbers between atom lines are corrected, and every correction is listed.</li><li data-t="read5">The name of a structure is taken from the text line just before its coordinates (energy lines are skipped). A charge and multiplicity written in that line (“charge 0, mult 2”) are read as well.</li><li data-t="read6">Coordinates stated to be in Bohr or a.u. are converted to Å (1 Bohr = 0.529177210544 Å). Without a stated unit, Å is assumed.</li><li data-t="read7">Internal coordinates (Z-matrix) cannot be read.</li><li data-t="read8">Formats recognized as such: MOL and SDF (V2000, V3000), MOL2, PDB and PQR, CIF and mmCIF, CML, Gaussian cube and fchk, Molden, and Chemical JSON. They are read both from opened files and from pasted text. Fractional coordinates in CIF files are converted to Cartesian coordinates with the cell parameters, and only the atoms written in the file (the asymmetric unit) are read. When there are fewer atoms than in the formula (_chemical_formula_sum), the page says that only part of the molecule may be shown.</li><li data-t="read9">XYZ, Gaussian input and output (.gjf, .com, .log, .out), and ORCA, GAMESS, MOPAC, and Turbomole input are read as atom lines. Binary files (.chk, .cdx, etc.) cannot be opened. When several files are opened together, each file name becomes the name of its structure.</li></ul>
+<ul><li data-t="read1">Lines with an element symbol and X, Y, Z (<code>C -0.7560 0.0000 0.0000</code>), XYZ files with an atom-count line and a title line, several structures in a row, and tables with atoms in two or three columns (read from the left column; when each column holds a different molecule, each becomes a structure of its own).</li><li data-t="read2">Atomic numbers in place of symbols (<code>6 -0.756 0.000 0.000</code>) and numbered labels (<code>C1</code>, <code>H12</code>, <code>C(1)</code>, <code>1 C</code>).</li><li data-t="read3">Gaussian orientation tables (Standard orientation, Input orientation) and the molecule specification of Gaussian input (charge and multiplicity line, freeze codes <code>C 0 x y z</code> and <code>C -1 x y z</code>).</li><li data-t="read4">Tabs, spaces, or commas as separators. Minus signs from PDFs (−, –, ‐), full-width digits, spaces inside numbers (<code>2 . 6 70845</code>), atom lines split in two, signs left alone on the line above their digits, and page numbers between atom lines are corrected, and every correction is listed.</li><li data-t="read5">The name of a structure is taken from the text line just before its coordinates (energy lines are skipped). A charge and multiplicity written in that line (“charge 0, mult 2”) are read as well.</li><li data-t="read6">Coordinates stated to be in Bohr or a.u., or given with Units=AU in a Gaussian route line, are converted to Å (1 Bohr = 0.529177210544 Å). Without a stated unit, Å is assumed. Gaussian input is saved in Bohr when the route line has Units=AU.</li><li data-t="read7">Internal coordinates (Z-matrix) cannot be read.</li><li data-t="read8">Formats recognized as such: MOL and SDF (V2000, V3000), MOL2, PDB and PQR, CIF and mmCIF, CML, Gaussian cube and fchk, Molden, and Chemical JSON. They are read both from opened files and from pasted text. Fractional coordinates in CIF files are converted to Cartesian coordinates with the cell parameters, and only the atoms written in the file (the asymmetric unit) are read. When there are fewer atoms than in the formula (_chemical_formula_sum), the page says that only part of the molecule may be shown.</li><li data-t="read9">XYZ, Gaussian input and output (.gjf, .com, .log, .out), and ORCA, GAMESS, MOPAC, and Turbomole input are read as atom lines. Binary files (.chk, .cdx, etc.) cannot be opened. When several files are opened together, each file name becomes the name of its structure. Dummy and ghost atoms (X, Bq, H-Bq, H: in ORCA) are left out.</li></ul>
 <h3 data-t="checkHead">Checks</h3>
 <ul><li data-t="check1">Bonds are drawn from distances: two atoms are bonded when their distance is at most 1.2 times the sum of their covalent radii.</li><li data-t="check2">Pairs of atoms closer than 0.5 Å and atoms bonded to no other atom are reported. They point to misread lines or a wrong unit.</li><li data-t="check3">The molecular weight is calculated from the CIAAW abridged standard atomic weights.</li><li data-t="check4">Bond orders and formal charges are assigned as in xyz2mol (Kim and Kim, 2015) so that every atom has its valence (C 4, N 3, O 2, …; charged atoms N⁺ 4, O⁻ 1, …). The assignment with the fewest charges is chosen, and nitro, sulfonyl, and phosphate groups get a fixed form. Structures whose double or triple bonds do not fit the geometry (linear or planar atoms) are refused. Closed-shell structures made only of H, B, C, N, O, F, Si, P, S, Cl, Se, Br, and I are covered. The result is used in the 3D view and when saving as MOL, SDF, or MOL2. PDB files carry no bond orders.</li></ul>
 </section>
@@ -174,7 +160,7 @@
 
 <footer><p>© 2026 <a href="../../en/index.html" data-home="index">Yosuke Matsuo</a> · <a href="../../en/tools.html" data-home="tools" data-t="toolsPage">Tools</a></p><p><a href="https://github.com/yosuke-matsuo/yosuke-matsuo.github.io/tree/main/coord3d" data-t="sourceCode" target="_blank" rel="noopener noreferrer">Source code</a> · <span data-t="codeLicense">Coord3D program: </span><a href="../LICENSE.txt">MIT License</a></p></footer>
 </main>
-<script src="../vendor/3Dmol-min.js?v=20261211-43"></script>
-<script type="module" src="../app.js?v=20261211-43"></script>
+<script src="../vendor/3Dmol-min.js?v=20261211-44"></script>
+<script type="module" src="../app.js?v=20261211-44"></script>
 </body>
 </html>

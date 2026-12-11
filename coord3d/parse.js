@@ -8,9 +8,10 @@
 //   ignored = other lines that are not coordinates, each { line, text }
 //   notices = things to tell the user, each { kind, ... }
 // Line numbers are 1-based. Coordinates are returned in angstrom.
-import { SYMBOLS, Z_OF, BOHR } from './elements.js';
-import { readFormat } from './formats.js';
-import { findBonds } from './analyze.js';
+import { SYMBOLS, Z_OF, BOHR } from './elements.js?v=20261211-44';
+import { readFormat } from './formats.js?v=20261211-44';
+import { findBonds } from './analyze.js?v=20261211-44';
+import { gaussianUnits } from './export.js?v=20261211-44';
 
 const DUMMY = new Set(['X', 'Xx', 'Bq', 'Tv', 'Q', 'Du', 'Lp', 'Gh']);
 const MINUS_CLASS = '−–—‐‑‒﹣˗➖';
@@ -30,6 +31,8 @@ export function cleanLine(raw) {
   s = s.replace(/[　  -   \t]/g, ' ');
   s = s.replace(reMinus, (m, pre) => { fixes.add('minus'); return pre + '-'; });
   s = s.replace(/(^|[\s,;(|])([+-])\s+(?=\.?\d)/g, (m, pre, sign) => { fixes.add('signSpace'); return pre + sign; });
+  // numbers joined by their minus sign ("-1.234567-2.345678"): split where a decimal number is followed by "-" and another
+  s = s.replace(/(\d\.\d+)-(?=\d*\.\d)/g, (m, a) => { fixes.add('minusJoined'); return a + ' -'; });
   if (!/\d\.\d/.test(s) && (s.match(/\d,\d/g) || []).length >= 3) { fixes.add('decimalComma'); s = s.replace(/(\d),(?=\d)/g, '$1.'); }
   s = s.replace(/[,;|]/g, ' ');
   s = s.replace(/(\d\.?\d*)[dD]([+-]?\d+)(?![\w.])/g, (m, a, b) => { fixes.add('dExponent'); return a + 'E' + b; });
@@ -82,19 +85,31 @@ function columnsSeparate(atoms, partOf, named) {
   return [...groups.values()].every(g => g.size === 1) && [...groups.keys()].every(k => atoms.filter(a => partOf(a) === k).length >= 2);
 }
 
+// Upper-case atom names of proteins that are also two-letter element symbols (CA: alpha carbon or calcium).
+// They are read as the element, and the page says that they may be atom names.
+const PDB_NAMES = new Set(['CA', 'CD', 'CE', 'HE', 'HG', 'HO', 'ND', 'NE', 'OG', 'SG', 'PA', 'PB']);
+
 // Element of a token such as C, c, CL, C1, H12, C(1), C_3, H1', C(Fragment=1), C-CT-0.12. null if it is not one.
+// Gaussian ghost atoms (H-Bq) are dummies; a bare symbol with a colon (H:, ORCA ghost atom) is marked ghost.
 export function elementOf(token) {
   const m = /^([A-Za-z]{1,3})(\d+[A-Za-z']{0,2}|\(\d+\)|_\d+|'+|\*|\([A-Za-z]+=[^)]*\)|-[A-Za-z][\w.+*-]*)?[:.]?$/.exec(token);
   if (!m) return null;
   const letters = m[1], label = m[2] ? token.replace(/[:.]$/, '') : '';
   const cap = letters[0].toUpperCase() + letters.slice(1).toLowerCase();
-  if (DUMMY.has(cap)) return { dummy: true, sym: cap };
-  if (Z_OF[cap]) return { z: Z_OF[cap], sym: cap, label };
-  if (cap === 'D' || cap === 'T') return { z: 1, sym: 'H', label, isotope: cap };
+  if (DUMMY.has(cap) || (m[2] && /^-bq$/i.test(m[2]))) return { dummy: true, sym: cap };
+  const ghost = !m[2] && token.endsWith(':') ? { ghost: true } : {};
+  if (Z_OF[cap]) return { z: Z_OF[cap], sym: cap, label, ...ghost, ...(PDB_NAMES.has(letters) ? { ambiguous: letters } : {}) };
+  if (cap === 'D' || cap === 'T') return { z: 1, sym: 'H', label, isotope: cap, ...ghost };
   // PDB-style labels: an element letter followed by a capital letter (CA, HB)
   if (letters.length === 2 && /[A-Z]/.test(letters[1]) && Z_OF[letters[0].toUpperCase()]) return { z: Z_OF[letters[0].toUpperCase()], sym: letters[0].toUpperCase(), label: token };
   return null;
 }
+
+// A token that is an element symbol with a mass number or a charge attached ("13C", "Na+", "O2-"): not read as an atom.
+const elementLike = token => {
+  const m = /^\d{0,3}([A-Za-z]{1,2})(?:\d*[+-]|[+-]\d*)?$/.exec(token);
+  return !!m && /^\d|[+-]/.test(token) && !!Z_OF[m[1][0].toUpperCase() + m[1].slice(1).toLowerCase()];
+};
 
 const atom = (el, coords, extra = {}) => ({ el, coords, ...extra });
 const byZ = (t, coords, extra = {}) => {
@@ -160,13 +175,17 @@ const reOtherTable = /hartrees?\s*\/\s*bohr|\bforces?\b|gradient|displacement|ve
 function unitOf(text) {
   if (reNotCoordUnit.test(text)) return null;
   if (/^\$coord/i.test(text)) return /angs/i.test(text) ? 'angstrom' : 'bohr';
-  if (reBohr.test(text) || (reAu.test(text) && reCoordWord.test(text))) return 'bohr';
+  // Gaussian route line with Units=AU or Units=Ang
+  if (/^#/.test(text) && gaussianUnits(text)) return gaussianUnits(text);
+  // "a.u." right after a number is the unit of that value (an energy: "E = -76.40 a.u."), not of the coordinates
+  const au = text.replace(/[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?\s*(?:a\.?u\.?|hartrees?|eh)(?![\w])/gi, ' ');
+  if (reBohr.test(text) || (reAu.test(au) && reCoordWord.test(text))) return 'bohr';
   if (reAngstrom.test(text)) return 'angstrom';
   return null;
 }
 
 // "All coordinates are in Bohr.", "Cartesian coordinates (Å)": a statement of the unit, not a name.
-const unitOnly = text => !/[A-Za-z0-9\u3040-\u30FF\u4E00-\u9FFF]/.test(text.replace(/\b(?:all|are|is|in|of|the|given|reported|listed|units?|cartesian|coordinates?|optimized|geometr(?:y|ies)|xyz|bohrs?|angstroms?|\u00C5ngstr\u00F6ms?|atomic|a\.?u\.?)\b/gi, '').replace(/[\u00C5\u212B]|座標|単位|ボーア|オングストローム|原子単位|直交|は|の|で|す|を|示|。/g, ''));
+const unitOnly = text => !/[A-Za-z0-9\u3040-\u30FF\u4E00-\u9FFF]/.test(text.replace(/\b(?:all|are|is|in|of|the|given|reported|listed|units?|cartesian|coordinates?|optimized|geometr(?:y|ies)|xyz|bohrs?|angstroe?ms?|\u00C5ngstr\u00F6ms?|atomic|a\.?u\.?)\b/gi, '').replace(/[\u00C5\u212B]|座標|単位|ボーア|オングストローム|原子単位|直交|は|の|で|す|を|示|。/g, ''));
 
 // A name from a line of text: the text itself, or the part before the number of a line like "TS1: -1234.5 Hartree".
 function nameOf(raw) {
@@ -310,7 +329,7 @@ function parseSegment(lines, options, file) {
     r = { structures: [], fixes: f.fixes, unread: f.unread, ignored: [], notices: [{ kind: 'format', format: f.format }, ...f.notices], lines: lines.length };
     for (const s of f.structures) {
       const unit = options.unit === 'angstrom' || options.unit === 'bohr' ? options.unit : s.unit, k = unit === 'bohr' ? BOHR : 1;
-      r.structures.push({ name: s.name, atoms: s.rows.map(a => ({ ...a, x: a.x * k, y: a.y * k, zc: a.zc * k })), unit, unitStated: true, declared: null, charge: s.charge, mult: s.mult, from: s.from, to: s.to, format: f.format });
+      r.structures.push({ name: s.name, atoms: s.rows.map(a => ({ ...a, x: a.x * k, y: a.y * k, zc: a.zc * k })), unit, unitStated: true, declared: s.declared ?? null, charge: s.charge, mult: s.mult, from: s.from, to: s.to, format: f.format });
     }
   } else r = parseLines(lines, options);
   if (file) { const base = file.replace(/\.[A-Za-z0-9]{1,6}$/, ''); for (const s of r.structures) { if (!s.name) s.name = base; s.file = file; } }
@@ -442,6 +461,13 @@ function parseLines(rawLines, options) {
     let a = readAtom(t);
     if (a && !a.zmatrix) { rec[i] = { cls: 'atom', ...a }; noteFixes(i, cleaned[i].fixes); continue; }
     if (a && a.zmatrix) { rec[i] = { cls: 'text', suspect: 'zmatrix' }; continue; }
+    // a comment after the coordinates ("H 0.9 0.0 -0.5 ! comment", also # and //)
+    const cut = t.findIndex((x, k) => k >= 4 && /^(?:!|#|\/\/)/.test(x));
+    if (cut > 0) {
+      a = readAtom(t.slice(0, cut));
+      if (a && !a.zmatrix) { rec[i] = { cls: 'atom', ...a }; noteFixes(i, cleaned[i].fixes); fixes.push({ line: i + 1, kind: 'comment', text: rawLines[i].trim() }); continue; }
+      a = null;
+    }
     // a prefix of an atom line (element or numbers) followed by lines with the rest of the numbers
     const e0 = elementOf(t[0]), e1 = t.length > 1 && isIndex(t[0]) ? elementOf(t[1]) : null;
     const lead = e0 && !isNum(t[0]) ? 1 : e1 && !isNum(t[1]) ? 2 : 0;
@@ -482,13 +508,16 @@ function parseLines(rawLines, options) {
     else if (rePageJunk.test(s)) r.kind = 'page';
     else r.kind = 'other';
     let m = /^\*\s*xyz(?:file)?\s+(-?\d+)\s+(\d+)/i.exec(s) || /charge\s*=\s*(-?\d+)\s+multiplicity\s*=\s*(\d+)/i.exec(s);
-    if (m) { r.kind = 'chargeMult'; r.charge = parseInt(m[1], 10); r.mult = parseInt(m[2], 10); }
+    if (m) { r.kind = 'chargeMult'; r.charge = parseInt(m[1], 10); r.mult = parseInt(m[2], 10); r.orca = /^\*/.test(s); }
     if (r.kind === 'count' && rePageJunk.test(s)) r.page = true;
     if (r.suspect || r.kind !== 'other') continue;
-    // lines that look like coordinates but are not readable
+    // lines that look like coordinates but are not readable; those that start with an element (r.bad) do not end
+    // the structure around them
     const e0 = elementOf(t[0]), numeric = t.filter(isNum).length, dotted = t.filter(hasDot).length;
-    if (e0 && !isNum(t[0]) && t.length >= 2 && t.length <= 8 && numeric === t.length - 1) r.suspect = numeric < 3 ? 'tooFew' : 'unclear';
-    else if (e0 && !isNum(t[0]) && t.length >= 3 && t.length <= 6 && numeric >= 2 && t.slice(1).every(x => /\d/.test(x))) r.suspect = 'badNumber';
+    if (e0 && !isNum(t[0]) && t.length >= 2 && t.length <= 8 && numeric === t.length - 1) { r.suspect = numeric < 3 ? 'tooFew' : 'unclear'; r.bad = true; }
+    else if (e0 && !isNum(t[0]) && t.length >= 3 && t.length <= 6 && numeric >= 2 && t.slice(1).every(x => /\d/.test(x))) { r.suspect = 'badNumber'; r.bad = true; }
+    // an element with something attached ("Na+", "13C") or a line with more after the coordinates ("C 0 0 0 text")
+    else if (((e0 && !isNum(t[0])) || elementLike(t[0])) && t.length >= 4 && t.slice(1, 4).every(isNum)) { r.suspect = 'unclear'; r.bad = true; }
     else if (t.length <= 6 && t.every(isNum) && dotted >= 3) r.near = 'noElement';
     else if (t.length >= 4 && t.length <= 6 && /^[A-Za-z]{1,3}\d*$/.test(t[0]) && !e0 && t.slice(1).every(isNum) && dotted >= 3) r.near = 'unknownElement';
   }
@@ -522,11 +551,18 @@ function parseLines(rawLines, options) {
   let unitNow = null, unitLine = -1, r = 0, prevEnd = -1;
   const scanUnits = upTo => { for (let k = unitLine + 1; k < upTo; k++) if (rec[k].cls === 'text' && rec[k].unit) unitNow = rec[k].unit; unitLine = Math.max(unitLine, upTo - 1); };
   while (r < runs.length) {
-    const first = runs[r], start = first.from;
+    let first = runs[r], start = first.from;
     // lines before the run: number of atoms, charge and multiplicity, name
-    let declared = null, charge = null, mult = null, name = '', countLine = -1;
+    let declared = null, charge = null, mult = null, name = '', countLine = -1, orca = false;
     for (let k = start - 1, seen = 0; k > prevEnd && seen < 3; k--, seen++) { if (rec[k].kind === 'count' && rec[k].count >= 1) { declared = rec[k].count; countLine = k; break; } }
-    for (let k = start - 1, seen = 0; k > prevEnd && seen < 12; k--) { if (rec[k].cls === 'blank') continue; seen++; if (rec[k].kind === 'chargeMult') { charge = rec[k].charge; mult = rec[k].mult; break; } }
+    // the comment line of an XYZ block can look like an atom line: right after the count line, with one atom more
+    // than the count, it is the comment line
+    if (declared !== null && countLine === start - 1 && rec[start].cls === 'atom' && first.atoms.length === declared + 1) {
+      rec[start] = { cls: 'text', kind: 'xyzComment' };
+      first = runs[r] = { ...first, from: start + 1, atoms: first.atoms.slice(1) };
+      start = first.from;
+    }
+    for (let k = start - 1, seen = 0; k > prevEnd && seen < 12; k--) { if (rec[k].cls === 'blank') continue; seen++; if (rec[k].kind === 'chargeMult') { charge = rec[k].charge; mult = rec[k].mult; orca = !!rec[k].orca; break; } }
     for (let k = start - 1, seen = 0; k > prevEnd && seen < 8; k--) {
       const q = rec[k]; if (q.cls !== 'text') continue;
       if (q.kind !== 'other' || q.suspect || reNotCoordUnit.test(cleaned[k].text)) { if (q.kind !== 'separator') seen++; continue; }
@@ -562,11 +598,13 @@ function parseLines(rawLines, options) {
         const serial = a.serial != null && b.serial != null && b.serial === a.serial + 1 && b.serial !== 1 && g.length <= 8 && !g.some(k => rec[k].kind === 'chargeMult');
         const nextDeclared = g.some(k => rec[k].kind === 'count' && rec[k].count === next.atoms.length);
         const pageOnly = g.length >= 1 && g.length <= 3 && g.every(k => rec[k].kind === 'page' || (rec[k].kind === 'count' && rec[k].page)) && !nextDeclared && declared === null;
-        if (!(serial || pageOnly)) break;
+        // up to three unreadable atom lines (listed as such), with no empty line around them
+        const unreadable = g.length >= 1 && g.length <= 3 && g.every(k => rec[k].bad) && next.from - prev.to - 1 === g.length;
+        if (!(serial || pageOnly || unreadable)) break;
         members.push(next); end++;
       }
     }
-    for (let k = 1; k < members.length; k++) for (const line of gapOf(members[k - 1].to, members[k].from)) { rec[line].skipped = true; fixes.push({ line: line + 1, kind: 'skippedInside', text: rawLines[line].trim() }); }
+    for (let k = 1; k < members.length; k++) for (const line of gapOf(members[k - 1].to, members[k].from)) { if (rec[line].bad) continue; rec[line].skipped = true; fixes.push({ line: line + 1, kind: 'skippedInside', text: rawLines[line].trim() }); }
     scanUnits(start);
     const last = members[members.length - 1];
     let unit = unitNow, stated = unit !== null;
@@ -577,7 +615,8 @@ function parseLines(rawLines, options) {
     const f = unit === 'bohr' ? BOHR : 1, atoms = [], partOf = new Map();
     for (const a of rows) {
       const c = a.coords.map(Number);
-      if (a.el.dummy) { fixes.push({ line: a.line, kind: 'dummy', text: rawLines[a.line - 1].trim() }); continue; }
+      // ghost atoms of ORCA (H:) inside a "* xyz" block
+      if (a.el.dummy || (orca && a.el.ghost)) { fixes.push({ line: a.line, kind: 'dummy', text: rawLines[a.line - 1].trim() }); continue; }
       if (!c.every(v => Number.isFinite(v) && Math.abs(v) < 1e5)) { unread.push({ line: a.line, text: rawLines[a.line - 1].trim(), reason: 'badNumber' }); continue; }
       if (a.el.isotope) fixes.push({ line: a.line, kind: 'isotope', text: rawLines[a.line - 1].trim() });
       if (a.extraColumns) fixes.push({ line: a.line, kind: 'extraColumns', text: rawLines[a.line - 1].trim() });
@@ -589,6 +628,8 @@ function parseLines(rawLines, options) {
     if (atoms.length) {
       const s = { name, atoms, unit, unitStated: stated, declared, charge, mult, from: start + 1, to: last.to + 1 };
       if (zOnly && z0.every((z, k) => z === k + 1)) notices.push({ kind: 'serialAsZ', structure: structures.length, from: s.from, to: s.to });
+      const pdbNames = [...new Set(rows.filter(a => a.el.ambiguous && !(orca && a.el.ghost)).map(a => a.el.ambiguous))];
+      if (pdbNames.length) notices.push({ kind: 'pdbName', structure: structures.length, names: pdbNames });
       const parts = [...new Set(atoms.map(a => partOf.get(a)?.part).filter(p => p != null))];
       const table = partOf.get(atoms[0])?.table;
       if (parts.length > 1 && atoms.every(a => partOf.has(a) && partOf.get(a).table === table) && columnsSeparate(atoms, a => partOf.get(a).part, table.named)) {

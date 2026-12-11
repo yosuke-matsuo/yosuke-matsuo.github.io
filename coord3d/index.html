@@ -42,21 +42,21 @@
  }
 }
 </script>
-<link rel="icon" href="icon.svg?v=20261211-43" type="image/svg+xml">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=20261211-43">
-<link rel="stylesheet" href="style.css?v=20261211-43">
+<link rel="icon" href="icon.svg?v=20261211-44" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=20261211-44">
+<link rel="stylesheet" href="style.css?v=20261211-44">
 </head>
 <body>
 <a class="skip-link" href="#main" data-t="skip">本文へ移動</a>
 <header class="site-header">
-<h1 class="brand"><img class="brand-icon" src="icon.svg?v=20261211-43" alt="" width="26" height="26">Coord3D<span class="brand-sep" data-t="brandSep">：</span><span class="brand-sub" data-t="brandSub">分子座標の3D表示・変換ツール</span></h1>
+<h1 class="brand"><img class="brand-icon" src="icon.svg?v=20261211-44" alt="" width="26" height="26">Coord3D<span class="brand-sep" data-t="brandSep">：</span><span class="brand-sub" data-t="brandSub">分子座標の3D表示・変換ツール</span></h1>
 <a class="home-link" href="../tools.html" data-home="tools">← <span data-t="toolsPage">ツール</span></a>
 <div class="language-switch" role="group" aria-label="言語" data-t-label="languageLabel"><button type="button" id="langJa" lang="ja" aria-pressed="true">日本語</button><button type="button" id="langEn" lang="en" aria-pressed="false">English</button></div>
 </header>
 <main id="main">
 <div class="intro">
 <noscript><p class="notice" data-t="noscript">このツールにはJavaScriptが必要です。 / This tool requires JavaScript.</p></noscript>
-<p class="lead" data-t="lead">論文の補足資料（SI）などからコピーした分子の直交座標を貼り付けるか、座標のファイルを開くと、3Dで表示し、ファイルとして保存できます。原子の数の行がない座標、Gaussian の出力の表、PDF からコピーして崩れた行も読み取ります。</p>
+<p class="lead" data-t="lead">論文の補足資料（Supporting Information、雑誌によっては Supplementary Material。以下 SI）などからコピーした分子の直交座標を貼り付けるか、座標のファイルを開くと、3Dで表示し、ファイルとして保存できます。原子の数の行がない座標、Gaussian の出力の表、PDF からコピーして崩れた行も読み取ります。</p>
 </div>
 
 <div class="workspace">
@@ -74,7 +74,7 @@
 </div>
 <div class="pane" id="viewPane">
 <div class="view-head" id="viewHead" hidden><label class="inline-field" id="pickBox" hidden><span data-t="shownLabel">構造</span><select id="structureSelect"></select></label><span id="viewInfo"></span><a href="#report" id="warnLink" hidden></a></div>
-<div class="viewer-box dark"><div id="viewer" tabindex="0" role="application" aria-label="分子の3D表示。ドラッグで回転、ホイールで拡大・縮小。矢印キーで回転、+ と - で拡大・縮小、0 で視点を戻します。" data-t-label="viewerLabel"></div><p id="viewerEmpty" class="viewer-empty" data-t="viewerEmpty">読み取った構造をここに表示します</p><button type="button" id="fullExit" class="full-exit" data-t="exitFullScreen" hidden>全画面を終了</button></div>
+<div class="viewer-box dark"><div id="viewer" tabindex="0" role="application" aria-label="分子の3D表示。ドラッグで回転、ホイールで拡大・縮小。矢印キーで回転、+ と - で拡大・縮小、0 で視点を戻します。" data-t-label="viewerLabel"></div><p id="viewerEmpty" class="viewer-empty" data-t="viewerEmpty">読み取った構造をここに表示します</p><button type="button" id="fullScreen" class="full-toggle" data-t="fullScreen" aria-pressed="false" disabled>全画面</button></div>
 <ul id="legend" class="legend" aria-label="元素の色" data-t-label="legendLabel" hidden></ul>
 <div class="controls">
 <label class="inline-field"><span data-t="styleLabel">表示</span><select id="style"><option value="ball" data-t="styleBall">球と棒</option><option value="stick" data-t="styleStick">棒</option><option value="spacefill" data-t="styleSpacefill">空間充填</option><option value="line" data-t="styleLine">線</option></select></label>
@@ -92,7 +92,7 @@
 <div class="controls">
 <button type="button" id="resetView" data-t="resetView">視点を戻す</button>
 <button type="button" id="savePng" data-t="savePng">画像を保存（PNG）</button>
-<button type="button" id="fullScreen" data-t="fullScreen" aria-pressed="false">全画面</button>
+<button type="button" id="savePngLarge" data-t="savePngLarge">高解像度で保存（PNG）</button>
 </div>
 <div class="controls" id="quickSave" hidden>
 <label class="inline-field"><span data-t="formatLabel">形式</span><select id="format"><option value="xyz" data-t="fmtXyz">XYZ（.xyz）</option><option value="gjf" data-t="fmtGjf">Gaussian 入力（.gjf）</option><option value="orca" data-t="fmtOrca">ORCA 入力（.inp）</option><option value="csv" data-t="fmtCsv">CSV（.csv）</option><option value="pdb" data-t="fmtPdb">PDB（.pdb）</option><option value="mol" data-t="fmtMol">MOL（.mol）</option><option value="sdf" data-t="fmtSdf">SDF（.sdf）</option><option value="mol2" data-t="fmtMol2">MOL2（.mol2）</option></select></label>
@@ -100,26 +100,7 @@
 </div>
 <p id="saveError" class="error" role="status" hidden></p>
 <p id="spinWarn" class="error" role="status" hidden></p>
-<details id="figure"><summary data-t="figureHead">高解像度の画像（SVG・PNG）</summary>
-<p class="hint" data-t="figureNote">表示中の向き・表示・配色・背景で、分子全体が入るように描きます。遠近法は使いません。</p>
-<div class="controls">
-<label class="inline-field"><span data-t="materialLabel">質感</span><select id="material"><option value="smooth" data-t="matSmooth">なめらか</option><option value="matte" data-t="matMatte">つや消し</option><option value="glossy" data-t="matGlossy">つや</option><option value="classic" data-t="matClassic">グラデーション（輪郭線つき）</option><option value="outlined" data-t="matOutlined">輪郭線（段階的な陰影）</option></select></label>
-<label class="inline-field"><span data-t="highlightLabel">ハイライト</span><select id="highlight"><option value="0.5" data-t="hlWeak">弱い</option><option value="1" data-t="hlNormal">標準</option><option value="1.5" data-t="hlStrong">強い</option></select></label>
-<label class="inline-field"><span data-t="figureWidthLabel">PNG の幅</span><select id="figureWidth"><option value="1200">1200 px</option><option value="2400">2400 px</option><option value="4800">4800 px</option></select></label>
-</div>
-<img id="figurePreview" class="figure-preview" alt="保存する図のプレビュー" data-t-alt="figurePreviewAlt">
-<div class="controls">
-<button type="button" id="saveSvg" data-t="saveSvg">SVG を保存</button>
-<button type="button" id="saveFigurePng" data-t="saveFigurePng">PNG を保存</button>
-</div>
-<p id="figureStatus" class="hint" role="status"></p>
-</details>
-<p id="picked" class="hint" role="status" data-t="pickHint">原子をクリックすると、番号と元素を表示します。</p>
-</div>
-</div>
-
-<div id="results" hidden>
-<section id="save"><h2 data-t="save">保存の設定</h2>
+<div id="save" class="save-box" hidden>
 <div class="save-fields">
 <label class="field wide"><span data-t="nameLabel">名前（ファイル名に使います）</span><input type="text" id="name" autocomplete="off" spellcheck="false"></label>
 <label class="field narrow" data-for="gjf orca mol sdf mol2"><span data-t="chargeLabel">電荷</span><input type="number" id="charge" step="1" value="0"></label>
@@ -132,7 +113,12 @@
 <p id="chargeNote" class="hint" hidden data-t="chargeFromInput">電荷と多重度は、貼り付けた入力の値です。</p>
 <details id="previewBox"><summary data-t="previewLabel">保存する内容</summary><pre id="preview" tabindex="0" aria-label="保存する内容" data-t-label="previewLabel"></pre></details>
 <p class="hint" data-t="settingsNote">表示の設定、ルートの行、キーワードの行は、このブラウザーに保存され、次回も使われます。貼り付けた座標は保存しません。</p>
-</section>
+</div>
+<p id="picked" class="hint" role="status" data-t="pickHint">原子をクリックすると、番号と元素を表示します。</p>
+</div>
+</div>
+
+<div id="results" hidden>
 
 <div class="results-top">
 <section id="structures"><h2 data-t="structures">構造</h2>
@@ -155,7 +141,7 @@
 
 <section id="method"><h2 data-t="method">読み取りと確認の方法</h2>
 <h3 data-t="readHead">読み取れる書き方</h3>
-<ul><li data-t="read1">元素記号と X・Y・Z の行（<code>C -0.7560 0.0000 0.0000</code>）。原子の数の行と題の行がある XYZ、複数の構造が続くもの、2〜3 列に原子が並んだ表（左の列から順に読みます。列ごとに別の分子が並んだ表は、列ごとに別の構造にします）も読めます。</li><li data-t="read2">元素記号の代わりに原子番号（<code>6 -0.756 0.000 0.000</code>）、番号付きのラベル（<code>C1</code>・<code>H12</code>・<code>C(1)</code>・<code>1 C</code>）。</li><li data-t="read3">Gaussian の出力の表（Standard orientation・Input orientation）と、入力の分子指定（電荷と多重度の行、固定の指定 <code>C 0 x y z</code>・<code>C -1 x y z</code>）。</li><li data-t="read4">区切りはタブ・空白・カンマ。PDF の負号（−・–・‐）、全角の数字、数の途中に入った空白（<code>2 . 6 70845</code>）、2行に分かれた原子の行、符号だけが前の行にある数、間に入ったページ番号も直して読み、直した箇所を一覧にします。</li><li data-t="read5">構造の名前は、座標の直前にある文の行から取ります（エネルギーの行は除きます）。その行に「charge 0, mult 2」「電荷 0、多重度 2」のような記載があれば、電荷と多重度として読みます。</li><li data-t="read6">単位は、Bohr・a.u. と書かれていれば Å に換算します（1 Bohr = 0.529177210544 Å）。書かれていなければ Å とします。</li><li data-t="read7">内部座標（Z-matrix）は読み取れません。</li><li data-t="read8">ファイルの形式を判別して読むもの：MOL・SDF（V2000・V3000）、MOL2、PDB・PQR、CIF・mmCIF、CML、Gaussian の cube と fchk、Molden、Chemical JSON。ファイルを開いても、中身を貼り付けても読めます。CIF の分率座標は格子定数から直交座標に換算し、ファイルに書かれた原子（非対称単位）だけを読みます。原子の数が化学式（_chemical_formula_sum）より少ないときは、分子の一部である可能性を知らせます。</li><li data-t="read9">XYZ、Gaussian の入力と出力（.gjf・.com・.log・.out）、ORCA・GAMESS・MOPAC・Turbomole の入力は、原子の行として読みます。バイナリのファイル（.chk・.cdx など）は開けません。複数のファイルをまとめて開くと、ファイル名を構造の名前にします。</li></ul>
+<ul><li data-t="read1">元素記号と X・Y・Z の行（<code>C -0.7560 0.0000 0.0000</code>）。原子の数の行と題の行がある XYZ、複数の構造が続くもの、2〜3 列に原子が並んだ表（左の列から順に読みます。列ごとに別の分子が並んだ表は、列ごとに別の構造にします）も読めます。</li><li data-t="read2">元素記号の代わりに原子番号（<code>6 -0.756 0.000 0.000</code>）、番号付きのラベル（<code>C1</code>・<code>H12</code>・<code>C(1)</code>・<code>1 C</code>）。</li><li data-t="read3">Gaussian の出力の表（Standard orientation・Input orientation）と、入力の分子指定（電荷と多重度の行、固定の指定 <code>C 0 x y z</code>・<code>C -1 x y z</code>）。</li><li data-t="read4">区切りはタブ・空白・カンマ。PDF の負号（−・–・‐）、全角の数字、数の途中に入った空白（<code>2 . 6 70845</code>）、2行に分かれた原子の行、符号だけが前の行にある数、間に入ったページ番号も直して読み、直した箇所を一覧にします。</li><li data-t="read5">構造の名前は、座標の直前にある文の行から取ります（エネルギーの行は除きます）。その行に「charge 0, mult 2」「電荷 0、多重度 2」のような記載があれば、電荷と多重度として読みます。</li><li data-t="read6">単位は、座標が Bohr・a.u. と書かれているか、Gaussian のルートの行に Units=AU があれば Å に換算します（1 Bohr = 0.529177210544 Å）。書かれていなければ Å とします。Gaussian 入力の保存では、ルートの行に Units=AU があれば Bohr で書きます。</li><li data-t="read7">内部座標（Z-matrix）は読み取れません。</li><li data-t="read8">ファイルの形式を判別して読むもの：MOL・SDF（V2000・V3000）、MOL2、PDB・PQR、CIF・mmCIF、CML、Gaussian の cube と fchk、Molden、Chemical JSON。ファイルを開いても、中身を貼り付けても読めます。CIF の分率座標は格子定数から直交座標に換算し、ファイルに書かれた原子（非対称単位）だけを読みます。原子の数が化学式（_chemical_formula_sum）より少ないときは、分子の一部である可能性を知らせます。</li><li data-t="read9">XYZ、Gaussian の入力と出力（.gjf・.com・.log・.out）、ORCA・GAMESS・MOPAC・Turbomole の入力は、原子の行として読みます。バイナリのファイル（.chk・.cdx など）は開けません。複数のファイルをまとめて開くと、ファイル名を構造の名前にします。ダミー原子・ゴースト原子（X、Bq、H-Bq、ORCA の H:）は除きます。</li></ul>
 <h3 data-t="checkHead">確認の内容</h3>
 <ul><li data-t="check1">結合は距離から引きます。2原子の距離が共有結合半径の和の 1.2 倍以下のとき、結合とします。</li><li data-t="check2">0.5 Å 未満の原子の組と、どの原子とも結合しない原子を知らせます。行の読み違いや、単位の取り違えの手がかりになります。</li><li data-t="check3">分子量は、CIAAW の標準原子量（簡略値）から計算します。</li><li data-t="check4">結合次数と形式電荷は、xyz2mol（Kim・Kim 2015）と同じ考え方で、各原子の価数（C 4、N 3、O 2 など。電荷をもつ原子は N⁺ 4、O⁻ 1 など）を満たすように推定します。電荷の数が最も少ない組み合わせを選び、ニトロ基・スルホニル基・リン酸基は決まった書き方にします。推定した二重結合・三重結合が原子の配置（直線・平面）に合わない構造は推定しません。閉殻で、H, B, C, N, O, F, Si, P, S, Cl, Se, Br, I だけからなる構造が対象です。結果は3D表示と MOL・SDF・MOL2 の保存に使います。PDB には結合次数を書きません。</li></ul>
 </section>
@@ -173,7 +159,7 @@
 
 <footer><p>© 2026 <a href="../index.html" data-home="index">Yosuke Matsuo</a> · <a href="../tools.html" data-home="tools" data-t="toolsPage">ツール</a></p><p><a href="https://github.com/yosuke-matsuo/yosuke-matsuo.github.io/tree/main/coord3d" data-t="sourceCode" target="_blank" rel="noopener noreferrer">ソースコード</a> · <span data-t="codeLicense">Coord3D のプログラム：</span><a href="LICENSE.txt">MIT License</a></p></footer>
 </main>
-<script src="vendor/3Dmol-min.js?v=20261211-43"></script>
-<script type="module" src="app.js?v=20261211-43"></script>
+<script src="vendor/3Dmol-min.js?v=20261211-44"></script>
+<script type="module" src="app.js?v=20261211-44"></script>
 </body>
 </html>

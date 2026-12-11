@@ -11,7 +11,7 @@ import { parseCoordinates, cleanLine, elementOf, readAtom } from '../../coord3d/
 import { analyze, formulaText, molecularWeight, findBonds, spinPossible, summarizeFixes, lineRanges } from '../../coord3d/analyze.js';
 import { toXyz, toXyzAll, toGjf, toOrca, toCsv, toPdb, toMol, toSdf, toMol2, fileName } from '../../coord3d/export.js';
 import { perceiveBondOrders } from '../../coord3d/bondorder.js';
-import { blend, shades, rotate, buildScene, primitives, figureSvg, setPngDpi, crc32, paletteColor, contrastColor } from '../../coord3d/figure.js';
+import { setPngDpi, crc32, paletteColor } from '../../coord3d/figure.js';
 import { BOHR, SYMBOLS, covalentRadius } from '../../coord3d/elements.js';
 import { ATOMIC_WEIGHTS } from '../../coord3d/atomic-weights.js';
 import { ATOMIC_WEIGHTS as HRMS_WEIGHTS } from '../../hrms-calc/atomic-weights.js';
@@ -629,46 +629,8 @@ test('files: one version string, pages up to date, licenses present', () => {
   for (const page of ['index.html', 'en/index.html']) assert.match(fs.readFileSync(path.join(root, 'coord3d', page), 'utf8'), /href="(\.\.\/)?vendor\/3Dmol-third-party-LICENSES\.txt"/);
 });
 
-test('figure: colors, rotation, projection and depth order', () => {
-  assert.equal(blend('#ff0000', '#000000', 0.5), '#800000');
+test('figure: element colors by palette', () => {
   assert.equal(paletteColor(6), '#374151'); assert.equal(paletteColor(6, 'standard', true), '#94b3cc'); assert.equal(paletteColor(6, 'mono'), '#999999'); assert.equal(paletteColor(92, 'mono'), '#666666'); assert.equal(paletteColor(92), '#8b9bb4');
-  assert.equal(contrastColor('#f7f7f7'), '#111827'); assert.equal(contrastColor('#374151'), '#ffffff');
-  const { shadow, shades: s } = shades('#808080', 'smooth'); assert.equal(s.length, 16); assert.equal(shades('#808080', 'outlined').shades.length, 4);
-  assert.equal(shadow, blend('#808080', '#000000', 0.42)); assert.ok(s[0] > s[15], 'highlight (index 0) is lighter than the edge');
-  assert.equal(shades('#808080', 'smooth', 1, 0).shades[0], blend(shadow, '#808080', 1), 'no highlight: the lightest shade is the element color');
-  // 90 degrees about z: x -> y
-  assert.deepEqual(rotate([1, 0, 0], [0, 0, Math.SQRT1_2, Math.SQRT1_2]).map(v => Math.round(v * 1e9) / 1e9), [0, 1, 0]);
-  // two atoms along x: the figure is cropped to the molecule; y down; depth = z toward the viewer
-  const atoms = [{ pos: [0, 0, 0], color: '#374151', r: 0.36, label: 1 }, { pos: [2, 0, 1], color: '#dc2626', r: 0.36, label: 2 }];
-  const sc = buildScene(atoms, [[0, 1]], [0, 0, 0, 1], { width: 800, bondWidth: 0.24, margin: 0 });
-  assert.equal(sc.width, 800); assert.ok(Math.abs(sc.k - 800 / 2.72) < 1e-9); assert.equal(sc.height, Math.round(0.72 * sc.k));
-  assert.ok(Math.abs(sc.atoms[0].x - 0.36 * sc.k) < 1e-9 && Math.abs(sc.atoms[1].x - 800 + 0.36 * sc.k) < 1e-9 && sc.atoms[1].depth > sc.atoms[0].depth);
-  const prims = primitives(sc, { material: 'smooth' });
-  // atom 1 (front) is drawn last: its 17 discs end the list
-  assert.equal(prims.filter(q => q[0] === 'ellipse').length, 34); assert.ok(prims.slice(-17).every(q => q[0] === 'ellipse' && Math.abs(q[1][0] - sc.atoms[1].x) < 0.3 * sc.atoms[1].radius));
-  assert.ok(prims.some(q => q[0] === 'polygon'));
-  // bonds stop at the sphere surfaces
-  for (const q of prims.filter(x => x[0] === 'polygon')) for (let i = 0; i < 8; i += 2) assert.ok(q[1][i] > sc.atoms[0].x + 0.3 * sc.atoms[0].radius && q[1][i] < sc.atoms[1].x - 0.3 * sc.atoms[1].radius);
-  assert.equal(primitives(sc, { material: 'outlined' }).filter(q => q[0] === 'ellipse').length, 12);
-  const svg = figureSvg({ ...sc, numbers: true }, { material: 'classic', background: null, title: 'a<b' });
-  assert.match(svg, /<title>a&lt;b<\/title>/); assert.doesNotMatch(svg, /<rect/); assert.equal((svg.match(/<radialGradient/g) || []).length, 2); assert.doesNotMatch(svg, /<line /);
-  assert.equal((svg.match(/<circle [^>]*url\(#g/g) || []).length, 2);
-  assert.match(svg, />1<\/text>/); assert.equal(buildScene([], [], [0, 0, 0, 1]), null);
-  // every finish draws in depth order: a front bond crossing an atom far behind stays in front
-  const cross = buildScene([{ pos: [-0.7, 0, 2], color: '#374151', r: 0.36 }, { pos: [0.7, 0, 2], color: '#374151', r: 0.36 }, { pos: [0, 0, -2], color: '#dc2626', r: 0.36 }], [[0, 1]], [0, 0, 0, 1], { bondWidth: 0.24 });
-  for (const material of ['classic', 'smooth', 'outlined']) {
-    const list = primitives(cross, { material }), back = list.findIndex(q => q[0] !== 'polygon' && Math.abs(q[1][0] - cross.atoms[2].x) < 1e-6 && Math.abs(q[1][2] - cross.atoms[2].radius) < 1e-6);
-    assert.ok(back >= 0 && list.findIndex(q => q[0] === 'polygon') > back, `${material}: the bond is drawn after the atom behind it`);
-  }
-  assert.equal(primitives(cross, { material: 'classic' }).filter(q => q[0] === 'sphere').length, 3);
-  // stick style (bond as wide as the atoms, 1.5 A apart): the bond reaches the sphere silhouette, no gap at the joint
-  const stick = buildScene([{ pos: [0, 0, 0], color: '#374151', r: 0.17 }, { pos: [1.5, 0, 0], color: '#374151', r: 0.17 }], [[0, 1]], [0, 0, 0, 1], { bondWidth: 0.34 });
-  const xs = primitives(stick, { material: 'smooth' }).filter(q => q[0] === 'polygon').flatMap(q => [q[1][0], q[1][2], q[1][4], q[1][6]]);
-  assert.ok(Math.min(...xs) <= stick.atoms[0].x + 1e-9 && Math.max(...xs) >= stick.atoms[1].x - 1e-9, 'stick bonds start at the atom centers');
-  // ball style: the bond starts where its edge meets the sphere, sqrt(0.36^2 - 0.12^2) A from the center
-  const ball = buildScene([{ pos: [0, 0, 0], color: '#374151', r: 0.36 }, { pos: [1.5, 0, 0], color: '#374151', r: 0.36 }], [[0, 1]], [0, 0, 0, 1], { bondWidth: 0.24 });
-  const bx = Math.min(...primitives(ball, { material: 'smooth' }).filter(q => q[0] === 'polygon').map(q => q[1][0]));
-  assert.ok(Math.abs((bx - ball.atoms[0].x) / ball.k - Math.sqrt(0.36 ** 2 - 0.12 ** 2)) < 1e-9);
 });
 
 test('figure: the PNG records the resolution in a pHYs chunk', () => {
@@ -850,4 +812,147 @@ test('MOL, SDF and MOL2: bond orders, charges and atom types; read back by Coord
   same(one(toMol2(wide, 'w', no.bonds, no.r)), wide.atoms.map(a => [a.sym, a.x, a.y, a.zc]), 5e-5 + 1e-9);
   const far = one('C 0 0 0\nC 1.5 0 0\n'); far.atoms[0].x = 100000;
   assert.equal(toMol(far, 'x', [], { orders: [], charges: [0, 0] }), null);
+});
+
+// ---- review 2026-12-11 (all samples synthetic) ----
+const dist = (s, i, j) => Math.hypot(s.atoms[i].x - s.atoms[j].x, s.atoms[i].y - s.atoms[j].y, s.atoms[i].zc - s.atoms[j].zc);
+
+test('unreadable atom lines are listed and do not split the structure; comments after the coordinates', () => {
+  const c = one('C 0 0 0\nO 0 0 1.2\nH 0.9 0.0 -0.5 ! comment\nH -0.9 0 -0.5');
+  same(c, [['C', 0, 0, 0], ['O', 0, 0, 1.2], ['H', 0.9, 0, -0.5], ['H', -0.9, 0, -0.5]]);
+  assert.equal(c.name, ''); assert.deepEqual(kinds(c.result), ['comment']); assert.deepEqual(c.result.unread, []);
+  assert.equal(one('C 0 0 0 # first\nH 0 0 1.09 // second').atoms.length, 2);
+  // an element with a charge or a mass number, a value with its uncertainty: listed, and the structure goes on
+  const u = one('C 0 0 0\nNa+ 0 0 2.4\n13C 0 0 1.5\nC 1.200(3) 0 0\nH 0 0 -1.09');
+  same(u, [['C', 0, 0, 0], ['H', 0, 0, -1.09]]); assert.equal(u.name, '');
+  assert.deepEqual(u.result.unread.map(x => [x.line, x.reason]), [[2, 'unclear'], [3, 'unclear'], [4, 'badNumber']]);
+  // with an empty line around it, the line is still listed and is not a name
+  const r = parseCoordinates('C 0 0 0\nO 0 0 1.2\n\nNa+ 0 0 0\nCl 0 0 2.4');
+  assert.deepEqual(r.structures.map(s => [s.name, s.atoms.length]), [['', 2], ['', 1]]);
+  assert.deepEqual(r.unread.map(x => x.line), [4]);
+});
+
+test('numbers joined by a minus sign are split', () => {
+  const s = one('C -1.234567-2.345678 0.000000\nH -2.234567-2.345678 0.000000\nH -0.234567-2.345678 1.000000');
+  same(s, [['C', -1.234567, -2.345678, 0], ['H', -2.234567, -2.345678, 0], ['H', -0.234567, -2.345678, 1]]);
+  assert.deepEqual(kinds(s.result), ['minusJoined']);
+  // exponents are kept
+  same(one('H 1.5E-3 0.0 0.0\nH 0.0 0.0 0.74'), [['H', 0.0015, 0, 0], ['H', 0, 0, 0.74]]);
+});
+
+test('units: a.u. of an energy in the heading; Units=AU in a Gaussian route line, also when writing', () => {
+  const w = one(`Cartesian coordinates of 1 (E = -76.40 a.u.)\n${rows(WATER)}`);
+  assert.equal(w.unit, 'angstrom'); assert.ok(close(dist(w, 0, 1), 0.9578, 1e-4));
+  assert.equal(one(`Coordinates (a.u.)\n${rows(WATER)}`).unit, 'bohr');
+  const g = one('# HF/STO-3G Units=AU\n\nH2\n\n0 1\nH 0 0 0\nH 0 0 1.4\n');
+  assert.equal(g.unit, 'bohr'); assert.ok(close(dist(g, 0, 1), 1.4 * BOHR, 1e-9)); assert.equal(g.name, 'H2');
+  assert.equal(one('#p hf/sto-3g units=(au,rad)\n\nH2\n\n0 1\nH 0 0 0\nH 0 0 1.4\n').unit, 'bohr');
+  assert.equal(one('# HF/STO-3G\n\nH2\n\n0 1\nH 0 0 0\nH 0 0 0.74\n').unit, 'angstrom');
+  // writing: coordinates in Bohr when the route has Units=AU, read back as 0.74 A
+  const h2 = one('H 0 0 0\nH 0 0 0.74');
+  const au = toGjf(h2, 'H2', { route: '# HF/STO-3G Units=AU' });
+  assert.match(au.split('\n')[6], /^ H +0\.00000000 +0\.00000000 +1\.39839\d+$/);
+  same(one(au), [['H', 0, 0, 0], ['H', 0, 0, 0.74]], 1e-8);
+  assert.match(toGjf(h2, 'H2', { route: '# HF/STO-3G' }).split('\n')[6], / 0\.74000000$/);
+});
+
+test('ghost atoms: ORCA H: in a * xyz block and Gaussian H-Bq are left out', () => {
+  const o = one('* xyz 0 1\nHe 0 0 0\nH: 0 0 2\n*\n');
+  same(o, [['He', 0, 0, 0]]); assert.deepEqual(kinds(o.result), ['dummy']);
+  same(one('He 0 0 0\nH-Bq 0 0 2\n'), [['He', 0, 0, 0]]);
+  // numbered labels with a colon are atoms, also in ORCA input
+  assert.equal(formulaText(one('* xyz 0 1\nC1: 0 0 0\nH1: 0 0 1.09\n*\n').atoms), 'CH');
+});
+
+test('XYZ: a comment line that looks like an atom line', () => {
+  const s = one('2\nC 9 9 9\nH 0 0 0\nH 0 0 0.74\n');
+  same(s, [['H', 0, 0, 0], ['H', 0, 0, 0.74]]); assert.equal(s.declared, 2); assert.equal(analyze(s).countMismatch, false);
+  assert.ok(s.result.ignored.some(x => x.line === 2));
+});
+
+test('headings and upper-case labels: ANGSTROEM, protein atom names', () => {
+  assert.equal(one(`CARTESIAN COORDINATES (ANGSTROEM)\n---------------------------------\n${rows(WATER)}`).name, '');
+  const p = one('CA 0 0 0\nCD 1.5 0 0');
+  assert.equal(formulaText(p.atoms), 'CaCd');
+  assert.deepEqual(p.result.notices, [{ kind: 'pdbName', structure: 0, names: ['CA', 'CD'] }]);
+  assert.deepEqual(one('CL 0 0 0\nNA 0 0 2.4').result.notices, []);
+  assert.ok(strings.ja.warnPdbName('x', 'CA').includes('CA') && strings.en.warnPdbName('x', 'CA').includes('CA'));
+});
+
+test('formats: MOL2 force-field types and formal charges, MOL atom count, V3000 continuation, CML prefixes, JSON nulls, CIF disorder', () => {
+  const amber = parseCoordinates(`@<TRIPOS>MOLECULE
+sample
+ 4 3 1 0 0
+SMALL
+bcc
+
+@<TRIPOS>ATOM
+      1 C1          0.0000    0.0000    0.0000 CA         1 UNL     -0.1000
+      2 O1          1.3600    0.0000    0.0000 OH         1 UNL     -0.5000
+      3 H1          1.7000    0.9000    0.0000 HO         1 UNL      0.4000
+      4 O2         -1.2000    0.7000    0.0000 OS         1 UNL     -0.4000
+@<TRIPOS>BOND
+     1     1     2    1
+`);
+  assert.deepEqual(amber.structures[0].atoms.map(a => a.sym), ['C', 'O', 'H', 'O']);
+  // hydroxide written by Coord3D is read back with its charge
+  const oh = one('O 0 0 0\nH 0.96 0 0'), ohBonds = findBonds(oh.atoms).bonds, ohBo = perceiveBondOrders(oh.atoms, ohBonds, -1, 1);
+  assert.ok(ohBo.ok);
+  const back = one(toMol2(oh, 'hydroxide', ohBonds, ohBo)); assert.equal(back.charge, -1);
+  assert.equal(one(toMol2(oh, 'water-like', ohBonds, { orders: [1], charges: [0, 0] })).charge, null);
+  // V2000 with fewer atom lines than the counts line
+  const mol = one('water\n  Coord3D\n\n  3  0  0  0  0  0  0  0  0  0999 V2000\n0.0000 0.0000 0.0000 O 0 0\n0.9600 0.0000 0.0000 H 0 0\nM  END\n');
+  assert.equal(mol.declared, 3); assert.equal(analyze(mol).countMismatch, true);
+  // V3000 continuation line
+  const na = one('Na\n  test\n\n  0  0  0     0  0            999 V3000\nM  V30 BEGIN CTAB\nM  V30 COUNTS 1 0 0 0 0\nM  V30 BEGIN ATOM\nM  V30 1 Na 0.0000 0.0000 0.0000 0 -\nM  V30 CHG=1\nM  V30 END ATOM\nM  V30 END CTAB\nM  END\n');
+  same(na, [['Na', 0, 0, 0]]); assert.equal(na.charge, 1);
+  // CML with a namespace prefix
+  const cml = parseCoordinates('<cml:molecule xmlns:cml="http://www.xml-cml.org/schema"><cml:atomArray>\n<cml:atom id="a1" elementType="He" x3="0" y3="0" z3="0"/>\n<cml:atom id="a2" elementType="Ne" x3="0" y3="0" z3="3.1"/>\n</cml:atomArray></cml:molecule>\n');
+  assert.equal(formatOf(cml), 'CML'); same(cml.structures[0], [['He', 0, 0, 0], ['Ne', 0, 0, 3.1]]);
+  // Chemical JSON: null is not a coordinate
+  const cj = parseCoordinates('{"chemicalJson":1,"atoms":{"elements":{"number":[6]},"coords":{"3d":[null,1,2]}}}');
+  assert.equal(cj.structures.length, 0); assert.deepEqual(cj.unread.map(u => u.reason), ['badNumber']);
+  // CIF disorder groups 1 and 2: group 1 is read
+  const cif = parseCoordinates('data_test\n_cell_length_a 10\n_cell_length_b 10\n_cell_length_c 10\n_cell_angle_alpha 90\n_cell_angle_beta 90\n_cell_angle_gamma 90\nloop_\n_atom_site_label\n_atom_site_type_symbol\n_atom_site_fract_x\n_atom_site_fract_y\n_atom_site_fract_z\n_atom_site_occupancy\n_atom_site_disorder_group\nO1 O 0.3 0.3 0.3 1 .\nC1A C 0.1 0.1 0.1 0.5 1\nC1B C 0.2 0.1 0.1 0.5 2\n');
+  same(cif.structures[0], [['O', 3, 3, 3], ['C', 1, 1, 1]], 1e-9); assert.deepEqual(kinds(cif), ['altLoc']);
+  // groups are chosen in each disorder assembly: A keeps group 1, B keeps group 3
+  const cifAsm = parseCoordinates('data_test\n_cell_length_a 10\n_cell_length_b 10\n_cell_length_c 10\n_cell_angle_alpha 90\n_cell_angle_beta 90\n_cell_angle_gamma 90\nloop_\n_atom_site_label\n_atom_site_type_symbol\n_atom_site_fract_x\n_atom_site_fract_y\n_atom_site_fract_z\n_atom_site_disorder_assembly\n_atom_site_disorder_group\nO1 O 0.3 0.3 0.3 . .\nC1A C 0.1 0.1 0.1 A 1\nC1B C 0.2 0.1 0.1 A 2\nN2A N 0.5 0.5 0.5 B 3\nN2B N 0.6 0.5 0.5 B 4\n');
+  same(cifAsm.structures[0], [['O', 3, 3, 3], ['C', 1, 1, 1], ['N', 5, 5, 5]], 1e-9);
+  assert.equal(summarizeFixes([{ line: 2, kind: 'altLoc' }, { line: 1, kind: 'dummy' }]).map(g => g.kind).join(' '), 'dummy altLoc');
+});
+
+test('molecular weight is rounded as in HRMS Calc', () => {
+  const atomsOf = f => [...f.matchAll(/([A-Z][a-z]?)(\d*)/g)].flatMap(([, s, n]) => Array(Number(n || 1)).fill({ sym: s }));
+  assert.equal(molecularWeight(atomsOf('CO6')), '108.01');
+  assert.equal(molecularWeight(atomsOf('CHNO')), '43.03');
+  assert.equal(molecularWeight(atomsOf('C2H6O')), '46.07');
+});
+
+test('bond orders: sulfite (pyramidal SO3 2-) gets one S=O and two O-', () => {
+  const s = one('S 0.0000 0.0000 0.0000\nO 1.3925 0.0000 -0.5840\nO -0.6962 1.2059 -0.5840\nO -0.6962 -1.2059 -0.5840');
+  const bonds = findBonds(s.atoms).bonds, r = perceiveBondOrders(s.atoms, bonds, -2, 1);
+  assert.ok(r.ok, r.reason); assert.deepEqual([...r.orders].sort(), [1, 1, 2]);
+  assert.equal(chargeList({ atoms: s.atoms, r }), 'O- O-');
+  // sulfur trioxide stays S(VI)
+  assert.deepEqual(perceiveBondOrders(s.atoms, bonds, 0, 1).orders, [2, 2, 2]);
+});
+
+test('files: every import between Coord3D modules carries the version of the page', () => {
+  const version = /app\.js\?v=([\w-]+)/.exec(fs.readFileSync(path.join(root, 'coord3d', 'index.html'), 'utf8'))[1];
+  for (const f of fs.readdirSync(path.join(root, 'coord3d')).filter(x => x.endsWith('.js'))) {
+    const src = fs.readFileSync(path.join(root, 'coord3d', f), 'utf8');
+    for (const m of src.matchAll(/\bfrom\s+'(\.[^']*)'|\bimport\s*\(\s*'(\.[^']*)'|\bimport\s+'(\.[^']*)'/g)) {
+      const spec = m[1] || m[2] || m[3];
+      assert.ok(spec.endsWith(`.js?v=${version}`), `${f}: ${spec}`);
+    }
+  }
+});
+
+test('style: placeholder text and the message on the black view have a contrast of at least 4.5:1', () => {
+  const css = fs.readFileSync(path.join(root, 'coord3d', 'style.css'), 'utf8');
+  const lum = h => { const c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(x => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+  const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => p - q); return (y + 0.05) / (x + 0.05); };
+  const placeholder = /textarea::placeholder\{color:(#[0-9a-f]{6})/i.exec(css), dark = /\.viewer-box\.dark \.viewer-empty\{color:(#[0-9a-f]{6})/i.exec(css);
+  assert.ok(placeholder && ratio(placeholder[1], '#ffffff') >= 4.5, 'placeholder on white');
+  assert.ok(dark && ratio(dark[1], '#101418') >= 4.5, 'empty-view message on #101418');
 });

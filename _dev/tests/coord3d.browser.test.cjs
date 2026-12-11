@@ -44,15 +44,15 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
     const quick = await p.evaluate(() => { const q = document.querySelector('#quickSave'), png = document.querySelector('#savePng'); return [!q.hidden && document.querySelector('#viewPane').contains(q), q.getBoundingClientRect().top - png.getBoundingClientRect().bottom, document.querySelector('#saveFile').textContent, document.querySelector('#previewBox').open]; });
     ok(quick[0] && quick[1] >= 0 && quick[1] < 30 && quick[2] === 'ファイルを保存' && !quick[3], `format, save and copy sit under the image button; the file contents are folded (${JSON.stringify(quick)})`);
     const layout = await p.evaluate(() => { const r = id => document.getElementById(id).getBoundingClientRect(), rows = [...document.querySelectorAll('#viewPane > .controls')];
-      return [Math.abs(r('inputPane').bottom - r('viewPane').bottom), r('paste').height, rows[1].querySelectorAll('label.check').length, rows[1].querySelector('select').id, rows[2].querySelector('#fullScreen') !== null,
-        document.querySelector('#formatsNote a').getAttribute('href'), document.querySelector('#formatsNote').textContent.includes('MOL・SDF'), document.querySelector('#figure summary').textContent, document.querySelector('#saveSvg').textContent]; });
-    ok(layout[0] < 1 && layout[1] > 420 && layout[2] === 5 && layout[3] === 'shading' && layout[4] && layout[5] === '#method' && layout[6] && layout[7] === '高解像度の画像（SVG・PNG）' && layout[8] === 'SVG を保存',
-      `the text box reaches the bottom of the view column; shading and the check boxes share one row; full screen sits by the image button; the formats line links to the method (${JSON.stringify(layout)})`);
+      return [Math.abs(r('inputPane').bottom - r('viewPane').bottom), r('paste').height, rows[1].querySelectorAll('label.check').length, rows[1].querySelector('select').id, document.querySelector('.viewer-box').contains(document.querySelector('#fullScreen')) && getComputedStyle(document.querySelector('#fullScreen')).opacity === '0',
+        document.querySelector('#formatsNote a').getAttribute('href'), document.querySelector('#formatsNote').textContent.includes('MOL・SDF'), document.querySelector('#savePngLarge').previousElementSibling.id]; });
+    ok(layout[0] < 1 && layout[1] > 420 && layout[2] === 5 && layout[3] === 'shading' && layout[4] && layout[5] === '#method' && layout[6] && layout[7] === 'savePng',
+      `the text box reaches the bottom of the view column; shading and the check boxes share one row; the full-screen button sits in the corner of the view, hidden until hover or focus; the high-resolution button sits next to the image button; the formats line links to the method (${JSON.stringify(layout)})`);
     await p.click('#fullScreen'); await p.waitForFunction(() => document.fullscreenElement !== null);
-    const full = await p.evaluate(() => { const b = document.querySelector('.viewer-box').getBoundingClientRect(); return [document.fullscreenElement === document.querySelector('.viewer-box'), Math.round(b.width) === innerWidth && Math.round(b.height) === innerHeight, !document.querySelector('#fullExit').hidden, document.querySelector('#fullScreen').getAttribute('aria-pressed'), document.querySelector('#viewer canvas').getBoundingClientRect().width === innerWidth]; });
+    const full = await p.evaluate(() => { const b = document.querySelector('.viewer-box').getBoundingClientRect(); return [document.fullscreenElement === document.querySelector('.viewer-box'), Math.round(b.width) === innerWidth && Math.round(b.height) === innerHeight, document.querySelector('#fullScreen').textContent === '全画面を終了' && getComputedStyle(document.querySelector('#fullScreen')).opacity === '1', document.querySelector('#fullScreen').getAttribute('aria-pressed'), document.querySelector('#viewer canvas').getBoundingClientRect().width === innerWidth]; });
     ok(full[0] && full[1] && full[2] && full[3] === 'true' && full[4], `Full screen shows the view box alone, the 3D view resized (${JSON.stringify(full)})`);
-    await p.click('#fullExit'); await p.waitForFunction(() => document.fullscreenElement === null);
-    ok(await p.isHidden('#fullExit') && (await p.textContent('#fullScreen')) === '全画面' && await p.evaluate(() => document.activeElement.id === 'fullScreen'), 'the exit button leaves full screen and gives the focus back');
+    await p.click('#fullScreen'); await p.waitForFunction(() => document.fullscreenElement === null);
+    ok((await p.textContent('#fullScreen')) === '全画面' && await p.evaluate(() => document.activeElement.id === 'fullScreen'), 'the exit button leaves full screen and gives the focus back');
     await p.evaluate(() => Object.defineProperty(document, 'fullscreenEnabled', { value: false, configurable: true }));
     await p.click('#fullScreen'); await p.waitForTimeout(200);
     const win = await p.evaluate(() => { const b = document.querySelector('.viewer-box').getBoundingClientRect(); return [document.fullscreenElement, document.querySelector('.viewer-box').classList.contains('full'), b.top === 0 && Math.round(b.width) === innerWidth && Math.round(b.height) === innerHeight, document.documentElement.classList.contains('view-full')]; });
@@ -61,8 +61,8 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
     ok(win[0] === null && win[1] && win[2] && win[3] && !back[0] && !back[1] && back[2] > 300, `without the Fullscreen API the view fills the window, and Esc returns it (${JSON.stringify([win, back])})`);
     await p.evaluate(() => { delete document.fullscreenEnabled; window.__request = Element.prototype.requestFullscreen; Element.prototype.requestFullscreen = () => Promise.reject(new TypeError('refused')); });
     await p.click('#fullScreen'); await p.waitForFunction(() => document.querySelector('.viewer-box').classList.contains('full'));
-    await p.click('#fullExit'); await p.waitForTimeout(100);
-    const refused = await p.evaluate(() => [document.querySelector('.viewer-box').classList.contains('full'), document.documentElement.classList.contains('view-full'), document.querySelector('#fullExit').hidden, document.querySelector('#fullScreen').textContent]);
+    await p.click('#fullScreen'); await p.waitForTimeout(100);
+    const refused = await p.evaluate(() => [document.querySelector('.viewer-box').classList.contains('full'), document.documentElement.classList.contains('view-full'), document.querySelector('#fullScreen').getAttribute('aria-pressed') === 'false', document.querySelector('#fullScreen').textContent]);
     await p.evaluate(() => { Element.prototype.requestFullscreen = window.__request; });
     ok(!refused[0] && !refused[1] && refused[2] && refused[3] === '全画面', `when the browser refuses full screen, the view fills the window and the exit button returns it (${JSON.stringify(refused)})`);
     const fallback = await p.evaluate(async () => {
@@ -107,25 +107,13 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
     ok((await p.isChecked('#perspective')) && (await p.isChecked('#fog')), 'defaults: perspective and fog on');
     const persp = await view(p); await p.uncheck('#perspective'); await p.waitForTimeout(300); const ortho = await view(p);
     ok(ortho > persp * 0.7 && ortho < persp * 1.4, `the orthographic view is refitted (${persp} -> ${ortho})`); await p.check('#perspective');
-    // figure for papers: the orientation of the 3D view (checked against 3Dmol.js's own projection), SVG and a 300 dpi PNG
-    const ratio = await p.evaluate(async () => {
-      const F = await import('./figure.js'); const div = document.createElement('div'); div.style.cssText = 'width:300px;height:300px;position:fixed;left:0;top:0'; document.body.append(div);
-      const v = $3Dmol.createViewer(div, {}); v.setProjection('orthographic'); const pts = [[0, 0, 0], [1.5, 0.2, -0.3], [-0.7, 1.1, 0.9], [0.3, -1.2, 0.5]];
-      v.addModel().addAtoms(pts.map(([x, y, z]) => ({ elem: 'C', x, y, z, bonds: [] }))); v.setStyle({}, { sphere: { radius: 0.3 } }); v.zoomTo(); v.rotate(40, 'y'); v.rotate(-25, 'x'); v.rotate(70, 'z'); v.render();
-      const g = v.getView(), sc = pts.map(q => v.modelToScreen({ x: q[0], y: q[1], z: q[2] })), f = pts.map(q => F.rotate([q[0] + g[0], q[1] + g[1], q[2] + g[2]], g.slice(4, 8)));
-      const r = []; for (let i = 1; i < 4; i++) r.push((sc[i].x - sc[0].x) / (f[i][0] - f[0][0]), (sc[i].y - sc[0].y) / (f[0][1] - f[i][1])); div.remove(); return r;
-    });
-    ok(ratio.every(x => Math.abs(x / ratio[0] - 1) < 1e-4), `the figure uses the rotation of the 3D view (${ratio.map(x => x.toFixed(3)).join(' ')})`);
-    ok(await p.isHidden('#figurePreview'), 'the figure preview is made only when the figure section is opened');
-    await p.click('#figure summary'); await p.waitForTimeout(300);
-    ok(await p.isVisible('#figurePreview') && (await p.getAttribute('#figurePreview', 'src')).startsWith('blob:'), 'opening the figure section shows a preview');
-    for (const m of ['smooth', 'matte', 'glossy', 'classic', 'outlined']) {
-      await p.selectOption('#material', m); const svg = await saved(p, () => p.click('#saveSvg'));
-      ok(svg.name === 'Water.svg' && svg.text.startsWith('<?xml') && /<svg [^>]*viewBox="0 0 800 \d+"/.test(svg.text) && (m === 'classic' ? /radialGradient/.test(svg.text) : !/radialGradient/.test(svg.text)) && !/href="http/.test(svg.text), `the figure is saved as SVG (${m}, ${svg.text.length} bytes)`);
-    }
-    await p.selectOption('#figureWidth', '1200'); const fig = await saved(p, () => p.click('#saveFigurePng'));
-    const u32 = o => fig.bytes.readUInt32BE(o), phys = fig.bytes.indexOf('pHYs');
-    ok(fig.name === 'Water.png' && u32(16) === 1200 && phys > 0 && phys < fig.bytes.indexOf('IDAT') && u32(phys + 4) === 11811 && fig.bytes[phys + 12] === 1, `the figure PNG is 1200 px wide and records 300 dpi (${u32(16)} x ${u32(20)})`);
+    // high resolution: the same 3D view with the longer side 3000 px, recorded as 300 dpi; the view keeps its size
+    const size = await p.evaluate(() => { const c = document.querySelector('#viewer canvas'); return [c.width, c.height]; });
+    const big = await saved(p, () => p.click('#savePngLarge'));
+    const u32 = o => big.bytes.readUInt32BE(o), phys = big.bytes.indexOf('pHYs'), after = await p.evaluate(() => { const c = document.querySelector('#viewer canvas'); return [c.width, c.height]; });
+    ok(big.name === 'Water.png' && Math.max(u32(16), u32(20)) === 3000 && Math.abs(u32(16) / u32(20) - size[0] / size[1]) < 0.01 && phys > 0 && phys < big.bytes.indexOf('IDAT') && u32(phys + 4) === 11811 && big.bytes[phys + 12] === 1 && after.join() === size.join() && await p.evaluate(() => devicePixelRatio) === 1,
+      `the high-resolution PNG has the shape of the view, 3000 px on the longer side and 300 dpi, and the view is restored (${u32(16)}x${u32(20)}, view ${size} -> ${after})`);
+    ok(!(await p.$('#figure')) && !(await p.$('#saveSvg')), 'there is no separate figure section');
     ok(p.other.length === 0 && p.errors.length === 0, `no request to another host and no script error (${p.other.concat(p.errors).join(' ')})`);
     await p.ctx.close();
   }
@@ -143,6 +131,14 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
     ok(gjf.name === 'TS_1_H2O_test.gjf' && gjf.text.startsWith('# opt freq b3lyp/6-31g(d)\n\nTS 1: H2O / test\n\n0 1\n O       0.00000000      0.00000000      0.11730000\n') && gjf.text.endsWith('-0.46920000\n\n'), `Gaussian input file with a safe file name (${gjf.name})`);
     await p.fill('#mult', '2'); ok(await p.isVisible('#spinWarn') && (await p.textContent('#spinWarn')).includes('電子 10 個'), 'an impossible multiplicity is reported');
     await p.fill('#charge', '1'); ok(await p.isHidden('#spinWarn') && (await p.textContent('#preview')).includes('\n1 2\n'), 'charge 1 and multiplicity 2 fit 9 electrons');
+    // an empty or fractional charge, or a multiplicity below 1, is not written into an input file (review 2026-12-11)
+    const refused = [];
+    for (const [q, m] of [['', '2'], ['0.5', '2'], ['1', '0']]) {
+      await p.fill('#charge', q); await p.fill('#mult', m);
+      refused.push([q, m, await p.isDisabled('#saveFile'), await p.isDisabled('#copyText'), await p.isVisible('#saveError'), (await p.textContent('#saveError')).includes('整数'), await p.isHidden('#spinWarn')]);
+    }
+    await p.fill('#charge', '1'); await p.fill('#mult', '2');
+    ok(refused.every(r => r.slice(2).every(Boolean)) && !(await p.isDisabled('#saveFile')) && await p.isHidden('#saveError'), `Gaussian input: a charge or multiplicity that is not a whole number is refused with the reason (${JSON.stringify(refused)})`);
     await p.selectOption('#format', 'mol');
     ok(await p.isVisible('#saveError') && (await p.textContent('#saveError')).length > 5 && await p.isDisabled('#saveFile'), `a file that cannot be written says why next to the buttons (${await p.textContent('#saveError')})`);
     await p.selectOption('#format', 'orca'); const inp = await saved(p, () => p.click('#saveFile'));
@@ -213,7 +209,8 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
     await p.ctx.close();
   }
   // 4. phone width, and text at 150 %
-  for (const [name, opts, big] of [['390 px', { viewport: { width: 390, height: 800 } }, false], ['390 px, text 150 %', { viewport: { width: 390, height: 800 } }, true], ['1280 px, text 150 %', { viewport: { width: 1280, height: 800 } }, true]]) {
+  let wideSeen = 0;
+  for (const [name, opts, big] of [['390 px', { viewport: { width: 390, height: 800 } }, false], ['390 px, text 150 %', { viewport: { width: 390, height: 800 } }, true], ['1280 px, text 150 %', { viewport: { width: 1280, height: 800 } }, true], ['1280 px', { viewport: { width: 1280, height: 800 } }, false]]) {
     for (const path of ['', 'en/']) {
       const p = await open(path, opts);
       if (big) await p.addStyleTag({ content: 'html{font-size:150%}' });
@@ -221,9 +218,15 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
       const over = await overflow(p);
       const cut = await p.$$eval('button:not([hidden]), select, input, textarea, #viewer', (els, w) => els.filter(e => e.offsetParent && !e.closest('.tableWrap')).filter(e => { const r = e.getBoundingClientRect(); return r.left < -1 || r.right > w + 1; }).map(e => e.id || e.textContent), opts.viewport.width);
       ok(over <= 0 && cut.length === 0, `${name} (${path || 'ja'}): no horizontal overflow, no control cut off (${over}; ${cut.join(', ')})`);
+      // a table that scrolls sideways takes the keyboard focus and has a name
+      await p.click('#atomDetails summary'); await p.waitForTimeout(100);
+      const wraps = await p.$$eval('.tableWrap', els => els.filter(e => e.offsetParent).map(e => [e.scrollWidth > e.clientWidth + 1, e.tabIndex, e.getAttribute('role'), e.getAttribute('aria-label')]));
+      if (wraps.some(w => w[0])) wideSeen++;
+      ok(wraps.length === 2 && wraps.every(([wide, tab, role, label]) => (wide ? tab === 0 && role === 'region' && /\S/.test(label || '') : tab === -1 && role === null)), `${name} (${path || 'ja'}): tables that scroll sideways can be focused and are named (${JSON.stringify(wraps)})`);
       await p.ctx.close();
     }
   }
+  ok(wideSeen > 0 && wideSeen < 8, `a table scrolls sideways at some widths, not at all (${wideSeen} of 8)`);
   // 4b. notes of the report are counted above the view and link to it
   {
     const p = await open('');
@@ -249,8 +252,10 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
       const m = [a * h + d * e + b * g - c * f, b * h + d * f + c * e - a * g, c * h + d * g + a * f - b * e, d * h - a * e - b * f - c * g], sg = Math.sign(m[3]) || 1, n = Math.hypot(m[0], m[1], m[2]) || 1;
       return [...m.slice(0, 3).map(v => sg * v / n), 2 * Math.acos(Math.min(1, Math.abs(m[3]))) * 180 / Math.PI];
     };
-    // a click on an atom picks it (modelToScreen gives page coordinates; an atom behind another one picks the front one)
-    const spots = await p.evaluate(() => { const v = window.__viewer; return v.getModel().selectedAtoms({}).map(a => ({ ...v.modelToScreen({ x: a.x, y: a.y, z: a.z }), serial: a.serial })); });
+    // a click on an atom picks it (modelToScreen gives page coordinates, the mouse takes window coordinates; an atom
+    // behind another one picks the front one)
+    await p.locator('#viewer').scrollIntoViewIfNeeded();
+    const spots = await p.evaluate(() => { const v = window.__viewer; return v.getModel().selectedAtoms({}).map(a => { const q = v.modelToScreen({ x: a.x, y: a.y, z: a.z }); return { x: q.x - scrollX, y: q.y - scrollY, serial: a.serial }; }); });
     let hit = '';
     for (const at of spots) { await p.mouse.click(at.x, at.y); await p.waitForTimeout(150); hit = await p.textContent('#picked'); if (/^原子 \d+：/.test(hit)) break; }
     ok(/^原子 \d+：/.test(hit), `a click on an atom still picks it (${hit})`);
