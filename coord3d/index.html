@@ -42,14 +42,14 @@
  }
 }
 </script>
-<link rel="icon" href="icon.svg?v=20261211-42" type="image/svg+xml">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=20261211-42">
-<link rel="stylesheet" href="style.css?v=20261211-42">
+<link rel="icon" href="icon.svg?v=20261211-43" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=20261211-43">
+<link rel="stylesheet" href="style.css?v=20261211-43">
 </head>
 <body>
 <a class="skip-link" href="#main" data-t="skip">本文へ移動</a>
 <header class="site-header">
-<h1 class="brand"><img class="brand-icon" src="icon.svg?v=20261211-42" alt="" width="26" height="26">Coord3D<span class="brand-sep" data-t="brandSep">：</span><span class="brand-sub" data-t="brandSub">分子座標の3D表示・変換ツール</span></h1>
+<h1 class="brand"><img class="brand-icon" src="icon.svg?v=20261211-43" alt="" width="26" height="26">Coord3D<span class="brand-sep" data-t="brandSep">：</span><span class="brand-sub" data-t="brandSub">分子座標の3D表示・変換ツール</span></h1>
 <a class="home-link" href="../tools.html" data-home="tools">← <span data-t="toolsPage">ツール</span></a>
 <div class="language-switch" role="group" aria-label="言語" data-t-label="languageLabel"><button type="button" id="langJa" lang="ja" aria-pressed="true">日本語</button><button type="button" id="langEn" lang="en" aria-pressed="false">English</button></div>
 </header>
@@ -70,27 +70,29 @@
 <button type="button" id="clear" data-t="clear">消去</button>
 </div>
 <p id="fileStatus" class="hint" role="status"></p>
+<p class="hint" id="formatsNote" data-t="formatsNote">読める形式：元素記号と XYZ 座標の行（XYZ、Gaussian・ORCA の入力と出力など）、MOL・SDF・MOL2・PDB・CIF・CML・cube・fchk・Molden・Chemical JSON。詳しくは<a href="#method">読み取りと確認の方法</a>。</p>
 </div>
 <div class="pane" id="viewPane">
 <div class="view-head" id="viewHead" hidden><label class="inline-field" id="pickBox" hidden><span data-t="shownLabel">構造</span><select id="structureSelect"></select></label><span id="viewInfo"></span><a href="#report" id="warnLink" hidden></a></div>
-<div class="viewer-box dark"><div id="viewer" tabindex="0" role="application" aria-label="分子の3D表示。ドラッグで回転、ホイールで拡大・縮小。矢印キーで回転、+ と - で拡大・縮小、0 で視点を戻します。" data-t-label="viewerLabel"></div><p id="viewerEmpty" class="viewer-empty" data-t="viewerEmpty">読み取った構造をここに表示します</p></div>
+<div class="viewer-box dark"><div id="viewer" tabindex="0" role="application" aria-label="分子の3D表示。ドラッグで回転、ホイールで拡大・縮小。矢印キーで回転、+ と - で拡大・縮小、0 で視点を戻します。" data-t-label="viewerLabel"></div><p id="viewerEmpty" class="viewer-empty" data-t="viewerEmpty">読み取った構造をここに表示します</p><button type="button" id="fullExit" class="full-exit" data-t="exitFullScreen" hidden>全画面を終了</button></div>
 <ul id="legend" class="legend" aria-label="元素の色" data-t-label="legendLabel" hidden></ul>
 <div class="controls">
 <label class="inline-field"><span data-t="styleLabel">表示</span><select id="style"><option value="ball" data-t="styleBall">球と棒</option><option value="stick" data-t="styleStick">棒</option><option value="spacefill" data-t="styleSpacefill">空間充填</option><option value="line" data-t="styleLine">線</option></select></label>
 <label class="inline-field"><span data-t="backgroundLabel">背景</span><select id="background"><option value="white" data-t="bgWhite">白</option><option value="dark" data-t="bgDark" selected>黒</option><option value="transparent" data-t="bgTransparent">透明（画像）</option></select></label>
+<label class="inline-field"><span data-t="paletteLabel">配色</span><select id="palette"><option value="standard" data-t="palStandard">標準</option><option value="publication" data-t="palPublication">落ち着いた色</option><option value="pastel" data-t="palPastel">パステル</option><option value="contrast" data-t="palContrast">高コントラスト</option><option value="mono" data-t="palMono">白黒</option></select></label>
+</div>
+<div class="controls">
+<label class="inline-field"><span data-t="shadingLabel">陰影</span><select id="shading"><option value="off" data-t="shadeOff">なし</option><option value="weak" data-t="shadeWeak">弱い</option><option value="strong" data-t="shadeStrong">強い</option></select></label>
 <label class="check"><input type="checkbox" id="showH" checked><span data-t="showH">水素を表示</span></label>
 <label class="check"><input type="checkbox" id="showNumbers"><span data-t="showNumbers">番号を表示</span></label>
 <label class="check"><input type="checkbox" id="outline"><span data-t="outline">輪郭線</span></label>
-</div>
-<div class="controls">
-<label class="inline-field"><span data-t="paletteLabel">配色</span><select id="palette"><option value="standard" data-t="palStandard">標準</option><option value="publication" data-t="palPublication">落ち着いた色</option><option value="pastel" data-t="palPastel">パステル</option><option value="contrast" data-t="palContrast">高コントラスト</option><option value="mono" data-t="palMono">白黒</option></select></label>
-<label class="inline-field"><span data-t="shadingLabel">陰影</span><select id="shading"><option value="off" data-t="shadeOff">なし</option><option value="weak" data-t="shadeWeak">弱い</option><option value="strong" data-t="shadeStrong">強い</option></select></label>
 <label class="check"><input type="checkbox" id="perspective" checked><span data-t="perspective">遠近法</span></label>
 <label class="check"><input type="checkbox" id="fog" checked><span data-t="fog">奥を薄く</span></label>
 </div>
 <div class="controls">
 <button type="button" id="resetView" data-t="resetView">視点を戻す</button>
 <button type="button" id="savePng" data-t="savePng">画像を保存（PNG）</button>
+<button type="button" id="fullScreen" data-t="fullScreen" aria-pressed="false">全画面</button>
 </div>
 <div class="controls" id="quickSave" hidden>
 <label class="inline-field"><span data-t="formatLabel">形式</span><select id="format"><option value="xyz" data-t="fmtXyz">XYZ（.xyz）</option><option value="gjf" data-t="fmtGjf">Gaussian 入力（.gjf）</option><option value="orca" data-t="fmtOrca">ORCA 入力（.inp）</option><option value="csv" data-t="fmtCsv">CSV（.csv）</option><option value="pdb" data-t="fmtPdb">PDB（.pdb）</option><option value="mol" data-t="fmtMol">MOL（.mol）</option><option value="sdf" data-t="fmtSdf">SDF（.sdf）</option><option value="mol2" data-t="fmtMol2">MOL2（.mol2）</option></select></label>
@@ -98,7 +100,7 @@
 </div>
 <p id="saveError" class="error" role="status" hidden></p>
 <p id="spinWarn" class="error" role="status" hidden></p>
-<details id="figure"><summary data-t="figureHead">論文用の図（SVG・高解像度 PNG）</summary>
+<details id="figure"><summary data-t="figureHead">高解像度の画像（SVG・PNG）</summary>
 <p class="hint" data-t="figureNote">表示中の向き・表示・配色・背景で、分子全体が入るように描きます。遠近法は使いません。</p>
 <div class="controls">
 <label class="inline-field"><span data-t="materialLabel">質感</span><select id="material"><option value="smooth" data-t="matSmooth">なめらか</option><option value="matte" data-t="matMatte">つや消し</option><option value="glossy" data-t="matGlossy">つや</option><option value="classic" data-t="matClassic">グラデーション（輪郭線つき）</option><option value="outlined" data-t="matOutlined">輪郭線（段階的な陰影）</option></select></label>
@@ -107,8 +109,8 @@
 </div>
 <img id="figurePreview" class="figure-preview" alt="保存する図のプレビュー" data-t-alt="figurePreviewAlt">
 <div class="controls">
-<button type="button" id="saveSvg" data-t="saveSvg">図を保存（SVG）</button>
-<button type="button" id="saveFigurePng" data-t="saveFigurePng">図を保存（PNG）</button>
+<button type="button" id="saveSvg" data-t="saveSvg">SVG を保存</button>
+<button type="button" id="saveFigurePng" data-t="saveFigurePng">PNG を保存</button>
 </div>
 <p id="figureStatus" class="hint" role="status"></p>
 </details>
@@ -171,7 +173,7 @@
 
 <footer><p>© 2026 <a href="../index.html" data-home="index">Yosuke Matsuo</a> · <a href="../tools.html" data-home="tools" data-t="toolsPage">ツール</a></p><p><a href="https://github.com/yosuke-matsuo/yosuke-matsuo.github.io/tree/main/coord3d" data-t="sourceCode" target="_blank" rel="noopener noreferrer">ソースコード</a> · <span data-t="codeLicense">Coord3D のプログラム：</span><a href="LICENSE.txt">MIT License</a></p></footer>
 </main>
-<script src="vendor/3Dmol-min.js?v=20261211-42"></script>
-<script type="module" src="app.js?v=20261211-42"></script>
+<script src="vendor/3Dmol-min.js?v=20261211-43"></script>
+<script type="module" src="app.js?v=20261211-43"></script>
 </body>
 </html>

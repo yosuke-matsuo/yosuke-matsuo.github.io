@@ -99,3 +99,13 @@ footer{padding:1.6rem 0 2.2rem;border-top:1px solid var(--line);color:var(--mute
 /* the space before the English subtitle is dropped at the start of the inline-block */html[lang=en] .brand-sub{margin-left:.3em}@media(max-width:560px){html[lang=en] .brand-sub{margin-left:0}}
 #figure{margin-top:.9rem}#figure summary{cursor:pointer;font-weight:600;font-size:.95rem}
 .figure-preview{display:block;max-width:100%;max-height:18rem;margin:.7rem 0 0;border:1px solid var(--line);background:repeating-conic-gradient(#e9ece6 0 25%,#fff 0 50%) 0 0/20px 20px}.figure-preview:not([src]){display:none}
+/* the input column is as tall as the view column; the text box takes the rest of it */
+.workspace{align-items:stretch}#inputPane{display:flex;flex-direction:column}#paste{flex:1 1 auto}
+#formatsNote{margin-top:.4rem}
+/* controls beside the text box and under the view: smaller than the view itself */
+.workspace .controls{gap:.45rem .7rem;margin-top:.55rem}.workspace .controls .inline-field,.workspace .controls label.check{font-size:.86rem}.workspace .controls select,.workspace .controls button{padding:.25rem .45rem;font-size:.86rem}.workspace .controls button.primary{padding:.25rem 1.1rem}
+/* full screen: the view box alone; .full fills the window where the browser has no Fullscreen API */
+.viewer-box:fullscreen{height:100%;margin:0;border:0;border-radius:0}
+.viewer-box.full{position:fixed;inset:0;z-index:50;height:auto;margin:0;border:0;border-radius:0}html.view-full{overflow:hidden}
+.full-exit{position:absolute;top:.6rem;right:.6rem;z-index:2;padding:.3rem .7rem}
+@media(max-width:820px){#paste{flex:none}}
