@@ -509,8 +509,16 @@ test('figure: colors, rotation, projection and depth order', () => {
   for (const q of prims.filter(x => x[0] === 'polygon')) for (let i = 0; i < 8; i += 2) assert.ok(q[1][i] > sc.atoms[0].x + 0.3 * sc.atoms[0].radius && q[1][i] < sc.atoms[1].x - 0.3 * sc.atoms[1].radius);
   assert.equal(primitives(sc, { material: 'outlined' }).filter(q => q[0] === 'ellipse').length, 12);
   const svg = figureSvg({ ...sc, numbers: true }, { material: 'classic', background: null, title: 'a<b' });
-  assert.match(svg, /<title>a&lt;b<\/title>/); assert.doesNotMatch(svg, /<rect/); assert.equal((svg.match(/<radialGradient/g) || []).length, 2); assert.equal((svg.match(/<line /g) || []).length, 2);
+  assert.match(svg, /<title>a&lt;b<\/title>/); assert.doesNotMatch(svg, /<rect/); assert.equal((svg.match(/<radialGradient/g) || []).length, 2); assert.doesNotMatch(svg, /<line /);
+  assert.equal((svg.match(/<circle [^>]*url\(#g/g) || []).length, 2);
   assert.match(svg, />1<\/text>/); assert.equal(buildScene([], [], [0, 0, 0, 1]), null);
+  // every finish draws in depth order: a front bond crossing an atom far behind stays in front
+  const cross = buildScene([{ pos: [-0.7, 0, 2], color: '#374151', r: 0.36 }, { pos: [0.7, 0, 2], color: '#374151', r: 0.36 }, { pos: [0, 0, -2], color: '#dc2626', r: 0.36 }], [[0, 1]], [0, 0, 0, 1], { bondWidth: 0.24 });
+  for (const material of ['classic', 'smooth', 'outlined']) {
+    const list = primitives(cross, { material }), back = list.findIndex(q => q[0] !== 'polygon' && Math.abs(q[1][0] - cross.atoms[2].x) < 1e-6 && Math.abs(q[1][2] - cross.atoms[2].radius) < 1e-6);
+    assert.ok(back >= 0 && list.findIndex(q => q[0] === 'polygon') > back, `${material}: the bond is drawn after the atom behind it`);
+  }
+  assert.equal(primitives(cross, { material: 'classic' }).filter(q => q[0] === 'sphere').length, 3);
 });
 
 test('figure: the PNG records the resolution in a pHYs chunk', () => {

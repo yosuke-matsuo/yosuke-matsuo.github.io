@@ -90,7 +90,7 @@ function inside(atom, x, y, dx, dy, length, inward, unit) {
 }
 
 // Drawing primitives in depth order: ['polygon', [x1, y1, ...], fill] or ['ellipse', [cx, cy, r], fill].
-// Not used for the classic material (gradient spheres), which drawFigure handles itself.
+// The classic material gives flat bond pieces and ['sphere', [cx, cy, r], color] for gradient spheres with an outline.
 export function primitives(scene, { material = 'smooth', strength = 1, highlight = 1 } = {}) {
   const unit = 0.0257 * scene.k, width = scene.bondWidth, out = [];
   const pieces = scene.atoms.map(a => [a.depth, 1, a]);
@@ -112,6 +112,7 @@ export function primitives(scene, { material = 'smooth', strength = 1, highlight
   for (const [, kind, v] of pieces) {
     if (kind === 0) {
       const [x1, y1, x2, y2, nx, ny, color] = v, { shades: sh } = shades(color, material, strength, highlight);
+      if (material === 'classic') { const h = width / 2; out.push(['polygon', [x1 - nx * h, y1 - ny * h, x2 - nx * h, y2 - ny * h, x2 + nx * h, y2 + ny * h, x1 + nx * h, y1 + ny * h], color]); continue; }
       const bands = material === 'outlined' ? 3 : 7;
       for (let i = 0; i < bands; i++) {
         const lo = (i / bands - 0.5) * width, hi = ((i + 1) / bands - 0.5) * width, level = 1 - Math.abs((i + 0.5) / bands * 2 - 1);
@@ -120,6 +121,7 @@ export function primitives(scene, { material = 'smooth', strength = 1, highlight
       }
     } else {
       const { x, y, radius: r, color } = v, { shadow, shades: sh } = shades(color, material, strength, highlight);
+      if (material === 'classic') { out.push(['sphere', [x, y, r], color]); continue; }
       if (material === 'outlined') out.push(['ellipse', [x, y, r + Math.max(0.6, 0.82 * unit)], OUTLINED_COLOR]);
       out.push(['ellipse', [x, y, r], shadow]);
       // concentric shifted discs: vector shading that looks the same in SVG and PNG
@@ -142,27 +144,20 @@ export function figureSvg(scene, { material = 'smooth', strength = 1, highlight 
   parts.push('<?xml version="1.0" encoding="UTF-8"?>',
     `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`, `<title>${escXml(title)}</title>`);
   if (background) parts.push(`<rect width="100%" height="100%" fill="${background}"/>`);
+  const ids = new Map();
   if (material === 'classic') {
-    const ids = new Map(), defs = [];
+    const defs = [];
     for (const a of scene.atoms) if (!ids.has(a.color)) {
       const g = gradientColors(a.color, strength, highlight), id = `g${ids.size}`; ids.set(a.color, id);
       defs.push(`<radialGradient id="${id}" cx="32%" cy="26%" r="72%"><stop offset="0%" stop-color="${g.light}"/><stop offset="58%" stop-color="${g.base}"/><stop offset="100%" stop-color="${g.dark}"/></radialGradient>`);
     }
     parts.push('<defs>', ...defs, '</defs>');
-    for (const [a, b] of [...scene.bonds].sort((p, q) => p[0].depth + p[1].depth - q[0].depth - q[1].depth)) {
-      if (!scene.bondWidth) break;
-      const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
-      for (const [p, q, c] of [[a, { x: mx, y: my }, a.color], [{ x: mx, y: my }, b, b.color]])
-        parts.push(`<line x1="${n(p.x)}" y1="${n(p.y)}" x2="${n(q.x)}" y2="${n(q.y)}" stroke="${blend(c, '#000000', 0.12)}" stroke-width="${n(scene.bondWidth)}" stroke-linecap="round"/>`);
-    }
-    for (const a of [...scene.atoms].sort((p, q) => p.depth - q.depth))
-      parts.push(`<circle cx="${n(a.x)}" cy="${n(a.y)}" r="${n(a.radius)}" fill="url(#${ids.get(a.color)})" stroke="${ATOM_OUTLINE}" stroke-width="${n(Math.max(0.6, 0.98 * unit))}"/>`);
-  } else {
-    for (const [kind, p, fill] of primitives(scene, { material, strength, highlight })) {
-      // a thin stroke of the same color hides the hairline seams between adjacent bands
-      if (kind === 'polygon') parts.push(`<polygon points="${p.map(n).join(' ')}" fill="${fill}" stroke="${fill}" stroke-width="${n(0.25 * unit)}"/>`);
-      else parts.push(`<circle cx="${n(p[0])}" cy="${n(p[1])}" r="${n(p[2])}" fill="${fill}"/>`);
-    }
+  }
+  for (const [kind, p, fill] of primitives(scene, { material, strength, highlight })) {
+    // a thin stroke of the same color hides the hairline seams between adjacent bands and pieces
+    if (kind === 'polygon') parts.push(`<polygon points="${p.map(n).join(' ')}" fill="${fill}" stroke="${fill}" stroke-width="${n(0.25 * unit)}"/>`);
+    else if (kind === 'sphere') parts.push(`<circle cx="${n(p[0])}" cy="${n(p[1])}" r="${n(p[2])}" fill="url(#${ids.get(fill)})" stroke="${ATOM_OUTLINE}" stroke-width="${n(Math.max(0.6, 0.98 * unit))}"/>`);
+    else parts.push(`<circle cx="${n(p[0])}" cy="${n(p[1])}" r="${n(p[2])}" fill="${fill}"/>`);
   }
   if (scene.numbers) for (const a of scene.atoms) if (a.label != null)
     parts.push(`<text x="${n(a.x)}" y="${n(a.y)}" fill="${contrastColor(a.color)}" font-family="Arial, Helvetica, sans-serif" font-size="${n(labelSize(a, unit))}" font-weight="700" text-anchor="middle" dominant-baseline="central">${escXml(a.label)}</text>`);
@@ -175,29 +170,17 @@ export function drawFigure(ctx, scene, { material = 'smooth', strength = 1, high
   const unit = 0.0257 * scene.k;
   ctx.save(); ctx.scale(scale, scale);
   if (background) { ctx.fillStyle = background; ctx.fillRect(0, 0, scene.width, scene.height); }
-  if (material === 'classic') {
-    ctx.lineCap = 'round';
-    for (const [a, b] of [...scene.bonds].sort((p, q) => p[0].depth + p[1].depth - q[0].depth - q[1].depth)) {
-      if (!scene.bondWidth) break;
-      const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
-      ctx.lineWidth = scene.bondWidth;
-      for (const [p, q, c] of [[a, { x: mx, y: my }, a.color], [{ x: mx, y: my }, b, b.color]]) { ctx.strokeStyle = blend(c, '#000000', 0.12); ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke(); }
-    }
-    for (const a of [...scene.atoms].sort((p, q) => p.depth - q.depth)) {
-      const g = gradientColors(a.color, strength, highlight), r = a.radius;
+  ctx.lineJoin = 'miter';
+  for (const [kind, p, fill] of primitives(scene, { material, strength, highlight })) {
+    ctx.beginPath();
+    if (kind === 'polygon') { ctx.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) ctx.lineTo(p[i], p[i + 1]); ctx.closePath(); ctx.fillStyle = fill; ctx.fill(); ctx.strokeStyle = fill; ctx.lineWidth = 0.25 * unit; ctx.stroke(); }
+    else if (kind === 'sphere') {
+      const [x, y, r] = p, g = gradientColors(fill, strength, highlight);
       // SVG radialGradient cx=32% cy=26% r=72% of the bounding box
-      const grad = ctx.createRadialGradient(a.x - r + 0.64 * r, a.y - r + 0.52 * r, 0, a.x - r + 0.64 * r, a.y - r + 0.52 * r, 1.44 * r);
+      const grad = ctx.createRadialGradient(x - 0.36 * r, y - 0.48 * r, 0, x - 0.36 * r, y - 0.48 * r, 1.44 * r);
       grad.addColorStop(0, g.light); grad.addColorStop(0.58, g.base); grad.addColorStop(1, g.dark);
-      ctx.fillStyle = grad; ctx.beginPath(); ctx.arc(a.x, a.y, r, 0, 2 * Math.PI); ctx.fill();
-      ctx.strokeStyle = ATOM_OUTLINE; ctx.lineWidth = Math.max(0.6, 0.98 * unit); ctx.stroke();
-    }
-  } else {
-    ctx.lineJoin = 'miter'; ctx.lineWidth = 0.25 * unit;
-    for (const [kind, p, fill] of primitives(scene, { material, strength, highlight })) {
-      ctx.fillStyle = fill; ctx.beginPath();
-      if (kind === 'polygon') { ctx.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) ctx.lineTo(p[i], p[i + 1]); ctx.closePath(); ctx.fill(); ctx.strokeStyle = fill; ctx.stroke(); }
-      else { ctx.arc(p[0], p[1], p[2], 0, 2 * Math.PI); ctx.fill(); }
-    }
+      ctx.arc(x, y, r, 0, 2 * Math.PI); ctx.fillStyle = grad; ctx.fill(); ctx.strokeStyle = ATOM_OUTLINE; ctx.lineWidth = Math.max(0.6, 0.98 * unit); ctx.stroke();
+    } else { ctx.arc(p[0], p[1], p[2], 0, 2 * Math.PI); ctx.fillStyle = fill; ctx.fill(); }
   }
   if (scene.numbers) {
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
