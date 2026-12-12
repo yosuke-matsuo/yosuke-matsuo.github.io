@@ -253,4 +253,3 @@ td .input-block, td .error-marker { margin: 0; padding: .3rem .5rem; font-size: 
 .copy-btn { min-height: 2.5rem; margin-left: auto; padding: .3rem .9rem; border: 1px solid #ced7cc; border-radius: .25rem; background: #fff; color: var(--heading); font: inherit; font-weight: 600; cursor: pointer; }
 .copy-status:not(:empty) + .copy-btn { margin-left: 0; }
 .copy-btn:hover { border-color: var(--header); }
-.tool-summary { margin: 0 0 1rem; padding: 0 0 1.4rem; border-bottom: 1px solid var(--line); }

@@ -209,12 +209,24 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     ok(sis.length === 4 && sis[0] === 'Glucose: HRMS m/z: [M + Na]+ Calcd for C6H12O6Na 203.0526; Found 203.0524.', `batch: statements copied (${sis[0]})`);
     await p.fill('#batchInput', 'C6H12O6 [M+Q]+\nfoo'); await p.click('#batchForm button.primary');
     ok((await p.$$('#batchResults tr.row-error')).length === 2 && (await p.textContent('#batchResults')).includes('[M+Q]+'), 'batch: unreadable lines are marked with the reason');
+    await p.fill('#batchInput', 'C6H12 O6\nB C6H12O6'); await p.click('#batchForm button.primary');
+    const split = await p.$$eval('#batchResults tbody tr', r => r.map(x => [x.className, x.textContent]));
+    await p.click('#batchCopySi'); await p.waitForTimeout(150);
+    const siSplit = await p.evaluate(() => navigator.clipboard.readText());
+    ok(split.length === 2 && split[0][0] === 'row-error' && split[0][1].includes('Check where the formula starts') && split[1][0] !== 'row-error' && siSplit.split('\n').length === 1 && siSplit.startsWith('B: '), `batch: a formula split by a space is not calculated in part and gets no statement (${JSON.stringify(split)})`);
     // checker
     await p.click('#tab-checker'); await p.click('#checkExample');
     const st = await p.$$eval('#checkResults .badge', bs => bs.map(b => b.className.replace('badge ', '')));
     ok(st.join() === 'ok,error,ok,warn' && (await p.textContent('#checkResults')).includes('without the electron mass'), `checker: example verdicts ${st.join()}`);
     await p.fill('#checkInput', 'no HRMS data here'); await p.click('#checkForm button.primary');
     ok((await p.textContent('#checkSummary')).includes('No statement'), 'checker: message when nothing is found');
+    // a measured value after "found m/z [M+H]+" is read; one that cannot be read keeps the text and is not "ok"
+    await p.fill('#checkInput', '[M+H]+ calcd for C6H13O6 181.0707; found m/z [M+H]+ 183.0707\n[M+H]+ calcd for C6H13O6 181.0707; found (positive mode, ESI) 183.0707'); await p.click('#checkForm button.primary');
+    const items = await p.$$eval('#checkResults li', l => l.map(x => [x.querySelector('.badge').className.replace('badge ', ''), x.textContent]));
+    await p.click('#checkCopy'); await p.waitForTimeout(150);
+    const tsvCheck = (await p.evaluate(() => navigator.clipboard.readText())).split('\n');
+    ok(items.length === 2 && items.every(([b]) => b === 'warn') && items[0][1].includes('183.0707 (') && items[1][1].includes('could not be matched') && items[1][1].includes('positive mode, ESI) 183.0707') && tsvCheck[2].includes('could not be matched') && tsvCheck[2].endsWith('183.0707'),
+      `checker: measured values after m/z and an ion are read; an unread one is reported with the text on screen and in the copied table (${JSON.stringify(items)})`);
     await p.ctx.close();
   }
   // 10. HRMS Calc opened with a tool in the address
@@ -675,6 +687,17 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     const pre2 = await p.locator('pre[data-copy]').nth(i).textContent();
     ok(!/^(コピーしました|Copied)$/.test(st) && st.length > 0 && sel === pre2 && pre2.endsWith('\n\n') && (await p.locator('.copy-kind').nth(i).textContent()).includes(lang ? 'Requires a previous checkpoint' : '前の計算のchkが必要'),
       `${lang || 'ja/'}reaction: a refused copy selects the input instead of reporting success; Geom=AllCheck input is complete and needs the earlier checkpoint (${st})`);
+    // labels: Link 0 lines with the route section, and templates to edit
+    const kinds = await p.$$eval('pre[data-copy]', ps => ps.map(x => [x.dataset.copy, x.textContent.startsWith('%'), x.previousElementSibling.querySelector('.copy-kind').textContent, x.previousElementSibling.querySelector('.copy-btn').textContent]));
+    const L0 = lang ? 'Link 0 and route section' : 'Link 0＋ルート', TPL = lang ? 'Input template — edit before running' : '入力ひな型（要編集）', CT = lang ? 'Copy template' : 'ひな型をコピー';
+    ok(kinds.filter(k => k[0] === 'route' && k[1]).every(k => k[2] === L0) && kinds.filter(k => k[0] === 'partial').every(k => k[2] === TPL && k[3] === CT) && kinds.some(k => k[0] === 'partial') && kinds.some(k => k[2] === L0),
+      `${lang || 'ja/'}reaction: copy labels say Link 0 and route, or template to edit (${JSON.stringify(kinds.map(k => k[2]))})`);
+    const chks = await p.$$eval('pre[data-copy]', ps => ps.map(x => (x.textContent.match(/%chk=\S+/) || [''])[0]).filter(Boolean));
+    ok(new Set(chks).size === chks.length, `${lang || 'ja/'}reaction: no two inputs write the same checkpoint file (${chks.join(' ')})`);
+    await p.goto(`${BASE}/${lang}tools.html`);
+    const heads = await p.$$eval('main h2', hs => hs.map(h => [h.closest('section').id, h.querySelector('a')?.getAttribute('href'), h.textContent]));
+    ok(JSON.stringify(heads) === JSON.stringify(lang ? [['coord3d', '../coord3d/en/index.html', 'Coord3D'], ['hrms-calc', '../hrms-calc/en/index.html', 'HRMS Calc']] : [['coord3d', './coord3d/index.html', 'Coord3D'], ['hrms-calc', './hrms-calc/index.html', 'HRMS Calc']]) && (await p.$$('.tool-summary')).length === 0,
+      `${lang || 'ja/'}tools: each heading links to its tool; no list above (${JSON.stringify(heads)})`);
     await p.goto(`${BASE}/${lang}gaussian/troubleshooting.html`);
     ok((await p.$$eval('.copy-btn', b => b.length)) === 0, `${lang || 'ja/'}troubleshooting: error messages have no copy button`);
     await p.ctx.close();

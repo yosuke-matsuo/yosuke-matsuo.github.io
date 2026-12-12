@@ -23,8 +23,8 @@
 <title data-ja="ツール — 松尾洋介（Yosuke Matsuo）" data-en="Tools — Yosuke Matsuo">Tools — Yosuke Matsuo</title>
 <link rel="icon" href="../images/icon.svg?v=20261211-3" type="image/svg+xml"/>
 <link rel="apple-touch-icon" href="../images/apple-touch-icon.png?v=20261211-3"/>
-<link rel="stylesheet" href="../styles.css?v=20261212-5"/>
-<script defer src="../app.js?v=20261212-5"></script>
+<link rel="stylesheet" href="../styles.css?v=20261212-6"/>
+<script defer src="../app.js?v=20261212-6"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">Skip to content</a>
@@ -37,19 +37,25 @@
 
 <div class="page-body">
 <section class="intro"><h1 data-ja="ツール" data-en="Tools">Tools</h1></section>
-<ul class="home-tools tool-summary">
-<li><a href="../coord3d/en/index.html"><img class="tool-icon-small" src="../coord3d/icon.svg" alt="" width="20" height="20"/>Coord3D</a><span data-ja="論文の座標を貼り付けて、分子の立体構造を表示・保存" data-en="Paste coordinates from a paper to view a structure in 3D and export it.">Paste coordinates from a paper to view a structure in 3D and export it.</span></li>
-<li><a href="../hrms-calc/en/index.html"><img class="tool-icon-small" src="../hrms-calc/icon.svg" alt="" width="20" height="20"/>HRMS Calc</a><span data-ja="精密質量の計算、分子式の検索、論文のHRMS記載チェック" data-en="Calculate exact masses, search for formulas and check reported HRMS values.">Calculate exact masses, search for formulas and check reported HRMS values.</span></li>
-</ul>
 <section class="content-section reading" id="coord3d">
-<h2 data-ja="Coord3D（分子座標の3D表示・変換ツール）" data-en="Coord3D (3D Viewer and Converter for Molecular Coordinates)">Coord3D (3D Viewer and Converter for Molecular Coordinates)</h2>
-<p data-ja="論文の補足資料（Supporting Information / Supplementary Material。以下SI）などからコピーした分子の直交座標を貼り付けて、3Dで表示し、ファイルとして保存するウェブツールです。保存する前に、原子数・単位・読み取り結果を確認してください。" data-en="A web tool that reads Cartesian coordinates pasted from the supporting information (SI) of a paper, shows them in 3D, and saves them as files. Check the atom count, units and parsing notes before saving.">A web tool that reads Cartesian coordinates pasted from the supporting information (SI) of a paper, shows them in 3D, and saves them as files. Check the atom count, units and parsing notes before saving.</p>
-<ul class="compact-list"><li data-ja="原子の数の行がない座標、Gaussianの出力の表、複数の構造の座標を横に並べた表（見出しや列の並びから構造の区切りを推定）、PDFからコピーしてマイナス記号や改行が崩れた行を読み取り、直した箇所と読み取らなかった行を表示" data-en="Reads coordinates without an atom-count line, Gaussian orientation tables, tables with coordinates of several structures side by side (structure boundaries are inferred from the headings and columns), and lines whose minus signs or line breaks were garbled by copying from a PDF, and shows the corrections and the lines that were not read">Reads coordinates without an atom-count line, Gaussian orientation tables, tables with coordinates of several structures side by side (structure boundaries are inferred from the headings and columns), and lines whose minus signs or line breaks were garbled by copying from a PDF, and shows the corrections and the lines that were not read</li><li data-ja="構造ごとに原子数・組成式・分子量を表示し、近すぎる原子の組と孤立した原子を確認" data-en="Shows the number of atoms, formula, and molecular weight of each structure and reports atoms that are too close or isolated">Shows the number of atoms, formula, and molecular weight of each structure and reports atoms that are too close or isolated</li><li data-ja="XYZ、PDB、MOL、SDF、MOL2、Gaussian入力、ORCA入力、CSV、画像（PNG）として保存" data-en="Saves XYZ, PDB, MOL, SDF, MOL2, Gaussian input, ORCA input, CSV, and image (PNG) files">Saves XYZ, PDB, MOL, SDF, MOL2, Gaussian input, ORCA input, CSV, and image (PNG) files</li><li>MIT License</li></ul>
+<h2><a href="../coord3d/en/index.html"><img class="tool-icon-small" src="../coord3d/icon.svg" alt="" width="20" height="20"/>Coord3D</a></h2>
+<p data-ja="論文の補足資料（SI）から直交座標を貼り付けると、分子の立体構造を表示できます。" data-en="Paste Cartesian coordinates from a paper’s supporting information (SI) to view the molecule in 3D.">Paste Cartesian coordinates from a paper’s supporting information (SI) to view the molecule in 3D.</p>
+<ul class="compact-list">
+<li data-ja="Gaussianの座標表や、複数の構造が横に並んだ表も読み込めます。" data-en="You can also paste Gaussian orientation tables or coordinates for several structures arranged side by side.">You can also paste Gaussian orientation tables or coordinates for several structures arranged side by side.</li>
+<li data-ja="保存前に、原子数や単位、補正した箇所、読み取れなかった行を確認できます。" data-en="Before saving, check the atom count, units, corrections and any lines the tool could not read.">Before saving, check the atom count, units, corrections and any lines the tool could not read.</li>
+<li data-ja="XYZ、PDB、MOL、SDF、MOL2、Gaussian・ORCAの入力ファイル、CSV、PNGで保存できます。" data-en="Export structures as XYZ, PDB, MOL, SDF, MOL2, Gaussian or ORCA input files, or save a CSV table or PNG image.">Export structures as XYZ, PDB, MOL, SDF, MOL2, Gaussian or ORCA input files, or save a CSV table or PNG image.</li>
+</ul>
+<p class="muted"><a href="../coord3d/LICENSE.txt" aria-label="Coord3D — MIT License">MIT License</a></p>
 </section>
 <section class="content-section reading" id="hrms-calc">
-<h2 data-ja="HRMS Calc（精密質量計算ツール）" data-en="HRMS Calc (Exact Mass Calculator)">HRMS Calc (Exact Mass Calculator)</h2>
-<p data-ja="高分解能質量分析（HRMS）の精密質量を計算するウェブツールです。" data-en="A web tool that calculates exact masses for high-resolution mass spectrometry (HRMS).">A web tool that calculates exact masses for high-resolution mass spectrometry (HRMS).</p>
-<ul class="compact-list"><li><span data-lang="en">Calculates <i>m</i>/<i>z</i> from the formula of the neutral molecule and an ion type, taking the electron mass into account, and shows the molecular weight, the error from a measured value (ppm, mDa) and the isotope pattern</span></li><li><span data-lang="en">Finds candidate formulas for a measured <i>m</i>/<i>z</i> within a tolerance and per-element atom-count ranges</span></li><li><span data-lang="en">Calculates <i>m</i>/<i>z</i> for many compounds at once and writes HRMS statements for papers and SI</span></li><li><span data-lang="en">Checks pasted HRMS statements from papers and SI for errors in the calculated values (e.g., mishandling of the electron mass)</span></li><li>MIT License</li></ul>
+<h2><a href="../hrms-calc/en/index.html"><img class="tool-icon-small" src="../hrms-calc/icon.svg" alt="" width="20" height="20"/>HRMS Calc</a></h2>
+<p><span data-lang="en">Enter a neutral molecular formula and select an ion to calculate its theoretical <i>m</i>/<i>z</i>. The calculation accounts for the electron mass.</span></p>
+<ul class="compact-list">
+<li data-ja="同位体パターンと、実測値との差（ppm、mDa）を確認できます。" data-en="View the isotope pattern and the difference between measured and calculated values in ppm and mDa.">View the isotope pattern and the difference between measured and calculated values in ppm and mDa.</li>
+<li><span data-lang="en">Search for candidate formulas by measured <i>m</i>/<i>z</i>, mass tolerance and atom count ranges.</span></li>
+<li data-ja="複数の化合物を一括計算し、論文やSIに載せるHRMSの記載を作成・チェックできます。" data-en="Calculate values for a list of compounds, draft HRMS entries or check entries pasted from a paper or its SI.">Calculate values for a list of compounds, draft HRMS entries or check entries pasted from a paper or its SI.</li>
+</ul>
+<p class="muted"><a href="../hrms-calc/LICENSE.txt" aria-label="HRMS Calc — MIT License">MIT License</a></p>
 </section>
 </div>
 </main>

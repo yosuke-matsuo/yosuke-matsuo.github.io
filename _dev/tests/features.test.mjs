@@ -422,3 +422,32 @@ test('SI formula: an adduct element already in M is merged into the formula (rev
   assert.equal(siFormula(parseFormula('C6H11ClO6'), '[M+Cl]-', true), 'C6H11Cl2O6');
   assert.equal(siFormula(parseFormula('C2H3KO2'), '[M+Na]+', true), 'C2H3KO2Na', 'another metal is still written last');
 });
+
+test('SI checker and batch: measured values after m/z, an ion or a method; split formulas (review 2026-12)', () => {
+  const one = t => { const r = checkText(t); assert.equal(r.length, 1, t); return r[0]; };
+  const pre = '[M+H]+ calcd for C6H13O6 181.0707';
+  // the measured value is read whatever stands between "found" and the number (2 Da off: must be flagged)
+  for (const t of [pre + '; found m/z [M+H]+ 183.0707', pre + '; found (ESI) 183.0707', 'HRMS (ESI) m/z 183.0707 [M+H]+, calcd for C6H13O6 181.0707']) {
+    const r = one(t);
+    assert.deepEqual([r.found, r.status, r.codes.includes('foundOff')], ['183.0707', 'warn', true], t);
+    assert.ok(r.snippet.includes('183.0707'), r.snippet);
+  }
+  // a measured value that cannot be read is reported and kept in the quoted text (not "ok")
+  const u = one(pre + '; found (positive mode, ESI) 183.0707');
+  assert.deepEqual([u.found, u.status, u.codes], [null, 'warn', ['ok', 'foundUnread']]);
+  assert.ok(u.snippet.includes('183.0707'), u.snippet);
+  // the quotation of an unread value does not swallow the next record (Codex review)
+  const nx = checkText(pre + '; found -181.0710\nHRMS m/z 183.0707 [M+H]+ (calcd for C6H13O6 181.0707)');
+  assert.deepEqual(nx.map(x => [x.found, x.codes.includes('foundUnread'), x.codes.includes('foundOff')]), [[null, true, false], ['183.0707', false, true]]);
+  assert.ok(nx[0].snippet.endsWith('-181.0710') && !nx[0].snippet.includes('HRMS'), nx[0].snippet);
+  // a calculated value alone stays correct
+  assert.deepEqual([one(pre + '.').status, one(pre + '.').found], ['ok', null]);
+  // the next record's measured value (before its "calcd") is not taken by the previous record
+  const two = checkText(pre + ', HRMS found 181.0710 (calcd for C6H13O6 181.0707)');
+  assert.deepEqual(two.map(x => [x.found, x.status === 'ok']), [[null, true], ['181.0710', false]], 'the second record has no ion notation (charge assumed)');
+  // batch: a formula split by a space is not read in part; tabs, short names and a lone formula still work
+  const rows = parseBatch(['C6H12 O6', 'C₆H₁₂ O₆', 'C6H12O6 H2O', 'C6H12O6 + Na', 'B C6H12O6 [M+H]+', 'C1 C6H12O6', 'S1 C6H12O6 181.0707', 'C6H12\tO6', 'C6H12O6'].join('\n'), '[M+H]+');
+  assert.deepEqual(rows.map(r => [r.label, r.formula, r.error]), [
+    ['C6H12', 'O6', 'split'], ['C6H12', 'O6', 'split'], ['C6H12O6', 'H2O', 'split'], ['C6H12O6 +', 'Na', 'split'],
+    ['B', 'C6H12O6', null], ['C1', 'C6H12O6', null], ['S1', 'C6H12O6', null], ['C6H12', 'O6', null], ['', 'C6H12O6', null]]);
+});

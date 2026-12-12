@@ -318,6 +318,58 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
     ok(!p.errors.length && !p.other.length, `no page errors or outside requests (${p.errors.concat(p.other).join('; ')})`);
     await p.ctx.close();
   }
+  // 4c. examples one after another keep the user's input; a file read that finishes late does not overwrite a newer input;
+  //     a MOL file whose bond table contradicts the result is not saved as MOL/SDF (review 2026-12)
+  {
+    const p = await open('', { keepSettingsClosed: true });
+    const file = (name, text) => ({ name, mimeType: 'text/plain', buffer: Buffer.from(text) });
+    const pick = async key => { await p.click('#example'); await p.click(`[data-example="${key}"]`); await p.waitForTimeout(250); };
+    await p.fill('#paste', WATER); await p.selectOption('#unit', 'bohr'); await p.waitForTimeout(300);
+    await pick('catechin'); await pick('ethanol');
+    ok(await p.isVisible('#exampleUndo') && (await p.textContent('#undoExample')) === '前の入力に戻す', 'after two examples the own input can still be restored');
+    await p.click('#undoExample'); await p.waitForTimeout(300);
+    ok((await p.inputValue('#paste')) === WATER && (await p.inputValue('#unit')) === 'bohr', 'two examples later, the own text and unit come back');
+    await pick('catechin');
+    await p.setInputFiles('#file', [file('co.xyz', 'C 0 0 0\nO 0 0 1.13\n')]); await p.waitForFunction(() => document.querySelector('#structureTable tbody tr td')?.textContent === 'co');
+    ok(await p.isHidden('#exampleUndo'), 'an opened file drops the restore point of the example');
+    // slow reads: an example, typing or Clear while a file is read wins over the file
+    await p.evaluate(() => { const orig = File.prototype.text; File.prototype.text = function () { return new Promise(r => setTimeout(() => r(orig.call(this)), 700)); }; });
+    const order = [];
+    for (const [what, act] of [['example', () => pick('catechin')], ['typing', () => p.fill('#paste', WATER)], ['clear', () => p.click('#clear')]]) {
+      await p.setInputFiles('#file', [file('late.xyz', 'C 0 0 0\nO 0 0 1.13\n')]); await p.waitForTimeout(100);
+      await act(); const now = await p.inputValue('#paste'); await p.waitForTimeout(1100);
+      order.push([what, (await p.inputValue('#paste')) === now, !(await p.textContent('#fileStatus')).includes('1 ')]);
+    }
+    ok(order.every(([, kept, quiet]) => kept && quiet), `a late file read does not replace a newer input (${JSON.stringify(order)})`);
+    // a failed read leaves the input as it was
+    await p.fill('#paste', WATER); await p.waitForTimeout(300);
+    await p.setInputFiles('#file', [{ name: 'b.chk', mimeType: 'application/octet-stream', buffer: Buffer.from([71, 0, 0, 1]) }]); await p.waitForTimeout(1100);
+    ok((await p.inputValue('#paste')) === WATER && (await p.textContent('#fileStatus')).includes('b.chk'), 'a file that cannot be read leaves the input as it was');
+    await p.evaluate(() => { delete File.prototype.text; });
+    // C=O without H in a MOL file: MOL, SDF and MOL2 are refused with the reason, XYZ is still saved; the SDF of all
+    // structures leaves it out; all-H CH2O and CO with its charges are written
+    const mol = (name, atoms, bonds, extra = '') => [name, '  test              3D', '', `${String(atoms.length).padStart(3)}${String(bonds.length).padStart(3)}  0  0  0  0  0  0  0  0999 V2000`,
+      ...atoms.map(([e, x, y, z]) => `${x.toFixed(4).padStart(10)}${y.toFixed(4).padStart(10)}${z.toFixed(4).padStart(10)} ${e.padEnd(3)} 0  0  0  0  0  0  0  0  0  0  0  0`),
+      ...bonds.map(([a, b, t]) => `${String(a).padStart(3)}${String(b).padStart(3)}${String(t).padStart(3)}  0  0  0  0`), ...(extra ? [extra] : []), 'M  END', '$$$$'].join('\n');
+    const sdf = [mol('carbonyl', [['C', 0, 0, -0.6], ['O', 0, 0, 0.6]], [[1, 2, 2]]),
+      mol('CH2O', [['C', 0, 0, 0], ['O', 0, 0, 1.205], ['H', 0.943, 0, -0.588], ['H', -0.943, 0, -0.588]], [[1, 2, 2], [1, 3, 1], [1, 4, 1]]),
+      mol('CO', [['C', 0, 0, 0], ['O', 0, 0, 1.128]], [[1, 2, 3]], 'M  CHG  2   1  -1   2   1')].join('\n') + '\n';
+    await p.click('#viewSettings summary').catch(() => {});
+    await p.fill('#paste', sdf); await p.waitForTimeout(500);
+    const refused = [];
+    for (const f of ['mol', 'sdf', 'mol2']) { await p.selectOption('#format', f); refused.push([f, await p.isDisabled('#saveFile'), await p.isDisabled('#copyText'), await p.textContent('#saveError')]); }
+    ok(refused.every(r => r[1] && r[2] && r[3].includes('入力の C1=O2 と推定結果の C1≡O2 が一致しません') && r[3].includes('XYZ')), `MOL/SDF/MOL2 of C=O without H: refused with the reason (${JSON.stringify(refused)})`);
+    await p.selectOption('#format', 'sdf');
+    const all = await saved(p, () => p.click('#saveAll'));
+    ok((await p.textContent('#saveAllNote')).includes('carbonyl') && (all.text.match(/\$\$\$\$/g) || []).length === 2 && !all.text.startsWith('carbonyl') && /^  1  2  2  0/m.test(all.text) && /M  CHG  2   1  -1   2   1/.test(all.text), `the SDF of all structures leaves the contradicting one out and keeps C=O of CH2O and the charges of CO (${(await p.textContent('#saveAllNote'))})`);
+    await p.selectOption('#format', 'xyz'); const xyz = await saved(p, () => p.click('#saveFile'));
+    ok(xyz.text.startsWith('2\ncarbonyl'), 'XYZ of the same structure is saved');
+    await p.selectOption('#structureSelect', '1'); await p.selectOption('#format', 'mol'); await p.waitForTimeout(200);
+    const ch2o = await saved(p, () => p.click('#saveFile'));
+    ok(/^  1  2  2  0/m.test(ch2o.text) && !ch2o.text.includes('M  CHG'), 'MOL of CH2O with all H keeps C=O and no charges');
+    ok(!p.errors.length && !p.other.length, `no page errors or outside requests (${p.errors.concat(p.other).join('; ')})`);
+    await p.ctx.close();
+  }
   // 5. keyboard only: example, structure, format, save
   {
     const p = await open('');

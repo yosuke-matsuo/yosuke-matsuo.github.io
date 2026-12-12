@@ -5,7 +5,7 @@
 //
 // Result: { format, structures: [{ name, rows: [{ z, sym, x, y, zc, label, line }], unit, charge, mult, from, to }],
 //           fixes, unread, notices }. Coordinates are in the unit of the file ('angstrom' or 'bohr').
-import { SYMBOLS, Z_OF } from './elements.js?v=20261212-5';
+import { SYMBOLS, Z_OF } from './elements.js?v=20261212-6';
 
 const DUMMY = new Set(['X', 'Xx', 'Du', 'Lp', 'Q', 'A', 'L', 'R', 'Bq', 'Tv', 'Any', 'Het', 'Hev', 'Hal']);
 const cap = s => s[0].toUpperCase() + s.slice(1).toLowerCase();
@@ -70,9 +70,19 @@ function readMol(lines) {
     if (!v2 && !v3) continue;
     const s = B.open(i - 3 >= start ? lines[i - 3] : '', i + 1);
     let charge = 0, chg = null, j = i + 1;
+    // the bond table and formal charges as written, kept only to check the bond orders found later
+    // (row: index in the file -> index of the atom read, or null for an atom left out)
+    const row = new Map(), atomCharge = [], inBonds = [];
+    let unchecked = false, nb = 0;
+    const bond = (a, b, type) => {
+      const ia = row.get(a), ib = row.get(b);
+      if (ia == null || ib == null || ![1, 2, 3, 4].includes(type)) { unchecked = true; return; }
+      inBonds.push([ia, ib, type]);
+    };
     if (v2) {
       const t0 = L.trim().split(/\s+/), fixed = /^[ \d]{3}[ \d]{3}/.test(L) && L.length >= 33;
       const n = fixed ? parseInt(L.slice(0, 3), 10) : parseInt(t0[0], 10);
+      nb = (fixed ? parseInt(L.slice(3, 6), 10) : parseInt(t0[1], 10)) || 0;
       const fixesBefore = B.out.fixes.length;
       for (let k = 0; k < n && j < N; k++, j++) {
         const A = lines[j], t = A.trim().split(/\s+/);
@@ -83,38 +93,63 @@ function readMol(lines) {
         if (!A.trim()) continue;
         const before = s.rows.length;
         B.add(el(sym), x, y, z, j + 1);
-        if (s.rows.length > before) charge += CHARGE_CODE[code] || 0;
+        if (s.rows.length > before) { charge += CHARGE_CODE[code] || 0; row.set(k + 1, before); atomCharge[before] = CHARGE_CODE[code] || 0; }
         // mass difference column of the fixed layout: the isotope is not kept
         if (s.rows.length > before && /^-?[1-9]$/.test(dm || '')) B.fix(j + 1, 'isotopeLabel');
       }
       // the atom count of the counts line (without the dummy atoms left out): fewer atom lines are reported
       if (n >= 1) s.declared = n - B.out.fixes.slice(fixesBefore).filter(f => f.kind === 'dummy').length;
     }
-    let inAtoms = false;
+    let inAtoms = false, inBondBlock = false, readBonds = 0, mChg = null;
     for (; j < N && !/^M\s+END/.test(lines[j]) && !/^\$\$\$\$/.test(lines[j]) && !/\bV[23]000\s*$/.test(lines[j]); j++) {
       let A = lines[j];
       const at = j;
       // V3000: a line ending in "-" continues on the next "M  V30" line
       if (v3) while (/^M\s+V30\s.*-\s*$/.test(A) && j + 1 < N && /^M\s+V30\s/.test(lines[j + 1])) A = A.replace(/-\s*$/, '') + lines[++j].replace(/^M\s+V30\s/, '');
       if (v2) {
+        // bond block: first atom, second atom, type (1-3, 4 aromatic; other types are not compared)
+        if (readBonds < nb && !/^M  /.test(A)) {
+          readBonds++;
+          const fixedBond = /^[ \d]{3}[ \d]{3}[ \d]{3}/.test(A), t = A.trim().split(/\s+/);
+          const [a, b, type] = fixedBond ? [A.slice(0, 3), A.slice(3, 6), A.slice(6, 9)].map(v => parseInt(v, 10)) : t.slice(0, 3).map(v => parseInt(v, 10));
+          bond(a, b, type);
+          continue;
+        }
         // isotopes (M  ISO): the mass numbers are not kept
         if (/^M\s+ISO\s/.test(A)) B.fix(j + 1, 'isotopeLabel');
         const m = /^M\s+CHG\s+\d+\s+(.*)$/.exec(A);
-        if (m) { const t = m[1].trim().split(/\s+/); chg = chg || 0; for (let k = 1; k < t.length; k += 2) chg += parseInt(t[k], 10) || 0; }
+        if (m) {
+          const t = m[1].trim().split(/\s+/); chg = chg || 0; mChg = mChg || new Map();
+          for (let k = 1; k < t.length; k += 2) { const q = parseInt(t[k], 10) || 0; chg += q; mChg.set(parseInt(t[k - 1], 10), q); }
+        }
         continue;
       }
       if (/^M\s+V30\s+BEGIN\s+ATOM/.test(A)) { inAtoms = true; continue; }
       if (/^M\s+V30\s+END\s+ATOM/.test(A)) { inAtoms = false; continue; }
+      if (/^M\s+V30\s+BEGIN\s+BOND/.test(A)) { inBondBlock = true; continue; }
+      if (/^M\s+V30\s+END\s+BOND/.test(A)) { inBondBlock = false; continue; }
+      if (inBondBlock) {
+        const t = A.replace(/^M\s+V30\s+/, '').trim().split(/\s+/);
+        if (t.length >= 4) bond(parseInt(t[2], 10), parseInt(t[3], 10), parseInt(t[1], 10));
+        continue;
+      }
       if (!inAtoms) continue;
       const t = A.replace(/^M\s+V30\s+/, '').trim().split(/\s+/);
       if (t.length < 5) continue;
       const before = s.rows.length;
       B.add(el(t[1]), num(t[2]), num(t[3]), num(t[4]), at + 1);
       const m = /\bCHG=(-?\d+)/.exec(A);
+      if (s.rows.length > before) { row.set(parseInt(t[0], 10), before); atomCharge[before] = m ? parseInt(m[1], 10) : 0; }
       if (m && s.rows.length > before) charge += parseInt(m[1], 10);
       if (/\bMASS=/.test(A) && s.rows.length > before) B.fix(at + 1, 'isotopeLabel');
     }
     s.charge = chg ?? charge;
+    // M  CHG replaces the charges of the atom block (CTfile specification)
+    if (mChg) { atomCharge.fill(0); for (const [k, q] of mChg) { const r = row.get(k); if (r == null) unchecked = true; else atomCharge[r] = q; } }
+    for (let r = 0; r < s.rows.length; r++) atomCharge[r] = atomCharge[r] || 0;
+    // the table is compared only when it was read as a whole
+    if (v2 && readBonds < nb) unchecked = true;
+    s.input = { bonds: inBonds, charges: atomCharge.slice(0, s.rows.length), unchecked };
     i = j - (j < N && /\bV[23]000\s*$/.test(lines[j]) ? 1 : 0);
   }
   return B.out;

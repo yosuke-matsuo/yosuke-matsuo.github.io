@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { parseCoordinates, cleanLine, elementOf, readAtom } from '../../coord3d/parse.js';
 import { analyze, formulaText, molecularWeight, findBonds, spinPossible, summarizeFixes, lineRanges, distance, angle, dihedral, mirrorImage } from '../../coord3d/analyze.js';
 import { toXyz, toXyzAll, toGjf, toOrca, toCsv, toPdb, toMol, toSdf, toMol2, fileName } from '../../coord3d/export.js';
-import { perceiveBondOrders } from '../../coord3d/bondorder.js';
+import { perceiveBondOrders, checkInputBonds } from '../../coord3d/bondorder.js';
 import { setPngDpi, crc32, paletteColor } from '../../coord3d/figure.js';
 import { BOHR, SYMBOLS, covalentRadius } from '../../coord3d/elements.js';
 import { ATOMIC_WEIGHTS } from '../../coord3d/atomic-weights.js';
@@ -1047,4 +1047,46 @@ test('side-by-side columns chosen by the user; lines of atomic numbers', () => {
   assert.equal(z.structures.length, 0);
   assert.deepEqual(z.notices.find(x => x.kind === 'zInteger'), { kind: 'zInteger', from: 1, to: 2, count: 2 });
   assert.ok(!parseCoordinates('page 3\n12\n2 3 4 5').notices.some(x => x.kind === 'zInteger'));
+});
+
+test('MOL/SDF: a result that contradicts the bond table of the file is refused (review 2026-12)', () => {
+  const mol = (name, atoms, bonds, extra = '') => [name, '  test              3D', '',
+    `${String(atoms.length).padStart(3)}${String(bonds.length).padStart(3)}  0  0  0  0  0  0  0  0999 V2000`,
+    ...atoms.map(([e, x, y, z, c = 0]) => `${x.toFixed(4).padStart(10)}${y.toFixed(4).padStart(10)}${z.toFixed(4).padStart(10)} ${e.padEnd(3)} 0${String(c).padStart(3)}  0  0  0  0  0  0  0  0  0  0`),
+    ...bonds.map(([a, b, t]) => `${String(a).padStart(3)}${String(b).padStart(3)}${String(t).padStart(3)}  0  0  0  0`), ...(extra ? [extra] : []), 'M  END'].join('\n');
+  const check = text => {
+    const s = parseCoordinates(text).structures[0], a = analyze(s), q = s.charge ?? 0, bo = perceiveBondOrders(s.atoms, a.bonds, q, 1);
+    assert.ok(bo.ok, JSON.stringify(bo));
+    return { s, c: checkInputBonds(a.bonds, s.input, bo, q) };
+  };
+  // C=O written in the file without the H atoms: the distance-based result C-≡O+ is not used
+  let r = check(mol('formaldehyde', [['C', 0, 0, -0.6], ['O', 0, 0, 0.6]], [[1, 2, 2]]));
+  assert.deepEqual(r.c, { reason: 'inputOrder', a: 0, b: 1, written: 2, found: 3 });
+  assert.match(strings.ja.boConflict(r.c, r.s.atoms), /入力の C1=O2 と推定結果の C1≡O2 が一致しません。.*XYZ/);
+  assert.match(strings.en.boConflict(r.c, r.s.atoms), /input specifies C1=O2, but the inferred bond is C1≡O2/);
+  // controls: CH2O with all H, CO with its charges written (atom block codes and M  CHG)
+  assert.equal(check(mol('CH2O', [['C', 0, 0, 0], ['O', 0, 0, 1.205], ['H', 0.943, 0, -0.588], ['H', -0.943, 0, -0.588]], [[1, 2, 2], [1, 3, 1], [1, 4, 1]])).c, null);
+  assert.equal(check(mol('CO', [['C', 0, 0, 0], ['O', 0, 0, 1.128]], [[1, 2, 3]], 'M  CHG  2   1  -1   2   1')).c, null);
+  assert.equal(check(mol('CO', [['C', 0, 0, 0, 5], ['O', 0, 0, 1.128, 3]], [[1, 2, 3]])).c, null);
+  // benzene: aromatic bonds and either Kekulé form agree with the result
+  const ring = [[1.397, 0], [0.6985, 1.2098], [-0.6985, 1.2098], [-1.397, 0], [-0.6985, -1.2098], [0.6985, -1.2098]];
+  const benz = [...ring.map(([x, y]) => ['C', x, y, 0]), ...ring.map(([x, y]) => ['H', x * 1.776, y * 1.776, 0])];
+  const hb = [1, 2, 3, 4, 5, 6].map(i => [i, i + 6, 1]);
+  for (const types of [[4, 4, 4, 4, 4, 4], [1, 2, 1, 2, 1, 2], [2, 1, 2, 1, 2, 1]])
+    assert.equal(check(mol('benzene', benz, [...types.map((t, k) => [k + 1, (k + 1) % 6 + 1, t]), ...hb])).c, null, types.join(''));
+  // a bond only in the file, a formal charge that does not add up, and query bond types
+  r = check(mol('CH2O', [['C', 0, 0, 0], ['O', 0, 0, 1.205], ['H', 0.943, 0, -0.588], ['H', -0.943, 0, -0.588]], [[1, 2, 2], [1, 3, 1], [1, 4, 1], [3, 4, 1]]));
+  assert.deepEqual(r.c, { reason: 'inputBond', a: 2, b: 3, missing: true });
+  r = check(mol('CH2O', [['C', 0, 0, 0], ['O', 0, 0, 1.205], ['H', 0.943, 0, -0.588], ['H', -0.943, 0, -0.588]], [[1, 2, 8], [1, 3, 1], [1, 4, 1]]));
+  assert.deepEqual(r.c, { reason: 'inputUnchecked' });
+  const s = parseCoordinates(mol('CH2O', [['C', 0, 0, 0], ['O', 0, 0, 1.205], ['H', 0.943, 0, -0.588], ['H', -0.943, 0, -0.588]], [[1, 2, 2], [1, 3, 1], [1, 4, 1]])).structures[0];
+  const a = analyze(s), bo = perceiveBondOrders(s.atoms, a.bonds, 1, 1);
+  assert.equal(bo.ok ? checkInputBonds(a.bonds, s.input, bo, 1).reason : 'refused', bo.ok ? 'inputCharge' : 'refused');
+  // V3000: bonds and CHG= are read the same way
+  const v3 = ['formaldehyde', '  test', '', '  0  0  0     0  0            999 V3000', 'M  V30 BEGIN CTAB', 'M  V30 COUNTS 2 1 0 0 0',
+    'M  V30 BEGIN ATOM', 'M  V30 1 C 0 0 -0.6 0', 'M  V30 2 O 0 0 0.6 0', 'M  V30 END ATOM', 'M  V30 BEGIN BOND', 'M  V30 1 2 1 2', 'M  V30 END BOND', 'M  V30 END CTAB', 'M  END'].join('\n');
+  assert.equal(check(v3).c.reason, 'inputOrder');
+  // XYZ input has no bond table: nothing to compare
+  const x = parseCoordinates('C 0 0 -0.6\nO 0 0 0.6').structures[0];
+  assert.equal(x.input ?? null, null);
 });

@@ -20,7 +20,7 @@
 // Open-shell structures (multiplicity above 1, odd electron count) and elements other than H, B, C, N, O, F, Si, P, S,
 // Cl, Se, Br, I are refused.
 
-import { covalentRadius } from './elements.js?v=20261212-5';
+import { covalentRadius } from './elements.js?v=20261212-6';
 
 const SUPPORTED = new Set([1, 5, 6, 7, 8, 9, 14, 15, 16, 17, 34, 35, 53]);
 const NEUTRAL = { 1: 1, 5: 3, 6: 4, 7: 3, 8: 2, 9: 1, 14: 4, 15: 3, 16: 2, 17: 1, 34: 2, 35: 1, 53: 1 };
@@ -240,4 +240,39 @@ function assign(atoms, bonds, charge, nb, degree, sulfur4) {
   for (const [i, s] of found.q) charges[i] = s;
   if (!fitsShape(atoms, bonds, orders)) return { ok: false, reason: 'shape' };
   return { ok: true, orders, charges };
+}
+
+// Compares the result of perceiveBondOrders with the bond table and formal charges written in a MOL/SDF file
+// (input: { bonds: [[i, j, type]], charges: [per atom], unchecked }; type 1-3, 4 aromatic). The file's table is not
+// used for the output; a result that contradicts it is refused. Kekulé forms of a ring are not a contradiction:
+// for each atom the sum of bond orders and the formal charge are compared, and atoms with aromatic (type 4) bonds
+// only by charge (an aromatic bond must then be single or double).
+// Returns null when they agree, otherwise { reason, ... } for the message:
+//   inputUnchecked (bond types other than 1-4, or bonds to atoms not read), inputBond { a, b, missing } (a bond only
+//   in the file, or only in the bonds found from distances), inputCharge { total, written }, inputAtomCharge { a,
+//   written, found }, inputOrder { a, b, written, found }.
+export function checkInputBonds(bonds, input, result, charge) {
+  if (!input) return null;
+  if (input.unchecked) return { reason: 'inputUnchecked' };
+  const key = (i, j) => (i < j ? `${i} ${j}` : `${j} ${i}`);
+  const written = new Map(input.bonds.map(([i, j, t]) => [key(i, j), t]));
+  const found = new Map(bonds.map(([i, j], k) => [key(i, j), k]));
+  for (const [i, j] of input.bonds) if (!found.has(key(i, j))) return { reason: 'inputBond', a: i, b: j, missing: true };
+  for (const [i, j] of bonds) if (!written.has(key(i, j))) return { reason: 'inputBond', a: i, b: j, missing: false };
+  const total = input.charges.reduce((x, y) => x + y, 0);
+  if (total !== charge) return { reason: 'inputCharge', total: charge, written: total };
+  const n = input.charges.length, sumIn = Array(n).fill(0), sumOut = Array(n).fill(0), aromatic = Array(n).fill(false);
+  for (const [i, j, t] of input.bonds) {
+    const o = result.orders[found.get(key(i, j))];
+    if (t === 4) { aromatic[i] = aromatic[j] = true; if (o > 2) return { reason: 'inputOrder', a: i, b: j, written: 4, found: o }; continue; }
+    sumIn[i] += t; sumIn[j] += t; sumOut[i] += o; sumOut[j] += o;
+  }
+  for (let i = 0; i < n; i++) {
+    if (aromatic[i] || sumIn[i] === sumOut[i]) continue;
+    // name a bond of this atom whose order differs
+    const b = input.bonds.find(([x, y, t]) => (x === i || y === i) && t !== 4 && t !== result.orders[found.get(key(x, y))]);
+    if (b) return { reason: 'inputOrder', a: b[0], b: b[1], written: b[2], found: result.orders[found.get(key(b[0], b[1]))] };
+  }
+  for (let i = 0; i < n; i++) if (input.charges[i] !== result.charges[i]) return { reason: 'inputAtomCharge', a: i, written: input.charges[i], found: result.charges[i] };
+  return null;
 }
