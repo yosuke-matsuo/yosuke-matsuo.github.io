@@ -480,13 +480,20 @@ function parseLines(rawLines, options) {
       const near = sample.map(a => Math.min(...left.filter(b => b !== a).map(b => dist(a, b)))).sort((x, y) => x - y);
       const scale = near.length > 1 && near[Math.floor(near.length / 2)] > 1.6 ? BOHR : 1;
       const bonded = (a, b) => { const r = covalentRadius(a.el.z) + covalentRadius(b.el.z), d = dist(a, b) * scale; return d > 0.5 * r && d < 1.2 * r; };
+      // only atoms with a bond to spare count (the O of a whole water does not take another atom)
+      const MAXV = { 1: 1, 6: 4, 7: 3, 8: 2, 9: 1, 17: 1, 35: 1, 53: 1 };
       for (let r = 0; r < grid.length;) {
         const w = grid[r].length; let e = r; while (e < grid.length && grid[e].length === w) e++;
-        const run = grid.slice(r, e);
+        const run = grid.slice(r, e), have = new Map();
+        const spare = (b, c) => {
+          if (MAXV[b.el.z] === undefined) return true;
+          if (!have.has(b)) have.set(b, placed[c].filter(x => x !== b && bonded(b, x)).length);
+          return have.get(b) < MAXV[b.el.z];
+        };
         let shift = 0, most = -1;
         for (let o = 0; o <= cols - w; o++) {
           let n = 0;
-          if (w < cols) for (const g of run) g.forEach((a, c) => { n += placed[o + c].filter(b => bonded(a, b)).length; });
+          if (w < cols) for (const g of run) g.forEach((a, c) => { n += placed[o + c].filter(b => bonded(a, b) && spare(b, o + c)).length; });
           if (n > most) { most = n; shift = o; }
         }
         for (const g of run) g.forEach((a, c) => placed[shift + c].push(a));

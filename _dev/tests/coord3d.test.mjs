@@ -1143,6 +1143,11 @@ test('PDF copies: atomic numbers side by side, row numbers, right columns that g
   // the left column ends first: the rows after it belong to the right column (bonds decide)
   const r = parseCoordinates(['Water Ethane', ...pairs(WATER, ETHANE).map((l, i) => (i < 3 ? l : l.trim()))].join('\n'));
   assert.deepEqual(r.structures.map(s => [s.name, s.atoms.length]), [['Water', 3], ['Ethane', 8]]); same(r.structures[1], ETHANE);
+  // a dimer in the left column next to a monomer: the second molecule of the dimer stays in the left column
+  const shifted = dx => WATER.map(([s, x, y, zz]) => [s, x + dx, y, zz]);
+  const DIMER2 = [...shifted(-1.5), ...shifted(1.5)];
+  const dm = parseCoordinates(['Dimer Monomer', ...pairs(DIMER2, WATER)].join('\n'), { columns: 'split' });
+  assert.deepEqual(dm.structures.map(s => s.atoms.length), [6, 3]); same(dm.structures[0], DIMER2); same(dm.structures[1], WATER);
   // a table continued on the next page under its caption, column headings and the name again; the name also in the
   // middle of the rows (a cell spanning them); "0 1 - -" is the charge and multiplicity row of the table
   const lines = ETHANE.map(a => cell(a));
