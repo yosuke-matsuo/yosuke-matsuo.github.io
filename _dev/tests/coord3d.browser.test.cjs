@@ -33,7 +33,7 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
     ok((await p.innerHTML('#structureTable tbody tr td:nth-child(3)')) === 'C<sub>2</sub>H<sub>6</sub>O', 'atom counts of the formula are subscripts');
     ok((await p.textContent('#summary')) === '2 個の構造、12 個の原子を読み取りました。', 'summary of the reading');
     const fixes = await p.$$eval('#fixes summary', s => s.map(x => x.textContent));
-    ok(fixes.length === 2 && fixes[0].includes('飛ばしました') && fixes[0].includes('9 行目') && fixes[1].includes('マイナス記号') && fixes[1].includes('8 行'), `corrections are listed with line numbers (${fixes.join(' | ')})`);
+    ok(fixes.length === 3 && fixes[0].includes('つなぎました') && fixes[0].includes('7 行目') && fixes[1].includes('飛ばしました') && fixes[1].includes('10 行目') && fixes[2].includes('マイナス記号') && fixes[2].includes('9 行'), `corrections are listed with line numbers (${fixes.join(' | ')})`);
     await p.waitForFunction(() => !!document.querySelector('#viewer canvas'));
     await p.waitForTimeout(500);
     const drawn = await view(p);
@@ -301,8 +301,11 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
     ok((await p.inputValue('#paste')) === '' && !(await p.evaluate(() => document.querySelector('#viewSettings').open)), `${lang || 'ja/'}: the input is empty at start and the display settings are folded`);
     await p.click('#example');
     const items = await p.$$eval('[data-example]', b => b.map(x => x.dataset.example + ':' + x.textContent));
-    ok(items[0] === (lang ? 'catechin:(+)-Catechin' : 'catechin:(+)-カテキン') && items[1].startsWith('ethanol:'), `examples: catechin first, then ethanol and water (${items.join(' | ')})`);
-    await p.keyboard.press('Escape');
+    ok(items[0] === (lang ? 'catechin:(+)-Catechin' : 'catechin:(+)-カテキン') && items[1].startsWith('ethanol:') && items[2].startsWith('sideBySide:'), `examples: catechin first, then the two PDF copies (${items.join(' | ')})`);
+    await p.click('[data-example="sideBySide"]'); await p.waitForSelector('#structureTable tbody tr', { state: 'attached' });
+    const side = await p.$$eval('#structureTable tbody tr', r => r.map(x => [...x.cells].slice(0, 3).map(c => c.textContent.trim()).join(' ')));
+    ok(side.join(' | ') === 'Ethane 8 C2H6 | Water 3 H2O', `the side-by-side example reads two structures (${side.join(' | ')})`);
+    await p.click('#clear');
     await p.fill('#paste', WATER); await p.waitForTimeout(400);
     await p.selectOption('#unit', 'bohr'); await p.waitForTimeout(200);
     await p.click('#example'); await p.click('[data-example="catechin"]'); await p.waitForTimeout(300);
