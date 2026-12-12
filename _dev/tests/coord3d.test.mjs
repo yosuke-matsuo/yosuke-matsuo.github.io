@@ -1128,6 +1128,9 @@ test('PDF copies: atomic numbers side by side, row numbers, right columns that g
   // atomic numbers in both columns (each molecule at the origin): two structures
   const z = parseCoordinates(['Ethane Water', ...pairs(ETHANE, WATER, true)].join('\n'));
   assert.deepEqual(z.structures.map(s => s.name), ['Ethane', 'Water']); same(z.structures[0], ETHANE); same(z.structures[1], WATER);
+  // a symbol-led row with four more numbers keeps them as extra columns, not as an atom by its atomic number
+  const extra = parseCoordinates(WATER.map(a => `${cell(a)} 1 0.0000 0.0000 0.0000`).join('\n'));
+  assert.equal(extra.structures.length, 1); same(extra.structures[0], WATER); assert.ok(kinds(extra).includes('extraColumns'));
   // two numbered rows of numbers only are not taken as atoms
   assert.equal(parseCoordinates(pairs(ETHANE.slice(0, 2), WATER.slice(0, 2), true).join('\n')).structures.length, 0);
   // the atom number only before the left column; a running foot with the page number inside the table; a dimer

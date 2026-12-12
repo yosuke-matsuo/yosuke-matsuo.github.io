@@ -435,8 +435,8 @@ function parseLines(rawLines, options) {
     }
     return parts.map(p => p.join(' '));
   };
-  // a column is "C x y z" or "6 x y z" (atomic number, then three decimals); a row may start with the atom number of
-  // the left column only ("1 C x y z C x y z")
+  // a column is "C x y z" or "6 x y z" (atomic number, then three decimals; all columns of a row alike); a row may
+  // start with the atom number of the left column only ("1 C x y z C x y z")
   const groupsOf = i => {
     let t = tokens[i];
     if (t.length % 4 === 1 && /^\d{1,4}$/.test(t[0]) && !isNum(t[1]) && elementOf(t[1])) t = t.slice(1);
@@ -447,9 +447,11 @@ function parseLines(rawLines, options) {
       if (/^\d{1,3}$/.test(t[k]) && +t[k] >= 1 && +t[k] <= 118 && xyz.every(hasDot)) { g.push(atom({ z: +t[k], sym: SYMBOLS[+t[k]] }, xyz)); g.byNumber = true; continue; }
       const el = !isNum(t[k]) && elementOf(t[k]);
       if (!el || !xyz.every(isNum)) return null; // an atom at 0 0 0 may have integer coordinates
-      g.push(atom(el, xyz));
+      g.push(atom(el, xyz)); g.bySymbol = true;
     }
-    return g;
+    // symbols and atomic numbers in one row: the numbers are other columns of the table (a symbol-led row with four
+    // more numbers is read by readAtom, which reports them)
+    return g.byNumber && g.bySymbol ? null : g;
   };
   for (let i = 0; i < N; i++) {
     if (rec[i] || !tokens[i].length) continue;
