@@ -1,5 +1,5 @@
 // Sentences for papers / Supporting Information, a checker for reported HRMS values, and batch input.
-import {IONS,ELECTRON_MASS,parseFormula,formula,mass,ionCounts} from './core.js?v=20261212-5';
+import {IONS,ELECTRON_MASS,parseFormula,formula,mass,ionCounts} from './core.js?v=20261212-6';
 const MINUS='−';
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
@@ -195,8 +195,12 @@ export function checkText(text,{tolerancePpm=5,tolerance=tolerancePpm,toleranceU
    const adjacent=last&&new RegExp('^[ \\t]*(?:'+ION+')?[ \\t]*,?[ \\t]*[(\\[]?[ \\t]*$').test(before.slice(last.index+last[0].length));
    const b=adjacent?last:all.filter(x=>near(x[1])).pop();
    if(b){found=b[1];start=Math.min(start,from+b.index);foundSkipped=false;}}
-  // the text quoted for the record keeps the unread measured value
-  if(found===null&&foundSkipped)end=valueEnd+after.length;
+  // the text quoted for the record keeps the unread measured value, up to the end of its line or the start of the
+  // next record (only the quotation: the next record is still read from its own start)
+  let quoteEnd=end;
+  if(found===null&&foundSkipped){const fw=new RegExp(FOUND_KEY,'i').exec(after),from=fw?fw.index+fw[0].length:0;
+   const cut=new RegExp('\\n|m\\/z|HR|\\bMS\\b|質量|'+ION).exec(after.slice(from));quoteEnd=valueEnd+(cut?from+cut.index:after.length);
+   while(quoteEnd>valueEnd&&/[\s,;(\[]/.test(s[quoteEnd-1]))quoteEnd--;}
   // ion notations of this record: next to the formula, right after the value, otherwise the last one before "calcd"
   const notes=[];
   for(const cand of [ionAfter&&ionAfter[1],ionBefore&&ionBefore[1],ionAfterValue&&ionAfterValue[1]]){if(cand){const info=parseIonNotation(cand);if(info)notes.push(info);}}
@@ -205,7 +209,7 @@ export function checkText(text,{tolerancePpm=5,tolerance=tolerancePpm,toleranceU
   const br=notes[0]||null;
   prevEnd=end;
   const written=fm[1]+(fm[2]||'');
-  const rec={snippet:quote(start,end),formula:written,ion:br?br.text:'',stated:vm[1],found,z:null,
+  const rec={snippet:quote(start,quoteEnd),formula:written,ion:br?br.text:'',stated:vm[1],found,z:null,
    recalculated:null,diffMDa:null,ppm:null,status:'unparsed',codes:[]};
   records.push(rec);
   let F;try{F=parseFormula(written);}catch(e){rec.codes.push(e.message==='element'?'element':'formula');return;}

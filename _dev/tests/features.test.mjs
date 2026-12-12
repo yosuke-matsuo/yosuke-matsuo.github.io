@@ -436,6 +436,10 @@ test('SI checker and batch: measured values after m/z, an ion or a method; split
   const u = one(pre + '; found (positive mode, ESI) 183.0707');
   assert.deepEqual([u.found, u.status, u.codes], [null, 'warn', ['ok', 'foundUnread']]);
   assert.ok(u.snippet.includes('183.0707'), u.snippet);
+  // the quotation of an unread value does not swallow the next record (Codex review)
+  const nx = checkText(pre + '; found -181.0710\nHRMS m/z 183.0707 [M+H]+ (calcd for C6H13O6 181.0707)');
+  assert.deepEqual(nx.map(x => [x.found, x.codes.includes('foundUnread'), x.codes.includes('foundOff')]), [[null, true, false], ['183.0707', false, true]]);
+  assert.ok(nx[0].snippet.endsWith('-181.0710') && !nx[0].snippet.includes('HRMS'), nx[0].snippet);
   // a calculated value alone stays correct
   assert.deepEqual([one(pre + '.').status, one(pre + '.').found], ['ok', null]);
   // the next record's measured value (before its "calcd") is not taken by the previous record
