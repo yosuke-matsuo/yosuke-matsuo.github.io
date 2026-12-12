@@ -22,8 +22,8 @@
 <title data-ja="ECD・UV｜Gaussian入門" data-en="ECD and UV spectra | Gaussian guide">ECD・UV｜Gaussian入門</title>
 <link rel="icon" href="../images/icon.svg?v=20261211-3" type="image/svg+xml"/>
 <link rel="apple-touch-icon" href="../images/apple-touch-icon.png?v=20261211-3"/>
-<link rel="stylesheet" href="../styles.css?v=20261212-6"/>
-<script defer src="../app.js?v=20261212-6"></script>
+<link rel="stylesheet" href="../styles.css?v=20261212-7"/>
+<script defer src="../app.js?v=20261212-7"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">本文へ移動</a>
@@ -41,7 +41,7 @@
 <p><span data-lang="ja">TD-DFT（時間依存密度汎関数理論。ルート行の <code translate="no">TD=(NStates=30)</code> など）は励起状態ごとに、励起エネルギー、振動子強度（UV：紫外可視吸収スペクトル用）、回転強度（ECD：電子円二色性スペクトル用）を出します。各遷移をガウス関数で広げて足し合わせ、配座ごとの曲線を存在率で平均して実測スペクトルと比べます。</span><template data-lang="en"><span data-lang="en" hidden>TD-DFT (time-dependent density functional theory; e.g., <code translate="no">TD=(NStates=30)</code> on the route line) gives, for each excited state, the excitation energy, the oscillator strength (for UV–vis absorption) and the rotatory strength (for electronic circular dichroism, ECD). Each transition is broadened with a Gaussian function, summed into a curve per conformer, and averaged by population for comparison with experiment.</span></template></p>
 <p data-ja="鏡像体どうしではECDの曲線の符号が逆になり、UVは同じです。片方の鏡像体で計算し、まず実測と計算のUVを比べます。次にECDの主なバンドの符号と位置を比べ、配座の存在率や計算条件（汎関数など）を変えても一方の鏡像体にだけ合えば、その絶対配置を支持します。条件によって合い方が変わるなら、帰属を保留します。相対配置が違う候補（ジアステレオマー）は、それぞれ計算します。" data-en="Enantiomers have ECD curves of opposite sign and identical UV spectra. Calculate one enantiomer and compare the UV spectra first. Then compare the signs and positions of the main ECD bands; if they match only one enantiomer across plausible conformer populations and calculation settings (such as the functional), the result supports that absolute configuration; if the match changes with these choices, leave the assignment open. Candidates with a different relative configuration (diastereomers) are each calculated separately.">鏡像体どうしではECDの曲線の符号が逆になり、UVは同じです。片方の鏡像体で計算し、まず実測と計算のUVを比べます。次にECDの主なバンドの符号と位置を比べ、配座の存在率や計算条件（汎関数など）を変えても一方の鏡像体にだけ合えば、その絶対配置を支持します。条件によって合い方が変わるなら、帰属を保留します。相対配置が違う候補（ジアステレオマー）は、それぞれ計算します。</p>
 <ul class="compact-list">
-<li data-ja="励起状態の数（NStates）は、計算した最も高い励起状態の波長が比べる範囲の短波長端より短くなるだけ必要です。既定は3なので、天然物では数を指定します。芳香環の多い分子（ポリフェノールなど）は励起状態が密に並ぶので、大きめの数（例：50〜100）を使います。状態数を増やしても短波長端の形が変わらないことを確かめます。" data-en="NStates needs to be large enough that the highest computed state lies at a shorter wavelength than the short-wavelength end of the compared range. The default is 3, so set the number for natural products; molecules with many aromatic rings (e.g., polyphenols) have closely spaced excited states, so a larger number (e.g., 50–100) is used. Check that adding states no longer changes the short-wavelength end.">励起状態の数（NStates）は、計算した最も高い励起状態の波長が比べる範囲の短波長端より短くなるだけ必要です。既定は3なので、天然物では数を指定します。芳香環の多い分子（ポリフェノールなど）は励起状態が密に並ぶので、大きめの数（例：50〜100）を使います。状態数を増やしても短波長端の形が変わらないことを確かめます。</li>
+<li data-ja="励起状態の数（NStates）は、計算した最も高い励起状態の波長が、比べる範囲の短波長端より短くなるように設定します。既定は3なので、天然物では数を指定します。芳香環の多い分子（ポリフェノールなど）は励起状態が密に並ぶので、大きめの数（例：50〜100）を使います。状態数を増やしても短波長端の形が変わらないことを確かめます。" data-en="Set NStates so that the highest computed state lies at a shorter wavelength than the short-wavelength end of the compared range. The default is 3, so set the number for natural products; molecules with many aromatic rings (e.g., polyphenols) have closely spaced excited states, so a larger number (e.g., 50–100) is used. Check that adding states no longer changes the short-wavelength end.">励起状態の数（NStates）は、計算した最も高い励起状態の波長が、比べる範囲の短波長端より短くなるように設定します。既定は3なので、天然物では数を指定します。芳香環の多い分子（ポリフェノールなど）は励起状態が密に並ぶので、大きめの数（例：50〜100）を使います。状態数を増やしても短波長端の形が変わらないことを確かめます。</li>
 </ul>
 </section>
 <section class="content-section reading" id="procedure">

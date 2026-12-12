@@ -23,8 +23,8 @@
 <title data-ja="Gaussianのエラー対応｜Gaussian入門" data-en="Troubleshooting Gaussian errors | Gaussian guide">Troubleshooting Gaussian errors | Gaussian guide</title>
 <link rel="icon" href="../../images/icon.svg?v=20261211-3" type="image/svg+xml"/>
 <link rel="apple-touch-icon" href="../../images/apple-touch-icon.png?v=20261211-3"/>
-<link rel="stylesheet" href="../../styles.css?v=20261212-6"/>
-<script defer src="../../app.js?v=20261212-6"></script>
+<link rel="stylesheet" href="../../styles.css?v=20261212-7"/>
+<script defer src="../../app.js?v=20261212-7"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">Skip to content</a>
@@ -39,7 +39,7 @@
 <nav aria-label="On this page" class="section-nav"><a href="#howto" data-ja="エラーの探し方" data-en="How to find the error">How to find the error</a><a href="#index" data-ja="エラー一覧" data-en="Error index">Error index</a><a href="#first" data-ja="入力の書式エラー" data-en="Input format errors">Input format errors</a><a href="#resources" data-ja="メモリ・ディスク・チェックポイントのエラー" data-en="Memory, disk and checkpoint errors">Memory, disk and checkpoint errors</a></nav>
 <section class="content-section reading" id="howto">
 <h2 data-en="How to find the error" data-ja="エラーの探し方">How to find the error</h2>
-<p><span data-lang="en">Look at the end of the output file (<code translate="no">.log</code>/<code translate="no">.out</code>). Read the lines above Error termination. If the output ends with Error termination request processed by link 9999., search for Optimization stopped., which is printed much earlier, and read the cause on the line after it (Number of steps exceeded if the step limit was reached). If there is no termination line at all, the job may still be running or may have been killed by a time, memory or disk limit.</span></p>
+<p><span data-lang="en">Find Error termination near the end of the output file (<code translate="no">.log</code>/<code translate="no">.out</code>) and read the lines just above it. If the output ends with Error termination request processed by link 9999., search for Optimization stopped., which is printed much earlier, and read the cause on the line after it (Number of steps exceeded if the step limit was reached). If there is no termination line at all, the job may still be running or may have been killed by a time, memory or disk limit.</span></p>
 </section>
 <section class="content-section reading" id="index">
 <h2 data-en="Error index" data-ja="エラー一覧">Error index</h2>

@@ -23,8 +23,8 @@
 <title data-ja="構造最適化・SCFのエラー｜Gaussian入門" data-en="Optimization and SCF errors | Gaussian guide">Optimization and SCF errors | Gaussian guide</title>
 <link rel="icon" href="../../images/icon.svg?v=20261211-3" type="image/svg+xml"/>
 <link rel="apple-touch-icon" href="../../images/apple-touch-icon.png?v=20261211-3"/>
-<link rel="stylesheet" href="../../styles.css?v=20261212-6"/>
-<script defer src="../../app.js?v=20261212-6"></script>
+<link rel="stylesheet" href="../../styles.css?v=20261212-7"/>
+<script defer src="../../app.js?v=20261212-7"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">Skip to content</a>
@@ -39,7 +39,7 @@
 <section class="intro"><nav aria-label="Breadcrumb" class="breadcrumb"><a data-ja="Gaussian入門" data-en="Gaussian guide" href="./index.html">Gaussian guide</a> / <a data-ja="Gaussianのエラー対応" data-en="Troubleshooting Gaussian errors" href="./troubleshooting.html">Troubleshooting Gaussian errors</a></nav><h1 data-en="Optimization and SCF errors" data-ja="構造最適化・SCFのエラー">Optimization and SCF errors</h1></section>
 <section class="content-section reading" id="opt">
 <h2 data-en="Geometry optimization (Opt)" data-ja="構造最適化（Opt）">Geometry optimization (Opt)</h2>
-<article class="error-entry"><h3 data-en="Opt step limit" data-ja="Optの回数上限" id="minimum">Opt step limit</h3><pre class="error-marker" translate="no" lang="en">Number of steps exceeded,  NStep= 100</pre><p><strong data-en="Cause: " data-ja="原因：">Cause: </strong><span><span data-lang="en">The structure did not converge within the step limit (<code translate="no">MaxCycles</code>; set by molecular size if not given). The output ends with Error termination, which here means that the optimization reached its step limit. Inspect the last geometry and the energy history before restarting.</span></span></p><strong data-en="What to do" data-ja="対処" class="action-label">What to do</strong><ol class="compact-list">
+<article class="error-entry"><h3 data-en="Opt step limit" data-ja="Optの回数上限" id="minimum">Opt step limit</h3><pre class="error-marker" translate="no" lang="en">Number of steps exceeded,  NStep= 100</pre><p><strong data-en="Cause: " data-ja="原因：">Cause: </strong><span><span data-lang="en">The structure did not converge within the step limit (<code translate="no">MaxCycles</code>; set by molecular size if not given). The output ends with Error termination. Inspect the last geometry and the energy history before restarting.</span></span></p><strong data-en="What to do" data-ja="対処" class="action-label">What to do</strong><ol class="compact-list">
 <li data-en="Use the last geometry in the output (the final Input/Standard orientation) as the coordinates of a new input and rerun with the same settings." data-ja="出力末尾の構造（最後のInput orientation / Standard orientation）を新しい入力の座標にして、同じ条件で再実行します。">Use the last geometry in the output (the final Input/Standard orientation) as the coordinates of a new input and rerun with the same settings.</li>
 <li data-en="If the energy was steadily decreasing, this usually suffices." data-ja="エネルギーが単調に下がっていれば、これだけでたいてい収束します。">If the energy was steadily decreasing, this usually suffices.</li>
 <li data-en="If it was oscillating, see “Oscillating optimization” below." data-ja="大きく上下している場合の対処は、下の「最適化が振動する」にあります。">If it was oscillating, see “Oscillating optimization” below.</li>
