@@ -1091,6 +1091,34 @@ test('MOL/SDF: a result that contradicts the bond table of the file is refused (
   assert.equal(x.input ?? null, null);
 });
 
+test('MOL2: a result that contradicts the BOND section is refused like MOL (review 4e69767)', () => {
+  const mol2 = (atoms, bonds, attr = '') => ['@<TRIPOS>MOLECULE', 'test', ` ${atoms.length} ${bonds.length} 0 0 0`, 'SMALL', 'USER_CHARGES', '', '@<TRIPOS>ATOM',
+    ...atoms.map(([e, x, y, z, type, pq = 0], k) => ` ${k + 1} ${e}${k + 1} ${x} ${y} ${z} ${type} 1 MOL ${pq}`), ...(attr ? ['@<TRIPOS>UNITY_ATOM_ATTR', attr] : []),
+    '@<TRIPOS>BOND', ...bonds.map(([a, b, t], k) => ` ${k + 1} ${a} ${b} ${t}`)].join('\n');
+  const check = text => {
+    const s = parseCoordinates(text).structures[0], a = analyze(s), q = s.charge ?? 0, bo = perceiveBondOrders(s.atoms, a.bonds, q, 1);
+    assert.ok(bo.ok, JSON.stringify(bo));
+    return checkInputBonds(a.bonds, s.input, bo, q);
+  };
+  // C=O without its H atoms (partial charges in the ATOM lines are not formal charges): C-≡O+ is not used
+  assert.deepEqual(check(mol2([['C', 0, 0, -0.6, 'C.2', 0.3], ['O', 0, 0, 0.6, 'O.2', -0.3]], [[1, 2, 2]])), { reason: 'inputOrder', a: 0, b: 1, written: 2, found: 3 });
+  // controls: CH2O with all H; CO with its formal charges in UNITY_ATOM_ATTR
+  const ch2o = [['C', 0, 0, 0, 'C.2'], ['O', 0, 0, 1.205, 'O.2'], ['H', 0.943, 0, -0.588, 'H'], ['H', -0.943, 0, -0.588, 'H']];
+  assert.equal(check(mol2(ch2o, [[1, 2, 2], [1, 3, 1], [1, 4, 1]])), null);
+  assert.equal(check(mol2([['C', 0, 0, 0, 'C.1'], ['O', 0, 0, 1.128, 'O.2']], [[1, 2, 3]], '1 1\ncharge -1\n2 1\ncharge 1')), null);
+  // types du, un and nc, and a bond to an atom ID that is not in the ATOM section, are not compared
+  for (const t of ['du', 'un', 'nc']) assert.deepEqual(check(mol2(ch2o, [[1, 2, t], [1, 3, 1], [1, 4, 1]])), { reason: 'inputUnchecked' }, t);
+  assert.deepEqual(check(mol2(ch2o, [[1, 2, 2], [1, 3, 1], [1, 4, 1], [1, 9, 1]])), { reason: 'inputUnchecked' });
+  // benzene: ar bonds agree with either Kekulé form
+  const ring = [[1.397, 0], [0.6985, 1.2098], [-0.6985, 1.2098], [-1.397, 0], [-0.6985, -1.2098], [0.6985, -1.2098]];
+  const benz = [...ring.map(([x, y]) => ['C', x, y, 0, 'C.ar']), ...ring.map(([x, y]) => ['H', x * 1.776, y * 1.776, 0, 'H'])];
+  assert.equal(check(mol2(benz, [...[1, 2, 3, 4, 5, 6].map(k => [k, k % 6 + 1, 'ar']), ...[1, 2, 3, 4, 5, 6].map(k => [k, k + 6, 1])])), null);
+  // a MOL2 file written by Coord3D reads back without a conflict
+  const no = perceive('nitromethane'), back = parseCoordinates(toMol2({ atoms: no.atoms }, 'nitromethane', no.bonds, no.r)).structures[0];
+  const a = analyze(back), bo = perceiveBondOrders(back.atoms, a.bonds, back.charge ?? 0, 1);
+  assert.equal(back.input.bonds.length, 6); assert.equal(checkInputBonds(a.bonds, back.input, bo, back.charge ?? 0), null);
+});
+
 test('PDF copies: digits spaced one by one, running heads at page breaks, continued tables, overlapping columns', () => {
   // synthetic ethane; text as PDF readers give it
   const line = ([el, x, y, z], f) => `${el} ${[x, y, z].map(v => f(v.toFixed(6))).join(' ')}`;

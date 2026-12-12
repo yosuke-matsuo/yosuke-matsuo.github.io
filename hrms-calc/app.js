@@ -1,8 +1,8 @@
-import {ELEMENTS,IONS,parseFormula,ion,ionCounts,ppm,dbe,isotopePattern,halogenIsotopologues} from './core.js?v=20261212-7';
+import {ELEMENTS,IONS,parseFormula,ion,ionCounts,ppm,dbe,isotopePattern,halogenIsotopologues} from './core.js?v=20261212-8';
 // the supplementary Br/Cl table never prevents an otherwise valid exact-mass result
 const optionalHalogens=(c,z)=>{try{return halogenIsotopologues(c,z);}catch{return [];}};
-import {ionLabel,formulaHtml,siFormula,siSentence,checkText,parseBatch,readFound,normalize} from './si.js?v=20261212-7';
-import {strings,rich} from './text.js?v=20261212-7';
+import {ionLabel,formulaHtml,siFormula,siSentence,checkText,parseBatch,readFound,normalize} from './si.js?v=20261212-8';
+import {strings,rich} from './text.js?v=20261212-8';
 const $=id=>document.getElementById(id);
 const EXAMPLES={
  batch:'Glucose\tC6H12O6\t[M+Na]+\t203.0524\nCatechin\tC15H14O6\t[M-H]-\t289.0716\nPunicalagin\tC48H28O30\t[M-2H]2-\t541.0263\nCaffeine C8H10N4O2 [M+H]+ 195.0877',
@@ -224,7 +224,7 @@ $('searchForm').onsubmit=event=>{event.preventDefault();clearSearch();
  const bad=checkRanges();if(bad){if(bad.input.closest('details'))bad.input.closest('details').open=true;bad.input.setAttribute('aria-invalid','true');bad.input.focus();$('searchStatus').textContent=bad.text;return;}
  try{
   const ranges=[...document.querySelectorAll('.range')].map(div=>{const inputs=div.querySelectorAll('input');return [inputs[0].dataset.element,Number(inputs[0].value),Number(inputs[1].value)];});
-  worker=new Worker(new URL('./worker.js?v=20261212-7',import.meta.url),{type:'module'});$('cancel').disabled=false;$('searchButton').disabled=true;$('searchStatus').textContent=t('running');
+  worker=new Worker(new URL('./worker.js?v=20261212-8',import.meta.url),{type:'module'});$('cancel').disabled=false;$('searchButton').disabled=true;$('searchStatus').textContent=t('running');
   worker.onmessage=({data})=>{cancel();if(data.error){say($('searchStatus'),errorText(data.error));return;}last=data;renderResults();$('copy').disabled=!data.results.length;$('searchLink').disabled=false;};
   worker.onerror=()=>{cancel();$('searchStatus').textContent=t('errorGeneric');};
   worker.postMessage({found:Number($('found').value),tolerance:Number($('tolerance').value),unit:$('unit').value,adduct:$('searchIon').value,ranges,filters:{dbe:$('filterDbe').checked,ratio:$('filterRatio').checked}});
@@ -282,6 +282,8 @@ $('batchCopySi').onclick=()=>{
 // ---------- checker ----------
 const CODE_TEXT={ok:'cOk',rounding:'cRounding',electron:'cElectron',electronSign:'cElectronSign',neutralFormula:'cNeutralFormula',neutralFormulaElectron:'cNeutralFormulaElectron',mismatch:'cMismatch',adductMissing:'cAdductMissing',foundUnread:'cFoundUnread',chargeAssumed:'cChargeAssumed',chargeConflict:'cChargeConflict',ionConflict:'cIonConflict',noFormula:'cNoFormula',noValue:'cNoValue',fewDigits:'cFewDigits',formula:'cFormula',element:'cElement',isotope:'cIsotope',hydrate:'cHydrate',multimer:'cMultimer',foundIon:'cFoundIon'};
 const STATUS_TEXT={ok:'stOk',warn:'stWarn',error:'stError',unparsed:'stUnparsed'};
+// a record without a measured value matches only in its calculated value
+const statusText=r=>t(r.status==='ok'&&r.found===null?'stOkCalc':STATUS_TEXT[r.status]);
 // an empty, negative or non-numeric tolerance stops the check (it is not replaced by a default)
 function tolValue(){const raw=$('checkTol').value.trim(),v=Number(raw);return raw!==''&&Number.isFinite(v)&&v>=0?v:null;}
 const unitValue=()=>$('checkUnit').value==='mDa'?'mDa':'ppm';
@@ -302,7 +304,7 @@ function renderCheck(){
  $('checkSummary').textContent=t('checkSummary')(checkRecords.length,n('ok'),n('warn'),n('error'),n('unparsed'));
  for(const r of checkRecords){
   const li=el('li',{className:`check-item ${r.status}`});
-  li.append(el('p',{className:'check-head'},el('span',{className:`badge ${r.status}`,textContent:t(STATUS_TEXT[r.status])}),' ',html('span',rich(r.codes.map(codeText).filter(Boolean).join(' ')))));
+  li.append(el('p',{className:'check-head'},el('span',{className:`badge ${r.status}`,textContent:statusText(r)}),' ',html('span',rich(r.codes.map(codeText).filter(Boolean).join(' ')))));
   li.append(html('p',rich(r.snippet),'check-snippet'));
   if(r.recalculated!==null){
    const parts=[`${t('stated')} ${r.stated}`,`${t('recalc')} ${r.recalculated.toFixed(Math.max(4,(String(r.stated).split('.')[1]||'').length))} (${signed(r.diffMDa,2)} mDa)`];
@@ -320,7 +322,7 @@ $('checkExample').onclick=()=>{$('checkInput').value=EXAMPLES.check;runCheck();}
 $('checkCopy').onclick=()=>{
  if(!checkRecords)return;
  const lines=[[ '#','status','message','ion','formula','z',t('stated'),t('recalc'),'Δ mDa',t('measured'),'Δ ppm','text'].join('\t')];
- checkRecords.forEach((r,i)=>lines.push([i+1,t(STATUS_TEXT[r.status]),r.codes.map(codeText).filter(Boolean).join(' '),r.ion,r.formula,r.z??'',r.stated,r.recalculated?.toFixed(4)??'',r.diffMDa?.toFixed(2)??'',r.found??'',r.ppm?.toFixed(2)??'',r.snippet].join('\t')));
+ checkRecords.forEach((r,i)=>lines.push([i+1,statusText(r),r.codes.map(codeText).filter(Boolean).join(' '),r.ion,r.formula,r.z??'',r.stated,r.recalculated?.toFixed(4)??'',r.diffMDa?.toFixed(2)??'',r.found??'',r.ppm?.toFixed(2)??'',r.snippet].join('\t')));
  copyRich(lines.join('\n'),null,$('checkCopyStatus'));
 };
 

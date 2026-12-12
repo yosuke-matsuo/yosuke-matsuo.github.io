@@ -96,7 +96,7 @@ export const strings = {
       inputAtomCharge: () => `入力の ${A(c.a)} の形式電荷（${q(c.written)}）と推定結果（${q(c.found)}）が一致しません。H が省略されていないか確認してください。`,
       inputBond: () => (c.missing ? `入力の結合 ${A(c.a)}–${A(c.b)} が、原子間の距離からは結合と判定されません。` : `原子間の距離から結合と判定した ${A(c.a)}–${A(c.b)} が、入力の結合表にありません。`),
       inputCharge: () => `電荷（${q(c.total)}）が入力の形式電荷の合計（${q(c.written)}）と異なります。`,
-      inputUnchecked: () => '入力の結合表に照合できない結合（種類 5〜8、または読み取らなかった原子への結合）があります。'
+      inputUnchecked: () => '入力の結合表に照合できない結合（MOL の種類 5〜8、MOL2 の du・un・nc、または読み取らなかった原子への結合）があります。'
     }[c.reason] || (() => ''))() + '座標は XYZ で保存できます。';
   },
   saveAllSdf: n => `全 ${n} 構造を1つの SDF に保存`,
@@ -123,7 +123,7 @@ export const strings = {
   read5: '内部座標（Z-matrix）とバイナリのファイル（.chk など）は読めません。',
   checkHead: '確認',
   check1: '結合は、2原子の距離が共有結合半径の和の 1.2 倍以下のときに引きます。0.5 Å 未満の原子の組と、どの原子とも結合しない原子を知らせます。',
-  check2: '分子量は、CIAAW の標準原子量（簡略値）から計算します。',
+  check2: '組成式と分子量は、座標に含まれる原子だけから計算します（省略された H は含みません）。分子量には CIAAW の標準原子量（簡略値）を使います。',
   check3: '結合次数と形式電荷は、xyz2mol（Kim・Kim 2015）と同じ考え方で、電荷・多重度から推定します。閉殻で、H, B, C, N, O, F, Si, P, S, Cl, Se, Br, I だけからなる構造が対象です。推定の結果は、3D表示と MOL・SDF・MOL2 の保存に使います。',
   sources: '出典・ライセンス',
   srcViewer: '3D表示', srcRadii: '共有結合半径', srcVdw: '空間充填の半径', srcWeights: '標準原子量（分子量）', srcBohr: 'Bohr 半径', srcBondOrder: '結合次数の推定',
@@ -218,7 +218,7 @@ export const strings = {
       inputAtomCharge: () => `the input gives ${A(c.a)} a formal charge of ${q(c.written)}, but the inferred charge is ${q(c.found)}. Check for omitted hydrogens.`,
       inputBond: () => (c.missing ? `the input bond ${A(c.a)}–${A(c.b)} is not a bond by the interatomic distance.` : `${A(c.a)}–${A(c.b)} is a bond by the interatomic distance but is not in the input bond table.`),
       inputCharge: () => `the charge (${q(c.total)}) differs from the sum of the formal charges in the input (${q(c.written)}).`,
-      inputUnchecked: () => 'the input bond table has bonds that cannot be compared (types 5–8, or bonds to atoms that were not read).'
+      inputUnchecked: () => 'the input bond table has bonds that cannot be compared (MOL types 5–8, MOL2 types du, un and nc, or bonds to atoms that were not read).'
     }[c.reason] || (() => ''))() + ' You can still save the coordinates as XYZ.';
   },
   saveAllSdf: n => `Save all ${n} structures as one SDF file`,
@@ -245,7 +245,7 @@ export const strings = {
   read5: 'Internal coordinates (Z-matrix) and binary files (.chk and others) cannot be read.',
   checkHead: 'Checks',
   check1: 'Two atoms are bonded when their distance is at most 1.2 times the sum of their covalent radii. Pairs of atoms closer than 0.5 Å and atoms bonded to no other atom are reported.',
-  check2: 'The molecular weight is calculated from the CIAAW abridged standard atomic weights.',
+  check2: 'The formula and molecular weight include only the atoms in the coordinates (omitted H atoms are not counted). The molecular weight uses the CIAAW abridged standard atomic weights.',
   check3: 'Bond orders and formal charges are assigned from the charge and multiplicity as in xyz2mol (Kim and Kim, 2015). Closed-shell structures made only of H, B, C, N, O, F, Si, P, S, Cl, Se, Br, and I are covered. The result is used in the 3D view and when saving as MOL, SDF, or MOL2.',
   sources: 'Sources and licenses',
   srcViewer: '3D view', srcRadii: 'Covalent radii', srcVdw: 'Radii of the space-filling view', srcWeights: 'Standard atomic weights (molecular weight)', srcBohr: 'Bohr radius', srcBondOrder: 'Bond-order assignment',
