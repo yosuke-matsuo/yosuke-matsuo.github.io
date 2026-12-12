@@ -136,6 +136,8 @@ test('SI checker: verdicts', () => {
     ['HRMS m/z [M+H]+ calcd for C6H13O6 181.0707; Found: [M+Na]+ 181.0709', 'warn', ['ok', 'foundIon'], '181.0709', 1],
     // isotope labels (superscript mass numbers) and hydrates are not read as one composition
     ['HRMS m/z [M+H]+ calcd for C₅¹³CH₁₃O₆ 182.0741', 'unparsed', ['isotope'], null, null],
+    // a superscript charge of two digits is a charge, not a mass number
+    ['HRMS m/z [M+10H]¹⁰⁺ calcd for C100H200N20O30 216.1468', 'ok', ['ok'], null, 10],
     ['HRMS m/z [M+H]+ calcd for C6H13O6·2H2O 217.0918', 'unparsed', ['hydrate'], null, null],
     // a radical cation written with a dot keeps working
     ['HRMS m/z [M]+• calcd for C18H20O6 332.1254', 'ok', ['ok'], null, 1],

@@ -1,5 +1,5 @@
 // Sentences for papers / Supporting Information, a checker for reported HRMS values, and batch input.
-import {IONS,ELECTRON_MASS,parseFormula,formula,mass,ionCounts} from './core.js?v=20261212-1';
+import {IONS,ELECTRON_MASS,parseFormula,formula,mass,ionCounts} from './core.js?v=20261212-2';
 const MINUS='−';
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
@@ -39,7 +39,7 @@ const SUP='⁰¹²³⁴⁵⁶⁷⁸⁹',SUB='₀₁₂₃₄₅₆₇₈₉',FUL
 const NORMALIZE=[
  [/[⁰¹²³⁴-⁹]*[⁺⁻]/g,m=>' '+m],
  // other superscript digits are mass numbers (¹³C), marked with ^ so they are never read as atom counts
- [/[⁰¹²³⁴-⁹]+(?![⁺⁻])/g,m=>'^'+[...m].map(c=>SUP.indexOf(c)).join('')],
+ [/[⁰¹²³⁴-⁹]+(?![⁰¹²³⁴-⁹⁺⁻])/g,m=>'^'+[...m].map(c=>SUP.indexOf(c)).join('')],
  [/[−‐‑‒–—﹣－⁻₋]/g,'-'],
  [/[＋⁺₊]/g,'+'],
  // a middle dot between two parts of a formula (C6H13O6·2H2O) is kept as | so the parts are not joined;
