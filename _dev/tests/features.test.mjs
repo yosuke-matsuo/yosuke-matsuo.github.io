@@ -477,3 +477,39 @@ test('SI checker and batch: ion after the measured value, other measured words, 
     ['C6H12O6', null], ['H12O6', null], ['C6H12O6', null], ['C6H12O6', null], ['C6H12O6', null]]);
   assert.deepEqual([rows[0].bad, rows[2].bad], ['C6 H12O6', 'C6 H12 O6']);
 });
+
+test('SI checker: shapes found in real SI files (nested ion bracket, charge inside, PDF line breaks, lost mass numbers, prose, [M - H] formula)', () => {
+  const one = t => { const r = checkText(t); assert.equal(r.length, 1, t); return r[0]; };
+  const read = t => { const r = one(t); return [r.status, r.formula, r.ion, r.stated, r.found]; };
+  // an ion notation inside another bracket, and the charge written inside the bracket
+  assert.deepEqual(read('HRMS (ESI, m/z) calcd. for C6H13O6+ [(M+H)+] 181.0707, found 181.0705.'), ['ok', 'C6H13O6', '(M+H)+', '181.0707', '181.0705']);
+  assert.deepEqual(read('HRMS calcd for C6H13O6 (M+H+): 181.0707; found: 181.0705.'), ['ok', 'C6H13O6', '(M+H)+', '181.0707', '181.0705']);
+  assert.deepEqual(read('HRMS [M + Na+] calcd for C6H12O6Na 203.0526, found 203.0524'), ['ok', 'C6H12O6Na', '[M+Na]+', '203.0526', '203.0524']);
+  // digits before the sign stay in the bracket: [M+NH4+] is [M+NH4]+
+  assert.equal(one('HRMS calcd for C6H16NO6 [M+NH4+] 198.0967, found 198.0965').ion, '[M+NH4]+');
+  // a PDF copy (PDFium) with the charge, the ion notation and the value on separate lines
+  assert.deepEqual(read('HRMS (ESI) calcd for C6H13O6\r\n+\r\n(M+H+\r\n): \r\n181.0707; Found: 181.0705.'), ['ok', 'C6H13O6', '(M+H)+', '181.0707', '181.0705']);
+  // a comma between the formula and the ion notation
+  assert.deepEqual(read('HRMS: m/z calculated for C6H12O6, [M+H]+, 181.0707, found 181.0705'), ['warn', 'C6H12O6', '[M+H]+', '181.0707', '181.0705']);
+  // a bracketed formula with an atom taken away is the ion formula ([C6H12O6 - H]- is C6H11O6-)
+  let r = one('HRMS (ESI) m/z: calcd for [C6H12O6 – H]−, 179.0561, found 179.0563');
+  assert.deepEqual([r.status, r.formula, r.z], ['ok', 'C6H11O6', -1]);
+  assert.equal(one('calcd for [C6H12O6 - Na]+ 203.0526').status, 'unparsed');
+  // a mass number that lost its superscript is not read as an atom count
+  for (const t of ['HRMS [M + Na]+ Calcd for C6H11\r\n35ClO5Na+\r\n221.0187, found 221.0185', 'm/z 243.9733 [M]+ (calcd for C6H1179BrO5, 243.9733)']) {
+    r = one(t); assert.deepEqual([r.status, r.codes], ['unparsed', ['isotopeFlat']], t);
+  }
+  assert.equal(one('HRMS calcd for C120H150N4O2 1704.1700').codes.includes('isotopeFlat'), false);
+  // prose with "calculated"/"required" and no formula or value is not reported
+  for (const t of ['HRMS spectra were recorded. Frequencies were calculated for the optimized structures.',
+    'The (ESI)-MS data are listed; no correction was required for the reaction.'])
+    assert.deepEqual(checkText(t), [], t);
+  // a measured value directly followed by the next sentence's nucleus ("found 181.0705.1H NMR")
+  assert.deepEqual(read('HRMS [M+H]+ calcd for C6H13O6 181.0707, found 181.0705.1H NMR (CDCl3)'), ['ok', 'C6H13O6', '[M+H]+', '181.0707', '181.0705']);
+  assert.equal(one('HRMS [M+H]+ calcd for C6H13O6 181.0707, found 203.05261.2').found, null);
+  // a measured value with one decimal is off only beyond its own rounding
+  assert.equal(one('LRMS [M+H]+ calcd for C6H13O6 181.1, found 181.1').codes.includes('foundOff'), false);
+  assert.equal(one('LRMS [M+H]+ calcd for C6H13O6 181.1, found 181.3').codes.includes('foundOff'), true);
+  // ...but a value without a formula still is
+  assert.deepEqual(checkText('ESI HRMS, m/z: [M] + calcd 181.0707, found 181.0705').map(x => [x.status, x.codes[0]]), [['unparsed', 'noFormula']]);
+});
