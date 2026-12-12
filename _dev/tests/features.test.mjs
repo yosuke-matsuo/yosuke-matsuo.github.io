@@ -506,6 +506,12 @@ test('SI checker: shapes found in real SI files (nested ion bracket, charge insi
     assert.deepEqual(checkText(t), [], t);
   // a formula-less statement whose value wraps to the next line is still reported
   assert.deepEqual([one('HRMS (ESI) calcd for [M+H]+\n181.0707, found 181.0705').status, one('HRMS (ESI) calcd for [M+H]+\n181.0707, found 181.0705').codes], ['unparsed', ['noFormula']]);
+  // a formula split by spaces in a PDF copy (PDF.js): joined while it is still a formula; a decimal comma is not a count
+  for (const t of ['HRMS (ESI, m/z) calculated for C6 H13 O6 [M+H]+: 181.0707, found: 181.0705',
+    'HRMS (ESI, m/z) calculated for C 6 H13O 6 [M+H] + : 181.0707, found: 181.0705',
+    'HRMS (ESI) m/z: [M + H]+ calcd for C6H13O 6, 181.0707; found, 181.0705.'])
+    assert.deepEqual(read(t), ['ok', 'C6H13O6', '[M+H]+', '181.0707', '181.0705'], t);
+  assert.equal(one('HRMS m/z: [M + Na]+ Calcd for C6H12O6Na 203,0526; Found 203,0524').formula, 'C6H12O6Na');
   // a measured value directly followed by the next sentence's nucleus ("found 181.0705.1H NMR")
   assert.deepEqual(read('HRMS [M+H]+ calcd for C6H13O6 181.0707, found 181.0705.1H NMR (CDCl3)'), ['ok', 'C6H13O6', '[M+H]+', '181.0707', '181.0705']);
   assert.equal(one('HRMS [M+H]+ calcd for C6H13O6 181.0707, found 203.05261.2').found, null);
