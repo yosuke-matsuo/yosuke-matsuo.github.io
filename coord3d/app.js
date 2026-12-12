@@ -1,12 +1,12 @@
 // Coord3D: the page. Reading is in parse.js, checks in analyze.js, files in export.js; this file shows them.
 // Nothing is sent anywhere: the page makes no network requests and loads no external resource (checked by the tests).
-import { strings } from './text.js?v=20261212-3';
-import { parseCoordinates } from './parse.js?v=20261212-3';
-import { analyze, spinPossible, summarizeFixes, lineRanges, distance, angle, dihedral, mirrorImage } from './analyze.js?v=20261212-3';
-import { toXyz, toXyzAll, toGjf, toOrca, toCsv, toPdb, toMol, toSdf, toMol2, fileName, defaultName } from './export.js?v=20261212-3';
-import { perceiveBondOrders } from './bondorder.js?v=20261212-3';
-import { Z_OF, vdwRadius } from './elements.js?v=20261212-3';
-import { paletteColor, setPngDpi } from './figure.js?v=20261212-3';
+import { strings } from './text.js?v=20261212-4';
+import { parseCoordinates } from './parse.js?v=20261212-4';
+import { analyze, spinPossible, summarizeFixes, lineRanges, distance, angle, dihedral, mirrorImage } from './analyze.js?v=20261212-4';
+import { toXyz, toXyzAll, toGjf, toOrca, toCsv, toPdb, toMol, toSdf, toMol2, fileName, defaultName } from './export.js?v=20261212-4';
+import { perceiveBondOrders } from './bondorder.js?v=20261212-4';
+import { Z_OF, vdwRadius } from './elements.js?v=20261212-4';
+import { paletteColor, setPngDpi } from './figure.js?v=20261212-4';
 
 const $ = id => document.getElementById(id);
 const lang = document.documentElement.lang === 'en' ? 'en' : 'ja';
@@ -24,7 +24,7 @@ if (lang === 'en') for (const a of document.querySelectorAll('a[data-home]')) a.
 
 // Settings kept in this browser (never the pasted text)
 const STORE = 'coord3d-settings';
-const DEFAULTS = { style: 'ball', background: 'dark', showH: true, showNumbers: false, showMeasure: true, outline: false, palette: 'standard', shading: 'off', perspective: true, fog: true, route: '# B3LYP/6-31G(d) Opt Freq', keywords: '! B3LYP def2-SVP Opt Freq', format: 'xyz', colors: {} };
+const DEFAULTS = { style: 'ball', background: 'white', showH: true, showNumbers: false, showMeasure: true, outline: false, palette: 'standard', shading: 'off', perspective: true, fog: true, route: '# B3LYP/6-31G(d) Opt Freq', keywords: '! B3LYP def2-SVP Opt Freq', format: 'xyz', colors: {} };
 const settings = { ...DEFAULTS, colors: {} };
 try { const v = JSON.parse(localStorage.getItem(STORE) || '{}'); for (const k of Object.keys(DEFAULTS)) if (typeof v[k] === typeof DEFAULTS[k]) settings[k] = v[k]; } catch (e) { /* storage blocked or damaged */ }
 // element colors chosen in the legend: { symbol: '#rrggbb' }
@@ -147,7 +147,7 @@ function renderLegend(shown) {
   ul.hidden = !syms.length;
 }
 // zoomTo() fits a perspective view; the orthographic camera of 3Dmol.js shows the same fit about 0.6 times as large
-function fitView() { viewer.zoomTo(); if (!settings.perspective) viewer.zoom(1.6); }
+function fitView() { viewer.zoomTo(); if (!settings.perspective) viewer.zoom(1.4); }
 // Up to four atoms in a row: their distance, angle or dihedral. Clicking the last atom again takes it off;
 // a fifth atom starts again.
 function pick(i) {
@@ -454,9 +454,12 @@ let reportNotes = 0, reportStrong = false;
 // the line above the view: structure (when there are several), formula, atom count and a link to the report
 function renderHead() {
   const s = structure(), a = analyses[current];
-  $('viewHead').hidden = !s; if (!s) return;
+  $('viewHead').hidden = !s; if (!s) { $('readSummary').hidden = true; return; }
   const one = result.structures.length < 2;
-  $('viewInfo').innerHTML = (one ? `${esc(label(current))} · ` : '') + `${formulaHtml(a.composition)} · ${esc(t.viewAtoms(s.atoms.length))}` + (a.weight != null ? ` · ${esc(t.viewWeight(a.weight))}` : '');
+  $('viewInfo').textContent = one ? label(current) : '';
+  // under the view: number of structures, then atoms, formula, molecular weight and unit of the structure shown
+  const sum = $('readSummary'); sum.hidden = false;
+  sum.innerHTML = `<span class="read-head">${esc(t.readResult)}</span>` + [t.readStructures(result.structures.length), t.readAtoms(s.atoms.length)].map(esc).concat(formulaHtml(a.composition), a.weight != null ? esc(t.viewWeight(a.weight)) : null, esc(t.readUnit(s.unit))).filter(Boolean).map(x => `<span>${x}</span>`).join('');
   const link = $('warnLink');
   link.hidden = !reportNotes; link.textContent = t.reportLink(reportNotes); link.classList.toggle('flag', reportStrong);
 }
@@ -536,7 +539,7 @@ $('paste').addEventListener('input', () => { $('fileStatus').textContent = ''; c
 $('paste').addEventListener('paste', () => { clearTimeout(timer); timer = setTimeout(read, 0); });
 $('unit').onchange = read;
 $('columns').onchange = read;
-$('clear').onclick = () => { $('paste').value = ''; $('fileStatus').textContent = ''; read(); $('paste').focus(); };
+$('clear').onclick = () => { $('paste').value = ''; $('fileStatus').textContent = ''; beforeExample = null; $('exampleUndo').hidden = true; read(); $('paste').focus(); };
 
 // Files are read in the browser and put into the paste box, so the report shows their line numbers.
 const MAX_BYTES = 10 * 1024 * 1024;
@@ -591,7 +594,63 @@ Water
       3          1           0        0.759700   -0.212900    0.000000
  ---------------------------------------------------------------------
 `;
-$('example').onclick = () => { $('paste').value = EXAMPLE; read(); };
+// (+)-catechin: the input coordinates of the first calculation in the Gaussian guide (gaussian/start.html), in Å
+const CATECHIN = `35
+(+)-catechin (Angstrom)
+C     -4.273953    -0.303693    -0.688531
+C     -4.360353    -1.556559    -0.095452
+C     -3.212798    -2.131002     0.447241
+C     -1.978114    -1.471723     0.400333
+C     -1.922713    -0.200459    -0.180401
+C     -3.064357     0.379581    -0.738310
+C     -0.748360    -2.098376     0.989688
+C      0.525221    -1.407979     0.507751
+C      0.306825     0.117488     0.562554
+O     -0.778212     0.542255    -0.278594
+C      1.550077     0.867353     0.100565
+O      1.605531    -1.838617     1.343802
+C      2.406427     1.452857     1.046538
+C      3.552537     2.111458     0.622618
+C      3.867579     2.202085    -0.730020
+C      3.036580     1.628812    -1.683120
+C      1.881111     0.960352    -1.265823
+O      5.011923     2.866944    -1.073397
+O      4.378763     2.672402     1.553820
+O     -3.276686    -3.361912     1.038462
+O     -5.414027     0.229811    -1.214218
+H     -5.318474    -2.064636    -0.066428
+H     -2.989951     1.360817    -1.196191
+H     -0.688212    -3.162234     0.728534
+H     -0.813021    -2.046815     2.084457
+H      0.738666    -1.729514    -0.520082
+H      0.079252     0.432717     1.590721
+H      2.421197    -1.430259     1.000734
+H      2.189187     1.397446     2.110446
+H      3.262748     1.689122    -2.742720
+H      1.227879     0.514875    -2.014964
+H      5.083884     2.863486    -2.043427
+H      5.098299     3.078194     1.030209
+H     -4.195289    -3.677126     1.006539
+H     -5.207333     1.107551    -1.576955
+`;
+const EXAMPLES = { catechin: CATECHIN, ethanol: EXAMPLE };
+let beforeExample = null;
+function loadExample(key) {
+  const prev = $('paste').value;
+  // a pending read of typed text or a file would overwrite the example: cancel it
+  clearTimeout(timer); $('fileStatus').textContent = ''; $('fileStatus').classList.remove('error'); status('');
+  // the example coordinates are in Å; a unit chosen earlier (e.g. Bohr) would change the distances
+  $('unit').value = 'auto';
+  $('paste').value = EXAMPLES[key]; read();
+  const own = prev.trim() !== '' && !Object.values(EXAMPLES).includes(prev);
+  beforeExample = own ? prev : null; $('exampleUndo').hidden = !own;
+}
+for (const b of document.querySelectorAll('[data-example]')) b.addEventListener('click', () => {
+  loadExample(b.dataset.example); $('exampleMenu').open = false; $('example').focus();
+});
+$('exampleMenu').addEventListener('keydown', e => { if (e.key === 'Escape' && $('exampleMenu').open) { $('exampleMenu').open = false; $('example').focus(); } });
+$('undoExample').onclick = () => { if (beforeExample == null) return; $('paste').value = beforeExample; beforeExample = null; $('exampleUndo').hidden = true; read(); $('paste').focus(); };
+$('paste').addEventListener('input', () => { beforeExample = null; $('exampleUndo').hidden = true; });
 
 // ---- start ----
 for (const [id, key] of [['style', 'style'], ['background', 'background'], ['format', 'format'], ['palette', 'palette'], ['shading', 'shading']]) { $(id).value = settings[key]; if ($(id).value !== settings[key]) { settings[key] = DEFAULTS[key]; $(id).value = settings[key]; } }

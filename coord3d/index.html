@@ -42,46 +42,58 @@
  }
 }
 </script>
-<link rel="icon" href="icon.svg?v=20261212-3" type="image/svg+xml">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=20261212-3">
-<link rel="stylesheet" href="style.css?v=20261212-3">
+<link rel="icon" href="icon.svg?v=20261212-4" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=20261212-4">
+<link rel="stylesheet" href="style.css?v=20261212-4">
 </head>
 <body>
 <a class="skip-link" href="#main" data-t="skip">本文へ移動</a>
 <header class="site-header">
-<h1 class="brand"><img class="brand-icon" src="icon.svg?v=20261212-3" alt="" width="26" height="26">Coord3D<span class="brand-sub" data-t="brandSub">（分子座標の3D表示・変換ツール）</span></h1>
+<h1 class="brand"><img class="brand-icon" src="icon.svg?v=20261212-4" alt="" width="26" height="26">Coord3D<span class="brand-sub" data-t="brandSub">（分子座標の3D表示・変換ツール）</span></h1>
 <a class="home-link" href="../tools.html" data-home="tools">← <span data-t="toolsPage">ツール</span></a>
 <div class="language-switch" role="group" aria-label="言語" data-t-label="languageLabel"><button type="button" id="langJa" lang="ja" aria-pressed="true">日本語</button><button type="button" id="langEn" lang="en" aria-pressed="false">English</button></div>
 </header>
 <main id="main">
 <div class="intro">
 <noscript><p class="notice" data-t="noscript">このツールにはJavaScriptが必要です。 / This tool requires JavaScript.</p></noscript>
-<p class="lead" data-t="lead">論文の SI（Supporting Information / Supplementary Material）からコピーした座標を貼り付けて、3Dで表示・保存できます。保存する前に、原子数・単位・読み取り結果を確認してください。</p>
-<ul class="features"><li data-t="feat1">原子数の行がない座標、Gaussian の出力の表も読める</li><li data-t="feat2">PDF のコピーで崩れたマイナス記号・改行を直し、途中に混ざったページ番号は飛ばして読む</li><li data-t="feat3">複数の構造の座標を横に並べた表を、見出しや列の並びから構造ごとに分けて表示（分け方は選び直せる）</li><li data-t="feat4">XYZ・MOL・SDF・MOL2・PDB・Gaussian/ORCA 入力・PNG で保存</li></ul>
+<div class="task-head"><p class="task-line" data-t="taskLine">座標を貼り付けるか、ファイルをドロップしてください。</p><a href="#method" data-t="formatsLink">対応形式と読み取り方</a></div>
 </div>
 
 <div class="workspace">
 <div class="pane" id="inputPane">
-<label class="pane-label" for="paste" data-t="pasteLabel">座標を貼り付け、またはファイルをドロップ</label>
+<div class="pane-top"><label class="pane-label" for="paste" data-t="pasteLabel">座標</label>
+<label class="inline-field"><span data-t="unitLabel">単位</span><select id="unit"><option value="auto" data-t="unitAuto">自動（記載がなければ Å）</option><option value="angstrom" data-t="unitAngstrom">Å</option><option value="bohr" data-t="unitBohr">Bohr</option></select></label>
+</div>
 <textarea id="paste" rows="16" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="SI の座標を貼り付けてください。&#10;&#10;例：&#10;C   -0.7560   0.0000   0.0000&#10;C    0.7560   0.0000   0.0000&#10;H   -1.1404   1.0164   0.0000&#10;…" data-t-placeholder="pastePlaceholder"></textarea>
 <div class="controls">
-<label class="inline-field"><span data-t="unitLabel">単位</span><select id="unit"><option value="auto" data-t="unitAuto">自動（記載がなければ Å）</option><option value="angstrom" data-t="unitAngstrom">Å</option><option value="bohr" data-t="unitBohr">Bohr</option></select></label>
 <label class="inline-field" id="columnsField" hidden><span data-t="columnsLabel">横に並んだ表</span><select id="columns"><option value="auto" data-t="columnsAuto">自動</option><option value="split" data-t="columnsSplit">列ごとに別の構造</option><option value="join" data-t="columnsJoin">続けて1つの構造</option></select></label>
 <button type="button" id="openFile" data-t="openFile">ファイルを開く</button><input type="file" id="file" multiple hidden>
-<button type="button" id="example" data-t="example">例を入力</button>
+<details class="example-menu" id="exampleMenu"><summary id="example" data-t="example">例を選ぶ</summary><div class="example-list"><button type="button" data-example="catechin" data-t="exampleCatechin">(+)-カテキン</button><button type="button" data-example="ethanol" data-t="exampleEthanol">エタノールと水（PDFの読み取り例）</button></div></details>
 <button type="button" id="clear" data-t="clear">消去</button>
 </div>
-<p id="fileStatus" class="hint" role="status"></p>
+<p id="fileStatus" class="hint" role="status"></p><p id="exampleUndo" class="hint" hidden><span data-t="exampleReplaced">入力を例で置き換えました。</span> <button type="button" class="link-button" id="undoExample" data-t="exampleUndo">元に戻す</button></p>
 <p class="hint" id="formatsNote" data-t="formatsNote">読める形式：元素記号と XYZ 座標の行（XYZ、Gaussian・ORCA の入力と出力など）、MOL・SDF・MOL2・PDB・CIF・CML・cube・fchk・Molden・Chemical JSON。詳しくは<a href="#method">読み取りと確認の方法</a>。</p>
 </div>
 <div class="pane" id="viewPane">
 <div class="view-head" id="viewHead" hidden><label class="inline-field" id="pickBox" hidden><span data-t="shownLabel">構造</span><select id="structureSelect"></select></label><span id="viewInfo"></span><a href="#report" id="warnLink" hidden></a></div>
-<div class="viewer-box dark"><div id="viewer" tabindex="0" role="application" aria-label="分子の3D表示。ドラッグで回転、ホイールで拡大・縮小。矢印キーで回転、Shift + ← → で構造を切り替え、+ と - で拡大・縮小、0 で視点を戻します。" data-t-label="viewerLabel"></div><p id="viewerEmpty" class="viewer-empty" data-t="viewerEmpty">読み取った構造をここに表示します</p><button type="button" id="clearPick" class="clear-pick" data-t="clearPick" hidden>選択を解除</button><div class="struct-nav" id="structNav" hidden><button type="button" id="prevStruct" aria-label="前の構造（←）" data-t-label="prevStruct" title="前の構造（←）" data-t-title="prevStruct">‹</button><span id="structPos" aria-live="polite"></span><button type="button" id="nextStruct" aria-label="次の構造（→）" data-t-label="nextStruct" title="次の構造（→）" data-t-title="nextStruct">›</button></div><button type="button" id="fullScreen" class="full-toggle" data-t="fullScreen" aria-pressed="false" disabled>全画面</button></div>
+<div class="viewer-box"><div id="viewer" tabindex="0" role="application" aria-label="分子の3D表示。ドラッグで回転、ホイールで拡大・縮小。矢印キーで回転、Shift + ← → で構造を切り替え、+ と - で拡大・縮小、0 で視点を戻します。" data-t-label="viewerLabel"></div><p id="viewerEmpty" class="viewer-empty" data-t="viewerEmpty">読み取った構造をここに表示します</p><button type="button" id="clearPick" class="clear-pick" data-t="clearPick" hidden>選択を解除</button><div class="struct-nav" id="structNav" hidden><button type="button" id="prevStruct" aria-label="前の構造（←）" data-t-label="prevStruct" title="前の構造（←）" data-t-title="prevStruct">‹</button><span id="structPos" aria-live="polite"></span><button type="button" id="nextStruct" aria-label="次の構造（→）" data-t-label="nextStruct" title="次の構造（→）" data-t-title="nextStruct">›</button></div><button type="button" id="fullScreen" class="full-toggle" data-t="fullScreen" aria-pressed="false" disabled>全画面</button></div>
 <ul id="legend" class="legend" aria-label="元素の色" data-t-label="legendLabel" hidden></ul>
 <p id="picked" class="hint" role="status" data-t="pickHint">原子をクリックすると番号と元素を、2〜4個続けてクリックすると距離・角度・二面角を表示します（Esc で選択を解除）。</p>
+<p id="readSummary" class="read-summary" hidden></p>
+<div class="controls" id="quickSave" hidden>
+<label class="inline-field"><span data-t="formatLabel">形式</span><select id="format"><option value="xyz" data-t="fmtXyz">XYZ（.xyz）</option><option value="gjf" data-t="fmtGjf">Gaussian 入力（.gjf）</option><option value="orca" data-t="fmtOrca">ORCA 入力（.inp）</option><option value="csv" data-t="fmtCsv">CSV（.csv）</option><option value="pdb" data-t="fmtPdb">PDB（.pdb）</option><option value="mol" data-t="fmtMol">MOL（.mol）</option><option value="sdf" data-t="fmtSdf">SDF（.sdf）</option><option value="mol2" data-t="fmtMol2">MOL2（.mol2）</option></select></label>
+<button type="button" class="primary" id="saveFile" data-t="saveFile">ファイルを保存</button><button type="button" id="copyText" data-t="copyText">コピー</button><button type="button" id="saveAll" hidden></button><span id="saveStatus" class="hint" role="status"></span>
+</div>
+<div class="controls">
+<button type="button" id="resetView" data-t="resetView">視点を戻す</button>
+<button type="button" id="mirror" data-t="mirror" disabled>鏡像を作る</button>
+<button type="button" id="savePng" data-t="savePng">画像を保存（PNG）</button>
+<button type="button" id="savePngLarge" data-t="savePngLarge">高解像度で保存（PNG）</button>
+</div>
+<details class="view-settings" id="viewSettings"><summary data-t="viewSettings">表示の設定</summary>
 <div class="controls">
 <label class="inline-field"><span data-t="styleLabel">表示</span><select id="style"><option value="ball" data-t="styleBall">球と棒</option><option value="stick" data-t="styleStick">棒</option><option value="spacefill" data-t="styleSpacefill">空間充填</option><option value="line" data-t="styleLine">線</option></select></label>
-<label class="inline-field"><span data-t="backgroundLabel">背景</span><select id="background"><option value="white" data-t="bgWhite">白</option><option value="dark" data-t="bgDark" selected>黒</option><option value="transparent" data-t="bgTransparent">透明（画像）</option></select></label>
+<label class="inline-field"><span data-t="backgroundLabel">背景</span><select id="background"><option value="white" data-t="bgWhite" selected>白</option><option value="dark" data-t="bgDark">黒</option><option value="transparent" data-t="bgTransparent">透明（画像）</option></select></label>
 <label class="inline-field"><span data-t="paletteLabel">配色</span><select id="palette"><option value="standard" data-t="palStandard">標準</option><option value="publication" data-t="palPublication">落ち着いた色</option><option value="pastel" data-t="palPastel">パステル</option><option value="contrast" data-t="palContrast">高コントラスト</option><option value="mono" data-t="palMono">白黒</option></select></label>
 </div>
 <div class="controls">
@@ -93,16 +105,7 @@
 <label class="check"><input type="checkbox" id="perspective" checked><span data-t="perspective">遠近法</span></label>
 <label class="check"><input type="checkbox" id="fog" checked><span data-t="fog">奥を薄く</span></label>
 </div>
-<div class="controls">
-<button type="button" id="resetView" data-t="resetView">視点を戻す</button>
-<button type="button" id="mirror" data-t="mirror" disabled>鏡像を作る</button>
-<button type="button" id="savePng" data-t="savePng">画像を保存（PNG）</button>
-<button type="button" id="savePngLarge" data-t="savePngLarge">高解像度で保存（PNG）</button>
-</div>
-<div class="controls" id="quickSave" hidden>
-<label class="inline-field"><span data-t="formatLabel">形式</span><select id="format"><option value="xyz" data-t="fmtXyz">XYZ（.xyz）</option><option value="gjf" data-t="fmtGjf">Gaussian 入力（.gjf）</option><option value="orca" data-t="fmtOrca">ORCA 入力（.inp）</option><option value="csv" data-t="fmtCsv">CSV（.csv）</option><option value="pdb" data-t="fmtPdb">PDB（.pdb）</option><option value="mol" data-t="fmtMol">MOL（.mol）</option><option value="sdf" data-t="fmtSdf">SDF（.sdf）</option><option value="mol2" data-t="fmtMol2">MOL2（.mol2）</option></select></label>
-<button type="button" class="primary" id="saveFile" data-t="saveFile">ファイルを保存</button><button type="button" id="copyText" data-t="copyText">コピー</button><button type="button" id="saveAll" hidden></button><span id="saveStatus" class="hint" role="status"></span>
-</div>
+</details>
 <p id="saveAllNote" class="hint" hidden></p>
 <p id="saveError" class="error" role="status" hidden></p>
 <p id="spinWarn" class="error" role="status" hidden></p>
@@ -145,6 +148,8 @@
 <p class="note privacy-note" data-t="privacy">処理はすべてブラウザー内で行い、貼り付けた内容や開いたファイルはどこにも送信しません。</p>
 
 <section id="method"><h2 data-t="method">読み取りと確認の方法</h2>
+<p class="method-lead" data-t="lead">論文の SI（Supporting Information / Supplementary Material）からコピーした座標を貼り付けて、3Dで表示・保存できます。保存する前に、原子数・単位・読み取り結果を確認してください。</p>
+<ul class="features"><li data-t="feat1">原子数の行がない座標、Gaussian の出力の表も読める</li><li data-t="feat2">PDF のコピーで崩れたマイナス記号・改行を直し、途中に混ざったページ番号は飛ばして読む</li><li data-t="feat3">複数の構造の座標を横に並べた表を、見出しや列の並びから構造ごとに分けて表示（分け方は選び直せる）</li><li data-t="feat4">XYZ・MOL・SDF・MOL2・PDB・Gaussian/ORCA 入力・PNG で保存</li></ul>
 <h3 data-t="readHead">読み取り</h3>
 <ul><li data-t="read1">元素記号（または原子番号）と X・Y・Z の行を読みます。XYZ、Gaussian・ORCA などの入力、Gaussian の出力の表（Standard orientation）、2〜3列に並んだ表も読みます。構造の名前と電荷・多重度は、座標の直前の行から読みます。</li><li data-t="read2">MOL・SDF・MOL2・PDB・CIF・CML・cube・fchk・Molden・Chemical JSON は、形式を判別して読みます。CIF は非対称単位だけを読み、対称操作は展開しません。</li><li data-t="read3">PDF からコピーして崩れたマイナス記号、全角の数字、数の途中の空白、改行は直して読みます。座標の途中に混ざったページ番号などの行は飛ばします。直した箇所と読めなかった行は一覧にします。</li><li data-t="read4">座標に Bohr・a.u.・Units=AU の記載があれば、Å に換算します（1 Bohr = 0.529177210544 Å）。記載がなければ Å とします。</li><li data-t="read5">内部座標（Z-matrix）とバイナリのファイル（.chk など）は読めません。</li></ul>
 <h3 data-t="checkHead">確認</h3>
@@ -164,7 +169,7 @@
 
 <footer><p>© 2026 <a href="../index.html" data-home="index">Yosuke Matsuo</a> · <a href="../tools.html" data-home="tools" data-t="toolsPage">ツール</a></p><p><a href="https://github.com/yosuke-matsuo/yosuke-matsuo.github.io/tree/main/coord3d" data-t="sourceCode" target="_blank" rel="noopener noreferrer">ソースコード</a> · <span data-t="codeLicense">Coord3D のプログラム：</span><a href="LICENSE.txt">MIT License</a></p></footer>
 </main>
-<script src="vendor/3Dmol-min.js?v=20261212-3"></script>
-<script type="module" src="app.js?v=20261212-3"></script>
+<script src="vendor/3Dmol-min.js?v=20261212-4"></script>
+<script type="module" src="app.js?v=20261212-4"></script>
 </body>
 </html>

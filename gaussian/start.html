@@ -22,8 +22,8 @@
 <title data-ja="はじめてのGaussian計算｜Gaussian入門" data-en="Your first Gaussian calculation | Gaussian guide">はじめてのGaussian計算｜Gaussian入門</title>
 <link rel="icon" href="../images/icon.svg?v=20261211-3" type="image/svg+xml"/>
 <link rel="apple-touch-icon" href="../images/apple-touch-icon.png?v=20261211-3"/>
-<link rel="stylesheet" href="../styles.css?v=20261212-4"/>
-<script defer src="../app.js?v=20261212-4"></script>
+<link rel="stylesheet" href="../styles.css?v=20261212-5"/>
+<script defer src="../app.js?v=20261212-5"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">本文へ移動</a>
@@ -141,7 +141,7 @@ C   -4.360353  -1.556559  -0.095452
 <h2 data-en="2. Input for (+)-catechin" data-ja="2. (+)-カテキンの入力">2. (+)-カテキンの入力</h2>
 <p><span data-lang="ja">以下はそのまま実行できる、最初の試し計算の入力です（気相、B3LYP/6-31G(d)）。研究の計算では、必要に応じて溶媒モデルや分散力補正を加えます。座標はSpartan'24のMMFF94配座探索で最も安定だった配座で、立体配置は(2<i>R</i>,3<i>S</i>)の(+)-カテキンです。</span><template data-lang="en"><span data-lang="en" hidden>The input below is a minimal first test that runs as is (gas phase, B3LYP/6-31G(d)). For research calculations, add a solvent model and a dispersion correction as needed. The coordinates are the lowest-energy conformer from a Spartan'24 MMFF94 conformer search of (2<i>R</i>,3<i>S</i>)-(+)-catechin.</span></template></p>
 <figure class="structure-figure structure-figure-3d"><img src="./assets/catechin-3d.webp" width="1000" height="462" alt="入力例の座標から描いた(+)-カテキンの立体構造" data-ja="入力例の座標から描いた(+)-カテキンの立体構造" data-en="3D structure of (+)-catechin drawn from the input coordinates" loading="lazy" decoding="async"/><figcaption><span data-lang="ja">入力例の座標をCYLview26で描いた図</span><template data-lang="en"><span data-lang="en" hidden>The input coordinates drawn with CYLview26</span></template></figcaption></figure>
-<pre class="input-block keep-lines" translate="no" lang="en">%nprocshared=8
+<pre class="input-block keep-lines" translate="no" lang="en" data-copy="full">%nprocshared=8
 %mem=16GB
 %chk=catechin_opt_freq.chk
 #p B3LYP/6-31G(d) Opt Freq
@@ -265,13 +265,13 @@ Error termination request processed by link 9999.</pre></td>
 <section class="content-section reading" id="next">
 <h2 data-en="Next steps" data-ja="次のステップ">次のステップ</h2>
 <p data-en="In practice, a molecule can adopt several conformers, and each one is calculated. For catechin, combinations of OH orientations and ring shapes give many conformers." data-ja="実際の研究では、分子がとりうる複数の配座を計算します。カテキンでは、OHの向きと環の形の組み合わせで多数の配座があります。">実際の研究では、分子がとりうる複数の配座を計算します。カテキンでは、OHの向きと環の形の組み合わせで多数の配座があります。</p>
-<div class="task-grid">
+<ul class="link-index">
 
-<a class="feature-card" href="./conformers.html"><h3 data-en="Conformers and stable structures" data-ja="配座と安定構造">配座と安定構造</h3><p data-en="Calculate several conformers under the same conditions and determine their populations." data-ja="複数の配座を同じ条件で計算し、存在率を求めます。">複数の配座を同じ条件で計算し、存在率を求めます。</p></a>
-<a class="feature-card" href="./nmr.html"><h3 data-en="NMR chemical shifts" data-ja="NMR化学シフト">NMR化学シフト</h3><p data-en="Convert calculated shielding constants to chemical shifts with a TMS reference or a calibration equation." data-ja="計算した遮蔽定数を、TMS基準または校正式で化学シフトに換算します。">計算した遮蔽定数を、TMS基準または校正式で化学シフトに換算します。</p></a>
+<li><a class="link-index-title" href="./conformers.html" data-en="Conformers and stable structures" data-ja="配座と安定構造">配座と安定構造</a><p data-en="Calculate several conformers under the same conditions and determine their populations." data-ja="複数の配座を同じ条件で計算し、存在率を求めます。">複数の配座を同じ条件で計算し、存在率を求めます。</p></li>
+<li><a class="link-index-title" href="./nmr.html" data-en="NMR chemical shifts" data-ja="NMR化学シフト">NMR化学シフト</a><p data-en="Convert calculated shielding constants to chemical shifts with a TMS reference or a calibration equation." data-ja="計算した遮蔽定数を、TMS基準または校正式で化学シフトに換算します。">計算した遮蔽定数を、TMS基準または校正式で化学シフトに換算します。</p></li>
 
-<a class="feature-card" href="./keywords.html"><h3 data-en="Gaussian keyword reference" data-ja="Gaussianキーワード一覧">Gaussianキーワード一覧</h3><p data-en="What route-line and Link 0 keywords mean and when to use them." data-ja="ルート行・Link 0のキーワードの意味と使いどころ。">ルート行・Link 0のキーワードの意味と使いどころ。</p></a>
-</div>
+<li><a class="link-index-title" href="./keywords.html" data-en="Gaussian keyword reference" data-ja="Gaussianキーワード一覧">Gaussianキーワード一覧</a><p data-en="What route-line and Link 0 keywords mean and when to use them." data-ja="ルート行・Link 0のキーワードの意味と使いどころ。">ルート行・Link 0のキーワードの意味と使いどころ。</p></li>
+</ul>
 </section>
 </div>
 </main>

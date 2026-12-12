@@ -122,3 +122,33 @@ document.querySelectorAll('.toc-link').forEach(a => {
 lb.addEventListener('click', e => { if (e.target !== lbImg) closeLb(); });
 // the close button is the only control: Tab / Shift+Tab stay on it
 lb.addEventListener('keydown', e => { if (e.key === 'Tab') { e.preventDefault(); lbClose.focus(); } });
+
+// copy buttons for runnable input examples (pre[data-copy]): full input, route section only, or input with parts left out
+const copyText = {
+  ja: { full: '入力ファイル全体', route: 'ルートのみ', partial: '座標省略', chk: '前の計算のchkが必要', copy: 'コピー', done: 'コピーしました', failed: 'コピーできませんでした。選択した部分を手動でコピーしてください。' },
+  en: { full: 'Complete input', route: 'Route only', partial: 'Coordinates omitted', chk: 'Requires a previous checkpoint', copy: 'Copy', done: 'Copied', failed: 'Could not copy. The text is selected; copy it manually.' }
+};
+document.querySelectorAll('pre[data-copy]').forEach(pre => {
+  const t = copyText[document.documentElement.lang === 'en' ? 'en' : 'ja'];
+  const bar = document.createElement('div'); bar.className = 'copy-bar';
+  const kind = document.createElement('span'); kind.className = 'copy-kind';
+  kind.textContent = t[pre.dataset.copy] + ('chk' in pre.dataset ? ' ・ ' + t.chk : '');
+  if (document.documentElement.lang === 'en') kind.textContent = kind.textContent.replace(' ・ ', ' · ');
+  const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'copy-btn'; btn.textContent = t.copy;
+  const status = document.createElement('span'); status.className = 'copy-status'; status.setAttribute('role', 'status');
+  bar.append(kind, status, btn); pre.before(bar);
+  let timer;
+  btn.addEventListener('click', async () => {
+    clearTimeout(timer); status.textContent = ''; status.classList.remove('copy-failed');
+    try {
+      if (!navigator.clipboard || !window.isSecureContext) throw new Error('no clipboard');
+      await navigator.clipboard.writeText(pre.textContent); // the source text as written: no trimming
+      status.textContent = t.done;
+      timer = setTimeout(() => { status.textContent = ''; }, 2500);
+    } catch (e) {
+      const r = document.createRange(); r.selectNodeContents(pre);
+      const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
+      status.textContent = t.failed; status.classList.add('copy-failed');
+    }
+  });
+});

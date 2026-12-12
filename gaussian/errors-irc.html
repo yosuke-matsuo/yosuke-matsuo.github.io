@@ -22,8 +22,8 @@
 <title data-ja="IRCエラー｜Gaussian入門" data-en="IRC errors | Gaussian guide">IRCエラー｜Gaussian入門</title>
 <link rel="icon" href="../images/icon.svg?v=20261211-3" type="image/svg+xml"/>
 <link rel="apple-touch-icon" href="../images/apple-touch-icon.png?v=20261211-3"/>
-<link rel="stylesheet" href="../styles.css?v=20261212-4"/>
-<script defer src="../app.js?v=20261212-4"></script>
+<link rel="stylesheet" href="../styles.css?v=20261212-5"/>
+<script defer src="../app.js?v=20261212-5"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">本文へ移動</a>
@@ -51,10 +51,12 @@
 </section>
 <section class="content-section reading" id="gjf-lqa">
 <h2 data-en="Example input for retracing with LQA" data-ja="LQAで再追跡する入力例">LQAで再追跡する入力例</h2>
-<pre class="input-block keep-lines" translate="no" lang="en">%oldchk=ts_freq.chk
+<pre class="input-block keep-lines" translate="no" lang="en" data-copy="full" data-chk="">%oldchk=ts_freq.chk
 %chk=ts_irc_fwd_lqa.chk
 #p M062X/6-31+G(d,p) IRC=(RCFC,Forward,LQA,MaxPoints=80,StepSize=5)
-   Geom=AllCheck Guess=Read SCRF=(SMD,Solvent=Acetonitrile)</pre>
+   Geom=AllCheck Guess=Read SCRF=(SMD,Solvent=Acetonitrile)
+
+</pre>
 <p><span data-lang="ja"><code translate="no">Reverse</code> が失敗した場合は <code translate="no">Forward</code> を <code translate="no">Reverse</code> に、<code translate="no">%chk</code> を <code translate="no">ts_irc_rev_lqa.chk</code> に変えます。<code translate="no">Geom=AllCheck</code> はタイトル・構造・電荷・多重度を <code translate="no">.chk</code> から読むので、タイトル行から座標欄までは書きません。<code translate="no">StepSize</code> を半分にしたら、同じ長さをたどるのに <code translate="no">MaxPoints</code> は2倍必要です。</span><template data-lang="en"><span data-lang="en" hidden>If <code translate="no">Reverse</code> failed, change <code translate="no">Forward</code> to <code translate="no">Reverse</code> and <code translate="no">%chk</code> to <code translate="no">ts_irc_rev_lqa.chk</code>. <code translate="no">Geom=AllCheck</code> reads the title, geometry, charge and multiplicity from the <code translate="no">.chk</code>, so omit the title, the charge/multiplicity line and the coordinates. Halving <code translate="no">StepSize</code> doubles the <code translate="no">MaxPoints</code> needed to follow the same path length.</span></template></p>
 </section>
 <section class="content-section reading" id="related">

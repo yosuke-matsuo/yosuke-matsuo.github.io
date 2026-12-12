@@ -43,21 +43,20 @@
  }
 }
 </script>
-<link rel="icon" href="icon.svg?v=20261212-3" type="image/svg+xml">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=20261212-3">
-<link rel="stylesheet" href="style.css?v=20261212-3">
+<link rel="icon" href="icon.svg?v=20261212-4" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=20261212-4">
+<link rel="stylesheet" href="style.css?v=20261212-4">
 </head>
 <body>
 <a class="skip-link" href="#main" data-t="skip">本文へ移動</a>
 <header class="site-header">
-<h1 class="brand"><img class="brand-icon" src="icon.svg?v=20261212-3" alt="" width="26" height="26">HRMS Calc<span class="brand-sub" data-t="brandSub">（精密質量計算ツール）</span></h1>
+<h1 class="brand"><img class="brand-icon" src="icon.svg?v=20261212-4" alt="" width="26" height="26">HRMS Calc<span class="brand-sub" data-t="brandSub">（精密質量計算ツール）</span></h1>
 <a class="home-link" href="../tools.html" data-home="tools">← <span data-t="toolsPage">ツール</span></a>
 <div class="language-switch" role="group" aria-label="言語" data-t-label="languageLabel"><button type="button" id="langJa" lang="ja" aria-pressed="true">日本語</button><button type="button" id="langEn" lang="en" aria-pressed="false">English</button></div>
 </header>
 <main id="main">
 <div class="intro">
 <noscript><p class="electron-note">このツールにはJavaScriptが必要です。 / This tool requires JavaScript.</p></noscript>
-<p class="electron-note"><strong data-t="electronHead">電子の質量を考慮して計算します。</strong><span data-t="electronShort">正イオンでは電子の質量を引き、負イオンでは足します。考慮しないと、<i>m</i>/<i>z</i> 200 では約2.7 ppm ずれます（<i>m</i>/<i>z</i> が小さいほど大きくずれます）。</span></p>
 </div>
 
 <div class="tabs" role="tablist" id="tabs">
@@ -74,22 +73,22 @@
 <div class="field"><span class="field-label" id="calcIon-label" data-t="ion">イオンの種類</span><select id="calcIon" hidden aria-labelledby="calcIon-label"></select></div>
 <label><span data-t="optionalFound">実測 <i>m</i>/<i>z</i>（任意）</span><input id="calcFound" inputmode="decimal" autocomplete="off" placeholder="181.0707"></label>
 <label><span data-t="digits">計算値の小数点以下の桁数</span><select data-digits></select></label>
-</div>
-<p class="hint" data-t="syntax">中性分子の分子式を入力し、H・Na などの付加・脱離は「イオンの種類」で選びます（例：グルコースの [M + Na]<sup>+</sup> は、C<sub>6</sub>H<sub>12</sub>O<sub>6</sub> と入力して [M + Na]<sup>+</sup> を選びます）。括弧・同位体・電荷は入力できません。</p>
 <button class="primary" data-t="calculate">計算する</button>
+</div>
+<p class="hint" data-t="syntax">中性分子の分子式を入力し、H・Na などの付加・脱離は「イオンの種類」で選びます。括弧・同位体・電荷は入力できません。</p>
 </form>
 <div id="calcResult" class="result-box">
 <p id="calcPlaceholder" class="placeholder" data-t="calcPlaceholder">分子式を入力してください。</p>
 <div id="calcMain" aria-live="polite"></div>
-<div class="actions link-row" id="calcLinkRow" hidden><button type="button" id="calcLink" data-t="linkCopy">この条件のリンクをコピー</button><span id="calcLinkStatus" class="hint" role="status"></span></div>
+<div class="actions link-row" id="calcLinkRow" hidden><button type="button" id="calcLink" class="text-button" data-t="linkCopy">この条件のリンクをコピー</button><span id="calcLinkStatus" class="hint" role="status"></span></div>
 <div id="calcSi" class="result-block" hidden>
 <h2 data-t="siTitle">論文・SI用の記載</h2>
 <div class="si-options">
 <label class="check"><input type="checkbox" data-si="append" checked><span data-t="siAppend">Na・K・Li・Cl を分子式の末尾に書く（例：C<sub>6</sub>H<sub>12</sub>O<sub>6</sub>Na）</span></label>
 </div>
 <p class="hint si-source"><span data-t="siSource"><i>J. Org. Chem.</i>（ACS）の投稿規定にある記載例の書式です。規定はイオン化法と質量分析計の種類の記載も求めているので、HRMS の後に (ESI/Q-TOF) のように補ってください。計算値は画面の桁数の設定によらず小数4桁、実測値は入力どおりに書きます。</span> <a href="https://researcher-resources.acs.org/publish/author_guidelines/pdf?coden=joceah" target="_blank" rel="noopener noreferrer"><i>J. Org. Chem.</i> Author Guidelines</a> · <a href="#journals" data-t="journalsLink">主な雑誌の書き方</a></p>
-<p id="siText" class="si-text"></p>
-<div class="actions"><button type="button" id="siCopy" data-t="siCopy">記載文をコピー</button><span id="siCopyStatus" class="hint" role="status"></span></div>
+<div class="si-row"><p id="siText" class="si-text"></p>
+<div class="actions"><button type="button" id="siCopy" data-t="siCopy">記載文をコピー</button><span id="siCopyStatus" class="hint" role="status"></span></div></div>
 </div>
 <div id="calcIso" class="result-block" hidden>
 <h2 data-t="isoTitle">同位体パターン</h2>
@@ -183,6 +182,7 @@
 <div class="equation"><i>m</i>/<i>z</i> = (Σ <i>n</i><sub>i</sub> <i>m</i><sub>i</sub> − <i>z</i> <i>m</i><sub>e</sub>) / |<i>z</i>|</div>
 <p data-t="definition"><i>n</i><sub>i</sub> は付加・脱離後のイオンに含まれる元素 <i>i</i> の原子数、<i>m</i><sub>i</sub> は元素 <i>i</i> の同位体質量、<i>z</i> は符号付きの電荷数です。2価以上のイオンは |<i>z</i>| で割ります。</p>
 <p data-t="electron">正電荷1つにつき電子1個分の質量を引き、負電荷1つにつき足します（<i>m</i><sub>e</sub> = 0.0005485799090441 Da）。</p>
+<p class="electron-note"><strong data-t="electronHead">電子の質量を考慮して計算します。</strong><span data-t="electronShort">正イオンでは電子の質量を引き、負イオンでは足します。考慮しないと、<i>m</i>/<i>z</i> 200 では約2.7 ppm ずれます（<i>m</i>/<i>z</i> が小さいほど大きくずれます）。</span></p>
 <p data-t="electronSurvey">2023〜2024年の<i>Org. Lett.</i>誌の Supporting Information（SI）約3000件に含まれる約10万件の精密質量データのうち、約3割に記載の誤りがあり、その約3分の2は電子の質量を考慮していないものでした（<a href="https://doi.org/10.1021/acs.orglett.4c03458" target="_blank" rel="noopener noreferrer">Christmann, <i>Org. Lett.</i> 2025, <i>27</i>, 4⁠–⁠7</a>）。</p>
 <p data-t="molecularWeightMethod" data-tabs="calculator">分子量は、CIAAW の標準原子量（簡略値）から計算し、小数第2位まで表示します。簡略値の桁が少ない元素（Pb）を含むときは、その桁までにします。</p>
 <p data-t="ppm">誤差（ppm）=（実測値 − 計算値）/ 計算値 × 10⁶。誤差（mDa）=（実測値 − 計算値）× 1000。</p>
@@ -208,6 +208,6 @@
 
 <footer><p>© 2026 <a href="../index.html" data-home="index">Yosuke Matsuo</a> · <a href="../tools.html" data-home="tools" data-t="toolsPage">ツール</a></p><p><a href="https://github.com/yosuke-matsuo/yosuke-matsuo.github.io/tree/main/hrms-calc" data-t="sourceCode" target="_blank" rel="noopener noreferrer">ソースコード</a> · <span data-t="codeLicense">HRMS Calcのプログラム：</span><a href="LICENSE.txt">MIT License</a></p></footer>
 </main>
-<script type="module" src="app.js?v=20261212-3"></script>
+<script type="module" src="app.js?v=20261212-4"></script>
 </body>
 </html>

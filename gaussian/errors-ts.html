@@ -22,8 +22,8 @@
 <title data-ja="TSエラー｜Gaussian入門" data-en="TS errors | Gaussian guide">TSエラー｜Gaussian入門</title>
 <link rel="icon" href="../images/icon.svg?v=20261211-3" type="image/svg+xml"/>
 <link rel="apple-touch-icon" href="../images/apple-touch-icon.png?v=20261211-3"/>
-<link rel="stylesheet" href="../styles.css?v=20261212-4"/>
-<script defer src="../app.js?v=20261212-4"></script>
+<link rel="stylesheet" href="../styles.css?v=20261212-5"/>
+<script defer src="../app.js?v=20261212-5"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">本文へ移動</a>
@@ -54,12 +54,12 @@
 <h2 data-en="Example rerun inputs" data-ja="再計算の入力例">再計算の入力例</h2>
 <h3 id="gjf-ts-probe"><span data-lang="ja"><code translate="no">NoEigenTest</code> を付けて続ける</span><template data-lang="en"><span data-lang="en" hidden>Continuing with <code translate="no">NoEigenTest</code></span></template></h3>
 <p data-en="From the last computed geometry, continue the search with the check on the number of negative eigenvalues turned off. Because it may converge to an unintended structure, confirm with the Freq after convergence that there is exactly one imaginary frequency and that its motion is the intended reaction." data-ja="最後に計算した構造から、負の固有値の数の検査を止めて探索を続けます。目的と違う構造に収束することがあるので、収束後のFreqで虚振動が1つで、その動きが目的の反応であることを確認します。">最後に計算した構造から、負の固有値の数の検査を止めて探索を続けます。目的と違う構造に収束することがあるので、収束後のFreqで虚振動が1つで、その動きが目的の反応であることを確認します。</p>
-<pre class="input-block keep-lines" translate="no" lang="en">%chk=ts_noeigen.chk
+<pre class="input-block keep-lines" translate="no" lang="en" data-copy="route">%chk=ts_noeigen.chk
 #p B3LYP/6-31G(d) SCRF=(SMD,Solvent=Methanol)
  Opt=(TS,CalcFC,NoEigenTest)</pre>
 <h3 data-en="Frequency calculation to inspect the imaginary modes" data-ja="虚振動の動きを調べる振動数計算" id="gjf-ts-modes">虚振動の動きを調べる振動数計算</h3>
 <p><span data-lang="ja">止まった構造でFreqだけを実行します（未収束でも構いません）。GaussViewなどで反応モードと余分なモードを見分けます。動きを見るための計算なので、振動数と熱力学量は使いません。</span><template data-lang="en"><span data-lang="en" hidden>Run Freq alone at the stopped geometry (it need not be converged), and tell the reaction mode from the extra mode in a viewer such as GaussView. This job is only for viewing the motions; do not use its frequencies or thermochemistry.</span></template></p>
-<pre class="input-block keep-lines" translate="no" lang="en">%chk=ts_modes.chk
+<pre class="input-block keep-lines" translate="no" lang="en" data-copy="route">%chk=ts_modes.chk
 #p B3LYP/6-31G(d) SCRF=(SMD,Solvent=Methanol)
  Freq</pre>
 <p><span data-lang="ja">このあと余分なモードに沿って±に変位させ、再探索します（<a href="./reaction.html#recovery">TS再探索</a>）。</span><template data-lang="en"><span data-lang="en" hidden>Then displace ± along the extra mode and search again (<a href="./reaction.html#recovery">Retrying a TS search</a>).</span></template></p>

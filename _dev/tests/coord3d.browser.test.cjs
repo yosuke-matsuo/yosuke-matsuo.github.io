@@ -12,7 +12,10 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
     const ctx = await browser.newContext({ acceptDownloads: true, ...opts }); const p = await ctx.newPage(); p.ctx = ctx; p.other = []; p.errors = [];
     p.on('request', r => { const u = r.url(); if (!u.startsWith(BASE) && !/^(data|blob):/.test(u)) p.other.push(u); });
     p.on('pageerror', e => p.errors.push(e.message)); p.on('console', m => { if (m.type() === 'error') p.errors.push(m.text()); });
-    await p.goto(`${BASE}/coord3d/${path}`); await p.waitForLoadState('load'); return p;
+    await p.goto(`${BASE}/coord3d/${path}`); await p.waitForLoadState('load');
+    // the display settings are folded; open them as a user would before changing them
+    if (!opts.keepSettingsClosed) await p.click('#viewSettings summary');
+    return p;
   };
   const saved = async (p, click) => { const [d] = await Promise.all([p.waitForEvent('download'), click()]); return { name: d.suggestedFilename(), text: fs.readFileSync(await d.path(), 'utf8'), bytes: fs.readFileSync(await d.path()) }; };
   const view = p => p.evaluate(() => { const c = document.querySelector('#viewer canvas'); if (!c) return null; const g = document.createElement('canvas'); g.width = c.width; g.height = c.height; const x = g.getContext('2d'); x.drawImage(c, 0, 0); const d = x.getImageData(0, 0, g.width, g.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 0 && (Math.abs(d[i] - d[0]) > 15 || Math.abs(d[i + 1] - d[1]) > 15 || Math.abs(d[i + 2] - d[2]) > 15)) n++; return n; }); // pixels that differ from the background (top-left corner)
@@ -24,7 +27,7 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
     ok(await p.isVisible('#viewerEmpty') && (await p.textContent('#viewerEmpty')) === '読み取った構造をここに表示します' && await p.isHidden('#results'), 'empty page says where the structure appears and shows no results');
     ok((await p.getAttribute('#paste', 'placeholder')).includes('C   -0.7560   0.0000   0.0000'), 'the paste box shows an example line');
     ok((await p.textContent('.privacy-note')).includes('どこにも送信しません'), 'the page says that nothing is sent');
-    await p.click('#example'); await p.waitForSelector('#structureTable tbody tr', { state: 'attached' });
+    await p.click('#example'); await p.click('[data-example="ethanol"]'); await p.waitForSelector('#structureTable tbody tr', { state: 'attached' });
     const rows = await p.$$eval('#structureTable tbody tr', r => r.map(x => [...x.cells].map(c => c.textContent)));
     ok(rows.length === 2 && rows[0][0] === 'Ethanol' && rows[0][1] === '9' && rows[0][2] === 'C2H6O' && rows[0][3] === '46.07' && rows[1][0] === 'Water' && rows[1][2] === 'H2O' && rows[1][3] === '18.02', `example: two structures with names, formulas and molecular weights (${JSON.stringify(rows)})`);
     ok((await p.innerHTML('#structureTable tbody tr td:nth-child(3)')) === 'C<sub>2</sub>H<sub>6</sub>O', 'atom counts of the formula are subscripts');
@@ -36,14 +39,14 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
     const drawn = await view(p);
     ok(drawn > 500, `the 3D view draws the molecule (${drawn} pixels)`);
     ok(await p.isHidden('#viewerEmpty'), 'the empty message is hidden once a structure is shown');
-    const head = await p.evaluate(() => [[...document.querySelector('#structureSelect').options].map(o => o.textContent).join(','), document.querySelector('#viewInfo').textContent, document.querySelector('#warnLink').hidden]);
-    ok(head[0] === 'Ethanol,Water' && head[1] === 'C2H6O · 9 原子 · 分子量 46.07' && head[2], `above the view: the structures to choose from, formula and atom count, no notes (${JSON.stringify(head)})`);
+    const head = await p.evaluate(() => [[...document.querySelector('#structureSelect').options].map(o => o.textContent).join(','), document.querySelector('#readSummary').textContent, document.querySelector('#warnLink').hidden, document.querySelector('#viewInfo').textContent]);
+    ok(head[0] === 'Ethanol,Water' && head[1] === '読み取り結果2構造9原子C2H6O分子量 46.07単位 Å' && head[2] && head[3] === '', `above the view: the structures to choose from, no notes; under it: number of structures, atoms, formula, weight and unit (${JSON.stringify(head)})`);
     ok((await p.$$eval('#legend label', l => l.map(x => x.textContent))).join(' ') === 'C H O', 'the legend lists the elements of the structure');
     const save = await p.evaluate(() => document.querySelector('#save').getBoundingClientRect().top < document.querySelector('#structures').getBoundingClientRect().top);
     ok(save, 'saving comes before the list of structures and the report');
-    const quick = await p.evaluate(() => { const q = document.querySelector('#quickSave'), png = document.querySelector('#savePng'); return [!q.hidden && document.querySelector('#viewPane').contains(q), q.getBoundingClientRect().top - png.getBoundingClientRect().bottom, document.querySelector('#saveFile').textContent, document.querySelector('#previewBox').open]; });
-    ok(quick[0] && quick[1] >= 0 && quick[1] < 30 && quick[2] === 'ファイルを保存' && !quick[3], `format, save and copy sit under the image button; the file contents are folded (${JSON.stringify(quick)})`);
-    const layout = await p.evaluate(() => { const r = id => document.getElementById(id).getBoundingClientRect(), rows = [...document.querySelectorAll('#viewPane > .controls')];
+    const quick = await p.evaluate(() => { const q = document.querySelector('#quickSave'), png = document.querySelector('#readSummary'); return [!q.hidden && document.querySelector('#viewPane').contains(q), q.getBoundingClientRect().top - png.getBoundingClientRect().bottom, document.querySelector('#saveFile').textContent, document.querySelector('#previewBox').open]; });
+    ok(quick[0] && quick[1] >= 0 && quick[1] < 30 && quick[2] === 'ファイルを保存' && !quick[3], `format, save and copy sit under the reading result; the file contents are folded (${JSON.stringify(quick)})`);
+    const layout = await p.evaluate(() => { const r = id => document.getElementById(id).getBoundingClientRect(), rows = [...document.querySelectorAll('#viewSettings .controls')];
       return [Math.abs(r('inputPane').bottom - r('viewPane').bottom), r('paste').height, rows[1].querySelectorAll('label.check').length, rows[1].querySelector('select').id, document.querySelector('.viewer-box').contains(document.querySelector('#fullScreen')) && getComputedStyle(document.querySelector('#fullScreen')).opacity === '0',
         document.querySelector('#formatsNote a').getAttribute('href'), document.querySelector('#formatsNote').textContent.includes('MOL・SDF'), document.querySelector('#savePngLarge').previousElementSibling.id]; });
     ok(layout[0] < 1 && layout[1] > 420 && layout[2] === 6 && layout[3] === 'shading' && layout[4] && layout[5] === '#method' && layout[6] && layout[7] === 'savePng',
@@ -101,7 +104,7 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
     ok((await swatch()) === red && JSON.stringify(await p.evaluate(() => JSON.parse(localStorage.getItem('coord3d-settings')).colors)) === '{}' && await p.isVisible('#colorHint'), 'the colors can be reset');
     await p.selectOption('#structureSelect', '0'); await p.waitForTimeout(300);
     ok((await p.inputValue('#name')) === 'Ethanol' && (await p.getAttribute('#structureTable tbody tr:nth-child(1)', 'aria-current')) === 'true', 'a structure can be chosen above the view'); await p.selectOption('#structureSelect', '1'); await p.waitForTimeout(300);
-    ok(!(await p.isChecked('#outline')) && (await p.isChecked('#showH')) && !(await p.isChecked('#showNumbers')) && (await p.inputValue('#background')) === 'dark', 'defaults: dark background, hydrogens shown, no numbers, no outline');
+    ok(!(await p.isChecked('#outline')) && (await p.isChecked('#showH')) && !(await p.isChecked('#showNumbers')) && (await p.inputValue('#background')) === 'white', 'defaults: white background, hydrogens shown, no numbers, no outline');
     // keyboard: the view rotates with the arrow keys
     await p.focus('#viewer'); const before = await p.evaluate(() => document.querySelector('#viewer canvas').toDataURL());
     await p.keyboard.press('ArrowRight'); await p.keyboard.press('ArrowUp'); await p.waitForTimeout(200);
@@ -132,7 +135,7 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
   {
     const p = await open('');
     await p.fill('#paste', WATER); await p.waitForSelector('#structureTable tbody tr', { state: 'attached' });
-    ok(await p.isHidden('#structureTable') && await p.isHidden('#structures h2') && await p.isVisible('#atomDetails') && (await p.textContent('#viewInfo')).startsWith('water · H2O'), 'one structure: no list of structures, the line above the view names it, the list of atoms stays');
+    ok(await p.isHidden('#structureTable') && await p.isHidden('#structures h2') && await p.isVisible('#atomDetails') && (await p.textContent('#viewInfo')) === 'water' && (await p.textContent('#readSummary')).includes('H2O'), 'one structure: no list of structures, the line above the view names it, the result under it gives the formula, the list of atoms stays');
     const xyz = await saved(p, () => p.click('#saveFile'));
     ok(xyz.name === 'water.xyz' && xyz.text === '3\nwater\nO       0.00000000      0.00000000      0.11730000\nH       0.00000000      0.75720000     -0.46920000\nH       0.00000000     -0.75720000     -0.46920000\n', `XYZ file (${xyz.name})`);
     await p.selectOption('#format', 'gjf');
@@ -213,7 +216,7 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
     const gap = await p.$eval('h1.brand', h => { const r = document.createRange(); r.selectNodeContents(h.childNodes[1]); return h.querySelector('.brand-sub').getBoundingClientRect().left - r.getBoundingClientRect().right; });
     ok(gap >= 3, `a space is shown between Coord3D and the English subtitle (${gap.toFixed(1)} px)`);
     ok((await p.getAttribute('header a.home-link', 'href')) === '../../en/tools.html' && (await p.getAttribute('footer a[data-home="index"]', 'href')) === '../../en/index.html', 'links of the English page go to the English personal pages');
-    await p.click('#example'); await p.waitForSelector('#structureTable tbody tr', { state: 'attached' });
+    await p.click('#example'); await p.click('[data-example="ethanol"]'); await p.waitForSelector('#structureTable tbody tr', { state: 'attached' });
     ok((await p.textContent('#summary')) === 'Read 2 structures with 12 atoms.' && (await p.textContent('.privacy-note')).includes('nothing you paste or open is sent anywhere'), 'English report and privacy note');
     ok(!(await p.evaluate(() => document.querySelector('main').innerText)).match(/[぀-ヿ一-鿿]/), 'no Japanese text on the English page');
     await p.goto(`${BASE}/coord3d/en/?lang=ja`); await p.waitForURL(x => new URL(x).pathname === '/coord3d/'); ok(!p.url().includes('lang='), '?lang=ja on the English page opens the Japanese page');
@@ -225,7 +228,7 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
     for (const path of ['', 'en/']) {
       const p = await open(path, opts);
       if (big) await p.addStyleTag({ content: 'html{font-size:150%}' });
-      await p.click('#example'); await p.waitForSelector('#structureTable tbody tr', { state: 'attached' }); await p.selectOption('#format', 'gjf');
+      await p.click('#example'); await p.click('[data-example="ethanol"]'); await p.waitForSelector('#structureTable tbody tr', { state: 'attached' }); await p.selectOption('#format', 'gjf');
       const over = await overflow(p);
       const cut = await p.$$eval('button:not([hidden]), select, input, textarea, #viewer', (els, w) => els.filter(e => e.offsetParent && !e.closest('.tableWrap')).filter(e => { const r = e.getBoundingClientRect(); return r.left < -1 || r.right > w + 1; }).map(e => e.id || e.textContent), opts.viewport.width);
       ok(over <= 0 && cut.length === 0, `${name} (${path || 'ja'}): no horizontal overflow, no control cut off (${over}; ${cut.join(', ')})`);
@@ -242,8 +245,8 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
   {
     const p = await open('');
     await p.fill('#paste', 'C 0 0 0\nC 0.3 0 0\n'); await p.waitForTimeout(500);
-    const link = await p.evaluate(() => { const l = document.querySelector('#warnLink'); return [document.querySelector('#viewInfo').textContent, l.hidden, l.textContent, l.classList.contains('flag'), document.querySelector('#pickBox').hidden]; });
-    ok(link[0] === '構造 1 · C2 · 2 原子 · 分子量 24.02' && !link[1] && /^読み取りの報告：\d+ 件$/.test(link[2]) && link[3] && link[4], `one structure: name, formula and a flagged link to the report (${JSON.stringify(link)})`);
+    const link = await p.evaluate(() => { const l = document.querySelector('#warnLink'); return [document.querySelector('#viewInfo').textContent + ' · ' + document.querySelector('#readSummary').textContent, l.hidden, l.textContent, l.classList.contains('flag'), document.querySelector('#pickBox').hidden]; });
+    ok(link[0] === '構造 1 · 読み取り結果1構造2原子C2分子量 24.02単位 Å' && !link[1] && /^読み取りの報告：\d+ 件$/.test(link[2]) && link[3] && link[4], `one structure: name, formula and a flagged link to the report (${JSON.stringify(link)})`);
     await p.click('#warnLink'); await p.waitForTimeout(200);
     ok(await p.evaluate(() => Math.abs(document.querySelector('#report').getBoundingClientRect().top) < 40), 'the link goes to the report');
     await p.ctx.close();
@@ -253,11 +256,13 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
     const p = await open('');
     // the viewer object of 3Dmol.js, for reading the view (test only)
     await p.evaluate(() => { const P = window.$3Dmol.GLViewer.prototype, show = P.show; P.show = function (...a) { window.__viewer = this; return show.apply(this, a); }; });
-    await p.click('#example'); await p.waitForFunction(() => !!window.__viewer);
-    const box = await p.locator('#viewer').boundingBox(), short = Math.min(box.width, box.height), cx = box.x + box.width / 2, cy = box.y + box.height / 2;
+    await p.click('#example'); await p.click('[data-example="ethanol"]'); await p.waitForFunction(() => !!window.__viewer);
+    await p.locator('#viewer').scrollIntoViewIfNeeded();
+    const box = await p.locator('#viewer').boundingBox(), short = Math.min(box.width, box.height); let cx, cy;
     // turn between two views: [axis x, y, z, angle in degrees], with q1 = turn * q0
     const turn = async moves => {
       const q0 = await p.evaluate(() => window.__viewer.getView().slice(4));
+      { const b = await p.locator('#viewer').boundingBox(); cx = b.x + b.width / 2; cy = b.y + b.height / 2; } // after any scrolling
       await p.mouse.move(cx, cy); await p.mouse.down(); for (const [x, y] of moves) await p.mouse.move(cx + x, cy + y, { steps: 5 }); await p.mouse.up(); await p.waitForTimeout(50);
       const [a, b, c, d] = await p.evaluate(() => window.__viewer.getView().slice(4)), [e, f, g, h] = [-q0[0], -q0[1], -q0[2], q0[3]];
       const m = [a * h + d * e + b * g - c * f, b * h + d * f + c * e - a * g, c * h + d * g + a * f - b * e, d * h - a * e - b * f - c * g], sg = Math.sign(m[3]) || 1, n = Math.hypot(m[0], m[1], m[2]) || 1;
@@ -290,10 +295,32 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
     ok(!p.errors.length, `no page errors (${p.errors.join('; ')})`);
     await p.ctx.close();
   }
+  // 4b. (+)-catechin example: the input is empty at first; Bohr chosen before is reset to Å; own text can be restored
+  for (const lang of ['', 'en/']) {
+    const p = await open(lang + 'index.html', { keepSettingsClosed: true });
+    ok((await p.inputValue('#paste')) === '' && !(await p.evaluate(() => document.querySelector('#viewSettings').open)), `${lang || 'ja/'}: the input is empty at start and the display settings are folded`);
+    await p.click('#example');
+    const items = await p.$$eval('[data-example]', b => b.map(x => x.dataset.example + ':' + x.textContent));
+    ok(items[0] === (lang ? 'catechin:(+)-Catechin' : 'catechin:(+)-カテキン') && items[1].startsWith('ethanol:'), `examples: catechin first, then ethanol and water (${items.join(' | ')})`);
+    await p.keyboard.press('Escape');
+    await p.fill('#paste', WATER); await p.waitForTimeout(400);
+    await p.selectOption('#unit', 'bohr'); await p.waitForTimeout(200);
+    await p.click('#example'); await p.click('[data-example="catechin"]'); await p.waitForTimeout(300);
+    const r = await p.evaluate(() => { const L = document.querySelector('#paste').value.split('\n'), x = i => L[i].trim().split(/\s+/).slice(1).map(Number), a = x(2), b = x(3);
+      return [document.querySelector('#unit').value, document.querySelector('#structureTable tbody tr').cells[1].textContent, document.querySelector('#structureTable tbody tr').cells[2].textContent, document.querySelector('#structureTable tbody tr').cells[4].textContent, Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]).toFixed(4), document.querySelector('#readSummary').textContent, document.querySelector('#exampleMenu').open]; });
+    ok(r[0] === 'auto' && r[1] === '35' && r[2] === 'C15H14O6' && r[3] === 'Å' && r[4] === '1.3888' && r[5].includes('290.27') && !r[6], `catechin after Bohr: read in Å, 35 atoms, C15H14O6, first C–C 1.3888 Å (${JSON.stringify(r)})`);
+    ok(await p.isVisible('#exampleUndo'), 'replacing typed coordinates offers to restore them');
+    await p.click('#undoExample'); await p.waitForTimeout(300);
+    ok((await p.inputValue('#paste')) === WATER && await p.isHidden('#exampleUndo'), 'the typed coordinates come back');
+    await p.click('#example'); await p.click('[data-example="catechin"]'); await p.click('#example'); await p.click('[data-example="catechin"]'); await p.waitForTimeout(300);
+    ok((await p.$eval('#structureTable tbody tr', tr => tr.cells[1].textContent)) === '35', 'the same example can be chosen again');
+    ok(!p.errors.length && !p.other.length, `no page errors or outside requests (${p.errors.concat(p.other).join('; ')})`);
+    await p.ctx.close();
+  }
   // 5. keyboard only: example, structure, format, save
   {
     const p = await open('');
-    await p.focus('#example'); await p.keyboard.press('Enter'); await p.waitForSelector('#structureTable tbody tr', { state: 'attached' });
+    await p.focus('#example'); await p.keyboard.press('Enter'); await p.keyboard.press('Tab'); await p.keyboard.press('Tab'); await p.keyboard.press('Enter'); await p.waitForSelector('#structureTable tbody tr', { state: 'attached' });
     await p.focus('#structureTable tbody tr:nth-child(2) .select'); await p.keyboard.press('Enter');
     ok((await p.inputValue('#name')) === 'Water', 'keyboard: a structure is chosen with Enter');
     const outline = await p.$eval('#saveFile', e => { e.focus(); return e.matches(':focus-visible') || document.activeElement === e; });
@@ -304,7 +331,7 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
   // 7. measuring: two to four atoms in a row give a distance, an angle and a dihedral; the mirror image
   {
     const p = await open('');
-    await p.click('#example'); await p.waitForSelector('#atomTable tbody tr', { state: 'attached' }); await p.click('#atomDetails summary');
+    await p.click('#example'); await p.click('[data-example="ethanol"]'); await p.waitForSelector('#atomTable tbody tr', { state: 'attached' }); await p.click('#atomDetails summary');
     const pickRow = async n => { await p.click(`#atomTable tbody tr:nth-child(${n}) .pick`); await p.waitForTimeout(100); return p.textContent('#picked'); };
     await pickRow(1); const d = await pickRow(2), a = await pickRow(3), w = await pickRow(4);
     ok(/^距離 C1–C2：1\.\d{3} Å$/.test(d) && /^角度 C1–C2–O3：1\d\d\.\d°$/.test(a) && /^二面角 C1–C2–O3–H4：-?\d{1,3}\.\d°$/.test(w), `picked atoms give a distance, an angle and a dihedral (${d} / ${a} / ${w})`);
@@ -348,10 +375,11 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
     ok((await pos()) === '1 / 3 0', 'arrows in a text field do not switch structures');
     // the measured value in the view, on and off
     await pickRow(1); await pickRow(2);
-    const shot = () => p.locator('#viewer canvas').screenshot();
+    // the buttons in the view show on hover: keep the mouse off the view so only the drawing is compared
+    const shot = async () => { await p.mouse.move(0, 0); await p.waitForTimeout(100); return p.locator('#viewer canvas').screenshot(); };
     const on = await shot(); await p.uncheck('#showMeasure'); await p.waitForTimeout(200); const off = await shot();
     await p.check('#showMeasure'); await p.waitForTimeout(200); const on2 = await shot();
-    ok(!on.equals(off) && on.equals(on2) && (await p.evaluate(() => JSON.parse(localStorage.getItem('coord3d-settings')).showMeasure)) === true, 'the measured value is drawn in the view and can be turned off and on');
+    ok(!on.equals(off) && on.equals(on2) && (await p.evaluate(() => JSON.parse(localStorage.getItem('coord3d-settings')).showMeasure)) === true, `the measured value is drawn in the view and can be turned off and on (${[!on.equals(off), on.equals(on2)]})`);
     ok(!p.errors.length, `no page errors (${p.errors.join('; ')})`);
     await p.ctx.close();
   }

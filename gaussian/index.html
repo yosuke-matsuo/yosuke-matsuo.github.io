@@ -22,8 +22,8 @@
 <title data-ja="Gaussian入門" data-en="Gaussian guide">Gaussian入門</title>
 <link rel="icon" href="../images/icon.svg?v=20261211-3" type="image/svg+xml"/>
 <link rel="apple-touch-icon" href="../images/apple-touch-icon.png?v=20261211-3"/>
-<link rel="stylesheet" href="../styles.css?v=20261212-4"/>
-<script defer src="../app.js?v=20261212-4"></script>
+<link rel="stylesheet" href="../styles.css?v=20261212-5"/>
+<script defer src="../app.js?v=20261212-5"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">本文へ移動</a>
@@ -34,19 +34,25 @@
 </header>
 <main class="page-shell guide" id="main">
 <div class="page-body">
-<section class="intro"><h1 class="page-title"><img class="page-icon" src="../images/home/gaussian.svg" alt="" width="32" height="32"/><span data-ja="Gaussian入門" data-en="Gaussian guide">Gaussian入門</span></h1><p class="lead" data-ja="量子化学計算ソフトGaussianの使い方の基礎と計算条件、エラーへの対処、計算化学ソフトの一覧。" data-en="Basics of using the quantum chemistry program Gaussian, calculation settings, handling errors, and a list of computational chemistry software.">量子化学計算ソフトGaussianの使い方の基礎と計算条件、エラーへの対処、計算化学ソフトの一覧。</p></section>
-<section class="content-section" id="topics"><div class="task-grid">
-<a class="feature-card" href="./start.html"><h2 data-ja="はじめてのGaussian計算" data-en="Your first Gaussian calculation">はじめてのGaussian計算</h2><p data-ja="(+)-カテキンを例にした、入力の作成から出力の確認まで。" data-en="Writing the input and checking the output, with (+)-catechin as the example.">(+)-カテキンを例にした、入力の作成から出力の確認まで。</p></a>
-<a class="feature-card" href="./workflow.html"><h2 data-ja="計算ガイド" data-en="Calculation guide">計算ガイド</h2><p><span data-lang="ja">配座、NMR化学シフト、DP4+、<i>J</i>結合定数、ECD・旋光度、遷移状態と反応経路の計算手順と計算条件。立体構造を決める流れと論文の実例。</span><template data-lang="en"><span data-lang="en" hidden>How to calculate conformers, NMR shifts, DP4+, <i>J</i> couplings, ECD and optical rotation, transition states and reaction paths, with calculation settings; how stereochemistry is determined, with case studies.</span></template></p></a>
-<a class="feature-card" href="./keywords.html"><h2 data-ja="Gaussianキーワード一覧" data-en="Gaussian keyword reference">Gaussianキーワード一覧</h2><p data-ja="ルート行・Link 0のキーワードの意味と使いどころ。" data-en="What route-line and Link 0 keywords mean and when to use them.">ルート行・Link 0のキーワードの意味と使いどころ。</p></a>
-<a class="feature-card" href="./glossary.html"><h2 data-ja="用語集" data-en="Glossary">用語集</h2><p data-ja="Gaussianの入力と出力に出てくる用語。" data-en="Terms used in Gaussian input and output.">Gaussianの入力と出力に出てくる用語。</p></a>
-<a class="feature-card" href="./troubleshooting.html"><h2 data-ja="Gaussianのエラー対応" data-en="Troubleshooting Gaussian errors">Gaussianのエラー対応</h2><p data-ja="出力末尾から手がかりをさかのぼって計算が止まった原因を調べ、条件を直して再計算。" data-en="Start at the end of the output, work back to the first relevant message, fix the settings and rerun.">出力末尾から手がかりをさかのぼって計算が止まった原因を調べ、条件を直して再計算。</p></a>
-</div></section>
-<section class="content-section" id="software">
-<div class="task-grid">
-<a class="feature-card" href="./software.html"><h2 data-ja="計算化学ソフト" data-en="Computational chemistry software">計算化学ソフト</h2><p data-ja="量子化学計算、構造の作成・表示、スペクトル解析などに使うソフトと公式リンク。" data-en="Software for quantum chemistry, building and viewing structures, spectral analysis and more, with official links.">量子化学計算、構造の作成・表示、スペクトル解析などに使うソフトと公式リンク。</p></a>
-<a class="feature-card" href="./conformer-software.html"><h2 data-ja="配座探索ソフト" data-en="Conformer search software">配座探索ソフト</h2><p data-ja="配座探索のソフトを、探索の方法とエネルギーモデルで比べたもの。" data-en="Conformer search software compared by search method and energy model.">配座探索のソフトを、探索の方法とエネルギーモデルで比べたもの。</p></a>
-</div></section>
+<section class="intro guide-home">
+<div class="guide-start">
+<h1 data-ja="Gaussian入門" data-en="Gaussian guide">Gaussian入門</h1>
+<h2 data-ja="初めて使う方へ" data-en="Getting started">初めて使う方へ</h2>
+<p class="guide-start-link"><a href="./start.html" data-ja="(+)-カテキンの構造最適化と振動数計算" data-en="Geometry optimization and frequency calculation for (+)-catechin">(+)-カテキンの構造最適化と振動数計算</a></p>
+<p data-ja="入力ファイルの作成から、計算が収束したかを出力で確認するところまで。" data-en="Prepare the input file and check the output for convergence.">入力ファイルの作成から、計算が収束したかを出力で確認するところまで。</p>
+</div>
+<img class="guide-start-figure" src="./assets/catechin.png" width="1539" height="861" alt="(+)-カテキンの構造式" data-ja="(+)-カテキンの構造式" data-en="Structure of (+)-catechin" decoding="async"/>
+</section>
+<section class="content-section" id="topics">
+<dl class="topic-index">
+<div><dt data-ja="立体構造の決定" data-en="Stereochemistry">立体構造の決定</dt><dd><a href="./stereochemistry.html" data-ja="立体構造の決め方" data-en="Determining stereochemistry">立体構造の決め方</a><a href="./conformers.html" data-ja="配座と安定構造" data-en="Conformers and stable structures">配座と安定構造</a><a href="./cases.html" data-ja="論文の実例" data-en="Case studies">論文の実例</a></dd></div>
+<div><dt data-ja="スペクトル・物性" data-en="Spectra and properties">スペクトル・物性</dt><dd><a href="./nmr.html" data-ja="NMR化学シフト" data-en="NMR chemical shifts">NMR化学シフト</a><a href="./dp4.html">DP4+</a><a href="./j.html"><span data-lang="ja"><i>J</i>結合定数</span><template data-lang="en"><span data-lang="en" hidden><i>J</i> couplings</span></template></a><a href="./ecd.html" data-ja="ECD・UV" data-en="ECD and UV">ECD・UV</a><a href="./optical-rotation.html" data-ja="旋光度" data-en="Optical rotation">旋光度</a></dd></div>
+<div><dt data-ja="反応経路" data-en="Reaction paths">反応経路</dt><dd><a href="./reaction.html" data-ja="遷移状態の探索とIRC計算" data-en="Transition state search and IRC">遷移状態の探索とIRC計算</a></dd></div>
+<div><dt data-ja="リファレンス" data-en="Reference">リファレンス</dt><dd><a href="./keywords.html" data-ja="キーワード一覧" data-en="Keywords">キーワード一覧</a><a href="./glossary.html" data-ja="用語集" data-en="Glossary">用語集</a><a href="./workflow.html" data-ja="計算ガイド全体" data-en="Full calculation guide">計算ガイド全体</a></dd></div>
+<div><dt data-ja="エラー対応" data-en="Troubleshooting">エラー対応</dt><dd><a href="./errors-opt-scf.html" data-ja="構造最適化・SCF" data-en="Optimization and SCF">構造最適化・SCF</a><a href="./errors-ts.html" data-ja="TS探索" data-en="TS search">TS探索</a><a href="./errors-irc.html">IRC</a><a href="./troubleshooting.html" data-ja="エラー一覧" data-en="All errors">エラー一覧</a></dd></div>
+<div><dt data-ja="ソフトウェア" data-en="Software">ソフトウェア</dt><dd><a href="./software.html" data-ja="計算化学ソフト" data-en="Computational chemistry software">計算化学ソフト</a><a href="./conformer-software.html" data-ja="配座探索ソフト" data-en="Conformer search software">配座探索ソフト</a></dd></div>
+</dl>
+</section>
 </div>
 </main>
 <footer><p class="copyright">© 2026 Yosuke Matsuo</p><p data-ja="最終更新：2026年12月12日" data-en="Last updated: December 12, 2026" class="copyright">最終更新：2026年12月12日</p></footer>
