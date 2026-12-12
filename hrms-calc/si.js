@@ -1,5 +1,5 @@
 // Sentences for papers / Supporting Information, a checker for reported HRMS values, and batch input.
-import {IONS,ELECTRON_MASS,parseFormula,formula,mass,ionCounts} from './core.js?v=20261212-9';
+import {IONS,ELECTRON_MASS,parseFormula,formula,mass,ionCounts} from './core.js?v=20261213-1';
 const MINUS='−';
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
@@ -54,12 +54,23 @@ const NORMALIZE=[
  [/；/g,';'],
  [/[（]/g,'('],
  [/[）]/g,')'],
- [/[⁰-⁹₀-₉０-９¹²³]/g,c=>{for(const t of [SUP,SUB,FULL]){const i=t.indexOf(c);if(i>=0)return String(i);}return c;}]];
+ [/[⁰-⁹₀-₉０-９¹²³]/g,c=>{for(const t of [SUP,SUB,FULL]){const i=t.indexOf(c);if(i>=0)return String(i);}return c;}],
+ // an ion notation inside another bracket ("[(M+H)+]") is read without the outer bracket
+ [/\[\s*(\(\s*\d*\s*M(?![a-z])[^\[\]()\n]{0,28}\)\s*\d*\s*[+-])\s*\]/g,m=>m.replace(/^\[\s*|\s*\]$/g,'')],
+ // the charge written inside the bracket ("(M+H+)", "[M + Na+]", also with a line break from a PDF copy) is
+ // moved after it; digits before the sign stay in the bracket ("[M+NH4+]" is [M+NH4]+)
+ [/([\[(]\s*\d*\s*M(?![a-z])[^\[\]()\n]{0,28}?[A-Za-z\d])\s*([+-])\s*([\])])(?!\s*\d*\s*[+-](?![\d.]))/g,m=>{const x=/^([\s\S]*?)\s*([+-])\s*([\])])$/.exec(m);return x[1]+x[3]+x[2];}]];
+// for the checker only: a bracketed formula with atoms taken away ("[C13H14N2 - H]-") is read as the ion formula
+// (C13H13N2-); it is left as written when the atoms cannot be taken away
+const READ_ONLY=[[/\[\s*((?:[A-Z][a-z]?\d*)+)\s*-\s*((?:[A-Z][a-z]?\d*)+)\s*\]\s*(\d*[+-])(?![\d.])/g,m=>{
+ const x=/^\[\s*(\S+?)\s*-\s*(\S+?)\s*\]\s*(\S+)$/.exec(m);
+ try{const a=parseFormula(x[1]),b=parseFormula(x[2]);for(const [e,n] of Object.entries(b)){a[e]=(a[e]||0)-n;if(a[e]<0)return m;}
+  return formula(a)+x[3];}catch{return m;}}]];
 export function normalize(s){return NORMALIZE.reduce((t,[re,r])=>t.replace(re,r),String(s));}
 // the same, with the position in the original text of each character (for quoting the text as written)
 function normalizeMapped(s){
  let text=String(s),map=Array.from({length:text.length+1},(_,i)=>i);
- for(const [re,r] of NORMALIZE){
+ for(const [re,r] of [...NORMALIZE,...READ_ONLY]){
   let out='',next=[],last=0;
   for(const m of text.matchAll(re)){
    const rep=typeof r==='function'?r(m[0]):r;
@@ -95,7 +106,7 @@ const FORMULA='((?:[A-Z][a-z]?\\d*)+)(?:\\s*\\+\\s*((?:[A-Z][a-z]?\\d*)+)(?=\\s*
 const FORMULA_BEFORE=new RegExp('(?:^|[\\s(\\[,;:])\\[?\\s*'+FORMULA+'\\s*(?:\\(?\\s*('+ION+')\\s*\\)?\\s*)?[,:]?\\s*$');
 // formula written after the value ("calcd 203.0526 for C6H12O6Na", "calcd 203.0526 (C6H12O6Na)")
 const FORMULA_AFTER=new RegExp('\\s*,?\\s*(?:for\\s+)?\\(?\\s*\\[?\\s*'+FORMULA+'\\s*\\)?(?=[\\s,;:.)\\]]|$)','y');
-const ION_AT=new RegExp('\\s*\\(?\\s*('+ION+')\\s*\\)?','y');
+const ION_AT=new RegExp('\\s*,?\\s*\\(?\\s*('+ION+')\\s*\\)?','y');
 // measured value: "found 203.0524", "found, 203.0524", "found: M+, 180.0629", "measured", "meas.", "exp.", "実測値", "実測"
 // (an ion notation may stand between the word and the value: "Found: [M+H]+ 183.0707")
 // (the word may be followed by m/z, an ion notation and a method in parentheses, in any order:
@@ -103,7 +114,8 @@ const ION_AT=new RegExp('\\s*\\(?\\s*('+ION+')\\s*\\)?','y');
 const FOUND_KEY='(?:\\bfound|\\bobs(?:d|erved)?\\.?|\\bmeas(?:d|ured)?\\.?|\\bexp(?:t|tl|erimental)?\\.?|実測値?)';
 const FOUND_WORD=FOUND_KEY+'\\s*[:=,]?\\s*(?:(?:m\\/z|'+ION+'|\\(\\s*[A-Za-z][A-Za-z+\\-\\/ ]{0,14}\\)|M\\s*[+-]?(?![A-Za-z\\[(]))\\s*[:=,]?\\s*){0,3}';
 // a value is a whole number token: not part of 203.0526e2, 203.05261.2 or -203.0524
-const NUM='(\\d+\\.\\d+)(?![\\deE]|\\.\\d)';
+// (a value directly followed by the next sentence's nucleus, "found 203.0524.1H NMR", is still read)
+const NUM='(\\d+\\.\\d+)(?![\\deE]|\\.\\d+(?![A-Z]))';
 const FOUND_AFTER=new RegExp(FOUND_WORD+'(?:m\\/z\\s*[:=]?\\s*)?'+NUM,'i');
 // "found" followed by a number that is not a readable value ("found -203.0524", "found 203.0524e2")
 const FOUND_NUMBER=new RegExp(FOUND_WORD+'(?:m\\/z\\s*[:=]?\\s*)?[+-]?\\.?\\d','i');
@@ -120,6 +132,13 @@ const MZ_BEFORE=new RegExp('(?:'+FOUND_WORD+'|m\\/z\\s*[:=]?\\s*)'+NUM,'gi');
 // the "M" of "requires M, 180.0628"); a formula found before the keyword or after the value must also be valid
 const formulaShape=f=>!!f&&(/\d/.test(f)||(f.match(/[A-Z]/g)||[]).length>=2);
 function writtenFormula(f){if(!formulaShape(f))return false;try{parseFormula(f);return true;}catch{return false;}}
+// a mass number that lost its superscript in a PDF copy: "C17H18 35ClNO5S" (a mass number after a space or a line
+// break inside the formula) or "C15H2479BrO2" (an atom count of 100 or more that ends with the mass number of the
+// next element); the formula cannot be read reliably, so the statement is reported as unreadable
+const MASS_NUMBERS=[['H',2],['C',13],['N',15],['O',17],['O',18],['S',33],['S',34],['Cl',35],['Cl',37],['Br',79],['Br',81],['B',10],['B',11],['Li',6],['Li',7],['Cu',63],['Cu',65],['Si',29],['Si',30]];
+const FLAT_ISOTOPE=new RegExp('^[\\[(]?\\s*(?:[A-Z][a-z]?\\d*)+\\s+(?:'+MASS_NUMBERS.map(([e,n])=>n+e).join('|')+')(?![a-z])');
+const flatIsotope=t=>FLAT_ISOTOPE.test(t)||[...t.matchAll(/[A-Z][a-z]?(\d{3,})([A-Z][a-z]?)(?![a-z])/g)]
+ .some(m=>MASS_NUMBERS.some(([e,n])=>e===m[2]&&m[1].endsWith(String(n))&&m[1].length>String(n).length));
 const RANK=['ok','rounding','neutralFormula','electron','electronSign','neutralFormulaElectron','mismatch'];
 export function checkText(text,{tolerancePpm=5,tolerance=tolerancePpm,toleranceUnit='ppm'}={}){
  // a comma used as the decimal mark (203,0526): four or more digits and no other decimal point
@@ -142,6 +161,12 @@ export function checkText(text,{tolerancePpm=5,tolerance=tolerancePpm,toleranceU
    if(!msLike&&!forWord)return;
    let e=Math.min(nextKw,h.index+160);const stop=/[.;。](?=\s|$)|\n/.exec(s.slice(h.index+h[0].length,e));if(stop)e=h.index+h[0].length+stop.index;
    const from=Math.max(prevEnd,h.index-60);
+   // prose ("calculated for the optimized structures", "required for the reaction"): without a formula, only a
+   // statement with a value of three or more decimals, or one right after m/z, MS or an ion notation, is reported
+   // (the statement may wrap: the value is looked for past line breaks, up to the end of the sentence)
+   const lim=Math.min(nextKw,h.index+160),end=/[;。]|\.(?=\s|$)/.exec(s.slice(h.index+h[0].length,lim));
+   if(code==='noFormula'&&!/\d\.\d{3}/.test(s.slice(h.index,end?h.index+h[0].length+end.index:lim))&&
+    !new RegExp('(?:m\\/z|MS|'+ION+')[\\s:,;]*$').test(s.slice(Math.max(prevEnd,h.index-40),h.index)))return;
    records.push({snippet:quote(from,e),formula:'',ion:'',stated:'',found:null,z:null,
     recalculated:null,diffMDa:null,ppm:null,status:'unparsed',codes:[code]});
    prevEnd=e;
@@ -150,6 +175,7 @@ export function checkText(text,{tolerancePpm=5,tolerance=tolerancePpm,toleranceU
   // a mass number in the formula (C5^13CH12O6 from C₅¹³CH₁₂O₆), right after the keyword or just before it
   const ahead=s.slice(p,Math.min(nextKw,p+60)).split(/\s\d+\.\d/)[0],behind=/(\S*)\s*$/.exec(s.slice(Math.max(prevEnd,h.index-40),h.index))[1];
   if(/\^\d/.test(ahead)||/\^\d+[A-Z]|[A-Z][a-z]?\d*\^\d/.test(behind)){unparsed('isotope');return;}
+  if(flatIsotope(ahead)){unparsed('isotopeFlat');return;}
   const ionBefore=take(new RegExp('\\(?\\s*('+ION+')\\s*\\)?\\s*','y'));
   const VALUE=new RegExp('[\\s,:;=]*(?:\\[?M\\]?\\s*[+-]?\\s*[,:]\\s*)?(?:m\\/z\\s*[:=]?\\s*)?'+NUM,'y');
   // formula, optionally "+ added ion" (C32H47NO5+Na+), optionally a charge sign (C15H13O6-);
@@ -274,7 +300,10 @@ export function checkText(text,{tolerancePpm=5,tolerance=tolerancePpm,toleranceU
   // the tolerance for the measured value is in ppm or mDa
   // a measured value was written but could not be tied to this record
   if(found===null&&foundSkipped)rec.codes.push('foundUnread');
-  if(found!==null){rec.ppm=(Number(found)-r.ref)/r.ref*1e6;rec.foundMDa=(Number(found)-r.ref)*1000;if(Math.abs(toleranceUnit==='mDa'?rec.foundMDa:rec.ppm)>tolerance+1e-9)rec.codes.push('foundOff');}
+  if(found!==null){rec.ppm=(Number(found)-r.ref)/r.ref*1e6;rec.foundMDa=(Number(found)-r.ref)*1000;
+   // a measured value with few decimals (low resolution, "found 135.1") is off only beyond its own rounding
+   const fUnit=10**-((found.split('.')[1]||'').length);
+   if(Math.abs(toleranceUnit==='mDa'?rec.foundMDa:rec.ppm)>tolerance+1e-9&&Math.abs(Number(found)-r.ref)>fUnit/2+1e-9)rec.codes.push('foundOff');}
   const errors=['electron','electronSign','neutralFormulaElectron','mismatch','adductMissing','multimer'];
   rec.status=rec.codes.some(c=>errors.includes(c))?'error':rec.codes.some(c=>['rounding','fewDigits','neutralFormula','foundOff','foundUnread','foundIon','chargeAssumed','chargeConflict','ionConflict'].includes(c))?'warn':'ok';
  });

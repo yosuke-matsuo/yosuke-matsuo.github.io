@@ -94,9 +94,12 @@ PDB の保存（export.js の toPdb、2026-12-11）
 
 PDF からのコピーの読み取り率（_dev/coord3d-bench/、2026-12-12〜）
 - 改善のたびに、同じ試料で前の版と比べ、結果を results.tsv に残す。試料（PDF と抜き出した文字）はリポジトリに入れない。
-- 準備：sh _dev/coord3d-bench/prepare.sh <試料の置き場> [<SI の PDF の置き場>]
+- 準備：sh _dev/coord3d-bench/prepare.sh <試料の置き場> [<SI の PDF の置き場>] [<Europe PMC の SI の置き場>]
   - syn/：合成した PDF（gen_synthetic.py、gen_docx.py）と正解の truth.json。
   - real/：corpus.tsv の SI（MDPI のオープンアクセス論文。ファイル名 <id>_SI.pdf、SHA-256 で同じファイルか確認）。
+  - epmc/：corpus_epmc.tsv の SI（2026-12-13〜）。python3 -I _dev/coord3d-bench/fetch_epmc.py <置き場> が Europe PMC の
+    REST API（オープンアクセス論文の補足資料の zip）から取り、SHA-256 で確かめて <id>_SI.pdf にする（1 件に数分かかる）。
+    座標の行（小数 3 つ）が 30 以上か、HRMS の calcd for が 3 以上ある SI を選んだ。
   - 各 PDF を PDFium（Chrome・Edge）、PDF.js（Firefox）、poppler（-layout あり・なし）、pypdf、pdfminer で文字にする。
 - 比較：node _dev/coord3d-bench/run.mjs --corpus <試料の置き場> [--ref <コミット>]... [--record <ラベル>] [--record-refs]
   - --ref を省くと results.tsv の最後のコミットと比べる。今の作業ツリーは最後に測る。
@@ -108,4 +111,8 @@ PDF からのコピーの読み取り率（_dev/coord3d-bench/、2026-12-12〜�
   - 試料が欠けた（PDF や抜き出した文字がない）ときは MISSING と出し、その正解の構造は読めなかったものとして数える。
   - 記録（--record）はコミット済みの coord3d/ だけ。記録したコミットは次回の比較の基準になる。
 - 正解のある実際の SI（SI の XYZ ファイルと照合）を real/truth.json に置けば、実際の SI でも一致した構造の数を数える。
-- SI の PDF は出版社のページから人が保存する（自動取得はしない）。
+- real/ の SI の PDF は出版社のページから人が保存する（MDPI・PMC のページは自動の取得をロボット確認で止めるため）。
+  epmc/ は Europe PMC の公式の API から取る。
+- HRMS Calc の論文記載チェックも同じ試料で測る：node _dev/hrms-bench/run.mjs --corpus <試料の置き場> [--ref <コミット>]...
+  [--record <ラベル>]。記載の数、読み取れた数（unparsed 以外）、ok・warn・error（electron は電子の質量を引いていない記載で、
+  論文の書き方による）を数え、PDFium と PDF.js で前の版と判定が変わった記載を一覧にする（変わった記載は一つずつ確かめる）。
