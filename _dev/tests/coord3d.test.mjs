@@ -1170,6 +1170,14 @@ test('PDF copies: atomic numbers side by side, row numbers, right columns that g
   // a side-by-side table that goes on in single rows after a page number (rows with comments the column reader leaves)
   const goes = parseCoordinates([...pairs(ETHANE.slice(0, 3), ETHANE.slice(3, 6)), 'S2', ...ETHANE.slice(6).map(a => `${cell(a)} ! end`)].join('\n'));
   assert.deepEqual(goes.structures.map(s => s.atoms.length), [8]);
+  // long bonds (C-Cl) are not taken for bohr: the chlorines after the end of the right column stay with carbon
+  const q = 1.77 / Math.sqrt(3), C0 = [-2.75, -1.5, 0];
+  const CCL4 = [['C', ...C0], ...[[1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1]].map(([a, b, c]) => ['Cl', C0[0] + a * q, C0[1] + b * q, C0[2] + c * q])];
+  const CO2 = [['C', 0, 0, 0], ['O', 1.16, 0, 0], ['O', -1.16, 0, 0]];
+  for (const opts of [{ columns: 'split' }, { columns: 'split', unit: 'angstrom' }]) {
+    const cc = parseCoordinates(pairs(CCL4, CO2).join('\n'), opts);
+    assert.deepEqual(cc.structures.map(s => s.atoms.length), [5, 3]); same(cc.structures[0], CCL4, 1e-6);
+  }
   // a table continued on the next page under its caption, column headings and the name again; the name also in the
   // middle of the rows (a cell spanning them); "0 1 - -" is the charge and multiplicity row of the table
   const lines = ETHANE.map(a => cell(a));

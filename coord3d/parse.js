@@ -489,16 +489,19 @@ function parseLines(rawLines, options) {
     const cols = first.length, grid = rows.map(groupsOf), atoms = [];
     // rows with fewer atoms than the first continue the columns that have not ended: the left ones, or the right ones
     // when the left columns end first. Each run of such rows goes to the columns its atoms have more bonds to
-    // (the left columns when the count is the same). The unit is not known yet: bohr when the nearest neighbors in the
-    // left column are mostly farther apart than 1.6.
+    // (the left columns when the count is the same).
     const placed = Array.from({ length: cols }, () => []);
     if (grid.every(g => g.length === cols)) grid.forEach(g => g.forEach((a, c) => placed[c].push(a)));
     else {
       const pos = new Map(grid.flat().map(a => [a, coordsOf(a)]));
       const dist = (a, b) => { const p = pos.get(a), q = pos.get(b); return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); };
       const left = grid.map(g => g[0]), sample = left.slice(0, 200);
-      const near = sample.map(a => Math.min(...left.filter(b => b !== a).map(b => dist(a, b)))).sort((x, y) => x - y);
-      const scale = near.length > 1 && near[Math.floor(near.length / 2)] > 1.6 ? BOHR : 1;
+      // the unit: as given (option, or a line just above the table), else bohr when the nearest neighbors in the left
+      // column are mostly farther apart than 1.4 times the sum of their covalent radii (about 1.0 in angstrom, 1.9 in bohr)
+      let unit = options.unit === 'angstrom' || options.unit === 'bohr' ? options.unit : null;
+      for (let k = i - 1; k >= 0 && k >= i - 5 && !unit; k--) if (tokens[k].length) unit = unitOf(cleaned[k].text);
+      const near = sample.map(a => Math.min(...left.filter(b => b !== a).map(b => dist(a, b) / (covalentRadius(a.el.z) + covalentRadius(b.el.z))))).sort((x, y) => x - y);
+      const scale = unit ? (unit === 'bohr' ? BOHR : 1) : near.length > 1 && near[Math.floor(near.length / 2)] > 1.4 ? BOHR : 1;
       const bonded = (a, b) => { const r = covalentRadius(a.el.z) + covalentRadius(b.el.z), d = dist(a, b) * scale; return d > 0.5 * r && d < 1.2 * r; };
       // only atoms with a bond to spare count (the O of a whole water does not take another atom)
       const MAXV = { 1: 1, 6: 4, 7: 3, 8: 2, 9: 1, 17: 1, 35: 1, 53: 1 };
