@@ -72,7 +72,10 @@ const READ_ONLY=[[/\[\s*((?:[A-Z][a-z]?\d*)+)\s*-\s*((?:[A-Z][a-z]?\d*)+)\s*\]\s
   const parts=m.split(/([ \t]+)/);let acc=parts[0],i=2;
   const ok=f=>{try{parseFormula(f);return /^(?:[A-Z][a-z]?\d*)+$/.test(f);}catch{return false;}};
   if(!ok(acc))return m;
-  for(;i<parts.length;i+=2){const t=parts[i];if(/^\d/.test(t)&&!/[A-Za-z]$/.test(acc))break;if(!ok(acc+t))break;acc+=t;}
+  for(;i<parts.length;i+=2){const t=parts[i];if(/^\d/.test(t)&&!/[A-Za-z]$/.test(acc))break;
+   // a mass number before its element ("C17H18O 35ClNO5S") is left apart, to be reported as an isotope label
+   const iso=/^(\d+)([A-Z][a-z]?)/.exec(t);if(iso&&MASS_NUMBERS.some(([e,n])=>e===iso[2]&&String(n)===iso[1]))return m;
+   if(!ok(acc+t))break;acc+=t;}
   return i===2?m:acc+parts.slice(i-1).join('');}]];
 export function normalize(s){return NORMALIZE.reduce((t,[re,r])=>t.replace(re,r),String(s));}
 // the same, with the position in the original text of each character (for quoting the text as written)
