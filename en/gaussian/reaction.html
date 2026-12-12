@@ -23,8 +23,8 @@
 <title data-ja="遷移状態と反応経路（TS・IRC）｜Gaussian入門" data-en="Transition states and reaction paths (TS/IRC) | Gaussian guide">Transition states and reaction paths (TS/IRC) | Gaussian guide</title>
 <link rel="icon" href="../../images/icon.svg?v=20261211-3" type="image/svg+xml"/>
 <link rel="apple-touch-icon" href="../../images/apple-touch-icon.png?v=20261211-3"/>
-<link rel="stylesheet" href="../../styles.css?v=20261212-5"/>
-<script defer src="../../app.js?v=20261212-5"></script>
+<link rel="stylesheet" href="../../styles.css?v=20261212-6"/>
+<script defer src="../../app.js?v=20261212-6"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">Skip to content</a>
@@ -113,7 +113,7 @@ B 1 12 F</pre>
 <li data-en="The Freq part of the output says Stationary point found." data-ja="Freqの部分に Stationary point found がある。">The Freq part of the output says Stationary point found.</li>
 </ul>
 <p><span data-lang="en">If there are two or more imaginary frequencies, displace the structure along the extra mode and search again (see <a href="#recovery">Retrying a TS search</a>). If there is none, the search has converged to a minimum; rebuild the guess (<a href="#guess">Prepare a TS guess</a>).</span></p>
-<p><span data-lang="en">Compute the activation free energy from the <i>G</i> of the TS and the reactant, calculated under the same conditions and standard state. Use the <i>G</i> of the most stable conformer of the reactant. Gaussian gives <i>G</i> for a standard state of 1 atm in the gas phase. Converting to 1 mol/L in solution raises the <i>G</i> of each species by 1.89 kcal/mol (<i>RT</i> ln 24.46) at 298.15 K. For a bimolecular reaction in which A and B form the TS, the barrier <i>G</i>(TS) − <i>G</i>(A) − <i>G</i>(B) becomes 1.89 kcal/mol lower. For the barrier from the complex of A and B (AB), <i>G</i>(TS) − <i>G</i>(AB), the conversion cancels, so state which reference the energy diagram uses. For combining a higher-level SP with thermal corrections and for low-frequency corrections, see <a href="./conformers.html#sp-thermal">Combining SP with thermal corrections</a>.</span></p>
+<p><span data-lang="en">Compute the activation free energy from the <i>G</i> of the TS and the reactant, calculated under the same conditions and standard state. Here we approximate each reactant, A and B, by the lowest-free-energy conformer found in the search. If several conformers are close in free energy, consider how rapidly they interconvert relative to the reaction and which conformers can react. The default frequency calculation assumes an ideal gas at 1 atm for the thermochemistry. Converting to 1 mol/L in solution raises the <i>G</i> of each species by 1.89 kcal/mol (<i>RT</i> ln 24.47) at 298.15 K. For a bimolecular reaction in which A and B form the TS, the barrier <i>G</i>(TS) − <i>G</i>(A) − <i>G</i>(B) becomes 1.89 kcal/mol lower. For the barrier from the complex of A and B (AB), <i>G</i>(TS) − <i>G</i>(AB), the conversion cancels, so state which reference the energy diagram uses. This conversion corrects only for the standard state; it is not a solvation free energy. If the program or thermochemistry treatment already converts to 1 mol/L, do not add it again. For combining a higher-level SP with thermal corrections and for low-frequency corrections, see <a href="./conformers.html#sp-thermal">Combining SP with thermal corrections</a>.</span></p>
 <h3 data-en="References" data-ja="参考資料">References</h3>
 <ul class="compact-list reference-list">
 <li><a href="https://gaussian.com/freq/" target="_blank" rel="noopener noreferrer" data-ja="Gaussian公式：Freq" data-en="Gaussian: Freq">Gaussian: Freq</a></li>
@@ -122,11 +122,11 @@ B 1 12 F</pre>
 <section class="content-section reading" id="irc">
 <h2 data-en="Checking the reaction path with IRC (intrinsic reaction coordinate)" data-ja="IRC（固有反応座標）による反応経路の確認">Checking the reaction path with IRC (intrinsic reaction coordinate)</h2>
 <pre class="input-block keep-lines" translate="no" lang="en" data-copy="full" data-chk="">%oldchk=ts.chk
-%chk=ts_irc_fwd.chk
+%chk=ts_gas_irc_fwd.chk
 #p B3LYP/6-31G(d) IRC=(RCFC,Forward,MaxPoints=40) Geom=AllCheck Guess=Read
 
 </pre>
-<p><span data-lang="en">Run <code translate="no">Reverse</code> the same way. Look at the endpoint structures; if they are still changing, increase <code translate="no">MaxPoints</code>. Relax the endpoints with Opt Freq and confirm they fall into the reactant and product (or intermediate) minima.</span></p>
+<p><span data-lang="en">Start the reverse direction from the same <code translate="no">ts.chk</code>: keep <code translate="no">%oldchk</code>, replace <code translate="no">Forward</code> with <code translate="no">Reverse</code> and give <code translate="no">%chk</code> a different name (for example <code translate="no">ts_gas_irc_rev.chk</code>). Look at the endpoint structures; if they are still changing, increase <code translate="no">MaxPoints</code>. Relax the endpoints with Opt Freq and confirm they fall into the reactant and product (or intermediate) minima.</span></p>
 <p><span data-lang="en"><code translate="no">Forward</code>/<code translate="no">Reverse</code> are just labels; identify the reactant side from the structures.</span></p>
 <h3 data-en="References" data-ja="参考資料">References</h3>
 <ul class="compact-list reference-list">
@@ -178,7 +178,7 @@ product
 0 1
 (coordinates, same atom order)
 </pre><p class="muted"><span data-en="See: " data-ja="参考：">See: </span><a href="https://gaussian.com/qst2/" target="_blank" rel="noopener noreferrer" data-ja="Gaussian公式：QST2/QST3" data-en="Gaussian: QST2/QST3">Gaussian: QST2/QST3</a></p></article>
-<article class="method-entry"><h3 data-en="Freq of the converged TS" data-ja="収束したTSのFreq" id="ts-freq">Freq of the converged TS</h3><p data-en="Use the same settings as the TS search." data-ja="TS探索と同じ条件で計算します。">Use the same settings as the TS search.</p><pre class="input-block keep-lines" translate="no" lang="en" data-copy="full" data-chk="">%oldchk=ts-direct.chk
+<article class="method-entry"><h3 data-en="Freq of the converged TS" data-ja="収束したTSのFreq" id="ts-freq">Freq of the converged TS</h3><p><span data-lang="en">Use the same settings as the TS search. This example reads <code translate="no">ts-direct.chk</code> from the direct search; after QST2, use <code translate="no">%oldchk=ts-qst2.chk</code>.</span></p><pre class="input-block keep-lines" translate="no" lang="en" data-copy="full" data-chk="">%oldchk=ts-direct.chk
 %chk=ts_freq.chk
 #p M062X/6-31+G(d,p) Freq Geom=AllCheck Guess=Read
    SCRF=(SMD,Solvent=Acetonitrile)
@@ -192,7 +192,7 @@ product
 #p M062X/6-31+G(d,p) IRC=(RCFC,Forward,HPC,MaxPoints=80,StepSize=5)
    Geom=AllCheck Guess=Read SCRF=(SMD,Solvent=Acetonitrile)
 
-</pre><p class="muted"><span data-en="See: " data-ja="参考：">See: </span><a href="https://gaussian.com/irc/" target="_blank" rel="noopener noreferrer" data-ja="Gaussian公式：IRC" data-en="Gaussian: IRC">Gaussian: IRC</a></p></article>
+</pre><p><span data-lang="en">Start the reverse direction from the same TS frequency checkpoint (<code translate="no">ts_freq.chk</code>): keep <code translate="no">%oldchk</code>, replace <code translate="no">Forward</code> with <code translate="no">Reverse</code> and give <code translate="no">%chk</code> a different name (<code translate="no">ts_irc_rev.chk</code>).</span></p><p class="muted"><span data-en="See: " data-ja="参考：">See: </span><a href="https://gaussian.com/irc/" target="_blank" rel="noopener noreferrer" data-ja="Gaussian公式：IRC" data-en="Gaussian: IRC">Gaussian: IRC</a></p></article>
 <article class="method-entry"><h3 data-en="LQA (when the HPC corrector does not converge)" data-ja="LQA（HPCの補正段階が収束しないとき）" id="irc-lqa">LQA (when the HPC corrector does not converge)</h3><p data-en="Same TS, direction and step size; only the algorithm changes to LQA." data-ja="同じTS・同じ方向・同じ刻みで、アルゴリズムだけをLQAに変えます。">Same TS, direction and step size; only the algorithm changes to LQA.</p><pre class="input-block keep-lines" translate="no" lang="en" data-copy="full" data-chk="">%oldchk=ts_freq.chk
 %chk=ts_irc_fwd_lqa.chk
 #p M062X/6-31+G(d,p) IRC=(RCFC,Forward,LQA,MaxPoints=80,StepSize=5)

@@ -8,10 +8,10 @@
 //   ignored = other lines that are not coordinates, each { line, text }
 //   notices = things to tell the user, each { kind, ... }
 // Line numbers are 1-based. Coordinates are returned in angstrom.
-import { SYMBOLS, Z_OF, BOHR } from './elements.js?v=20261212-5';
-import { readFormat } from './formats.js?v=20261212-5';
-import { findBonds } from './analyze.js?v=20261212-5';
-import { gaussianUnits } from './export.js?v=20261212-5';
+import { SYMBOLS, Z_OF, BOHR } from './elements.js?v=20261212-6';
+import { readFormat } from './formats.js?v=20261212-6';
+import { findBonds } from './analyze.js?v=20261212-6';
+import { gaussianUnits } from './export.js?v=20261212-6';
 
 const DUMMY = new Set(['X', 'Xx', 'Bq', 'Tv', 'Q', 'Du', 'Lp', 'Gh']);
 const MINUS_CLASS = '−–—‐‑‒﹣˗➖';
@@ -332,7 +332,7 @@ function parseSegment(lines, options, file) {
     r = { structures: [], fixes: f.fixes, unread: f.unread, ignored: [], notices: [{ kind: 'format', format: f.format }, ...f.notices], lines: lines.length };
     for (const s of f.structures) {
       const unit = options.unit === 'angstrom' || options.unit === 'bohr' ? options.unit : s.unit, k = unit === 'bohr' ? BOHR : 1;
-      r.structures.push({ name: s.name, atoms: s.rows.map(a => ({ ...a, x: a.x * k, y: a.y * k, zc: a.zc * k })), unit, unitStated: true, declared: s.declared ?? null, charge: s.charge, mult: s.mult, from: s.from, to: s.to, format: f.format });
+      r.structures.push({ name: s.name, atoms: s.rows.map(a => ({ ...a, x: a.x * k, y: a.y * k, zc: a.zc * k })), unit, unitStated: true, declared: s.declared ?? null, input: s.input ?? null, charge: s.charge, mult: s.mult, from: s.from, to: s.to, format: f.format });
     }
   } else r = parseLines(lines, options);
   if (file) { const base = file.replace(/\.[A-Za-z0-9]{1,6}$/, ''); for (const s of r.structures) { if (!s.name) s.name = base; s.file = file; } }

@@ -1,12 +1,12 @@
 // Coord3D: the page. Reading is in parse.js, checks in analyze.js, files in export.js; this file shows them.
 // Nothing is sent anywhere: the page makes no network requests and loads no external resource (checked by the tests).
-import { strings } from './text.js?v=20261212-5';
-import { parseCoordinates } from './parse.js?v=20261212-5';
-import { analyze, spinPossible, summarizeFixes, lineRanges, distance, angle, dihedral, mirrorImage } from './analyze.js?v=20261212-5';
-import { toXyz, toXyzAll, toGjf, toOrca, toCsv, toPdb, toMol, toSdf, toMol2, fileName, defaultName } from './export.js?v=20261212-5';
-import { perceiveBondOrders } from './bondorder.js?v=20261212-5';
-import { Z_OF, vdwRadius } from './elements.js?v=20261212-5';
-import { paletteColor, setPngDpi } from './figure.js?v=20261212-5';
+import { strings } from './text.js?v=20261212-6';
+import { parseCoordinates } from './parse.js?v=20261212-6';
+import { analyze, spinPossible, summarizeFixes, lineRanges, distance, angle, dihedral, mirrorImage } from './analyze.js?v=20261212-6';
+import { toXyz, toXyzAll, toGjf, toOrca, toCsv, toPdb, toMol, toSdf, toMol2, fileName, defaultName } from './export.js?v=20261212-6';
+import { perceiveBondOrders, checkInputBonds } from './bondorder.js?v=20261212-6';
+import { Z_OF, vdwRadius } from './elements.js?v=20261212-6';
+import { paletteColor, setPngDpi } from './figure.js?v=20261212-6';
 
 const $ = id => document.getElementById(id);
 const lang = document.documentElement.lang === 'en' ? 'en' : 'ja';
@@ -44,7 +44,9 @@ function perceived(i) {
   if (perceptions[i]?.key !== key) {
     const r = !Number.isInteger(q) || !Number.isInteger(m) || m < 1 ? { ok: false, reason: 'input' }
       : s.atoms.length > MAX_PERCEIVE ? { ok: false, reason: 'tooComplex' } : perceiveBondOrders(s.atoms, analyses[i].bonds, q, m);
-    perceptions[i] = { key, r };
+    // a MOL/SDF file with a bond table: a result that contradicts it is not used
+    const c = r.ok ? checkInputBonds(analyses[i].bonds, s.input, r, q) : null;
+    perceptions[i] = { key, r: c ? { ok: false, conflict: c } : r };
   }
   return perceptions[i].r;
 }
@@ -336,7 +338,7 @@ function output() {
   if ((f === 'gjf' || f === 'orca') && !(Number.isInteger(opt.charge) && Number.isInteger(opt.mult) && opt.mult >= 1)) return { error: t.spinInput };
   if (WITH_ORDERS.includes(f)) {
     const bo = perceived(current);
-    if (!bo.ok) return { error: t.boFailed(bo.reason, bo.sym) };
+    if (!bo.ok) return { error: bo.conflict ? t.boConflict(bo.conflict, s.atoms) : t.boFailed(bo.reason, bo.sym) };
     const text = f === 'mol2' ? toMol2(s, name, bonds, bo) : f === 'sdf' ? toSdf([{ structure: s, name, bonds, perceived: bo }]) : toMol(s, name, bonds, bo);
     return text == null ? { error: t.molRange } : { text };
   }
@@ -535,27 +537,36 @@ function read() {
 }
 $('structureSelect').onchange = () => select(Number($('structureSelect').value));
 let timer = 0;
-$('paste').addEventListener('input', () => { $('fileStatus').textContent = ''; clearTimeout(timer); timer = setTimeout(read, 200); });
+// files are read asynchronously: typing, clearing, an example or another file makes a pending read stale
+let loading = 0;
+$('paste').addEventListener('input', () => { loading++; $('fileStatus').textContent = ''; clearTimeout(timer); timer = setTimeout(read, 200); });
 $('paste').addEventListener('paste', () => { clearTimeout(timer); timer = setTimeout(read, 0); });
 $('unit').onchange = read;
 $('columns').onchange = read;
-$('clear').onclick = () => { $('paste').value = ''; $('fileStatus').textContent = ''; beforeExample = null; $('exampleUndo').hidden = true; read(); $('paste').focus(); };
+$('clear').onclick = () => { loading++; $('paste').value = ''; $('fileStatus').textContent = ''; beforeExample = null; $('exampleUndo').hidden = true; read(); $('paste').focus(); };
 
 // Files are read in the browser and put into the paste box, so the report shows their line numbers.
 const MAX_BYTES = 10 * 1024 * 1024;
 async function openFiles(files) {
   const list = [...files]; if (!list.length) return;
+  const me = ++loading;
   const out = $('fileStatus'); out.classList.remove('error');
-  const fail = text => { out.textContent = text; out.classList.add('error'); };
+  // a failed read leaves the input as it was; a stale one (something newer was chosen) is ignored
+  const fail = text => { if (me !== loading) return; out.textContent = text; out.classList.add('error'); };
   if (list.reduce((n, f) => n + f.size, 0) > MAX_BYTES) return fail(t.fileTooBig(list.sort((a, b) => b.size - a.size)[0].name));
   const parts = [];
   for (const f of list) {
-    const text = await f.text();
+    let text;
+    try { text = await f.text(); } catch (e) { return fail(t.fileNotText(f.name)); }
+    if (me !== loading) return;
     if (text.slice(0, 4000).includes('\u0000')) return fail(t.fileNotText(f.name));
     // a line with the file name starts each file: the reader takes the files one by one, and the name
     // (without its extension) names a structure that has no name of its own
     parts.push(`=== ${f.name.replace(/[\r\n]/g, ' ')} ===\n${text.replace(/\r\n?/g, '\n').replace(/\n+$/, '')}\n`);
   }
+  if (me !== loading) return;
+  // the file replaces the input: an example's restore point no longer applies
+  beforeExample = null; $('exampleUndo').hidden = true;
   $('paste').value = parts.join('\n'); read(); out.textContent = t.filesLoaded(list.length);
 }
 $('openFile').onclick = () => $('file').click();
@@ -638,12 +649,14 @@ let beforeExample = null;
 function loadExample(key) {
   const prev = $('paste').value, prevUnit = $('unit').value;
   // a pending read of typed text or a file would overwrite the example: cancel it
-  clearTimeout(timer); $('fileStatus').textContent = ''; $('fileStatus').classList.remove('error'); status('');
+  loading++; clearTimeout(timer); $('fileStatus').textContent = ''; $('fileStatus').classList.remove('error'); status('');
   // the example coordinates are in Å; a unit chosen earlier (e.g. Bohr) would change the distances
   $('unit').value = 'auto';
   $('paste').value = EXAMPLES[key]; read();
-  const own = prev.trim() !== '' && !Object.values(EXAMPLES).includes(prev);
-  beforeExample = own ? { text: prev, unit: prevUnit } : null; $('exampleUndo').hidden = !own;
+  // the user's own input is kept while one example follows another; an empty input has nothing to restore
+  const example = Object.values(EXAMPLES).includes(prev);
+  if (!example) beforeExample = prev.trim() !== '' ? { text: prev, unit: prevUnit } : null;
+  $('exampleUndo').hidden = !beforeExample;
 }
 for (const b of document.querySelectorAll('[data-example]')) b.addEventListener('click', () => {
   loadExample(b.dataset.example); $('exampleMenu').open = false; $('example').focus();

@@ -20,7 +20,7 @@ export const strings = {
   pasteLabel: '座標', taskLine: '座標を貼り付けるか、ファイルをドロップしてください。', formatsLink: '対応形式と読み取り方', pastePlaceholder: 'SI の座標を貼り付けてください。\n\n例：\nC   -0.7560   0.0000   0.0000\nC    0.7560   0.0000   0.0000\nH   -1.1404   1.0164   0.0000\n…',
   unitLabel: '単位', unitAuto: '自動（記載がなければ Å）', unitAngstrom: 'Å', unitBohr: 'Bohr',
   columnsLabel: '横に並んだ表', columnsAuto: '自動', columnsSplit: '列ごとに別の構造', columnsJoin: '続けて1つの構造',
-  example: '例を選ぶ', exampleCatechin: '(+)-カテキン', exampleEthanol: 'エタノールと水（PDFの読み取り例）', exampleReplaced: '入力を例で置き換えました。', exampleUndo: '元に戻す', viewSettings: '表示の設定',
+  example: '例を選ぶ', exampleCatechin: '(+)-カテキン', exampleEthanol: 'エタノールと水（PDFの読み取り例）', exampleReplaced: '入力を例で置き換えました。', exampleUndo: '前の入力に戻す', viewSettings: '表示の設定',
   readResult: '読み取り結果', readStructures: n => `${n}構造`, readAtoms: n => `${n}原子`, readUnit: u => u === 'bohr' ? '単位 Bohr（Å に換算して表示）' : '単位 Å', clear: '消去', openFile: 'ファイルを開く',
   filesLoaded: n => `${n} 個のファイルを読み込みました。`, fileTooBig: name => `${name} は大きすぎます（合計 10 MB まで）。`, fileNotText: name => `${name} はテキストのファイルではありません。`,
   viewerLabel: '分子の3D表示。ドラッグで回転、ホイールで拡大・縮小。矢印キーで回転、Shift + ← → で構造を切り替え、+ と - で拡大・縮小、0 で視点を戻します。',
@@ -87,9 +87,20 @@ export const strings = {
     hydrogen: '結合が1本でない H があります。', valence: `${sym} の結合が多すぎます。`,
     noStructure: '結合と電荷に合う結合次数がありません。H の欠けや電荷を確かめてください。',
     shape: '結合次数が原子の配置（結合の長さ・直線・平面）に合いません。H が欠けている可能性があります。', tooComplex: '構造が大きすぎるか、組み合わせが多すぎます。' }[r] || ''),
+  boConflict: (c, atoms) => {
+    const A = i => `${atoms[i].sym}${i + 1}`, B = { 1: '–', 2: '=', 3: '≡' }, q = v => (v > 0 ? `+${v}` : v < 0 ? `−${-v}` : '0');
+    const bond = (a, b, o) => (o === 4 ? `${A(a)}–${A(b)}（芳香族）` : `${A(a)}${B[o]}${A(b)}`);
+    return 'ファイルの結合表と合わないため、この形式では保存できません：' + ({
+      inputOrder: () => `入力の ${bond(c.a, c.b, c.written)} と推定結果の ${bond(c.a, c.b, c.found)} が一致しません。H が省略されていないか確認してください。`,
+      inputAtomCharge: () => `入力の ${A(c.a)} の形式電荷（${q(c.written)}）と推定結果（${q(c.found)}）が一致しません。H が省略されていないか確認してください。`,
+      inputBond: () => (c.missing ? `入力の結合 ${A(c.a)}–${A(c.b)} が、原子間の距離からは結合と判定されません。` : `原子間の距離から結合と判定した ${A(c.a)}–${A(c.b)} が、入力の結合表にありません。`),
+      inputCharge: () => `電荷（${q(c.total)}）が入力の形式電荷の合計（${q(c.written)}）と異なります。`,
+      inputUnchecked: () => '入力の結合表に照合できない結合（種類 5〜8、または読み取らなかった原子への結合）があります。'
+    }[c.reason] || (() => ''))() + '座標は XYZ で保存できます。';
+  },
   saveAllSdf: n => `全 ${n} 構造を1つの SDF に保存`,
   saveAllSdfSome: (k, n) => `${n} 構造のうち ${k} 構造を1つの SDF に保存`,
-  sdfLeftOut: list => `SDF に入らない構造：${list}（結合次数を推定できないか、MOL V2000 の範囲外。理由は各構造を選ぶと表示されます。全構造は XYZ でまとめて保存できます）`,
+  sdfLeftOut: list => `SDF に入らない構造：${list}（結合次数を推定できないか、ファイルの結合表と合わないか、MOL V2000 の範囲外。理由は各構造を選ぶと表示されます。全構造は XYZ でまとめて保存できます）`,
   sdfSome: (k, n) => `${n} 構造のうち、結合次数を推定できた ${k} 構造を保存しました。`,
   sdfNone: '結合次数を推定できた構造がないため、SDF では保存できません。',
   spinInput: '電荷と多重度に整数を入れてください（多重度は 1 以上）。', scrollTable: name => `${name}（横にスクロール）`,
@@ -130,7 +141,7 @@ export const strings = {
   pasteLabel: 'Coordinates', taskLine: 'Paste coordinates or drop a file.', formatsLink: 'Formats and parsing', pastePlaceholder: 'Paste coordinates from an SI here.\n\nExample:\nC   -0.7560   0.0000   0.0000\nC    0.7560   0.0000   0.0000\nH   -1.1404   1.0164   0.0000\n…',
   unitLabel: 'Unit', unitAuto: 'Auto (Å unless stated)', unitAngstrom: 'Å', unitBohr: 'Bohr',
   columnsLabel: 'Side-by-side table', columnsAuto: 'Auto', columnsSplit: 'One structure per column', columnsJoin: 'One structure',
-  example: 'Choose example', exampleCatechin: '(+)-Catechin', exampleEthanol: 'Ethanol and water (PDF example)', exampleReplaced: 'The input was replaced with the example.', exampleUndo: 'Undo', viewSettings: 'Display settings',
+  example: 'Choose example', exampleCatechin: '(+)-Catechin', exampleEthanol: 'Ethanol and water (PDF example)', exampleReplaced: 'The input was replaced with the example.', exampleUndo: 'Restore previous input', viewSettings: 'Display settings',
   readResult: 'Result', readStructures: n => `${n} structure${n === 1 ? '' : 's'}`, readAtoms: n => `${n} atom${n === 1 ? '' : 's'}`, readUnit: u => u === 'bohr' ? 'Unit: Bohr (shown in Å)' : 'Unit: Å', clear: 'Clear', openFile: 'Open files',
   filesLoaded: n => `Loaded ${n} file${n === 1 ? '' : 's'}.`, fileTooBig: name => `${name} is too large (10 MB in total at most).`, fileNotText: name => `${name} is not a text file.`,
   viewerLabel: '3D view of the molecule. Drag to rotate, scroll to zoom. Arrow keys rotate, Shift + left and right switch structures, + and - zoom, 0 resets the view.',
@@ -197,9 +208,20 @@ export const strings = {
     hydrogen: 'an H atom does not have exactly one bond.', valence: `${sym} has too many bonds.`,
     noStructure: 'no bond orders fit the bonds and the charge. Check for missing H atoms and the charge.',
     shape: 'the bond orders do not fit the geometry (bond lengths, linear or planar atoms). H atoms may be missing.', tooComplex: 'the structure is too large or has too many combinations.' }[r] || ''),
+  boConflict: (c, atoms) => {
+    const A = i => `${atoms[i].sym}${i + 1}`, B = { 1: '–', 2: '=', 3: '≡' }, q = v => (v > 0 ? `+${v}` : v < 0 ? `−${-v}` : '0');
+    const bond = (a, b, o) => (o === 4 ? `${A(a)}–${A(b)} (aromatic)` : `${A(a)}${B[o]}${A(b)}`);
+    return 'This format is not available because the result does not match the bond table of the file: ' + ({
+      inputOrder: () => `the input specifies ${bond(c.a, c.b, c.written)}, but the inferred bond is ${bond(c.a, c.b, c.found)}. Check for omitted hydrogens.`,
+      inputAtomCharge: () => `the input gives ${A(c.a)} a formal charge of ${q(c.written)}, but the inferred charge is ${q(c.found)}. Check for omitted hydrogens.`,
+      inputBond: () => (c.missing ? `the input bond ${A(c.a)}–${A(c.b)} is not a bond by the interatomic distance.` : `${A(c.a)}–${A(c.b)} is a bond by the interatomic distance but is not in the input bond table.`),
+      inputCharge: () => `the charge (${q(c.total)}) differs from the sum of the formal charges in the input (${q(c.written)}).`,
+      inputUnchecked: () => 'the input bond table has bonds that cannot be compared (types 5–8, or bonds to atoms that were not read).'
+    }[c.reason] || (() => ''))() + ' You can still save the coordinates as XYZ.';
+  },
   saveAllSdf: n => `Save all ${n} structures as one SDF file`,
   saveAllSdfSome: (k, n) => `Save ${k} of ${n} structures as one SDF file`,
-  sdfLeftOut: list => `Not included in the SDF file: ${list} (bond orders could not be assigned, or the structure does not fit MOL V2000; select a structure to see why). All structures can be saved together as XYZ.`,
+  sdfLeftOut: list => `Not included in the SDF file: ${list} (bond orders could not be assigned or do not match the bond table of the file, or the structure does not fit MOL V2000; select a structure to see why). All structures can be saved together as XYZ.`,
   sdfSome: (k, n) => `Saved the ${k} of ${n} structures whose bond orders could be assigned.`,
   sdfNone: 'No structure could be saved as SDF: bond orders could not be assigned.',
   spinInput: 'Enter whole numbers for the charge and multiplicity (multiplicity 1 or more).', scrollTable: name => `${name} (scrolls sideways)`,
