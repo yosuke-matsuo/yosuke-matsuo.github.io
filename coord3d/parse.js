@@ -398,13 +398,37 @@ function parseLines(rawLines, options) {
   //    lone 0 that starts the next line, are one number (a lone 0 is no atomic number and no coordinate)
   {
     const decimals = t => (/^[+-]?\d*\.(\d+)$/.exec(t) || [])[1]?.length ?? -1;
+    // the atom that line i belongs to (from its symbol, at most 3 lines up) has exactly three coordinates when the 0
+    // is joined, and not when it is read as a value of its own (then a number is left over or one is missing):
+    // a zero coordinate ("H 1.00000 ⏎ 0 3.000000") or a charge and multiplicity line ("0 1") is kept
+    const startsAtom = k => k < N && tokens[k].length > 0 && ((!isNum(tokens[k][0]) && !!elementOf(tokens[k][0])) ||
+      (tokens[k].length === 1 && /^\d{1,3}$/.test(tokens[k][0]) && k + 1 < N && tokens[k + 1].length > 0 && !isNum(tokens[k + 1][0]) && !!elementOf(tokens[k + 1][0])));
+    // (a 0 on the next line may belong to the last value when that value is torn too: "H 3.93172 ⏎ 0 5.804502 1.41624 ⏎ 0")
+    const complete = (s, lines, d) => {
+      let n = 0, k = s, last = '';
+      for (; k < N && n < 3; k++) {
+        const u = lines(k);
+        if (k > s && (startsAtom(k) || !u.every(isNum))) break;
+        const v = (k === s ? u.slice(1) : u).filter(isNum); n += v.length; if (v.length) last = v[v.length - 1];
+      }
+      while (k < N && !lines(k).length) k++;
+      return n === 3 && (k >= N || startsAtom(k) || !lines(k).every(isNum) || (lines(k)[0] === '0' && decimals(last) === d));
+    };
+    const carried = (i, j) => {
+      let s = i; while (s > i - 3 && s >= 0 && tokens[s].length && isNum(tokens[s][0])) s--;
+      if (s < 0 || !tokens[s].length || isNum(tokens[s][0]) || !elementOf(tokens[s][0])) return false;
+      if (s === i && readAtom(tokens[i])) return false;
+      const t = tokens[i], joined = k => k === i ? [...t.slice(0, -1), t[t.length - 1] + '0'] : k === j ? tokens[j].slice(1) : tokens[k];
+      const d = decimals(t[t.length - 1]);
+      return complete(s, joined, d) && !complete(s, k => tokens[k]);
+    };
     let prev = [];
     for (let i = 0; i + 1 < N; i++) {
       const t = tokens[i]; if (!t.length) continue;
       for (const x of t.slice(0, -1)) if (decimals(x) > 0) prev = [...prev.slice(-1), decimals(x)];
       const last = t[t.length - 1], d = decimals(last);
       let j = i + 1; while (j < N && !tokens[j].length) j++;
-      if (d >= 3 && j === i + 1 && tokens[j][0] === '0' && prev.length === 2 && prev.every(p => p === d + 1)) {
+      if (d >= 3 && j === i + 1 && tokens[j][0] === '0' && prev.length === 2 && prev.every(p => p === d + 1) && carried(i, j)) {
         t[t.length - 1] = last + '0'; tokens[j] = tokens[j].slice(1);
         cleaned[i] = { text: t.join(' '), fixes: new Set([...cleaned[i].fixes, 'joined']) };
         cleaned[j] = { text: tokens[j].join(' '), fixes: cleaned[j].fixes };

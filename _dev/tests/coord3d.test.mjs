@@ -1244,6 +1244,14 @@ test('PDF copies (Chrome/PDFium): atomic number on its own line, rows split, the
   const torn = ETHANE.map(([s, ...v]) => `${s} ${v.map(f).join(' ')}`).join('\n')
     .replace('H -1.140400 0.658600 0.784500', 'H -1.140400 0.65860\n0 0.784500');
   const t = one(torn); same(t, ETHANE); assert.ok(kinds(t.result).includes('joined'));
+  // two values of one atom torn in a row
+  const twice = ETHANE.map(([s, ...v]) => `${s} ${v.map(f).join(' ')}`).join('\n')
+    .replace('H -1.140400 0.658600 0.784500', 'H -1.140400 0.65860\n0 0.78450\n0');
+  same(one(twice), ETHANE);
+  // a zero coordinate and a charge and multiplicity line after a value with fewer decimals are kept
+  same(one('C 1.000000 2.000000 3.000000\nH 1.00000\n0 3.000000'), [['C', 1, 2, 3], ['H', 1, 0, 3]]);
+  const two = parseCoordinates('A\n0 1\nC 1.000000 2.000000 3.000000\nH 1.000000 2.000000 4.00000\n0 1\nO 5.000000 5.000000 5.000000\nH 5.000000 5.000000 6.000000');
+  assert.deepEqual(two.structures.map(s => [s.charge, s.mult, s.atoms.length]), [[0, 1, 2], [0, 1, 2]]);
 });
 
 test('tables of energies, distances and page numbers in an SI are not read as atoms', () => {
