@@ -461,6 +461,10 @@ test('SI checker and batch: ion after the measured value, other measured words, 
   assert.equal(one(pre + 'found 181.0707 [M+H]+.').status, 'ok');
   // ...but not when it starts the next record
   assert.deepEqual(checkText(pre + 'found 181.0707 [M+Na]+ calcd for C6H12O6Na 203.0526; found 203.0524').map(x => x.status), ['ok', 'ok']);
+  // also with an ionization method between the next record's ion and its "calcd" (Codex review)
+  const esi = checkText(pre + 'found 181.0707 [M+2H]2+ (ESI) calcd for C6H14O6 91.0390; found 91.0390');
+  assert.deepEqual(esi.map(x => [x.status, x.z, x.codes.includes('foundIon')]), [['ok', 1, false], ['ok', 2, false]]);
+  assert.equal(one(pre + 'found 181.0707 [M+Na]+; HRMS (ESI) was measured').codes.includes('foundIon'), true);
   // "meas." and "実測" are measured values; a value after "m/z" alone is reported, not ignored
   for (const w of ['meas.', '実測', '実測値']) { r = one(pre + w + ' 183.0707'); assert.deepEqual([r.found, r.codes.includes('foundOff')], ['183.0707', true], w); }
   r = one(pre + 'm/z 183.0707');

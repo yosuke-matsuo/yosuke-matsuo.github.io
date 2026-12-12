@@ -1,5 +1,5 @@
 // Sentences for papers / Supporting Information, a checker for reported HRMS values, and batch input.
-import {IONS,ELECTRON_MASS,parseFormula,formula,mass,ionCounts} from './core.js?v=20261212-8';
+import {IONS,ELECTRON_MASS,parseFormula,formula,mass,ionCounts} from './core.js?v=20261212-9';
 const MINUS='−';
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
@@ -184,9 +184,10 @@ export function checkText(text,{tolerancePpm=5,tolerance=tolerancePpm,toleranceU
   if(fa&&(near(fa[1])||/^[ \t,;:.、(\])]*$/.test(after.slice(0,fa.index)))){found=fa[1];end=valueEnd+fa.index+fa[0].length;
    const fi=new RegExp(ION).exec(fa[0]);if(fi)foundIon=parseIonNotation(fi[0]);
    // an ion notation right after the measured value ("found 181.0707 [M+Na]+") is that value's ion, unless it starts
-   // the next record ("found 181.0707 [M+Na]+ calcd for …")
+   // the next record: the next "calcd" follows in the same sentence ("found 181.0707 [M+Na]+ calcd for …",
+   // "… [M+2H]2+ (ESI) calcd for …")
    const ia=new RegExp('[ \\t]*\\(?[ \\t]*('+ION+')[ \\t]*\\)?','y');ia.lastIndex=end;const im=ia.exec(s);
-   if(im&&(nextKw===s.length||!/^[\s,;:(\[]*$/.test(s.slice(ia.lastIndex,nextKw)))){if(!foundIon)foundIon=parseIonNotation(im[1]);end=ia.lastIndex;}}
+   if(im&&(nextKw===s.length||/[.;。\n]/.test(s.slice(ia.lastIndex,nextKw))||nextKw-ia.lastIndex>40)){if(!foundIon)foundIon=parseIonNotation(im[1]);end=ia.lastIndex;}}
   // "found" after another HRMS record's start (m/z, HRMS, an ion notation) is that record's value, not an unread one
   else if(fa&&!new RegExp('m\\/z|HR|\\bMS\\b|質量|'+ION).test(after.slice(0,fa.index)))foundSkipped=true;
   // "found" with a number that cannot be read as a value ("Found -203.0524")
