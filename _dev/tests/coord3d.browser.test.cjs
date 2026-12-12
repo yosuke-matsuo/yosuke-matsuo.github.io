@@ -104,7 +104,7 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
     ok((await swatch()) === red && JSON.stringify(await p.evaluate(() => JSON.parse(localStorage.getItem('coord3d-settings')).colors)) === '{}' && await p.isVisible('#colorHint'), 'the colors can be reset');
     await p.selectOption('#structureSelect', '0'); await p.waitForTimeout(300);
     ok((await p.inputValue('#name')) === 'Ethanol' && (await p.getAttribute('#structureTable tbody tr:nth-child(1)', 'aria-current')) === 'true', 'a structure can be chosen above the view'); await p.selectOption('#structureSelect', '1'); await p.waitForTimeout(300);
-    ok(!(await p.isChecked('#outline')) && (await p.isChecked('#showH')) && !(await p.isChecked('#showNumbers')) && (await p.inputValue('#background')) === 'white', 'defaults: white background, hydrogens shown, no numbers, no outline');
+    ok(!(await p.isChecked('#outline')) && (await p.isChecked('#showH')) && !(await p.isChecked('#showNumbers')) && (await p.inputValue('#background')) === 'dark' && (await p.evaluate(() => document.querySelector('.viewer-box').classList.contains('dark'))), 'defaults: black background, hydrogens shown, no numbers, no outline');
     // keyboard: the view rotates with the arrow keys
     await p.focus('#viewer'); const before = await p.evaluate(() => document.querySelector('#viewer canvas').toDataURL());
     await p.keyboard.press('ArrowRight'); await p.keyboard.press('ArrowUp'); await p.waitForTimeout(200);

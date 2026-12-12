@@ -636,7 +636,7 @@ test('files: one version string, pages up to date, licenses present', () => {
 });
 
 test('figure: element colors by palette', () => {
-  assert.equal(paletteColor(6), '#374151'); assert.equal(paletteColor(6, 'standard', true), '#94b3cc'); assert.equal(paletteColor(6, 'mono'), '#999999'); assert.equal(paletteColor(92, 'mono'), '#666666'); assert.equal(paletteColor(92), '#8b9bb4');
+  assert.equal(paletteColor(6), '#909090'); assert.equal(paletteColor(6, 'standard', true), '#94b3cc'); assert.equal(paletteColor(6, 'mono'), '#999999'); assert.equal(paletteColor(92, 'mono'), '#666666'); assert.equal(paletteColor(92), '#8b9bb4');
 });
 
 test('figure: the PNG records the resolution in a pHYs chunk', () => {

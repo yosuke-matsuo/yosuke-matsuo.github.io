@@ -1,7 +1,7 @@
 // Coord3D: element colors of the 3D view by palette, and the resolution recorded in saved PNG images.
 
 // Element colors by palette; other elements use DEFAULT_COLOR.
-const STANDARD = { 0: '#ef88d0', 1: '#f7f7f7', 6: '#374151', 7: '#2563eb', 8: '#dc2626', 9: '#22c55e', 15: '#f97316', 16: '#eab308', 17: '#16a34a', 35: '#92400e', 53: '#7e22ce' };
+const STANDARD = { 0: '#ef88d0', 1: '#f7f7f7', 6: '#909090', 7: '#2563eb', 8: '#dc2626', 9: '#22c55e', 15: '#f97316', 16: '#eab308', 17: '#16a34a', 35: '#92400e', 53: '#7e22ce' };
 const MONO = {}; for (let z = 0; z < 119; z++) MONO[z] = '#666666';
 export const PALETTES = {
   standard: STANDARD,
