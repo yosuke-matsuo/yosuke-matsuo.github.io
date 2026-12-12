@@ -1,12 +1,12 @@
 // Coord3D: the page. Reading is in parse.js, checks in analyze.js, files in export.js; this file shows them.
 // Nothing is sent anywhere: the page makes no network requests and loads no external resource (checked by the tests).
-import { strings } from './text.js?v=20261212-12';
-import { parseCoordinates } from './parse.js?v=20261212-12';
-import { analyze, spinPossible, summarizeFixes, lineRanges, distance, angle, dihedral, mirrorImage } from './analyze.js?v=20261212-12';
-import { toXyz, toXyzAll, toGjf, toOrca, toCsv, toPdb, toMol, toSdf, toMol2, fileName, defaultName } from './export.js?v=20261212-12';
-import { perceiveBondOrders, checkInputBonds } from './bondorder.js?v=20261212-12';
-import { Z_OF, vdwRadius } from './elements.js?v=20261212-12';
-import { paletteColor, setPngDpi } from './figure.js?v=20261212-12';
+import { strings } from './text.js?v=20261212-13';
+import { parseCoordinates } from './parse.js?v=20261212-13';
+import { analyze, spinPossible, summarizeFixes, lineRanges, distance, angle, dihedral, mirrorImage } from './analyze.js?v=20261212-13';
+import { toXyz, toXyzAll, toGjf, toOrca, toCsv, toPdb, toMol, toSdf, toMol2, fileName, defaultName } from './export.js?v=20261212-13';
+import { perceiveBondOrders, checkInputBonds } from './bondorder.js?v=20261212-13';
+import { Z_OF, vdwRadius } from './elements.js?v=20261212-13';
+import { paletteColor, setPngDpi } from './figure.js?v=20261212-13';
 
 const $ = id => document.getElementById(id);
 const lang = document.documentElement.lang === 'en' ? 'en' : 'ja';
@@ -675,9 +675,9 @@ function loadExample(key) {
   $('exampleUndo').hidden = !beforeExample;
 }
 for (const b of document.querySelectorAll('[data-example]')) b.addEventListener('click', () => {
-  loadExample(b.dataset.example); $('exampleMenu').open = false; $('example').focus();
+  loadExample(b.dataset.example); $('exampleMenu').open = false; $('example').focus({ preventScroll: true });
 });
-$('exampleMenu').addEventListener('keydown', e => { if (e.key === 'Escape' && $('exampleMenu').open) { $('exampleMenu').open = false; $('example').focus(); } });
+$('exampleMenu').addEventListener('keydown', e => { if (e.key === 'Escape' && $('exampleMenu').open) { $('exampleMenu').open = false; $('example').focus({ preventScroll: true }); } });
 $('undoExample').onclick = () => { if (beforeExample == null) return; $('paste').value = beforeExample.text; $('unit').value = beforeExample.unit; beforeExample = null; $('exampleUndo').hidden = true; read(); $('paste').focus(); };
 $('paste').addEventListener('input', () => { beforeExample = null; $('exampleUndo').hidden = true; });
 
