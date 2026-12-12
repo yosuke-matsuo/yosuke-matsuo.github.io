@@ -70,21 +70,21 @@ function joinSpacedNumbers(s, signWasApart) {
 }
 
 // Columns of a side-by-side table are separate molecules when no bond or close contact joins two columns (a molecule cut into columns
-// has bonds between the end of one column and the start of the next), or when the headings give each column its own
-// name, or the columns overlap in space, and every column is one connected molecule. Coordinates in angstrom.
+// has bonds between the end of one column and the start of the next), when the columns overlap in space, or when the
+// headings give each column its own name and every column is one connected molecule. Coordinates in angstrom.
 function columnsSeparate(atoms, partOf, named) {
   const { bonds, close } = findBonds(atoms);
   const across = ([p, q]) => partOf(atoms[p]) !== partOf(atoms[q]);
   if (!bonds.some(across) && !close.some(across)) return true;
-  // without names, columns are taken apart only when they overlap in space and each column is one molecule (one
-  // molecule cannot overlap itself; molecules each placed at the origin do): atoms of two columns closer than 0.5 A or
-  // than 0.6 times a bond, or bonds across columns that give an atom more bonds than it can have (H, halogens 1; O 3;
-  // C, N 4). Otherwise the columns stay together, and close atoms are reported.
+  // columns that overlap in space are separate (one molecule cannot overlap itself; molecules each placed at the
+  // origin do): atoms of two columns closer than 0.5 A or than 0.6 times a bond. Without names and without overlap the
+  // columns stay together (bridged molecules such as diborane included); with names each column must be one molecule.
   const clash = ([p, q]) => { const a = atoms[p], b = atoms[q]; return Math.hypot(a.x - b.x, a.y - b.y, a.zc - b.zc) < 0.6 * (covalentRadius(a.z) + covalentRadius(b.z)); };
-  const MAX = { 1: 1, 6: 4, 7: 4, 8: 3, 9: 1, 17: 1, 35: 1 }, n = atoms.map(() => 0);
-  for (const [p, q] of bonds) { n[p]++; n[q]++; }
-  const overfull = bonds.filter(across).some(([p, q]) => [p, q].some(k => MAX[atoms[k].z] !== undefined && n[k] > MAX[atoms[k].z]));
-  if (!named && !close.some(across) && !bonds.filter(across).some(clash) && !overfull) return false;
+  const overlap = close.some(across) || bonds.filter(across).some(clash);
+  if (!named && !overlap) return false;
+  const columns = new Map();
+  atoms.forEach(a => columns.set(partOf(a), (columns.get(partOf(a)) || 0) + 1));
+  if (overlap) return [...columns.values()].every(n => n >= 2); // a column may hold a dimer or a complex
   const root = atoms.map((a, i) => i), find = i => (root[i] === i ? i : (root[i] = find(root[i])));
   for (const [p, q] of bonds) if (partOf(atoms[p]) === partOf(atoms[q])) root[find(p)] = find(q);
   const groups = new Map();
@@ -170,7 +170,9 @@ export function readAtom(t) {
 
 const reSeparator = /^[-=_*#~.─-╿\s]{3,}$/;
 const reHeader = /standard orientation|input orientation|z-matrix orientation|center\s+atomic|number\s+number|coordinates?\s*[([]|^cartesian\s+coordinates?:?$|^(?:atom|atoms|element|symbol|label|center|no\.?|#)?\s*x\s+y\s+z\b|^(?:atom|element|symbol|label|no\.?)\b.*\bx\b.*\by\b.*\bz\b|^xyz:?$|^\$|^\*\s*xyz|^\*$|^end$|^(?:#|%)\S|^-{2,}\s*link1|^no\s+lb\s+za/i;
-const rePageJunk = /^(?:\d{1,4}|S\s?-?\s?\d{1,4}|(?:page|p\.)\s*S?-?\d+(?:\s*(?:\/|of)\s*\d+)?|\d+\s*(?:\/|of)\s*\d+|[-–—]\s*S?\d+\s*[-–—])$/i;
+const rePageJunk = /^(?:\d{1,4}|S\s?-?\s?\d{1,4}|(?:page|p\.)\s*S?-?\d+(?:\s*(?:\/|of)\s*\d+)?|S?\d+\s*(?:\/|of)\s*S?\d+|[-–—]\s*S?\d+\s*[-–—])$/i;
+// a running head or foot that ends with the page number ("Version December 7, 2019 submitted to Materials S7 of S31")
+const rePageTail = /(?:^|\s)(?:S\d{1,4}\s*(?:\/|of)\s*S\d{1,4}|page\s+S?\d{1,4}(?:\s*(?:\/|of)\s*S?\d{1,4})?)$/i;
 const reEnergyWord = /hartree|\ba\.u\.|kcal|kj\b|\bev\b|cm-1|cm−1|scf done|energy|energies|enthalpy|gibbs|imaginary|frequenc|nimag|zpe|zpve|\bE\s*[(=:]|\bG\s*[(=:]|\bH\s*[(=:]|エネルギー|振動数/i;
 const reEnergyLead = /^(?:E|G|H|U|S|ZPE|ZPVE|SCF|energy|energies|electronic|gibbs|free|enthalpy|sum|total|thermal|zero|imaginary|lowest|freq|nimag|number|charge|multiplicity|エネルギー|電荷)/i;
 const reBohr = /\bbohrs?\b|ボーア/i, reAu = /\ba\.?u\.?(?![\w])|atomic units|原子単位/i, reCoordWord = /coordinat|cartesian|geometr|xyz|座標/i;
@@ -419,13 +421,19 @@ function parseLines(rawLines, options) {
     }
     return parts.map(p => p.join(' '));
   };
+  // a column is "C x y z" or "6 x y z" (atomic number, then three decimals); a row may start with the atom number of
+  // the left column only ("1 C x y z C x y z")
   const groupsOf = i => {
-    const t = tokens[i]; if (t.length < 4 || t.length % 4 || !t.some(hasDot)) return null;
+    let t = tokens[i];
+    if (t.length % 4 === 1 && /^\d{1,4}$/.test(t[0]) && !isNum(t[1]) && elementOf(t[1])) t = t.slice(1);
+    if (t.length < 4 || t.length % 4 || !t.some(hasDot)) return null;
     const g = [];
     for (let k = 0; k < t.length; k += 4) {
+      const xyz = t.slice(k + 1, k + 4);
+      if (/^\d{1,3}$/.test(t[k]) && +t[k] >= 1 && +t[k] <= 118 && xyz.every(hasDot)) { g.push(atom({ z: +t[k], sym: SYMBOLS[+t[k]] }, xyz)); g.byNumber = true; continue; }
       const el = !isNum(t[k]) && elementOf(t[k]);
-      if (!el || !t.slice(k + 1, k + 4).every(isNum)) return null; // an atom at 0 0 0 may have integer coordinates
-      g.push(atom(el, t.slice(k + 1, k + 4)));
+      if (!el || !xyz.every(isNum)) return null; // an atom at 0 0 0 may have integer coordinates
+      g.push(atom(el, xyz));
     }
     return g;
   };
@@ -435,13 +443,36 @@ function parseLines(rawLines, options) {
     const rows = [i], gaps = []; let j = i + 1, pend = [], width = first.length;
     while (j < N) {
       if (rec[j]) break;
-      if (!tokens[j].length || (tokens[j].length <= 3 && rePageJunk.test(cleaned[j].text))) { pend.push(j); j++; continue; }
+      if (!tokens[j].length || (tokens[j].length <= 3 && rePageJunk.test(cleaned[j].text)) || rePageTail.test(cleaned[j].text)) { pend.push(j); j++; continue; }
       // the right columns may run out first: rows get shorter, never longer
       const g = groupsOf(j); if (!g || g.length > width) break;
       rows.push(j); gaps.push(...pend.filter(k => tokens[k].length)); pend = []; j++; width = g.length;
     }
+    // rows of numbers only ("6 x y z 1 x y z") are taken as atoms only in a table of three rows or more
+    if (first.byNumber && rows.length < 3) continue;
     const cols = first.length, grid = rows.map(groupsOf), atoms = [];
-    for (let c = 0; c < cols; c++) for (const g of grid) if (g[c]) atoms.push(Object.assign(g[c], { part: c }));
+    // rows with fewer atoms than the first continue the columns that have not ended: the left ones, or the right ones
+    // when the left columns end first. Each run of such rows goes to the columns its atoms have more bonds to
+    // (the left columns when the count is the same). The unit is not known yet: bohr when the nearest neighbors in the
+    // left column are mostly farther apart than 1.6.
+    const pos = a => a.coords.map(v => parseFloat(v.replace(/[−–]/, '-')));
+    const dist = (a, b) => { const p = pos(a), q = pos(b); return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); };
+    const left = grid.map(g => g[0]), near = left.map(a => Math.min(...left.filter(b => b !== a).map(b => dist(a, b)))).sort((x, y) => x - y);
+    const scale = near.length > 1 && near[Math.floor(near.length / 2)] > 1.6 ? BOHR : 1;
+    const bonded = (a, b) => { const r = covalentRadius(a.el.z) + covalentRadius(b.el.z), d = dist(a, b) * scale; return d > 0.5 * r && d < 1.2 * r; };
+    const placed = Array.from({ length: cols }, () => []);
+    for (let r = 0; r < grid.length;) {
+      const w = grid[r].length; let e = r; while (e < grid.length && grid[e].length === w) e++;
+      const run = grid.slice(r, e);
+      let shift = 0, most = -1;
+      for (let o = 0; o <= cols - w; o++) {
+        let n = 0; for (const g of run) g.forEach((a, c) => { n += placed[o + c].filter(b => bonded(a, b)).length; });
+        if (n > most) { most = n; shift = o; }
+      }
+      for (const g of run) g.forEach((a, c) => placed[shift + c].push(a));
+      r = e;
+    }
+    for (let c = 0; c < cols; c++) for (const a of placed[c]) atoms.push(Object.assign(a, { part: c }));
     // whether the columns are separate molecules is decided with the structure (section 5), once the unit is known
     const names = columnNames(i, cols), notice = { kind: 'sideBySide', from: i + 1, to: rows[rows.length - 1] + 1, cols, atoms: atoms.length, separate: false };
     const table = { names, named: names.every(Boolean) && new Set(names).size === cols, notice };
@@ -513,9 +544,10 @@ function parseLines(rawLines, options) {
     r.unit = unitOf(s);
     if (reSeparator.test(s)) r.kind = 'separator';
     else if (t.length === 1 && /^\d+$/.test(t[0])) { r.kind = 'count'; r.count = parseInt(t[0], 10); }
-    else if (t.length === 2 && isInt(t[0]) && /^\d+$/.test(t[1]) && Math.abs(parseInt(t[0], 10)) <= 9 && parseInt(t[1], 10) >= 1 && parseInt(t[1], 10) <= 12) { r.kind = 'chargeMult'; r.charge = parseInt(t[0], 10); r.mult = parseInt(t[1], 10); }
+    // charge and multiplicity, also with empty cells of the other columns of a table ("0 1 - -")
+    else if (t.length >= 2 && t.slice(2).every(x => /^[-–—]$/.test(x)) && isInt(t[0]) && /^\d+$/.test(t[1]) && Math.abs(parseInt(t[0], 10)) <= 9 && parseInt(t[1], 10) >= 1 && parseInt(t[1], 10) <= 12) { r.kind = 'chargeMult'; r.charge = parseInt(t[0], 10); r.mult = parseInt(t[1], 10); }
     else if (reHeader.test(s)) r.kind = /center|number|atomic/i.test(s) || unitOnly(s) || !/^[^$*#%]*\S.*coordinates?\s*[([]/i.test(s) || reHeader.test(s.replace(/coordinates?\s*[([]/i, '')) ? 'header' : 'other';
-    else if (rePageJunk.test(s)) r.kind = 'page';
+    else if (rePageJunk.test(s) || rePageTail.test(s)) r.kind = 'page';
     else r.kind = 'other';
     let m = /^\*\s*xyz(?:file)?\s+(-?\d+)\s+(\d+)/i.exec(s) || /charge\s*=\s*(-?\d+)\s+multiplicity\s*=\s*(\d+)/i.exec(s);
     if (m) { r.kind = 'chargeMult'; r.charge = parseInt(m[1], 10); r.mult = parseInt(m[2], 10); r.orca = /^\*/.test(s); }
@@ -634,6 +666,15 @@ function parseLines(rawLines, options) {
     // is a page number or a compound number, not a number of atoms
     if (declared !== null && count !== declared && countLine === start - 1 && rec[countLine].page) declared = null;
     if (declared === null || count >= declared) {
+      // the text line just above the atoms (over a charge and multiplicity line or column headings): the name
+      let titleText = null;
+      for (let k = start - 1, n = 0; k >= 0 && n < 3; k--) {
+        if (rec[k].cls === 'blank') continue; n++;
+        if (rec[k].cls !== 'text') break;
+        if (rec[k].kind === 'chargeMult' || rec[k].kind === 'header') continue;
+        if (rec[k].kind === 'other') titleText = cleaned[k].text;
+        break;
+      }
       while (end + 1 < runs.length) {
         const prev = runs[end], next = runs[end + 1], g = gapOf(prev.to, next.from);
         const a = prev.atoms[prev.atoms.length - 1], b = next.atoms[0];
@@ -646,10 +687,14 @@ function parseLines(rawLines, options) {
           && g.some(k => pageLine(k) || /\f/.test(rawLines[k])) && (g.some(pageLine) || g.every(k => rec[k].cls === 'blank' || rec[k].pageHead)) && !nextDeclared && declared === null;
         // a heading that says the table goes on ("Ethanol (continued)", "Table S2 (cont.)"), alone or at a page break
         const contLine = k => rec[k].cls === 'text' && /(?:^|[\s(])(?:cont(?:inued|'d|\.)|続き)\)?\s*$/i.test(cleaned[k].text);
-        const goesOn = g.some(contLine) && g.filter(k => rec[k].cls !== 'blank').length <= 4 && g.every(k => contLine(k) || pageLine(k) || rec[k].pageHead || rec[k].cls === 'blank') && !nextDeclared && declared === null;
+        // the column headings and the name of the structure may be repeated under it
+        const repeated = k => rec[k].kind === 'header' || /^\S+\s+x\s+y\s+z$/i.test(cleaned[k].text) || (titleText !== null && cleaned[k].text === titleText);
+        const goesOn = g.some(contLine) && g.filter(k => rec[k].cls !== 'blank').length <= 5 && g.every(k => contLine(k) || pageLine(k) || rec[k].pageHead || repeated(k) || rec[k].cls === 'blank') && !nextDeclared && declared === null;
+        // the name in the middle of the table (a cell that spans the rows of the structure), directly between two rows
+        const midName = titleText !== null && g.length === 1 && cleaned[g[0]].text === titleText && next.from - prev.to === 2 && !nextDeclared && declared === null;
         // up to three unreadable atom lines (listed as such), with no empty line around them
         const unreadable = g.length >= 1 && g.length <= 3 && g.every(k => rec[k].bad) && next.from - prev.to - 1 === g.length;
-        if (!(serial || pageOnly || goesOn || unreadable)) break;
+        if (!(serial || pageOnly || goesOn || midName || unreadable)) break;
         members.push(next); end++;
       }
     }
