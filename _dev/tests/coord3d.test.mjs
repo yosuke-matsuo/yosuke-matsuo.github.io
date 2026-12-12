@@ -1090,3 +1090,116 @@ test('MOL/SDF: a result that contradicts the bond table of the file is refused (
   const x = parseCoordinates('C 0 0 -0.6\nO 0 0 0.6').structures[0];
   assert.equal(x.input ?? null, null);
 });
+
+test('PDF copies: digits spaced one by one, running heads at page breaks, continued tables, overlapping columns', () => {
+  // synthetic ethane; text as PDF readers give it
+  const line = ([el, x, y, z], f) => `${el} ${[x, y, z].map(v => f(v.toFixed(6))).join(' ')}`;
+  // every glyph apart (Firefox, text drawn with character spacing): "C − 0 . 7 5 6 0 0 0 0 . 0 0 0 0 0 0 ..."
+  const spaced = parseCoordinates(['Ethane', ...ETHANE.map(a => line(a, v => v.replace('-', '−').split('').join(' ')))].join('\n'));
+  same(spaced.structures[0], ETHANE); assert.ok(kinds(spaced).includes('spacedDigits'));
+  // a page break with the page number, the running head of the next page and the empty lines a reader puts around them
+  const rowsOf = atoms => atoms.map(a => line(a, v => v));
+  const broken = ['Supporting Information', '', 'Ethane', ...rowsOf(ETHANE.slice(0, 5)), '', 'S2', '\fSupporting Information', '', ...rowsOf(ETHANE.slice(5)), '', 'S3'].join('\n');
+  const b = parseCoordinates(broken);
+  assert.deepEqual(b.structures.map(s => [s.name, s.atoms.length]), [['Ethane', 8]]); same(b.structures[0], ETHANE);
+  assert.ok(b.fixes.some(f => f.kind === 'skippedInside' && f.text === 'Supporting Information'));
+  // the same text once, not next to a page number, is a title: two structures
+  const titled = parseCoordinates(['Ethane', ...rowsOf(ETHANE.slice(0, 5)), '', 'Ethane cation', ...rowsOf(ETHANE.slice(5))].join('\n'));
+  assert.equal(titled.structures.length, 2);
+  // a long chain cut by its name repeated at a page break is read without a long wait
+  const chain = Array.from({ length: 6000 }, (_, i) => `C ${(i * 1.5).toFixed(4)} 0.0000 0.0000`);
+  let t1 = Date.now();
+  const long = parseCoordinates(['Chain', ...chain.slice(0, 3000), 'S1', 'Chain', ...chain.slice(3000), 'S2'].join('\n'));
+  assert.deepEqual(long.structures.map(s => s.atoms.length), [6000]); assert.ok(Date.now() - t1 < 3000, `${Date.now() - t1} ms`);
+  // two structures of the same name with page numbers after each stay two structures
+  const pages = parseCoordinates(['Water', ...rowsOf(WATER), 'S1', 'Water', ...rowsOf(WATER), 'S2'].join('\n'));
+  assert.deepEqual(pages.structures.map(s => s.atoms.length), [3, 3]);
+  const pages2 = parseCoordinates(['Water', ...rowsOf(WATER), 'S1', 'Water', ...rowsOf(WATER.map(([s, x, y, z]) => [s, x + 4, y, z])), 'S2'].join('\n'));
+  assert.deepEqual(pages2.structures.map(s => s.atoms.length), [3, 3]);
+  // a table that goes on under "(continued)", e.g. in the next column of the page
+  const cont = parseCoordinates(['Ethane', ...rowsOf(ETHANE.slice(0, 4)), 'Ethane (continued)', ...rowsOf(ETHANE.slice(4))].join('\n'));
+  assert.deepEqual(cont.structures.map(s => [s.name, s.atoms.length]), [['Ethane', 8]]);
+  // side-by-side columns without names that overlap in space (each molecule at the origin) are separate molecules
+  const over = ['C -0.7560 0.0000 0.0000 O 0.0000 0.0000 0.1173', 'C 0.7560 0.0000 0.0000 H 0.0000 0.7572 -0.4692', 'H -1.1404 0.6586 0.7845 H 0.0000 -0.7572 -0.4692',
+    ...rowsOf(ETHANE.slice(3)).map(r => r.replace(/(\d\.\d{4})00/g, '$1'))].join('\n');
+  const o = parseCoordinates(over);
+  assert.deepEqual(o.structures.map(s => s.atoms.map(a => a.sym).join('')), ['CCHHHHHH', 'OHH']); same(o.structures[1], WATER);
+  // a bridged molecule cut into two columns stays one molecule (diborane: each column BH3 with one bridging H)
+  const dib = parseCoordinates(['B -0.885 0.000 0.000 B 0.885 0.000 0.000', 'H -1.475 0.935 0.000 H 1.475 0.935 0.000',
+    'H -1.475 -0.935 0.000 H 1.475 -0.935 0.000', 'H 0.000 0.000 0.980 H 0.000 0.000 -0.980'].join('\n'));
+  assert.deepEqual(dib.structures.map(s => s.atoms.length), [8]);
+});
+
+test('PDF copies: atomic numbers side by side, row numbers, right columns that go on alone, repeated names in continued tables', () => {
+  const Z = { H: 1, C: 6, O: 8 }, f = v => v.toFixed(6);
+  const cell = ([s, x, y, z], byZ) => `${byZ ? Z[s] : s} ${f(x)} ${f(y)} ${f(z)}`;
+  const pairs = (left, right, byZ, num) => Array.from({ length: Math.max(left.length, right.length) }, (_, i) =>
+    [num ? String(i + 1) : '', left[i] ? cell(left[i], byZ) : '', right[i] ? cell(right[i], byZ) : ''].filter(Boolean).join(' '));
+  // atomic numbers in both columns (each molecule at the origin): two structures
+  const z = parseCoordinates(['Ethane Water', ...pairs(ETHANE, WATER, true)].join('\n'));
+  assert.deepEqual(z.structures.map(s => s.name), ['Ethane', 'Water']); same(z.structures[0], ETHANE); same(z.structures[1], WATER);
+  // a symbol-led row with four more numbers keeps them as extra columns, not as an atom by its atomic number
+  const extra = parseCoordinates(WATER.map(a => `${cell(a)} 1 0.0000 0.0000 0.0000`).join('\n'));
+  assert.equal(extra.structures.length, 1); same(extra.structures[0], WATER); assert.ok(kinds(extra).includes('extraColumns'));
+  // two numbered rows of numbers only are not taken as atoms
+  assert.equal(parseCoordinates(pairs(ETHANE.slice(0, 2), WATER.slice(0, 2), true).join('\n')).structures.length, 0);
+  // the atom number only before the left column; a running foot with the page number inside the table; a dimer
+  // (two waters) in the left column and a water in the right
+  const DIMER = [...WATER, ...WATER.map(([s, x, y, zz]) => [s, x + 3, y, zz])];
+  const numbered = pairs(DIMER, WATER, false, true);
+  numbered.splice(4, 0, 'Version December 7, 2019 submitted to a journal S7 of S31');
+  const d = parseCoordinates(['Index Atom x y z Atom x y z', ...numbered].join('\n'));
+  assert.deepEqual(d.structures.map(s => s.atoms.length), [6, 3]); same(d.structures[0], DIMER); same(d.structures[1], WATER);
+  // the left column ends first: the rows after it belong to the right column (bonds decide)
+  const r = parseCoordinates(['Water Ethane', ...pairs(WATER, ETHANE).map((l, i) => (i < 3 ? l : l.trim()))].join('\n'));
+  assert.deepEqual(r.structures.map(s => [s.name, s.atoms.length]), [['Water', 3], ['Ethane', 8]]); same(r.structures[1], ETHANE);
+  // a dimer in the left column next to a monomer: the second molecule of the dimer stays in the left column
+  const shifted = dx => WATER.map(([s, x, y, zz]) => [s, x + dx, y, zz]);
+  const DIMER2 = [...shifted(-1.5), ...shifted(1.5)];
+  const dm = parseCoordinates(['Dimer Monomer', ...pairs(DIMER2, WATER)].join('\n'), { columns: 'split' });
+  assert.deepEqual(dm.structures.map(s => s.atoms.length), [6, 3]); same(dm.structures[0], DIMER2); same(dm.structures[1], WATER);
+  // a side-by-side table interrupted by a "(continued)" heading and its column headings stays one table
+  const AMMONIA = [['N', 0, 0, 0.11], ['H', 0, 0.94, -0.26], ['H', 0.814, -0.47, -0.26], ['H', -0.814, -0.47, -0.26]];
+  const sbs = pairs(AMMONIA, WATER);
+  const ct = parseCoordinates(['Ammonia Water', ...sbs.slice(0, 2), 'S5', 'Table S2 (continued)', 'Atom x y z Atom x y z', ...sbs.slice(2)].join('\n'));
+  assert.deepEqual(ct.structures.map(s => [s.name, s.atoms.length]), [['Ammonia', 4], ['Water', 3]]); same(ct.structures[1], WATER);
+  // two side-by-side tables with their own column headings, only an empty line between them, stay two tables
+  const W4 = WATER.map(([s, x, y, zz]) => [s, x + 4, y, zz]);
+  const two = parseCoordinates(['Atom X Y Z Atom X Y Z', ...pairs(WATER, W4), '', 'Atom X Y Z Atom X Y Z', ...pairs(WATER, W4)].join('\n'), { columns: 'split' });
+  assert.deepEqual(two.structures.map(s => s.atoms.length), [3, 3, 3, 3]);
+  // a side-by-side table that goes on in single rows after a page number (rows with comments the column reader leaves)
+  const goes = parseCoordinates([...pairs(ETHANE.slice(0, 3), ETHANE.slice(3, 6)), 'S2', ...ETHANE.slice(6).map(a => `${cell(a)} ! end`)].join('\n'));
+  assert.deepEqual(goes.structures.map(s => s.atoms.length), [8]);
+  // long bonds (C-Cl) are not taken for bohr: the chlorines after the end of the right column stay with carbon
+  const q = 1.77 / Math.sqrt(3), C0 = [-2.75, -1.5, 0];
+  const CCL4 = [['C', ...C0], ...[[1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1]].map(([a, b, c]) => ['Cl', C0[0] + a * q, C0[1] + b * q, C0[2] + c * q])];
+  const CO2 = [['C', 0, 0, 0], ['O', 1.16, 0, 0], ['O', -1.16, 0, 0]];
+  for (const opts of [{ columns: 'split' }, { columns: 'split', unit: 'angstrom' }]) {
+    const cc = parseCoordinates(pairs(CCL4, CO2).join('\n'), opts);
+    assert.deepEqual(cc.structures.map(s => s.atoms.length), [5, 3]); same(cc.structures[0], CCL4, 1e-6);
+  }
+  // a table continued on the next page under its caption, column headings and the name again; the name also in the
+  // middle of the rows (a cell spanning them); "0 1 - -" is the charge and multiplicity row of the table
+  const lines = ETHANE.map(a => cell(a));
+  const cont = parseCoordinates(['Table S2. Coordinates', 'IM x y z', 'IM2', '0 1 - -', ...lines.slice(0, 3), 'IM2', ...lines.slice(3, 5),
+    'S4', 'Table S2. Cont.', 'IM x y z', 'IM2', ...lines.slice(5)].join('\n'));
+  assert.deepEqual(cont.structures.map(s => [s.name, s.atoms.length, s.charge, s.mult]), [['IM2', 8, 0, 1]]); same(cont.structures[0], ETHANE);
+  // the same in bohr (given as an option or above the table): the bonds between the parts are found in angstrom
+  const B = 1 / 0.529177210544, inBohr = ETHANE.map(([e, x, y, zz]) => cell([e, x * B, y * B, zz * B]));
+  for (const [head, opts] of [[[], { unit: 'bohr' }], [['Units: Bohr'], {}]]) {
+    const bo = parseCoordinates([...head, 'Ethane', inBohr[0], 'Ethane', ...inBohr.slice(1)].join('\n'), opts);
+    assert.deepEqual(bo.structures.map(s => s.atoms.length), [8]); same(bo.structures[0], ETHANE, 1e-5);
+  }
+  // two structures of the same name one after the other stay two structures
+  const twice = parseCoordinates(['Water', ...WATER.map(a => cell(a)), 'Water', ...WATER.map(a => cell(a))].join('\n'));
+  assert.deepEqual(twice.structures.map(s => s.atoms.length), [3, 3]);
+  const apart = parseCoordinates(['Water', ...WATER.map(a => cell(a)), 'Water', ...WATER.map(([s, x, y, zz]) => cell([s, x + 5, y, zz]))].join('\n'));
+  assert.deepEqual(apart.structures.map(s => s.atoms.length), [3, 3]);
+  // a large side-by-side table is read without a long wait (all rows full, and with the left column ending first)
+  const big = n => Array.from({ length: n }, (_, i) => `C ${f(i * 1.5)} 0.000000 0.000000 C ${f(i * 1.5)} 9.000000 0.000000`);
+  let t0 = Date.now(); assert.equal(parseCoordinates(big(6000).join('\n'), { columns: 'join' }).structures[0].atoms.length, 12000);
+  assert.ok(Date.now() - t0 < 5000, `${Date.now() - t0} ms`);
+  t0 = Date.now(); const tail = Array.from({ length: 3000 }, (_, i) => `C ${f(i * 1.5)} 20.000000 0.000000`);
+  assert.equal(parseCoordinates([...big(3000), ...tail].join('\n'), { columns: 'join' }).structures[0].atoms.length, 9000);
+  assert.ok(Date.now() - t0 < 10000, `${Date.now() - t0} ms`);
+});
