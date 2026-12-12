@@ -8,10 +8,10 @@
 //   ignored = other lines that are not coordinates, each { line, text }
 //   notices = things to tell the user, each { kind, ... }
 // Line numbers are 1-based. Coordinates are returned in angstrom.
-import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261212-14';
-import { readFormat } from './formats.js?v=20261212-14';
-import { findBonds } from './analyze.js?v=20261212-14';
-import { gaussianUnits } from './export.js?v=20261212-14';
+import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261213-1';
+import { readFormat } from './formats.js?v=20261213-1';
+import { findBonds } from './analyze.js?v=20261213-1';
+import { gaussianUnits } from './export.js?v=20261213-1';
 
 const DUMMY = new Set(['X', 'Xx', 'Bq', 'Tv', 'Q', 'Du', 'Lp', 'Gh']);
 const MINUS_CLASS = '−–—‐‑‒﹣˗➖';
@@ -386,6 +386,28 @@ function parseLines(rawLines, options) {
   const rec = new Array(N).fill(null);
   const noteFixes = (i, set) => { for (const kind of set) fixes.push({ line: i + 1, kind, text: rawLines[i].trim() }); };
 
+  // 0. a last digit 0 that a PDF copy (PDFium) moved to the start of the next line ("C 0.756031 2.30549 ⏎ 0 ⏎
+  //    -1.098623", "-0.29863 ⏎ 0 0.357691"): a number with one decimal fewer than the two numbers before it, and a
+  //    lone 0 that starts the next line, are one number (a lone 0 is no atomic number and no coordinate)
+  {
+    const decimals = t => (/^[+-]?\d*\.(\d+)$/.exec(t) || [])[1]?.length ?? -1;
+    let prev = [];
+    for (let i = 0; i + 1 < N; i++) {
+      const t = tokens[i]; if (!t.length) continue;
+      for (const x of t.slice(0, -1)) if (decimals(x) > 0) prev = [...prev.slice(-1), decimals(x)];
+      const last = t[t.length - 1], d = decimals(last);
+      let j = i + 1; while (j < N && !tokens[j].length) j++;
+      if (d >= 3 && j === i + 1 && tokens[j][0] === '0' && prev.length === 2 && prev.every(p => p === d + 1)) {
+        t[t.length - 1] = last + '0'; tokens[j] = tokens[j].slice(1);
+        cleaned[i] = { text: t.join(' '), fixes: new Set([...cleaned[i].fixes, 'joined']) };
+        cleaned[j] = { text: tokens[j].join(' '), fixes: cleaned[j].fixes };
+        if (!tokens[j].length) rec[j] = { cls: 'cont' };
+        fixes.push({ line: i + 1, kind: 'joined', text: rawLines[i].trim() + ' ⏎ ' + rawLines[j].trim() });
+      }
+      if (d > 0) prev = [...prev.slice(-1), decimals(t[t.length - 1])];
+    }
+  }
+
   // 1. tables copied column by column: all symbols, then all X, all Y, all Z, one value per line
   //    (or one line per column)
   const single = i => tokens[i].length === 1;
@@ -563,14 +585,20 @@ function parseLines(rawLines, options) {
     // a prefix of an atom line (element or numbers) followed by lines with the rest of the numbers
     const e0 = elementOf(t[0]), e1 = t.length > 1 && isIndex(t[0]) ? elementOf(t[1]) : null;
     const lead = e0 && !isNum(t[0]) ? 1 : e1 && !isNum(t[1]) ? 2 : 0;
-    const prefix = lead ? t.slice(lead).every(x => isNum(x) || x === '-' || x === '+') : t.length >= 2 && t.every(x => isNum(x) || x === '-' || x === '+') && isInt(t[0]);
+    // an atomic number alone on its line, right before the line with its element ("6 ⏎ C 2.518656 ⏎ -0.826577 1.255396",
+    // a PDFium copy of a "6 C x y z" table): taken as the first column when such lines repeat (not a lone atom count)
+    const zAt = k => k >= 0 && k < N && tokens[k].length === 1 && /^\d{1,3}$/.test(tokens[k][0]) && k + 1 < N && tokens[k + 1].length >= 1 &&
+      !isNum(tokens[k + 1][0]) && elementOf(tokens[k + 1][0])?.z === parseInt(tokens[k][0], 10);
+    const loneZ = zAt(i) && [...Array(8).keys()].filter(d => zAt(i + 2 + d) || zAt(i - 2 - d)).length >= 2;
+    const prefix = loneZ || (lead ? t.slice(lead).every(x => isNum(x) || x === '-' || x === '+') : t.length >= 2 && t.every(x => isNum(x) || x === '-' || x === '+') && isInt(t[0]));
     if (prefix) {
       let joined = t.slice(), used = [];
-      for (let j = i + 1; j < N && used.length < 3; j++) {
-        if (rec[j]) break;
+      for (let j = i + 1; j < N && used.length < (loneZ ? 4 : 3); j++) {
+        if (rec[j]) { if (rec[j].cls === 'cont' && !tokens[j].length) continue; break; }
         const u = tokens[j];
-        if (!u.length) continue;
-        if (!u.every(isNum) || u.length > 3) break;
+        if (!u.length) { if (loneZ && !used.length) break; continue; }
+        if (loneZ && !used.length ? !(elementOf(u[0]) && !isNum(u[0]) && u.slice(1).every(x => isNum(x) || x === '-' || x === '+') && u.length <= 4)
+          : !u.every(isNum) || u.length > 3) break;
         const last = joined[joined.length - 1];
         joined = last === '-' || last === '+' ? joined.slice(0, -1).concat(last + u[0], u.slice(1)) : joined.concat(u);
         used.push(j);

@@ -1231,3 +1231,17 @@ test('PDF copies: atomic numbers side by side, row numbers, right columns that g
   assert.equal(parseCoordinates([...big(3000), ...tail].join('\n'), { columns: 'join' }).structures[0].atoms.length, 9000);
   assert.ok(Date.now() - t0 < 10000, `${Date.now() - t0} ms`);
 });
+
+test('PDF copies (Chrome/PDFium): atomic number on its own line, rows split, the last digit 0 carried to the next line', () => {
+  const f = v => v.toFixed(6), Z = { C: 6, H: 1 };
+  // a table with columns Z, symbol, x, y, z, copied with each cell group on its own line
+  const shapes = [([s, x, y, z]) => [s, `${x} ${y}`, z], ([s, x, y, z]) => [`${s} ${x}`, y, z],
+    ([s, x, y, z]) => [`${s} ${x} ${y}`, z], ([s, x, y, z]) => [s, `${x} ${y} ${z}`]];
+  const lines = ['Table S1. Cartesian coordinates of ethane', 'Z Atom x y z'];
+  ETHANE.forEach((a, i) => lines.push(String(Z[a[0]]), ...shapes[i % 4]([a[0], ...a.slice(1).map(f)])));
+  same(one(lines.join('\n')), ETHANE);
+  // "0.658600" copied as "0.65860" with the 0 at the start of the next line
+  const torn = ETHANE.map(([s, ...v]) => `${s} ${v.map(f).join(' ')}`).join('\n')
+    .replace('H -1.140400 0.658600 0.784500', 'H -1.140400 0.65860\n0 0.784500');
+  const t = one(torn); same(t, ETHANE); assert.ok(kinds(t.result).includes('joined'));
+});
