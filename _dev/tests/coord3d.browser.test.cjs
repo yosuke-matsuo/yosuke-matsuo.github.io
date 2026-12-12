@@ -311,7 +311,8 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
     ok(r[0] === 'auto' && r[1] === '35' && r[2] === 'C15H14O6' && r[3] === 'Å' && r[4] === '1.3888' && r[5].includes('290.27') && !r[6], `catechin after Bohr: read in Å, 35 atoms, C15H14O6, first C–C 1.3888 Å (${JSON.stringify(r)})`);
     ok(await p.isVisible('#exampleUndo'), 'replacing typed coordinates offers to restore them');
     await p.click('#undoExample'); await p.waitForTimeout(300);
-    ok((await p.inputValue('#paste')) === WATER && await p.isHidden('#exampleUndo'), 'the typed coordinates come back');
+    const back = await p.evaluate(() => [document.querySelector('#unit').value, document.querySelector('#structureTable tbody tr').cells[4].textContent]);
+    ok((await p.inputValue('#paste')) === WATER && await p.isHidden('#exampleUndo') && back[0] === 'bohr' && back[1] !== 'Å', `the typed coordinates come back with the unit chosen before (Bohr) (${JSON.stringify(back)})`);
     await p.click('#example'); await p.click('[data-example="catechin"]'); await p.click('#example'); await p.click('[data-example="catechin"]'); await p.waitForTimeout(300);
     ok((await p.$eval('#structureTable tbody tr', tr => tr.cells[1].textContent)) === '35', 'the same example can be chosen again');
     ok(!p.errors.length && !p.other.length, `no page errors or outside requests (${p.errors.concat(p.other).join('; ')})`);

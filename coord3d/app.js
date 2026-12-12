@@ -1,12 +1,12 @@
 // Coord3D: the page. Reading is in parse.js, checks in analyze.js, files in export.js; this file shows them.
 // Nothing is sent anywhere: the page makes no network requests and loads no external resource (checked by the tests).
-import { strings } from './text.js?v=20261212-4';
-import { parseCoordinates } from './parse.js?v=20261212-4';
-import { analyze, spinPossible, summarizeFixes, lineRanges, distance, angle, dihedral, mirrorImage } from './analyze.js?v=20261212-4';
-import { toXyz, toXyzAll, toGjf, toOrca, toCsv, toPdb, toMol, toSdf, toMol2, fileName, defaultName } from './export.js?v=20261212-4';
-import { perceiveBondOrders } from './bondorder.js?v=20261212-4';
-import { Z_OF, vdwRadius } from './elements.js?v=20261212-4';
-import { paletteColor, setPngDpi } from './figure.js?v=20261212-4';
+import { strings } from './text.js?v=20261212-5';
+import { parseCoordinates } from './parse.js?v=20261212-5';
+import { analyze, spinPossible, summarizeFixes, lineRanges, distance, angle, dihedral, mirrorImage } from './analyze.js?v=20261212-5';
+import { toXyz, toXyzAll, toGjf, toOrca, toCsv, toPdb, toMol, toSdf, toMol2, fileName, defaultName } from './export.js?v=20261212-5';
+import { perceiveBondOrders } from './bondorder.js?v=20261212-5';
+import { Z_OF, vdwRadius } from './elements.js?v=20261212-5';
+import { paletteColor, setPngDpi } from './figure.js?v=20261212-5';
 
 const $ = id => document.getElementById(id);
 const lang = document.documentElement.lang === 'en' ? 'en' : 'ja';
@@ -636,20 +636,20 @@ H     -5.207333     1.107551    -1.576955
 const EXAMPLES = { catechin: CATECHIN, ethanol: EXAMPLE };
 let beforeExample = null;
 function loadExample(key) {
-  const prev = $('paste').value;
+  const prev = $('paste').value, prevUnit = $('unit').value;
   // a pending read of typed text or a file would overwrite the example: cancel it
   clearTimeout(timer); $('fileStatus').textContent = ''; $('fileStatus').classList.remove('error'); status('');
   // the example coordinates are in Å; a unit chosen earlier (e.g. Bohr) would change the distances
   $('unit').value = 'auto';
   $('paste').value = EXAMPLES[key]; read();
   const own = prev.trim() !== '' && !Object.values(EXAMPLES).includes(prev);
-  beforeExample = own ? prev : null; $('exampleUndo').hidden = !own;
+  beforeExample = own ? { text: prev, unit: prevUnit } : null; $('exampleUndo').hidden = !own;
 }
 for (const b of document.querySelectorAll('[data-example]')) b.addEventListener('click', () => {
   loadExample(b.dataset.example); $('exampleMenu').open = false; $('example').focus();
 });
 $('exampleMenu').addEventListener('keydown', e => { if (e.key === 'Escape' && $('exampleMenu').open) { $('exampleMenu').open = false; $('example').focus(); } });
-$('undoExample').onclick = () => { if (beforeExample == null) return; $('paste').value = beforeExample; beforeExample = null; $('exampleUndo').hidden = true; read(); $('paste').focus(); };
+$('undoExample').onclick = () => { if (beforeExample == null) return; $('paste').value = beforeExample.text; $('unit').value = beforeExample.unit; beforeExample = null; $('exampleUndo').hidden = true; read(); $('paste').focus(); };
 $('paste').addEventListener('input', () => { beforeExample = null; $('exampleUndo').hidden = true; });
 
 // ---- start ----
