@@ -163,7 +163,9 @@ export function checkText(text,{tolerancePpm=5,tolerance=tolerancePpm,toleranceU
    const from=Math.max(prevEnd,h.index-60);
    // prose ("calculated for the optimized structures", "required for the reaction"): without a formula, only a
    // statement with a value of three or more decimals, or one right after m/z, MS or an ion notation, is reported
-   if(code==='noFormula'&&!/\d\.\d{3}/.test(s.slice(h.index,e))&&
+   // (the statement may wrap: the value is looked for past line breaks, up to the end of the sentence)
+   const lim=Math.min(nextKw,h.index+160),end=/[;。]|\.(?=\s|$)/.exec(s.slice(h.index+h[0].length,lim));
+   if(code==='noFormula'&&!/\d\.\d{3}/.test(s.slice(h.index,end?h.index+h[0].length+end.index:lim))&&
     !new RegExp('(?:m\\/z|MS|'+ION+')[\\s:,;]*$').test(s.slice(Math.max(prevEnd,h.index-40),h.index)))return;
    records.push({snippet:quote(from,e),formula:'',ion:'',stated:'',found:null,z:null,
     recalculated:null,diffMDa:null,ppm:null,status:'unparsed',codes:[code]});
