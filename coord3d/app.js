@@ -1,12 +1,12 @@
 // Coord3D: the page. Reading is in parse.js, checks in analyze.js, files in export.js; this file shows them.
 // Nothing is sent anywhere: the page makes no network requests and loads no external resource (checked by the tests).
-import { strings } from './text.js?v=20261212-7';
-import { parseCoordinates } from './parse.js?v=20261212-7';
-import { analyze, spinPossible, summarizeFixes, lineRanges, distance, angle, dihedral, mirrorImage } from './analyze.js?v=20261212-7';
-import { toXyz, toXyzAll, toGjf, toOrca, toCsv, toPdb, toMol, toSdf, toMol2, fileName, defaultName } from './export.js?v=20261212-7';
-import { perceiveBondOrders, checkInputBonds } from './bondorder.js?v=20261212-7';
-import { Z_OF, vdwRadius } from './elements.js?v=20261212-7';
-import { paletteColor, setPngDpi } from './figure.js?v=20261212-7';
+import { strings } from './text.js?v=20261212-8';
+import { parseCoordinates } from './parse.js?v=20261212-8';
+import { analyze, spinPossible, summarizeFixes, lineRanges, distance, angle, dihedral, mirrorImage } from './analyze.js?v=20261212-8';
+import { toXyz, toXyzAll, toGjf, toOrca, toCsv, toPdb, toMol, toSdf, toMol2, fileName, defaultName } from './export.js?v=20261212-8';
+import { perceiveBondOrders, checkInputBonds } from './bondorder.js?v=20261212-8';
+import { Z_OF, vdwRadius } from './elements.js?v=20261212-8';
+import { paletteColor, setPngDpi } from './figure.js?v=20261212-8';
 
 const $ = id => document.getElementById(id);
 const lang = document.documentElement.lang === 'en' ? 'en' : 'ja';
@@ -587,7 +587,8 @@ Ethanol
 C   −0.8544    0.2235    0.2418
 C    0.3871   −0.3585   −0.4015
 O    1.5316    0.3843   −0.0073
-H   −1.7476   −0.3278   −0.0651
+H   −1.7476   −0.3278
+−0.0651
 H   −0.9749    1.2758   −0.0359
 S12
 H   −0.7771    0.1892    1.3335
@@ -644,7 +645,22 @@ H      5.098299     3.078194     1.030209
 H     -4.195289    -3.677126     1.006539
 H     -5.207333     1.107551    -1.576955
 `;
-const EXAMPLES = { catechin: CATECHIN, ethanol: EXAMPLE };
+const SIDE_EXAMPLE = `Cartesian coordinates (Å)
+Ethane Water
+X Y Z X Y Z
+C   −0.7560   0.0000   0.0000   O    0.0000    0.0000    0.1173
+C    0.7560   0.0000   0.0000   H    0.0000    0.7572
+−
+0.4692
+H   −1.1404   0.6586   0.7845   H    0.0000   −0.7572   −0.4692
+H   −1.1404   0.3501   −0.9626
+S7
+H   −1.1404   −1.0087   0.1781
+H    1.1404   −0.3501   0.9626
+H    1.1404   1.0087   −0.1781
+H    1.1404   −0.6586   −0.7845
+`;
+const EXAMPLES = { catechin: CATECHIN, ethanol: EXAMPLE, sideBySide: SIDE_EXAMPLE };
 let beforeExample = null;
 function loadExample(key) {
   const prev = $('paste').value, prevUnit = $('unit').value;

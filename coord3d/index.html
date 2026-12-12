@@ -42,19 +42,20 @@
  }
 }
 </script>
-<link rel="icon" href="icon.svg?v=20261212-7" type="image/svg+xml">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=20261212-7">
-<link rel="stylesheet" href="style.css?v=20261212-7">
+<link rel="icon" href="icon.svg?v=20261212-8" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=20261212-8">
+<link rel="stylesheet" href="style.css?v=20261212-8">
 </head>
 <body>
 <a class="skip-link" href="#main" data-t="skip">本文へ移動</a>
 <header class="site-header">
-<h1 class="brand"><img class="brand-icon" src="icon.svg?v=20261212-7" alt="" width="26" height="26">Coord3D<span class="brand-sub" data-t="brandSub">（分子座標の3D表示・変換ツール）</span></h1>
+<h1 class="brand"><img class="brand-icon" src="icon.svg?v=20261212-8" alt="" width="26" height="26">Coord3D<span class="brand-sub" data-t="brandSub">（分子座標の3D表示・変換ツール）</span></h1>
 <a class="home-link" href="../tools.html" data-home="tools">← <span data-t="toolsPage">ツール</span></a>
 <div class="language-switch" role="group" aria-label="言語" data-t-label="languageLabel"><button type="button" id="langJa" lang="ja" aria-pressed="true">日本語</button><button type="button" id="langEn" lang="en" aria-pressed="false">English</button></div>
 </header>
 <main id="main">
 <div class="intro">
+<p class="lead" data-t="intro">論文の補足資料（SI）からコピーした座標を、そのまま貼り付けて分子の立体構造を表示・保存できます。PDFからのコピーで崩れたマイナス記号や改行を補正し、途中に混ざったページ番号を除いて読み取ります。複数の構造が横に並んだ表にも対応しています。</p>
 <noscript><p class="notice" data-t="noscript">このツールにはJavaScriptが必要です。 / This tool requires JavaScript.</p></noscript>
 <div class="task-head"><p class="task-line" data-t="taskLine">座標を貼り付けるか、ファイルをドロップしてください。</p><a href="#method" data-t="formatsLink">対応形式と読み取り方</a></div>
 </div>
@@ -68,7 +69,7 @@
 <div class="controls">
 <label class="inline-field" id="columnsField" hidden><span data-t="columnsLabel">横に並んだ表</span><select id="columns"><option value="auto" data-t="columnsAuto">自動</option><option value="split" data-t="columnsSplit">列ごとに別の構造</option><option value="join" data-t="columnsJoin">続けて1つの構造</option></select></label>
 <button type="button" id="openFile" data-t="openFile">ファイルを開く</button><input type="file" id="file" multiple hidden>
-<details class="example-menu" id="exampleMenu"><summary id="example" data-t="example">例を選ぶ</summary><div class="example-list"><button type="button" data-example="catechin" data-t="exampleCatechin">(+)-カテキン</button><button type="button" data-example="ethanol" data-t="exampleEthanol">エタノールと水（PDFの読み取り例）</button></div></details>
+<details class="example-menu" id="exampleMenu"><summary id="example" data-t="example">例を選ぶ</summary><div class="example-list"><button type="button" data-example="catechin" data-t="exampleCatechin">(+)-カテキン</button><button type="button" data-example="ethanol" data-t="exampleEthanol">PDFからのコピー例（改行・ページ番号の混入）</button><button type="button" data-example="sideBySide" data-t="exampleSideBySide">PDFからのコピー例（複数の構造が横に並んだ表）</button></div></details>
 <button type="button" id="clear" data-t="clear">消去</button>
 </div>
 <p id="fileStatus" class="hint" role="status"></p><p id="exampleUndo" class="hint" hidden><span data-t="exampleReplaced">入力を例で置き換えました。</span> <button type="button" class="link-button" id="undoExample" data-t="exampleUndo">前の入力に戻す</button></p>
@@ -148,7 +149,7 @@
 <p class="note privacy-note" data-t="privacy">処理はすべてブラウザー内で行い、貼り付けた内容や開いたファイルはどこにも送信しません。</p>
 
 <section id="method"><h2 data-t="method">読み取りと確認の方法</h2>
-<p class="method-lead" data-t="lead">論文の SI（Supporting Information / Supplementary Material）からコピーした座標を貼り付けて、3Dで表示・保存できます。保存する前に、原子数・単位・読み取り結果を確認してください。</p>
+<p class="method-lead" data-t="lead">保存する前に、原子数・単位・読み取り結果を確認してください。</p>
 <ul class="features"><li data-t="feat1">原子数の行がない座標、Gaussian の出力の表も読める</li><li data-t="feat2">PDF のコピーで崩れたマイナス記号・改行を直し、途中に混ざったページ番号は飛ばして読む</li><li data-t="feat3">複数の構造の座標を横に並べた表を、見出しや列の並びから構造ごとに分けて表示（分け方は選び直せる）</li><li data-t="feat4">XYZ・MOL・SDF・MOL2・PDB・Gaussian/ORCA 入力・PNG で保存</li></ul>
 <h3 data-t="readHead">読み取り</h3>
 <ul><li data-t="read1">元素記号（または原子番号）と X・Y・Z の行を読みます。XYZ、Gaussian・ORCA などの入力、Gaussian の出力の表（Standard orientation）、2〜3列に並んだ表も読みます。構造の名前と電荷・多重度は、座標の直前の行から読みます。</li><li data-t="read2">MOL・SDF・MOL2・PDB・CIF・CML・cube・fchk・Molden・Chemical JSON は、形式を判別して読みます。CIF は非対称単位だけを読み、対称操作は展開しません。</li><li data-t="read3">PDF からコピーして崩れたマイナス記号、全角の数字、数の途中の空白、改行は直して読みます。座標の途中に混ざったページ番号などの行は飛ばします。直した箇所と読めなかった行は一覧にします。</li><li data-t="read4">座標に Bohr・a.u.・Units=AU の記載があれば、Å に換算します（1 Bohr = 0.529177210544 Å）。記載がなければ Å とします。</li><li data-t="read5">内部座標（Z-matrix）とバイナリのファイル（.chk など）は読めません。</li></ul>
@@ -169,7 +170,7 @@
 
 <footer><p>© 2026 <a href="../index.html" data-home="index">Yosuke Matsuo</a> · <a href="../tools.html" data-home="tools" data-t="toolsPage">ツール</a></p><p><a href="https://github.com/yosuke-matsuo/yosuke-matsuo.github.io/tree/main/coord3d" data-t="sourceCode" target="_blank" rel="noopener noreferrer">ソースコード</a> · <span data-t="codeLicense">Coord3D のプログラム：</span><a href="LICENSE.txt">MIT License</a></p></footer>
 </main>
-<script src="vendor/3Dmol-min.js?v=20261212-7"></script>
-<script type="module" src="app.js?v=20261212-7"></script>
+<script src="vendor/3Dmol-min.js?v=20261212-8"></script>
+<script type="module" src="app.js?v=20261212-8"></script>
 </body>
 </html>

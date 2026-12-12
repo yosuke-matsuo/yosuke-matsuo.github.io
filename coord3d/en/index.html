@@ -43,19 +43,20 @@
  }
 }
 </script>
-<link rel="icon" href="../icon.svg?v=20261212-7" type="image/svg+xml">
-<link rel="apple-touch-icon" href="../apple-touch-icon.png?v=20261212-7">
-<link rel="stylesheet" href="../style.css?v=20261212-7">
+<link rel="icon" href="../icon.svg?v=20261212-8" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png?v=20261212-8">
+<link rel="stylesheet" href="../style.css?v=20261212-8">
 </head>
 <body>
 <a class="skip-link" href="#main" data-t="skip">Skip to content</a>
 <header class="site-header">
-<h1 class="brand"><img class="brand-icon" src="../icon.svg?v=20261212-7" alt="" width="26" height="26">Coord3D<span class="brand-sub" data-t="brandSub"> (3D Viewer and Converter for Molecular Coordinates)</span></h1>
+<h1 class="brand"><img class="brand-icon" src="../icon.svg?v=20261212-8" alt="" width="26" height="26">Coord3D<span class="brand-sub" data-t="brandSub"> (3D Viewer and Converter for Molecular Coordinates)</span></h1>
 <a class="home-link" href="../../en/tools.html" data-home="tools">← <span data-t="toolsPage">Tools</span></a>
 <div class="language-switch" role="group" aria-label="Language" data-t-label="languageLabel"><button type="button" id="langJa" lang="ja" aria-pressed="false">日本語</button><button type="button" id="langEn" lang="en" aria-pressed="true">English</button></div>
 </header>
 <main id="main">
 <div class="intro">
+<p class="lead" data-t="intro">Paste Cartesian coordinates copied from a paper's supporting information (SI) to view and save molecular structures in 3D. Minus signs and line breaks altered by copying from a PDF are repaired, and page numbers within the coordinates are skipped. Tables with several structures side by side are also read.</p>
 <noscript><p class="notice" data-t="noscript">This tool requires JavaScript.</p></noscript>
 <div class="task-head"><p class="task-line" data-t="taskLine">Paste coordinates or drop a file.</p><a href="#method" data-t="formatsLink">Formats and parsing</a></div>
 </div>
@@ -69,7 +70,7 @@
 <div class="controls">
 <label class="inline-field" id="columnsField" hidden><span data-t="columnsLabel">Side-by-side table</span><select id="columns"><option value="auto" data-t="columnsAuto">Auto</option><option value="split" data-t="columnsSplit">One structure per column</option><option value="join" data-t="columnsJoin">One structure</option></select></label>
 <button type="button" id="openFile" data-t="openFile">Open files</button><input type="file" id="file" multiple hidden>
-<details class="example-menu" id="exampleMenu"><summary id="example" data-t="example">Choose example</summary><div class="example-list"><button type="button" data-example="catechin" data-t="exampleCatechin">(+)-Catechin</button><button type="button" data-example="ethanol" data-t="exampleEthanol">Ethanol and water (PDF example)</button></div></details>
+<details class="example-menu" id="exampleMenu"><summary id="example" data-t="example">Choose example</summary><div class="example-list"><button type="button" data-example="catechin" data-t="exampleCatechin">(+)-Catechin</button><button type="button" data-example="ethanol" data-t="exampleEthanol">Copied from a PDF (line breaks, page numbers)</button><button type="button" data-example="sideBySide" data-t="exampleSideBySide">Copied from a PDF (structures side by side)</button></div></details>
 <button type="button" id="clear" data-t="clear">Clear</button>
 </div>
 <p id="fileStatus" class="hint" role="status"></p><p id="exampleUndo" class="hint" hidden><span data-t="exampleReplaced">The input was replaced with the example.</span> <button type="button" class="link-button" id="undoExample" data-t="exampleUndo">Restore previous input</button></p>
@@ -149,7 +150,7 @@
 <p class="note privacy-note" data-t="privacy">Everything runs in your browser; nothing you paste or open is sent anywhere.</p>
 
 <section id="method"><h2 data-t="method">How coordinates are read and checked</h2>
-<p class="method-lead" data-t="lead">Paste coordinates copied from the SI (Supporting Information / Supplementary Material) of a paper to view them in 3D and save them. Check the atom count, units and parsing notes before saving.</p>
+<p class="method-lead" data-t="lead">Check the atom count, units and parsing notes before saving.</p>
 <ul class="features"><li data-t="feat1">Reads coordinates without an atom-count line and Gaussian orientation tables</li><li data-t="feat2">Corrects minus signs and line breaks garbled by copying from a PDF, and skips page numbers mixed in</li><li data-t="feat3">Splits a table with coordinates of several structures side by side into separate structures, inferring the boundaries from the headings and columns (the split can be changed)</li><li data-t="feat4">Saves XYZ, MOL, SDF, MOL2, PDB, Gaussian/ORCA input, and PNG files</li></ul>
 <h3 data-t="readHead">Reading</h3>
 <ul><li data-t="read1">Lines with an element symbol (or atomic number) and X, Y, Z are read, including XYZ files, Gaussian, ORCA, and other input, Gaussian orientation tables (Standard orientation), and tables with atoms in two or three columns. The name, charge, and multiplicity of a structure are read from the line just before its coordinates.</li><li data-t="read2">MOL, SDF, MOL2, PDB, CIF, CML, cube, fchk, Molden, and Chemical JSON files are recognized and read as such. For CIF, only the asymmetric unit is read; symmetry operations are not applied.</li><li data-t="read3">Minus signs, full-width digits, spaces inside numbers, and line breaks garbled by copying from a PDF are corrected. Page numbers and other lines mixed into the coordinates are skipped. Corrections and unreadable lines are listed.</li><li data-t="read4">Coordinates stated to be in Bohr or a.u., or given with Units=AU, are converted to Å (1 Bohr = 0.529177210544 Å). Otherwise they are taken as Å.</li><li data-t="read5">Internal coordinates (Z-matrix) and binary files (.chk and others) cannot be read.</li></ul>
@@ -170,7 +171,7 @@
 
 <footer><p>© 2026 <a href="../../en/index.html" data-home="index">Yosuke Matsuo</a> · <a href="../../en/tools.html" data-home="tools" data-t="toolsPage">Tools</a></p><p><a href="https://github.com/yosuke-matsuo/yosuke-matsuo.github.io/tree/main/coord3d" data-t="sourceCode" target="_blank" rel="noopener noreferrer">Source code</a> · <span data-t="codeLicense">Coord3D program: </span><a href="../LICENSE.txt">MIT License</a></p></footer>
 </main>
-<script src="../vendor/3Dmol-min.js?v=20261212-7"></script>
-<script type="module" src="../app.js?v=20261212-7"></script>
+<script src="../vendor/3Dmol-min.js?v=20261212-8"></script>
+<script type="module" src="../app.js?v=20261212-8"></script>
 </body>
 </html>
