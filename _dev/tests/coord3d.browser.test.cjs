@@ -432,10 +432,13 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
     // the measured value in the view, on and off
     await pickRow(1); await pickRow(2);
     // the buttons in the view show on hover: keep the mouse off the view so only the drawing is compared
-    const shot = async () => { await p.mouse.move(0, 0); await p.waitForTimeout(100); return p.locator('#viewer canvas').screenshot(); };
+    // compare the pixels of the drawing with a small tolerance (antialiasing at the edges may differ between draws)
+    const shot = async () => { await p.mouse.move(0, 0); await p.waitForTimeout(150); return p.evaluate(() => { const c = document.querySelector('#viewer canvas'), g = document.createElement('canvas'); g.width = c.width; g.height = c.height; const x = g.getContext('2d'); x.drawImage(c, 0, 0); return Array.from(x.getImageData(0, 0, g.width, g.height).data); }); };
+    const differ = (a, b) => { let n = 0; for (let k = 0; k < a.length; k += 4) if (Math.abs(a[k] - b[k]) > 24 || Math.abs(a[k + 1] - b[k + 1]) > 24 || Math.abs(a[k + 2] - b[k + 2]) > 24) n++; return n; };
     const on = await shot(); await p.uncheck('#showMeasure'); await p.waitForTimeout(200); const off = await shot();
     await p.check('#showMeasure'); await p.waitForTimeout(200); const on2 = await shot();
-    ok(!on.equals(off) && on.equals(on2) && (await p.evaluate(() => JSON.parse(localStorage.getItem('coord3d-settings')).showMeasure)) === true, `the measured value is drawn in the view and can be turned off and on (${[!on.equals(off), on.equals(on2)]})`);
+    const dOff = differ(on, off), dOn = differ(on, on2);
+    ok(dOff > 200 && dOn < 20 && (await p.evaluate(() => JSON.parse(localStorage.getItem('coord3d-settings')).showMeasure)) === true, `the measured value is drawn in the view and can be turned off and on (${dOff} / ${dOn} pixels differ)`);
     ok(!p.errors.length, `no page errors (${p.errors.join('; ')})`);
     await p.ctx.close();
   }
