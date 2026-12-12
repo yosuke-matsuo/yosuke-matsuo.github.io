@@ -102,8 +102,8 @@ test('SI checker: verdicts', () => {
     ['HRMS m/z [M+H]+ calcd for C6H13O6: 181.0707, found: 181.0750.', 'warn', ['ok', 'foundOff'], '181.0750', 1],
     ['calcd for C6H13O6 181.0707', 'warn', ['ok', 'chargeAssumed'], null, 1],
     ['calcd for C6H13O6+ 181.0707', 'ok', ['ok'], null, 1],
-    ['HRMS m/z [M+H]+ calcd for C6H13O6 181.071', 'ok', ['ok', 'fewDigits'], null, 1],
-    ['HRMS m/z [M+H]+ calcd for C6H13O6 181.0706', 'ok', ['rounding'], null, 1],
+    ['HRMS m/z [M+H]+ calcd for C6H13O6 181.071', 'warn', ['ok', 'fewDigits'], null, 1],
+    ['HRMS m/z [M+H]+ calcd for C6H13O6 181.0706', 'warn', ['rounding'], null, 1],
     ['HRMS m/z [M + 2H]2+ calcd for C6H14O6 91.0390', 'ok', ['ok'], null, 2],
     ['実測値 m/z 225.0614 [M+HCOO]- 計算値 C7H13O8 225.0616', 'ok', ['ok'], '225.0614', -1],
     ['HRMS m/z [M−H]⁻ calcd for C₆H₁₁O₆ 179.0561', 'ok', ['ok'], null, -1],
@@ -123,6 +123,22 @@ test('SI checker: verdicts', () => {
     // a superscript charge on the formula is not read as an atom count
     ['HRMS m/z: [M + 2H]²⁺ Calcd for C₆H₁₄O₆²⁺ 91.0390; Found 91.0391.', 'ok', ['ok'], '91.0391', 2],
     ['HRMS m/z: [M + H]⁺ Calcd for C₆H₁₃O₆⁺ 181.0707; Found 181.0709.', 'ok', ['ok'], '181.0709', 1],
+    // three decimals that would also fit without the electron mass, but not when they would not (C48H27O30-)
+    ['HRMS m/z [M+Na]+ Calcd for C6H12O6Na 203.053', 'warn', ['ok', 'fewDigits'], null, 1],
+    ['HRMS m/z [M+Na]+ Calcd for C6H12O6Na 203.0527', 'warn', ['rounding'], null, 1],
+    // [2M+H]+ of C6H13O5 would need M with 2.5 O; C12H25O12 is 2 C6H12O6 + H
+    ['HRMS m/z [2M+H]+ calcd for C6H13O5 165.0757', 'error', ['ok', 'multimer'], null, 1],
+    ['HRMS m/z [2M+H]+ calcd for C12H25O12 361.1341', 'ok', ['ok'], null, 1],
+    ['HRMS m/z [2M-H]- calcd for C12H23O12 359.1195', 'ok', ['ok'], null, -1],
+    ['HRMS m/z [M+H-H2O]+ calcd for C6H11O5 163.0601', 'ok', ['ok'], null, 1],
+    // an ion notation between "Found" and the value
+    ['HRMS m/z [M+H]+ calcd for C6H13O6 181.0707; Found: [M+H]+ 183.0707', 'warn', ['ok', 'foundOff'], '183.0707', 1],
+    ['HRMS m/z [M+H]+ calcd for C6H13O6 181.0707; Found: [M+Na]+ 181.0709', 'warn', ['ok', 'foundIon'], '181.0709', 1],
+    // isotope labels (superscript mass numbers) and hydrates are not read as one composition
+    ['HRMS m/z [M+H]+ calcd for C₅¹³CH₁₃O₆ 182.0741', 'unparsed', ['isotope'], null, null],
+    ['HRMS m/z [M+H]+ calcd for C6H13O6·2H2O 217.0918', 'unparsed', ['hydrate'], null, null],
+    // a radical cation written with a dot keeps working
+    ['HRMS m/z [M]+• calcd for C18H20O6 332.1254', 'ok', ['ok'], null, 1],
   ];
   for (const [text, status, codes, found, z] of cases) {
     const r = checkText(text);
@@ -180,6 +196,10 @@ C6H12O6 [M+H]+ 181.0707 extra`, '[M+H]+');
   assert.equal(ionKeyFrom('[M]'), null);
   assert.equal(ionKeyFrom('M'), null, '[M]+ and [M]- are ambiguous without a charge');
   assert.throws(() => parseBatch('C6H12O6\n'.repeat(1001)), /lines/);
+  // superscript mass numbers, a middle dot between formula parts, and a formula-like name before a bare symbol
+  const odd = parseBatch('C₅¹³CH₁₂O₆\nC6H12¹⁸O6\nC6H12O6 · H2O\nC6H12O6 Na\nB C6H12O6 [M+H]+\nC₆H₁₂O₆\nS1\tC6H12O6\nA\tNa', '[M+H]+');
+  assert.deepEqual(odd.map(r => r.error), ['isotope', 'isotope', 'hydrate', 'ambiguous', null, null, null, null]);
+  assert.deepEqual([odd[4].label, odd[4].counts, odd[5].counts], ['B', { C: 6, H: 12, O: 6 }, { C: 6, H: 12, O: 6 }]);
 });
 
 test('SI checker: charge after the value, unknown or conflicting charge, Wiley format, unreadable statements (review 2026-11)', () => {
