@@ -91,3 +91,21 @@ PDB の保存（export.js の toPdb、2026-12-11）
 - Chemical JSON の座標に数値でないもの（null、""）があれば、その構造は読まずに知らせる。
 - 結合次数：S(VI) の決まった書き方で電荷が合わない、隣が 3 個の S は S(IV)（S=O 1 本と O⁻）も試す（亜硫酸イオン）。
 - モジュールどうしの import にもページと同じ版番号を付ける（テストで確認）。
+
+PDF からのコピーの読み取り率（_dev/coord3d-bench/、2026-12-12〜）
+- 改善のたびに、同じ試料で前の版と比べ、結果を results.tsv に残す。試料（PDF と抜き出した文字）はリポジトリに入れない。
+- 準備：sh _dev/coord3d-bench/prepare.sh <試料の置き場> [<SI の PDF の置き場>]
+  - syn/：合成した PDF（gen_synthetic.py、gen_docx.py）と正解の truth.json。
+  - real/：corpus.tsv の SI（MDPI のオープンアクセス論文。ファイル名 <id>_SI.pdf、SHA-256 で同じファイルか確認）。
+  - 各 PDF を PDFium（Chrome・Edge）、PDF.js（Firefox）、poppler（-layout あり・なし）、pypdf、pdfminer で文字にする。
+- 比較：node _dev/coord3d-bench/run.mjs --corpus <試料の置き場> [--ref <コミット>]... [--record <ラベル>] [--record-refs]
+  - --ref を省くと results.tsv の最後のコミットと比べる。今の作業ツリーは最後に測る。
+  - 合成：正解の構造のうち、元素と座標（2e-4 Å 以内）が一致した構造の数（structs_ok/structs）、全構造が順に一致したファイルの数、
+    正解にない構造の数（extra）。
+  - 実際の SI（正解なし）：読んだ原子の数 / 小数 3 つの行の数（座標でない数値の行も数えるので 100% にならない）、
+    疑わしい構造（結合で分かれる・0.5 Å 未満の原子の組・原子 2 個以下。錯体なども数える）。
+  - 主に見るのは PDFium と PDF.js（利用者のコピーに近い）。
+  - 試料が欠けた（PDF や抜き出した文字がない）ときは MISSING と出し、その正解の構造は読めなかったものとして数える。
+  - 記録（--record）はコミット済みの coord3d/ だけ。記録したコミットは次回の比較の基準になる。
+- 正解のある実際の SI（SI の XYZ ファイルと照合）を real/truth.json に置けば、実際の SI でも一致した構造の数を数える。
+- SI の PDF は出版社のページから人が保存する（自動取得はしない）。

@@ -1,0 +1,25 @@
+date_jst	commit	label	set	reader	files	files_ok	structs	structs_ok	extra	atoms	triples	suspect	read	missing
+2026-12-12 23:35	f49f823	before #161	syn	pdfium	11	7	17	11	7	279	279	3	18	0
+2026-12-12 23:35	f49f823	before #161	syn	pdfjs	11	6	17	10	7	270	270	3	17	0
+2026-12-12 23:35	f49f823	before #161	syn	poppler-layout	11	8	17	12	5	279	279	2	17	0
+2026-12-12 23:35	f49f823	before #161	syn	pypdf	11	5	17	8	12	279	126	7	20	0
+2026-12-12 23:35	f49f823	before #161	syn	pdfminer	11	4	17	9	8	177	44	5	17	0
+2026-12-12 23:35	f49f823	before #161	syn	poppler	11	1	17	4	11	118	0	10	15	0
+2026-12-12 23:35	f49f823	before #161	real	pdfium	0	0	0	0	0	22706	25005	367	751	0
+2026-12-12 23:35	f49f823	before #161	real	pdfjs	0	0	0	0	0	22822	25176	334	730	0
+2026-12-12 23:35	f49f823	before #161	real	poppler-layout	0	0	0	0	0	21453	25176	377	658	0
+2026-12-12 23:35	f49f823	before #161	real	pypdf	0	0	0	0	0	21398	23486	504	883	0
+2026-12-12 23:35	f49f823	before #161	real	pdfminer	0	0	0	0	0	16847	16308	194	549	0
+2026-12-12 23:35	f49f823	before #161	real	poppler	0	0	0	0	0	6367	2000	1301	1417	0
+2026-12-12 23:35	db05bbf	main after #164	syn	pdfium	11	11	17	17	0	279	279	0	17	0
+2026-12-12 23:35	db05bbf	main after #164	syn	pdfjs	11	11	17	17	0	279	270	0	17	0
+2026-12-12 23:35	db05bbf	main after #164	syn	poppler-layout	11	11	17	17	0	279	279	0	17	0
+2026-12-12 23:35	db05bbf	main after #164	syn	pypdf	11	8	17	11	6	279	126	4	17	0
+2026-12-12 23:35	db05bbf	main after #164	syn	pdfminer	11	4	17	9	8	177	44	5	17	0
+2026-12-12 23:35	db05bbf	main after #164	syn	poppler	11	1	17	4	11	118	0	10	15	0
+2026-12-12 23:35	db05bbf	main after #164	real	pdfium	0	0	0	0	0	23720	25005	256	682	0
+2026-12-12 23:35	db05bbf	main after #164	real	pdfjs	0	0	0	0	0	23836	25176	223	661	0
+2026-12-12 23:35	db05bbf	main after #164	real	poppler-layout	0	0	0	0	0	23763	25176	273	693	0
+2026-12-12 23:35	db05bbf	main after #164	real	pypdf	0	0	0	0	0	22412	23486	416	837	0
+2026-12-12 23:35	db05bbf	main after #164	real	pdfminer	0	0	0	0	0	16847	16308	194	549	0
+2026-12-12 23:35	db05bbf	main after #164	real	poppler	0	0	0	0	0	6367	2000	1301	1417	0
