@@ -1231,3 +1231,44 @@ test('PDF copies: atomic numbers side by side, row numbers, right columns that g
   assert.equal(parseCoordinates([...big(3000), ...tail].join('\n'), { columns: 'join' }).structures[0].atoms.length, 9000);
   assert.ok(Date.now() - t0 < 10000, `${Date.now() - t0} ms`);
 });
+
+test('PDF copies (Chrome/PDFium): atomic number on its own line, rows split, the last digit 0 carried to the next line', () => {
+  const f = v => v.toFixed(6), Z = { C: 6, H: 1 };
+  // a table with columns Z, symbol, x, y, z, copied with each cell group on its own line
+  const shapes = [([s, x, y, z]) => [s, `${x} ${y}`, z], ([s, x, y, z]) => [`${s} ${x}`, y, z],
+    ([s, x, y, z]) => [`${s} ${x} ${y}`, z], ([s, x, y, z]) => [s, `${x} ${y} ${z}`]];
+  const lines = ['Table S1. Cartesian coordinates of ethane', 'Z Atom x y z'];
+  ETHANE.forEach((a, i) => lines.push(String(Z[a[0]]), ...shapes[i % 4]([a[0], ...a.slice(1).map(f)])));
+  same(one(lines.join('\n')), ETHANE);
+  // XYZ blocks whose count is the atomic number of an atom-like title stay apart ("1 ⏎ H 0.0 0.0 0.0 ⏎ H 0.0 0.0 1.0")
+  const block = '1\nH 0.0 0.0 0.0\nH 0.0 0.0 1.0';
+  assert.deepEqual(parseCoordinates([block, block, block].join('\n')).structures.map(s => s.atoms.length), [1, 1, 1]);
+  // "0.658600" copied as "0.65860" with the 0 at the start of the next line
+  const torn = ETHANE.map(([s, ...v]) => `${s} ${v.map(f).join(' ')}`).join('\n')
+    .replace('H -1.140400 0.658600 0.784500', 'H -1.140400 0.65860\n0 0.784500');
+  const t = one(torn); same(t, ETHANE); assert.ok(kinds(t.result).includes('joined'));
+  // two values of one atom torn in a row
+  const twice = ETHANE.map(([s, ...v]) => `${s} ${v.map(f).join(' ')}`).join('\n')
+    .replace('H -1.140400 0.658600 0.784500', 'H -1.140400 0.65860\n0 0.78450\n0');
+  same(one(twice), ETHANE);
+  // a zero coordinate and a charge and multiplicity line after a value with fewer decimals are kept
+  same(one('C 1.000000 2.000000 3.000000\nH 1.00000\n0 3.000000'), [['C', 1, 2, 3], ['H', 1, 0, 3]]);
+  const two = parseCoordinates('A\n0 1\nC 1.000000 2.000000 3.000000\nH 1.000000 2.000000 4.00000\n0 1\nO 5.000000 5.000000 5.000000\nH 5.000000 5.000000 6.000000');
+  assert.deepEqual(two.structures.map(s => [s.charge, s.mult, s.atoms.length]), [[0, 1, 2], [0, 1, 2]]);
+});
+
+test('tables of energies, distances and page numbers in an SI are not read as atoms', () => {
+  // energies (Hartree) of intermediates named IM1, s-IM1, TS1: no structure
+  const energies = ['Table S5. Energies', 'IM1 0.56325 0.48645 -1728.55868 -1727.99542 -1728.07223',
+    's-IM1 0.33175 0.26121 -2547.66195 -2547.33020 -2547.40074', 'TS1 0.32913 0.26057 -2547.63402 -2547.30489 -2547.37345'].join('\n');
+  assert.equal(parseCoordinates(energies).structures.length, 0);
+  // distances in a table ("C-Pd 2.20 2.12 2.18"): no structure
+  assert.equal(parseCoordinates('Bond lengths\nC-Pd 2.20 2.12 2.18\nN-Pd 2.06 2.10 2.07').structures.length, 0);
+  // an atom with a large coordinate and a small extra column is still read
+  assert.equal(one('H 4520.27 5114.03 7794.27 20\nH 4451.31 3109.54 7794.27 26').atoms.length, 2);
+  // PDB-style names (CB, HB) are still read
+  assert.deepEqual(one('CB 0.0 0.0 0.0\nHB 0.0 0.0 1.09').atoms.map(a => a.sym), ['C', 'H']);
+  // "SI32" between the rows of one structure is a page number
+  const lines = rows(ETHANE).split('\n');
+  same(one(['Ethane', ...lines.slice(0, 4), 'SI32', ...lines.slice(4)].join('\n')), ETHANE);
+});

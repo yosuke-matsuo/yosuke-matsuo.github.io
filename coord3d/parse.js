@@ -8,10 +8,10 @@
 //   ignored = other lines that are not coordinates, each { line, text }
 //   notices = things to tell the user, each { kind, ... }
 // Line numbers are 1-based. Coordinates are returned in angstrom.
-import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261212-14';
-import { readFormat } from './formats.js?v=20261212-14';
-import { findBonds } from './analyze.js?v=20261212-14';
-import { gaussianUnits } from './export.js?v=20261212-14';
+import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261213-1';
+import { readFormat } from './formats.js?v=20261213-1';
+import { findBonds } from './analyze.js?v=20261213-1';
+import { gaussianUnits } from './export.js?v=20261213-1';
 
 const DUMMY = new Set(['X', 'Xx', 'Bq', 'Tv', 'Q', 'Du', 'Lp', 'Gh']);
 const MINUS_CLASS = '−–—‐‑‒﹣˗➖';
@@ -126,6 +126,8 @@ const PDB_NAMES = new Set(['CA', 'CD', 'CE', 'HE', 'HG', 'HO', 'ND', 'NE', 'OG',
 export function elementOf(token) {
   const m = /^([A-Za-z]{1,3})(\d+[A-Za-z']{0,2}|\(\d+\)|_\d+|'+|\*|\([A-Za-z]+=[^)]*\)|-[A-Za-z][\w.+*-]*)?[:.]?$/.exec(token);
   if (!m) return null;
+  // a bond ("C-Pd 2.20 2.12 2.18" in a table of distances) is not an atom label
+  if (m[2] && /^-[A-Z][a-z]?$/.test(m[2]) && Z_OF[m[2].slice(1)] && /[a-z]/.test(m[2])) return null;
   const letters = m[1], label = m[2] ? token.replace(/[:.]$/, '') : '';
   const cap = letters[0].toUpperCase() + letters.slice(1).toLowerCase();
   if (DUMMY.has(cap) || (m[2] && /^-bq$/i.test(m[2]))) return { dummy: true, sym: cap };
@@ -133,7 +135,8 @@ export function elementOf(token) {
   if (Z_OF[cap]) return { z: Z_OF[cap], sym: cap, label, ...ghost, ...(PDB_NAMES.has(letters) ? { ambiguous: letters } : {}) };
   if (cap === 'D' || cap === 'T') return { z: 1, sym: 'H', label, isotope: cap, ...ghost };
   // PDB-style labels: an element letter followed by a capital letter (CA, HB)
-  if (letters.length === 2 && /[A-Z]/.test(letters[1]) && Z_OF[letters[0].toUpperCase()]) return { z: Z_OF[letters[0].toUpperCase()], sym: letters[0].toUpperCase(), label: token };
+  // (atom names in PDB files start with C, H, N, O, S or P; "IM1" is an intermediate, not iodine)
+  if (letters.length === 2 && /[A-Z]/.test(letters[1]) && /^[CHNOSP]$/i.test(letters[0])) return { z: Z_OF[letters[0].toUpperCase()], sym: letters[0].toUpperCase(), label: token };
   return null;
 }
 
@@ -153,6 +156,10 @@ const byZ = (t, coords, extra = {}) => {
 
 // Tokens of one atom line. Returns { el, coords: [x, y, z] as strings, serial, frozen, extraColumns, bohr }
 // or { zmatrix: true } or null.
+// a row of a table of energies ("IM1 0.56325 0.48645 -1728.55868 -1727.99542 -1728.07223"): two or more values of
+// 100 or more, one of them in the extra columns after x y z (v starts at x)
+const big = x => Math.abs(Number(x)) >= 100;
+const energies = v => v.slice(3).some(big) && v.filter(big).length >= 2;
 export function readAtom(t) {
   const n = t.length, e0 = n ? elementOf(t[0]) : null, e1 = n > 1 ? elementOf(t[1]) : null;
   const nums = (a, b) => t.slice(a, b).every(isNum), dots = (a, b) => t.slice(a, b).every(hasDot);
@@ -170,14 +177,14 @@ export function readAtom(t) {
     // a number split by a space, and is reported as unreadable
     if (n === 5 && (t[1] === '0' || t[1] === '-1') && (dots(2, 5) || t.slice(2, 5).every(isInt))) return atom(e0, t.slice(2, 5), { frozen: parseInt(t[1], 10) });
     if (n === 5 && isInt(t[1]) && dots(2, 5)) return atom(e0, t.slice(2, 5), { serial: parseInt(t[1], 10) });
-    if (n >= 5 && dots(1, 4) && nums(4, n)) return atom(e0, t.slice(1, 4), { extraColumns: true });
+    if (n >= 5 && dots(1, 4) && nums(4, n) && !energies(t.slice(1))) return atom(e0, t.slice(1, 4), { extraColumns: true });
     return null;
   }
   if (e1 && !isNum(t[1]) && isIndex(t[0])) {
     if (n === 5 && nums(2, 5)) return atom(e1, t.slice(2, 5), { serial: indexOf(t[0]) });
     // ORCA: NO LB ZA FRAG MASS X Y Z (atomic units)
     if (n === 8 && hasDot(t[2]) && isInt(t[3]) && hasDot(t[4]) && dots(5, 8)) return atom(e1, t.slice(5, 8), { serial: indexOf(t[0]) + 1, bohr: true });
-    if (n >= 6 && dots(2, 5) && nums(5, n)) return atom(e1, t.slice(2, 5), { serial: indexOf(t[0]), extraColumns: true });
+    if (n >= 6 && dots(2, 5) && nums(5, n) && !energies(t.slice(2))) return atom(e1, t.slice(2, 5), { serial: indexOf(t[0]), extraColumns: true });
     return null;
   }
   // x y z El ... (MOL block, Turbomole coord)
@@ -195,7 +202,7 @@ export function readAtom(t) {
 
 const reSeparator = /^[-=_*#~.─-╿\s]{3,}$/;
 const reHeader = /standard orientation|input orientation|z-matrix orientation|center\s+atomic|number\s+number|coordinates?\s*[([]|^cartesian\s+coordinates?:?$|^(?:atom|atoms|element|symbol|label|center|no\.?|#)?\s*x\s+y\s+z\b|^(?:atom|element|symbol|label|no\.?)\b.*\bx\b.*\by\b.*\bz\b|^xyz:?$|^\$|^\*\s*xyz|^\*$|^end$|^(?:#|%)\S|^-{2,}\s*link1|^no\s+lb\s+za/i;
-const rePageJunk = /^(?:\d{1,4}|S\s?-?\s?\d{1,4}|(?:page|p\.)\s*S?-?\d+(?:\s*(?:\/|of)\s*\d+)?|S?\d+\s*(?:\/|of)\s*S?\d+|[-–—]\s*S?\d+\s*[-–—])$/i;
+const rePageJunk = /^(?:\d{1,4}|SI?\s?-?\s?\d{1,4}|(?:page|p\.)\s*S?-?\d+(?:\s*(?:\/|of)\s*\d+)?|S?\d+\s*(?:\/|of)\s*S?\d+|[-–—]\s*S?\d+\s*[-–—])$/i;
 // a heading that says the table goes on ("Ethanol (continued)", "Table S2. Cont.")
 const reContinued = /(?:^|[\s(])(?:cont(?:inued|'d|\.)|続き)\)?\s*$/i;
 // column headings: X Y Z, after a word each ("IM x y z", "Atom X Y Z Atom X Y Z")
@@ -386,6 +393,52 @@ function parseLines(rawLines, options) {
   const rec = new Array(N).fill(null);
   const noteFixes = (i, set) => { for (const kind of set) fixes.push({ line: i + 1, kind, text: rawLines[i].trim() }); };
 
+  // 0. a last digit 0 that a PDF copy (PDFium) moved to the start of the next line ("C 0.756031 2.30549 ⏎ 0 ⏎
+  //    -1.098623", "-0.29863 ⏎ 0 0.357691"): a number with one decimal fewer than the two numbers before it, and a
+  //    lone 0 that starts the next line, are one number (a lone 0 is no atomic number and no coordinate)
+  {
+    const decimals = t => (/^[+-]?\d*\.(\d+)$/.exec(t) || [])[1]?.length ?? -1;
+    // the atom that line i belongs to (from its symbol, at most 3 lines up) has exactly three coordinates when the 0
+    // is joined, and not when it is read as a value of its own (then a number is left over or one is missing):
+    // a zero coordinate ("H 1.00000 ⏎ 0 3.000000") or a charge and multiplicity line ("0 1") is kept
+    const startsAtom = k => k < N && tokens[k].length > 0 && ((!isNum(tokens[k][0]) && !!elementOf(tokens[k][0])) ||
+      (tokens[k].length === 1 && /^\d{1,3}$/.test(tokens[k][0]) && k + 1 < N && tokens[k + 1].length > 0 && !isNum(tokens[k + 1][0]) && !!elementOf(tokens[k + 1][0])));
+    // (a 0 on the next line may belong to the last value when that value is torn too: "H 3.93172 ⏎ 0 5.804502 1.41624 ⏎ 0")
+    const complete = (s, lines, d) => {
+      let n = 0, k = s, last = '';
+      for (; k < N && n < 3; k++) {
+        const u = lines(k);
+        if (k > s && (startsAtom(k) || !u.every(isNum))) break;
+        const v = (k === s ? u.slice(1) : u).filter(isNum); n += v.length; if (v.length) last = v[v.length - 1];
+      }
+      while (k < N && !lines(k).length) k++;
+      return n === 3 && (k >= N || startsAtom(k) || !lines(k).every(isNum) || (lines(k)[0] === '0' && decimals(last) === d));
+    };
+    const carried = (i, j) => {
+      let s = i; while (s > i - 3 && s >= 0 && tokens[s].length && isNum(tokens[s][0])) s--;
+      if (s < 0 || !tokens[s].length || isNum(tokens[s][0]) || !elementOf(tokens[s][0])) return false;
+      if (s === i && readAtom(tokens[i])) return false;
+      const t = tokens[i], joined = k => k === i ? [...t.slice(0, -1), t[t.length - 1] + '0'] : k === j ? tokens[j].slice(1) : tokens[k];
+      const d = decimals(t[t.length - 1]);
+      return complete(s, joined, d) && !complete(s, k => tokens[k]);
+    };
+    let prev = [];
+    for (let i = 0; i + 1 < N; i++) {
+      const t = tokens[i]; if (!t.length) continue;
+      for (const x of t.slice(0, -1)) if (decimals(x) > 0) prev = [...prev.slice(-1), decimals(x)];
+      const last = t[t.length - 1], d = decimals(last);
+      let j = i + 1; while (j < N && !tokens[j].length) j++;
+      if (d >= 3 && j === i + 1 && tokens[j][0] === '0' && prev.length === 2 && prev.every(p => p === d + 1) && carried(i, j)) {
+        t[t.length - 1] = last + '0'; tokens[j] = tokens[j].slice(1);
+        cleaned[i] = { text: t.join(' '), fixes: new Set([...cleaned[i].fixes, 'joined']) };
+        cleaned[j] = { text: tokens[j].join(' '), fixes: cleaned[j].fixes };
+        if (!tokens[j].length) rec[j] = { cls: 'cont' };
+        fixes.push({ line: i + 1, kind: 'joined', text: rawLines[i].trim() + ' ⏎ ' + rawLines[j].trim() });
+      }
+      if (d > 0) prev = [...prev.slice(-1), decimals(t[t.length - 1])];
+    }
+  }
+
   // 1. tables copied column by column: all symbols, then all X, all Y, all Z, one value per line
   //    (or one line per column)
   const single = i => tokens[i].length === 1;
@@ -563,14 +616,23 @@ function parseLines(rawLines, options) {
     // a prefix of an atom line (element or numbers) followed by lines with the rest of the numbers
     const e0 = elementOf(t[0]), e1 = t.length > 1 && isIndex(t[0]) ? elementOf(t[1]) : null;
     const lead = e0 && !isNum(t[0]) ? 1 : e1 && !isNum(t[1]) ? 2 : 0;
-    const prefix = lead ? t.slice(lead).every(x => isNum(x) || x === '-' || x === '+') : t.length >= 2 && t.every(x => isNum(x) || x === '-' || x === '+') && isInt(t[0]);
+    // an atomic number alone on its line, right before the line with its element ("6 ⏎ C 2.518656 ⏎ -0.826577 1.255396",
+    // a PDFium copy of a "6 C x y z" table): taken as the first column when such lines repeat; a whole atom row after it
+    // must not be followed by another atom row (the count line, an atom-like title and the atoms of an XYZ block,
+    // "1 ⏎ H 0.0 0.0 0.0 ⏎ H 0.0 0.0 1.0", stay apart)
+    const zAt = k => k >= 0 && k < N && tokens[k].length === 1 && /^\d{1,3}$/.test(tokens[k][0]) && k + 1 < N && tokens[k + 1].length >= 1 &&
+      !isNum(tokens[k + 1][0]) && elementOf(tokens[k + 1][0])?.z === parseInt(tokens[k][0], 10) &&
+      !(readAtom(tokens[k + 1]) && k + 2 < N && readAtom(tokens[k + 2]));
+    const loneZ = zAt(i) && [...Array(8).keys()].filter(d => zAt(i + 2 + d) || zAt(i - 2 - d)).length >= 2;
+    const prefix = loneZ || (lead ? t.slice(lead).every(x => isNum(x) || x === '-' || x === '+') : t.length >= 2 && t.every(x => isNum(x) || x === '-' || x === '+') && isInt(t[0]));
     if (prefix) {
       let joined = t.slice(), used = [];
-      for (let j = i + 1; j < N && used.length < 3; j++) {
-        if (rec[j]) break;
+      for (let j = i + 1; j < N && used.length < (loneZ ? 4 : 3); j++) {
+        if (rec[j]) { if (rec[j].cls === 'cont' && !tokens[j].length) continue; break; }
         const u = tokens[j];
-        if (!u.length) continue;
-        if (!u.every(isNum) || u.length > 3) break;
+        if (!u.length) { if (loneZ && !used.length) break; continue; }
+        if (loneZ && !used.length ? !(elementOf(u[0]) && !isNum(u[0]) && u.slice(1).every(x => isNum(x) || x === '-' || x === '+') && u.length <= 4)
+          : !u.every(isNum) || u.length > 3) break;
         const last = joined[joined.length - 1];
         joined = last === '-' || last === '+' ? joined.slice(0, -1).concat(last + u[0], u.slice(1)) : joined.concat(u);
         used.push(j);
