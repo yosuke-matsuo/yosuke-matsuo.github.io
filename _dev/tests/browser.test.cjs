@@ -407,10 +407,14 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     const fs = require('fs'), path = require('path'), root = path.join(__dirname, '..', '..');
     const read = f => fs.readFileSync(path.join(root, f), 'utf8');
     const png = f => { const b = fs.readFileSync(path.join(root, f)); return [b.readUInt32BE(16), b.readUInt32BE(20)]; };
-    const og = png('images/og-image.png');
-    const withOg = ['index.html', 'research.html', 'publications.html', 'tools.html', 'hrms-calc/index.html'];
-    ok(og[0] === 1200 && og[1] === 630 && withOg.every(f => { const s = read(f); return s.includes('content="https://yosuke-matsuo.github.io/images/og-image.png"') && s.includes('og:image:width" content="1200"') && s.includes('og:image:height" content="630"') && s.includes('name="twitter:card" content="summary_large_image"'); }),
-      `og-image.png is 1200×630 and declared on ${withOg.length} pages`);
+    // sharing images: one for each tool and the Gaussian guide in each language (1200 x 630); the personal pages have none
+    const cards = { 'hrms-calc/index.html': 'hrms-calc-ja', 'hrms-calc/en/index.html': 'hrms-calc-en', 'coord3d/index.html': 'coord3d-ja', 'coord3d/en/index.html': 'coord3d-en' };
+    for (const f of fs.readdirSync(path.join(root, 'gaussian')).filter(f => f.endsWith('.html'))) { cards['gaussian/' + f] = 'gaussian-ja'; cards['en/gaussian/' + f] = 'gaussian-en'; }
+    const sizes = [...new Set(Object.values(cards))].map(k => png(`images/og/${k}.png`));
+    const wrong = Object.entries(cards).filter(([f, k]) => { const s = read(f); return !s.includes(`content="https://yosuke-matsuo.github.io/images/og/${k}.png"`) || !/og:image:width" content="1200"/.test(s) || !/og:image:height" content="630"/.test(s) || !/name="twitter:card" content="summary_large_image"/.test(s); }).map(([f]) => f);
+    ok(sizes.length === 6 && sizes.every(([w, h]) => w === 1200 && h === 630) && !wrong.length && Object.keys(cards).length > 20, `sharing images are 1200×630 and each page declares its own (${Object.keys(cards).length} pages${wrong.length ? '; wrong: ' + wrong : ''})`);
+    const personal = ['index.html', 'research.html', 'publications.html', 'tools.html'].flatMap(f => [f, 'en/' + f]);
+    ok(!fs.existsSync(path.join(root, 'images/og-image.png')) && personal.every(f => { const s = read(f); return !s.includes('og:image') && s.includes('name="twitter:card" content="summary"'); }), 'personal pages have no sharing image (summary card)');
     const bad = [...read('publications.html').matchAll(/<img src="\.\/(images\/[^"]+\.png)"[^>]*width="(\d+)" height="(\d+)"/g)].filter(m => { const [w, h] = png(m[1]); return w !== +m[2] || h !== +m[3]; }).map(m => m[1]);
     const big = fs.readdirSync(path.join(root, 'images/toc')).filter(f => f.endsWith('.png') && png('images/toc/' + f)[0] > 1600);
     ok(!bad.length && !big.length, `publication PNGs: width/height match the files, none wider than 1600px (${bad.concat(big)})`);
