@@ -1,12 +1,12 @@
 // Coord3D: the page. Reading is in parse.js, checks in analyze.js, files in export.js; this file shows them.
 // Nothing is sent anywhere: the page makes no network requests and loads no external resource (checked by the tests).
-import { strings } from './text.js?v=20261211-52';
-import { parseCoordinates } from './parse.js?v=20261211-52';
-import { analyze, spinPossible, summarizeFixes, lineRanges, distance, angle, dihedral, mirrorImage } from './analyze.js?v=20261211-52';
-import { toXyz, toXyzAll, toGjf, toOrca, toCsv, toPdb, toMol, toSdf, toMol2, fileName, defaultName } from './export.js?v=20261211-52';
-import { perceiveBondOrders } from './bondorder.js?v=20261211-52';
-import { Z_OF, vdwRadius } from './elements.js?v=20261211-52';
-import { paletteColor, setPngDpi } from './figure.js?v=20261211-52';
+import { strings } from './text.js?v=20261212-1';
+import { parseCoordinates } from './parse.js?v=20261212-1';
+import { analyze, spinPossible, summarizeFixes, lineRanges, distance, angle, dihedral, mirrorImage } from './analyze.js?v=20261212-1';
+import { toXyz, toXyzAll, toGjf, toOrca, toCsv, toPdb, toMol, toSdf, toMol2, fileName, defaultName } from './export.js?v=20261212-1';
+import { perceiveBondOrders } from './bondorder.js?v=20261212-1';
+import { Z_OF, vdwRadius } from './elements.js?v=20261212-1';
+import { paletteColor, setPngDpi } from './figure.js?v=20261212-1';
 
 const $ = id => document.getElementById(id);
 const lang = document.documentElement.lang === 'en' ? 'en' : 'ja';
@@ -24,7 +24,7 @@ if (lang === 'en') for (const a of document.querySelectorAll('a[data-home]')) a.
 
 // Settings kept in this browser (never the pasted text)
 const STORE = 'coord3d-settings';
-const DEFAULTS = { style: 'ball', background: 'dark', showH: true, showNumbers: false, outline: false, palette: 'standard', shading: 'off', perspective: true, fog: true, route: '# B3LYP/6-31G(d) Opt Freq', keywords: '! B3LYP def2-SVP Opt Freq', format: 'xyz', colors: {} };
+const DEFAULTS = { style: 'ball', background: 'dark', showH: true, showNumbers: false, showMeasure: true, outline: false, palette: 'standard', shading: 'off', perspective: true, fog: true, route: '# B3LYP/6-31G(d) Opt Freq', keywords: '! B3LYP def2-SVP Opt Freq', format: 'xyz', colors: {} };
 const settings = { ...DEFAULTS, colors: {} };
 try { const v = JSON.parse(localStorage.getItem(STORE) || '{}'); for (const k of Object.keys(DEFAULTS)) if (typeof v[k] === typeof DEFAULTS[k]) settings[k] = v[k]; } catch (e) { /* storage blocked or damaged */ }
 // element colors chosen in the legend: { symbol: '#rrggbb' }
@@ -75,6 +75,7 @@ function draw(fit) {
   const s = structure();
   $('viewerEmpty').hidden = !!s && !viewerFailed;
   $('clearPick').hidden = !s || !picked.length;
+  const n = result.structures.length; $('structNav').hidden = !s || n < 2; $('structPos').textContent = `${current + 1} / ${n}`;
   if (!s) { $('legend').hidden = true; if (viewer) { viewer.removeAllModels(); viewer.removeAllLabels(); viewer.removeAllShapes(); viewer.render(); } return; }
   if (!makeViewer()) { return; }
   viewer.removeAllModels(); viewer.removeAllLabels(); viewer.removeAllShapes();
@@ -113,6 +114,8 @@ function draw(fit) {
   const at = i => ({ x: s.atoms[i].x, y: s.atoms[i].y, z: s.atoms[i].zc });
   for (const i of picked) if (place.has(i)) viewer.addSphere({ center: at(i), radius: settings.style === 'spacefill' ? vdwRadius(s.atoms[i].z) + 0.15 : 0.55, color: '#06b6d4', opacity: 0.55 });
   for (let k = 1; k < picked.length; k++) viewer.addCylinder({ start: at(picked[k - 1]), end: at(picked[k]), radius: 0.04, color: '#06b6d4', dashed: true, fromCap: 1, toCap: 1 });
+  const m = settings.showMeasure && picked.every(i => place.has(i)) && measureLabel(s);
+  if (m) viewer.addLabel(m.text, { position: m.position, fontSize: 14, fontColor: 'black', showBackground: true, backgroundColor: '#06b6d4', backgroundOpacity: 0.85, alignment: 'center', inFront: true });
   if (fit) fitView();
   viewer.render();
 }
@@ -161,6 +164,22 @@ function clearPick() {
   if (inBox) $('viewer').focus({ preventScroll: true }); // the button is hidden: the focus stays in the view
   return true;
 }
+// the value measured, for a label in the view: a distance at the middle of the two atoms, an angle inside the angle
+// at its middle atom, a dihedral at the middle of the central bond
+function measureLabel(s) {
+  const p = picked.map(i => s.atoms[i]), mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: (a.zc + b.zc) / 2 });
+  if (p.length === 2) return { text: `${distance(...p).toFixed(3)} Å`, position: mid(...p) };
+  if (p.length === 3) {
+    const [a, b, c] = p, w = angle(a, b, c); if (!Number.isFinite(w)) return null;
+    const unit = q => { const v = [q.x - b.x, q.y - b.y, q.zc - b.zc], l = Math.hypot(...v); return v.map(e => e / l); };
+    const u = unit(a), v = unit(c), d = [u[0] + v[0], u[1] + v[1], u[2] + v[2]], l = Math.hypot(...d) || 1;
+    return { text: `${w.toFixed(1)}°`, position: { x: b.x + 0.8 * d[0] / l, y: b.y + 0.8 * d[1] / l, z: b.zc + 0.8 * d[2] / l } };
+  }
+  if (p.length === 4) { const w = dihedral(...p); return Number.isFinite(w) ? { text: `${w.toFixed(1)}°`, position: mid(p[1], p[2]) } : null; }
+  return null;
+}
+// the previous or next structure (from the last to the first and back)
+function step(d) { const n = result.structures.length; if (n > 1) select((current + d + n) % n); }
 function showPicked() {
   const s = structure(), p = picked.map(i => s.atoms[i]), tag = picked.map(i => atomTag(s, i)).join('–');
   let text = t.pickHint;
@@ -214,6 +233,8 @@ $('viewer').addEventListener('touchmove', e => {
 $('viewer').addEventListener('keydown', e => {
   if (!viewer || !structure()) return;
   const k = e.key;
+  // Shift + left or right: the previous or next structure (the arrow keys alone turn the view)
+  if (e.shiftKey && (k === 'ArrowLeft' || k === 'ArrowRight')) { e.preventDefault(); step(k === 'ArrowLeft' ? -1 : 1); return; }
   if (k === 'ArrowLeft') viewer.rotate(-15, 'y'); else if (k === 'ArrowRight') viewer.rotate(15, 'y');
   else if (k === 'ArrowUp') viewer.rotate(-15, 'x'); else if (k === 'ArrowDown') viewer.rotate(15, 'x');
   else if (k === '+' || k === '=' || k === ';') viewer.zoom(1.2); else if (k === '-') viewer.zoom(1 / 1.2);
@@ -249,6 +270,15 @@ document.addEventListener('keydown', e => {
   if (box().classList.contains('full')) { box().classList.remove('full'); showFull(); }
 });
 $('clearPick').onclick = clearPick;
+$('prevStruct').onclick = () => step(-1); $('nextStruct').onclick = () => step(1);
+// left or right outside the 3D view and form fields (on the page itself or the buttons of the view): the previous or next structure
+document.addEventListener('keydown', e => {
+  if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.altKey || e.ctrlKey || e.metaKey || e.defaultPrevented) return;
+  const el = document.activeElement;
+  if (el !== document.body && el !== $('prevStruct') && el !== $('nextStruct')) return;
+  if (result.structures.length < 2) return;
+  e.preventDefault(); step(e.key === 'ArrowLeft' ? -1 : 1);
+});
 $('fullScreen').onclick = () => toggleFull();
 // the mirror image of the structure shown, added as another structure
 $('mirror').onclick = () => {
@@ -541,7 +571,7 @@ $('example').onclick = () => { $('paste').value = EXAMPLE; read(); };
 // ---- start ----
 for (const [id, key] of [['style', 'style'], ['background', 'background'], ['format', 'format'], ['palette', 'palette'], ['shading', 'shading']]) { $(id).value = settings[key]; if ($(id).value !== settings[key]) { settings[key] = DEFAULTS[key]; $(id).value = settings[key]; } }
 // a change of projection refits the view
-for (const id of ['showH', 'showNumbers', 'outline', 'perspective', 'fog']) { $(id).checked = settings[id]; $(id).onchange = () => { settings[id] = $(id).checked; saveSettings(); draw(id === 'perspective'); }; }
+for (const id of ['showH', 'showNumbers', 'showMeasure', 'outline', 'perspective', 'fog']) { $(id).checked = settings[id]; $(id).onchange = () => { settings[id] = $(id).checked; saveSettings(); draw(id === 'perspective'); }; }
 for (const id of ['style', 'background', 'palette', 'shading']) $(id).onchange = () => { settings[id] = $(id).value; saveSettings(); draw(false); };
 $('route').value = settings.route; $('keywords').value = settings.keywords;
 applyBackground();
