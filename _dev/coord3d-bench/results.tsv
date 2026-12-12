@@ -23,3 +23,21 @@ date_jst	commit	label	set	reader	files	files_ok	structs	structs_ok	extra	atoms	t
 2026-12-12 23:35	db05bbf	main after #164	real	pypdf	0	0	0	0	0	22412	23486	416	837	0
 2026-12-12 23:35	db05bbf	main after #164	real	pdfminer	0	0	0	0	0	16847	16308	194	549	0
 2026-12-12 23:35	db05bbf	main after #164	real	poppler	0	0	0	0	0	6367	2000	1301	1417	0
+2026-12-13 01:24	7433aa2	epmc set added (#167)	syn	pdfium	11	10	17	16	0	244	244	0	16	1
+2026-12-13 01:24	7433aa2	epmc set added (#167)	syn	pdfjs	11	11	17	17	0	279	270	0	17	0
+2026-12-13 01:24	7433aa2	epmc set added (#167)	syn	poppler-layout	11	11	17	17	0	279	279	0	17	0
+2026-12-13 01:24	7433aa2	epmc set added (#167)	syn	pypdf	11	8	17	11	6	279	126	4	17	0
+2026-12-13 01:24	7433aa2	epmc set added (#167)	syn	pdfminer	11	4	17	9	8	177	44	5	17	0
+2026-12-13 01:24	7433aa2	epmc set added (#167)	syn	poppler	11	1	17	4	11	118	0	10	15	0
+2026-12-13 01:24	7433aa2	epmc set added (#167)	real	pdfium	0	0	0	0	0	22424	23709	256	634	1
+2026-12-13 01:24	7433aa2	epmc set added (#167)	real	pdfjs	0	0	0	0	0	22540	23880	223	613	1
+2026-12-13 01:24	7433aa2	epmc set added (#167)	real	poppler-layout	0	0	0	0	0	22467	23880	273	645	1
+2026-12-13 01:24	7433aa2	epmc set added (#167)	real	pypdf	0	0	0	0	0	21116	22190	416	789	1
+2026-12-13 01:24	7433aa2	epmc set added (#167)	real	pdfminer	0	0	0	0	0	15551	15012	194	501	1
+2026-12-13 01:24	7433aa2	epmc set added (#167)	real	poppler	0	0	0	0	0	6367	2000	1301	1417	1
+2026-12-13 01:24	7433aa2	epmc set added (#167)	epmc	pdfium	0	0	0	0	0	6810	8264	202	306	0
+2026-12-13 01:24	7433aa2	epmc set added (#167)	epmc	pdfjs	0	0	0	0	0	6821	8541	73	173	0
+2026-12-13 01:24	7433aa2	epmc set added (#167)	epmc	poppler-layout	0	0	0	0	0	4437	8562	204	250	0
+2026-12-13 01:24	7433aa2	epmc set added (#167)	epmc	pypdf	0	0	0	0	0	6820	8541	76	172	0
+2026-12-13 01:24	7433aa2	epmc set added (#167)	epmc	pdfminer	0	0	0	0	0	6061	5208	153	213	0
+2026-12-13 01:24	7433aa2	epmc set added (#167)	epmc	poppler	0	0	0	0	0	3401	3154	758	776	0

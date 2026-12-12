@@ -41,6 +41,7 @@
 - 文字列は text.js の strings（ja と en の両方）。日本語版 hrms-calc/index.html と英語版 hrms-calc/en/index.html は、`node _dev/build_hrms_en.mjs` で文字列を HTML に書き込んで作る（英語版は手で編集しない）。index.html か text.js を変更したら実行する（テストで一致を確認）。言語ボタンはもう一方のページへ移り、「#」以降の入力値も引き継ぐ。?lang= の古いリンクも対応するページへ移す。
 - hrms-calc のファイルを変更したら、読み込み先に付けている版番号（?v=日付-番号）を全ファイルで同じ新しい値に更新する（古いファイルがブラウザーに残って新旧が混ざるのを防ぐ。テストで確認）。
 - JS（core.js・si.js・app.js・worker.js・text.js など）は、不具合や分かりにくさを確かめたうえで、適切な修正なら直してよい。直したら、再現した入力をテストに加える。
+- 論文記載チェック（si.js の checkText）の読み取りを変える変更では、_dev/hrms-bench の run.mjs で前の版と同じ試料（Coord3D と共通）で比べ、判定が変わった記載を確かめ、results.tsv に記録して、読み取れた率を前回と並べて報告する（方法は _dev/coord3d-notes.txt）。
 - データの値（constants.js：NIST の最も存在比の高い同位体の質量、電子質量 0.0005485799090441 Da = CODATA 2022。isotopes.js：NIST の存在比。atomic-weights.js：CIAAW の標準原子量の簡略値）は、出典の原表と照合した根拠がある場合だけ変更する。
 - m/z = (Σ nᵢmᵢ − z·mₑ)/|z|。電子の質量の説明と Christmann, Org. Lett. 2025, 27, 4–7（https://doi.org/10.1021/acs.orglett.4c03458）へのリンクを残す。
 - 表記：入力欄以外の分子式は原子数を下付き、イオンの電荷は上付き、m/z の m と z はイタリック（text.js の rich() を使う）。<option> は Unicode の上付き・下付き文字。
