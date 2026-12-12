@@ -8,10 +8,10 @@
 //   ignored = other lines that are not coordinates, each { line, text }
 //   notices = things to tell the user, each { kind, ... }
 // Line numbers are 1-based. Coordinates are returned in angstrom.
-import { SYMBOLS, Z_OF, BOHR } from './elements.js?v=20261212-8';
-import { readFormat } from './formats.js?v=20261212-8';
-import { findBonds } from './analyze.js?v=20261212-8';
-import { gaussianUnits } from './export.js?v=20261212-8';
+import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261212-9';
+import { readFormat } from './formats.js?v=20261212-9';
+import { findBonds } from './analyze.js?v=20261212-9';
+import { gaussianUnits } from './export.js?v=20261212-9';
 
 const DUMMY = new Set(['X', 'Xx', 'Bq', 'Tv', 'Q', 'Du', 'Lp', 'Gh']);
 const MINUS_CLASS = '−–—‐‑‒﹣˗➖';
@@ -53,7 +53,7 @@ function joinSpacedNumbers(s, signWasApart) {
   const t = s.split(/\s+/);
   let i0 = t.length; while (i0 > 0 && /^[+-]?[\d.]+$/.test(t[i0 - 1])) i0--;
   const head = t.slice(0, i0), parts = t.slice(i0), n = parts.length;
-  if (!head.length || !/[A-Za-z]/.test(head[head.length - 1]) || n < 4 || n > 12) return null;
+  if (!head.length || !/[A-Za-z]/.test(head[head.length - 1]) || n < 4 || n > 48) return null;
   if (!parts.some(p => p === '.' || /^\.|\.$/.test(p))) return null;
   // a Z-matrix row (reference atom and value in pairs: "H 1 1.09 2 109.50 3 .00") is left for the Z-matrix check
   if (n % 2 === 0 && n <= 6 && parts.every((p, k) => (k % 2 ? /^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(p) : /^\d+$/.test(p)))) return null;
@@ -71,13 +71,20 @@ function joinSpacedNumbers(s, signWasApart) {
 
 // Columns of a side-by-side table are separate molecules when no bond or close contact joins two columns (a molecule cut into columns
 // has bonds between the end of one column and the start of the next), or when the headings give each column its own
-// name and every column is one connected molecule (named molecules may overlap in space). Coordinates in angstrom.
+// name, or the columns overlap in space, and every column is one connected molecule. Coordinates in angstrom.
 function columnsSeparate(atoms, partOf, named) {
   const { bonds, close } = findBonds(atoms);
-  // without names, atoms of two columns closer than 0.5 A keep the columns together, so that they are reported
   const across = ([p, q]) => partOf(atoms[p]) !== partOf(atoms[q]);
   if (!bonds.some(across) && !close.some(across)) return true;
-  if (!named) return false;
+  // without names, columns are taken apart only when they overlap in space and each column is one molecule (one
+  // molecule cannot overlap itself; molecules each placed at the origin do): atoms of two columns closer than 0.5 A or
+  // than 0.6 times a bond, or bonds across columns that give an atom more bonds than it can have (H, halogens 1; O 3;
+  // C, N 4). Otherwise the columns stay together, and close atoms are reported.
+  const clash = ([p, q]) => { const a = atoms[p], b = atoms[q]; return Math.hypot(a.x - b.x, a.y - b.y, a.zc - b.zc) < 0.6 * (covalentRadius(a.z) + covalentRadius(b.z)); };
+  const MAX = { 1: 1, 6: 4, 7: 4, 8: 3, 9: 1, 17: 1, 35: 1 }, n = atoms.map(() => 0);
+  for (const [p, q] of bonds) { n[p]++; n[q]++; }
+  const overfull = bonds.filter(across).some(([p, q]) => [p, q].some(k => MAX[atoms[k].z] !== undefined && n[k] > MAX[atoms[k].z]));
+  if (!named && !close.some(across) && !bonds.filter(across).some(clash) && !overfull) return false;
   const root = atoms.map((a, i) => i), find = i => (root[i] === i ? i : (root[i] = find(root[i])));
   for (const [p, q] of bonds) if (partOf(atoms[p]) === partOf(atoms[q])) root[find(p)] = find(q);
   const groups = new Map();
@@ -525,6 +532,25 @@ function parseLines(rawLines, options) {
     else if (t.length >= 4 && t.length <= 6 && /^[A-Za-z]{1,3}\d*$/.test(t[0]) && !e0 && t.slice(1).every(isNum) && dotted >= 3) r.near = 'unknownElement';
   }
 
+  // a running head or foot of the pages ("Supporting Information", a journal name): the same text line two or more times,
+  // each next to a page number (within two lines). Between atoms it is skipped as a page number is.
+  {
+    const isPage = k => k >= 0 && k < N && rec[k].cls === 'text' && (rec[k].kind === 'page' || (rec[k].kind === 'count' && rec[k].page));
+    const seen = new Map();
+    for (let i = 0; i < N; i++) if (rec[i].cls === 'text' && rec[i].kind === 'other' && !rec[i].bad && !rec[i].suspect) {
+      const key = cleaned[i].text.replace(/\s+/g, ' ').trim().toLowerCase();
+      if (key.length < 3 || /\d\.\d/.test(key)) continue;
+      if (!seen.has(key)) seen.set(key, []); seen.get(key).push(i);
+    }
+    for (const lines of seen.values()) {
+      if (lines.length < 2) continue;
+      // next to a page number, or at the top of a page (the first text line, or after a form feed)
+      const nearPage = lines.filter(i => [-2, -1, 1, 2].some(d => isPage(i + d)));
+      const top = i => /\f/.test(rawLines[i]) || rec.slice(0, i).every(r => r.cls === 'blank');
+      if (nearPage.length >= 1 && lines.every(i => nearPage.includes(i) || top(i))) for (const i of lines) rec[i].pageHead = true;
+    }
+  }
+
   // a Gaussian route section runs from the # line to the first empty line: Units=AU on a continuation line
   // (" Units=AU") is the unit of the input that follows, so it is given to the # line
   for (let i = 0; i < N; i++) {
@@ -613,10 +639,17 @@ function parseLines(rawLines, options) {
         const a = prev.atoms[prev.atoms.length - 1], b = next.atoms[0];
         const serial = a.serial != null && b.serial != null && b.serial === a.serial + 1 && b.serial !== 1 && g.length <= 8 && !g.some(k => rec[k].kind === 'chargeMult');
         const nextDeclared = g.some(k => rec[k].kind === 'count' && rec[k].count === next.atoms.length);
-        const pageOnly = g.length >= 1 && g.length <= 3 && g.every(k => rec[k].kind === 'page' || (rec[k].kind === 'count' && rec[k].page)) && !nextDeclared && declared === null;
+        // a page break: page numbers and running heads, with the empty lines a copy puts around them (a form feed
+        // marks the break in text from some readers); at least one page number or form feed
+        const pageLine = k => rec[k].kind === 'page' || (rec[k].kind === 'count' && rec[k].page);
+        const pageOnly = g.length >= 1 && g.filter(k => rec[k].cls !== 'blank').length <= 4 && g.length <= 10 && g.every(k => pageLine(k) || rec[k].pageHead || rec[k].cls === 'blank')
+          && g.some(k => pageLine(k) || /\f/.test(rawLines[k])) && (g.some(pageLine) || g.every(k => rec[k].cls === 'blank' || rec[k].pageHead)) && !nextDeclared && declared === null;
+        // a heading that says the table goes on ("Ethanol (continued)", "Table S2 (cont.)"), alone or at a page break
+        const contLine = k => rec[k].cls === 'text' && /(?:^|[\s(])(?:cont(?:inued|'d|\.)|続き)\)?\s*$/i.test(cleaned[k].text);
+        const goesOn = g.some(contLine) && g.filter(k => rec[k].cls !== 'blank').length <= 4 && g.every(k => contLine(k) || pageLine(k) || rec[k].pageHead || rec[k].cls === 'blank') && !nextDeclared && declared === null;
         // up to three unreadable atom lines (listed as such), with no empty line around them
         const unreadable = g.length >= 1 && g.length <= 3 && g.every(k => rec[k].bad) && next.from - prev.to - 1 === g.length;
-        if (!(serial || pageOnly || unreadable)) break;
+        if (!(serial || pageOnly || goesOn || unreadable)) break;
         members.push(next); end++;
       }
     }

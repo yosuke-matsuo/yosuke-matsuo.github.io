@@ -1090,3 +1090,28 @@ test('MOL/SDF: a result that contradicts the bond table of the file is refused (
   const x = parseCoordinates('C 0 0 -0.6\nO 0 0 0.6').structures[0];
   assert.equal(x.input ?? null, null);
 });
+
+test('PDF copies: digits spaced one by one, running heads at page breaks, continued tables, overlapping columns', () => {
+  // synthetic ethane; text as PDF readers give it
+  const line = ([el, x, y, z], f) => `${el} ${[x, y, z].map(v => f(v.toFixed(6))).join(' ')}`;
+  // every glyph apart (Firefox, text drawn with character spacing): "C − 0 . 7 5 6 0 0 0 0 . 0 0 0 0 0 0 ..."
+  const spaced = parseCoordinates(['Ethane', ...ETHANE.map(a => line(a, v => v.replace('-', '−').split('').join(' ')))].join('\n'));
+  same(spaced.structures[0], ETHANE); assert.ok(kinds(spaced).includes('spacedDigits'));
+  // a page break with the page number, the running head of the next page and the empty lines a reader puts around them
+  const rowsOf = atoms => atoms.map(a => line(a, v => v));
+  const broken = ['Supporting Information', '', 'Ethane', ...rowsOf(ETHANE.slice(0, 5)), '', 'S2', '\fSupporting Information', '', ...rowsOf(ETHANE.slice(5)), '', 'S3'].join('\n');
+  const b = parseCoordinates(broken);
+  assert.deepEqual(b.structures.map(s => [s.name, s.atoms.length]), [['Ethane', 8]]); same(b.structures[0], ETHANE);
+  assert.ok(b.fixes.some(f => f.kind === 'skippedInside' && f.text === 'Supporting Information'));
+  // the same text once, not next to a page number, is a title: two structures
+  const titled = parseCoordinates(['Ethane', ...rowsOf(ETHANE.slice(0, 5)), '', 'Ethane cation', ...rowsOf(ETHANE.slice(5))].join('\n'));
+  assert.equal(titled.structures.length, 2);
+  // a table that goes on under "(continued)", e.g. in the next column of the page
+  const cont = parseCoordinates(['Ethane', ...rowsOf(ETHANE.slice(0, 4)), 'Ethane (continued)', ...rowsOf(ETHANE.slice(4))].join('\n'));
+  assert.deepEqual(cont.structures.map(s => [s.name, s.atoms.length]), [['Ethane', 8]]);
+  // side-by-side columns without names that overlap in space (each molecule at the origin) are separate molecules
+  const over = ['C -0.7560 0.0000 0.0000 O 0.0000 0.0000 0.1173', 'C 0.7560 0.0000 0.0000 H 0.0000 0.7572 -0.4692', 'H -1.1404 0.6586 0.7845 H 0.0000 -0.7572 -0.4692',
+    ...rowsOf(ETHANE.slice(3)).map(r => r.replace(/(\d\.\d{4})00/g, '$1'))].join('\n');
+  const o = parseCoordinates(over);
+  assert.deepEqual(o.structures.map(s => s.atoms.map(a => a.sym).join('')), ['CCHHHHHH', 'OHH']); same(o.structures[1], WATER);
+});
