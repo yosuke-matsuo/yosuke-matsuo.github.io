@@ -1146,4 +1146,16 @@ test('PDF copies: atomic numbers side by side, row numbers, right columns that g
   const cont = parseCoordinates(['Table S2. Coordinates', 'IM x y z', 'IM2', '0 1 - -', ...lines.slice(0, 3), 'IM2', ...lines.slice(3, 5),
     'S4', 'Table S2. Cont.', 'IM x y z', 'IM2', ...lines.slice(5)].join('\n'));
   assert.deepEqual(cont.structures.map(s => [s.name, s.atoms.length, s.charge, s.mult]), [['IM2', 8, 0, 1]]); same(cont.structures[0], ETHANE);
+  // two structures of the same name one after the other stay two structures
+  const twice = parseCoordinates(['Water', ...WATER.map(a => cell(a)), 'Water', ...WATER.map(a => cell(a))].join('\n'));
+  assert.deepEqual(twice.structures.map(s => s.atoms.length), [3, 3]);
+  const apart = parseCoordinates(['Water', ...WATER.map(a => cell(a)), 'Water', ...WATER.map(([s, x, y, zz]) => cell([s, x + 5, y, zz]))].join('\n'));
+  assert.deepEqual(apart.structures.map(s => s.atoms.length), [3, 3]);
+  // a large side-by-side table is read without a long wait (all rows full, and with the left column ending first)
+  const big = n => Array.from({ length: n }, (_, i) => `C ${f(i * 1.5)} 0.000000 0.000000 C ${f(i * 1.5)} 9.000000 0.000000`);
+  let t0 = Date.now(); assert.equal(parseCoordinates(big(6000).join('\n'), { columns: 'join' }).structures[0].atoms.length, 12000);
+  assert.ok(Date.now() - t0 < 5000, `${Date.now() - t0} ms`);
+  t0 = Date.now(); const tail = Array.from({ length: 3000 }, (_, i) => `C ${f(i * 1.5)} 20.000000 0.000000`);
+  assert.equal(parseCoordinates([...big(3000), ...tail].join('\n'), { columns: 'join' }).structures[0].atoms.length, 9000);
+  assert.ok(Date.now() - t0 < 10000, `${Date.now() - t0} ms`);
 });

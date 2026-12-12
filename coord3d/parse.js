@@ -69,6 +69,20 @@ function joinSpacedNumbers(s, signWasApart) {
   return count === 1 ? [...head, ...found].join(' ') : null;
 }
 
+// coordinates of an atom read from a line, as numbers (a minus sign may be U+2212)
+const coordsOf = a => a.coords.map(v => parseFloat(String(v).replace(/[−–]/, '-')));
+// whether atoms (as read, taken in angstrom) of one part are bonded to the other and none of them coincide
+function joinsOn(before, after) {
+  const d = (a, b) => { const p = coordsOf(a), q = coordsOf(b); return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); };
+  let bond = false;
+  for (const a of after) for (const b of before) {
+    const x = d(a, b), r = covalentRadius(a.el.z) + covalentRadius(b.el.z);
+    if (x < 0.5 * r) return false;
+    if (x < 1.2 * r) bond = true;
+  }
+  return bond;
+}
+
 // Columns of a side-by-side table are separate molecules when no bond or close contact joins two columns (a molecule cut into columns
 // has bonds between the end of one column and the start of the next), when the columns overlap in space, or when the
 // headings give each column its own name and every column is one connected molecule. Coordinates in angstrom.
@@ -455,22 +469,27 @@ function parseLines(rawLines, options) {
     // when the left columns end first. Each run of such rows goes to the columns its atoms have more bonds to
     // (the left columns when the count is the same). The unit is not known yet: bohr when the nearest neighbors in the
     // left column are mostly farther apart than 1.6.
-    const pos = a => a.coords.map(v => parseFloat(v.replace(/[−–]/, '-')));
-    const dist = (a, b) => { const p = pos(a), q = pos(b); return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); };
-    const left = grid.map(g => g[0]), near = left.map(a => Math.min(...left.filter(b => b !== a).map(b => dist(a, b)))).sort((x, y) => x - y);
-    const scale = near.length > 1 && near[Math.floor(near.length / 2)] > 1.6 ? BOHR : 1;
-    const bonded = (a, b) => { const r = covalentRadius(a.el.z) + covalentRadius(b.el.z), d = dist(a, b) * scale; return d > 0.5 * r && d < 1.2 * r; };
     const placed = Array.from({ length: cols }, () => []);
-    for (let r = 0; r < grid.length;) {
-      const w = grid[r].length; let e = r; while (e < grid.length && grid[e].length === w) e++;
-      const run = grid.slice(r, e);
-      let shift = 0, most = -1;
-      for (let o = 0; o <= cols - w; o++) {
-        let n = 0; for (const g of run) g.forEach((a, c) => { n += placed[o + c].filter(b => bonded(a, b)).length; });
-        if (n > most) { most = n; shift = o; }
+    if (grid.every(g => g.length === cols)) grid.forEach(g => g.forEach((a, c) => placed[c].push(a)));
+    else {
+      const pos = new Map(grid.flat().map(a => [a, coordsOf(a)]));
+      const dist = (a, b) => { const p = pos.get(a), q = pos.get(b); return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); };
+      const left = grid.map(g => g[0]), sample = left.slice(0, 200);
+      const near = sample.map(a => Math.min(...left.filter(b => b !== a).map(b => dist(a, b)))).sort((x, y) => x - y);
+      const scale = near.length > 1 && near[Math.floor(near.length / 2)] > 1.6 ? BOHR : 1;
+      const bonded = (a, b) => { const r = covalentRadius(a.el.z) + covalentRadius(b.el.z), d = dist(a, b) * scale; return d > 0.5 * r && d < 1.2 * r; };
+      for (let r = 0; r < grid.length;) {
+        const w = grid[r].length; let e = r; while (e < grid.length && grid[e].length === w) e++;
+        const run = grid.slice(r, e);
+        let shift = 0, most = -1;
+        for (let o = 0; o <= cols - w; o++) {
+          let n = 0;
+          if (w < cols) for (const g of run) g.forEach((a, c) => { n += placed[o + c].filter(b => bonded(a, b)).length; });
+          if (n > most) { most = n; shift = o; }
+        }
+        for (const g of run) g.forEach((a, c) => placed[shift + c].push(a));
+        r = e;
       }
-      for (const g of run) g.forEach((a, c) => placed[shift + c].push(a));
-      r = e;
     }
     for (let c = 0; c < cols; c++) for (const a of placed[c]) atoms.push(Object.assign(a, { part: c }));
     // whether the columns are separate molecules is decided with the structure (section 5), once the unit is known
@@ -690,8 +709,10 @@ function parseLines(rawLines, options) {
         // the column headings and the name of the structure may be repeated under it
         const repeated = k => rec[k].kind === 'header' || /^\S+\s+x\s+y\s+z$/i.test(cleaned[k].text) || (titleText !== null && cleaned[k].text === titleText);
         const goesOn = g.some(contLine) && g.filter(k => rec[k].cls !== 'blank').length <= 5 && g.every(k => contLine(k) || pageLine(k) || rec[k].pageHead || repeated(k) || rec[k].cls === 'blank') && !nextDeclared && declared === null;
-        // the name in the middle of the table (a cell that spans the rows of the structure), directly between two rows
-        const midName = titleText !== null && g.length === 1 && cleaned[g[0]].text === titleText && next.from - prev.to === 2 && !nextDeclared && declared === null;
+        // the name in the middle of the table (a cell that spans the rows of the structure), directly between two rows,
+        // when the rows after it are bonded to the atoms above it (a second structure of the same name is not)
+        const midName = titleText !== null && g.length === 1 && cleaned[g[0]].text === titleText && next.from - prev.to === 2 && !nextDeclared && declared === null
+          && joinsOn(members.flatMap(m => m.atoms), next.atoms);
         // up to three unreadable atom lines (listed as such), with no empty line around them
         const unreadable = g.length >= 1 && g.length <= 3 && g.every(k => rec[k].bad) && next.from - prev.to - 1 === g.length;
         if (!(serial || pageOnly || goesOn || midName || unreadable)) break;
