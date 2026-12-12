@@ -1,6 +1,6 @@
-import {ELEMENTS,ELECTRON_MASS} from './constants.js?v=20261213-2';
-import {ISOTOPES} from './isotopes.js?v=20261213-2';
-import {ATOMIC_WEIGHTS} from './atomic-weights.js?v=20261213-2';
+import {ELEMENTS,ELECTRON_MASS} from './constants.js?v=20261213-3';
+import {ISOTOPES} from './isotopes.js?v=20261213-3';
+import {ATOMIC_WEIGHTS} from './atomic-weights.js?v=20261213-3';
 export {ELEMENTS,ELECTRON_MASS};
 // [number of M, signed charge, atoms added (+) or removed (−)]
 export const IONS = {

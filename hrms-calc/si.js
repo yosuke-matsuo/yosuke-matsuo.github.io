@@ -1,5 +1,5 @@
 // Sentences for papers / Supporting Information, a checker for reported HRMS values, and batch input.
-import {IONS,ELECTRON_MASS,parseFormula,formula,mass,ionCounts} from './core.js?v=20261213-2';
+import {IONS,ELECTRON_MASS,parseFormula,formula,mass,ionCounts} from './core.js?v=20261213-3';
 const MINUS='−';
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
@@ -68,7 +68,7 @@ const READ_ONLY=[[/\[\s*((?:[A-Z][a-z]?\d*)+)\s*-\s*((?:[A-Z][a-z]?\d*)+)\s*\]\s
   return formula(a)+x[3];}catch{return m;}}],
  // a formula split by spaces in a PDF copy, right after the keyword ("calcd for C16 H15O 2", "Calcd for C 26H23 BN2 S2"):
  // the pieces are joined while the result is still a formula (a count only after an element symbol)
- [/(?<=\b(?:calc(?:ulated|d\.?|'d|\.)?|requires?)\s*(?:for|as)\s*:?\s*)[A-Z][A-Za-z\d]*(?:[ \t]+(?:\d{1,3}(?:[A-Z][A-Za-z\d]*)?|[A-Z][A-Za-z\d]*)(?![\w.]|,\d))+/gi,m=>{
+ [/(?<=\b(?:calc(?:ulated|d\.?|'d|\.)?|requires?)\s*(?:for|as)\s*:?\s*)[A-Z][A-Za-z\d]*(?:[ \t]+(?:\d{1,3}(?:[A-Z][A-Za-z\d]*)?|[A-Z][A-Za-z\d]*)(?![\w.]|,\d|(?<=[ \t]\d{1,3})[ \t]*[+\-−–]))+/gi,m=>{
   const parts=m.split(/([ \t]+)/);let acc=parts[0],i=2;
   const ok=f=>{try{parseFormula(f);return /^(?:[A-Z][a-z]?\d*)+$/.test(f);}catch{return false;}};
   if(!ok(acc))return m;

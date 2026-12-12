@@ -514,6 +514,9 @@ test('SI checker: shapes found in real SI files (nested ion bracket, charge insi
   assert.equal(one('HRMS m/z: [M + Na]+ Calcd for C6H12O6Na 203,0526; Found 203,0524').formula, 'C6H12O6Na');
   // a mass number before its element is not joined as a count: still an isotope label
   r = one('HRMS [M+H]+ calcd for C17H18O 35ClNO5S 383.0594, found 383.0593'); assert.deepEqual([r.status, r.codes], ['unparsed', ['isotopeFlat']]);
+  // a charge written after the formula ("Na 2+") is not joined as a count
+  r = one('HRMS calcd for C6H12O6Na 2+ 101.5260, found 101.5260'); assert.deepEqual([r.status, r.formula, r.z], ['ok', 'C6H12O6Na', 2]);
+  assert.notEqual(one('HRMS calcd for C6H12O6Na 2 + 101.5260, found 101.5260').formula, 'C6H12O6Na2');
   // a measured value directly followed by the next sentence's nucleus ("found 181.0705.1H NMR")
   assert.deepEqual(read('HRMS [M+H]+ calcd for C6H13O6 181.0707, found 181.0705.1H NMR (CDCl3)'), ['ok', 'C6H13O6', '[M+H]+', '181.0707', '181.0705']);
   assert.equal(one('HRMS [M+H]+ calcd for C6H13O6 181.0707, found 203.05261.2').found, null);
