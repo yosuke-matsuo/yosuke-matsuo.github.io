@@ -1158,6 +1158,10 @@ test('PDF copies: atomic numbers side by side, row numbers, right columns that g
   const sbs = pairs(AMMONIA, WATER);
   const ct = parseCoordinates(['Ammonia Water', ...sbs.slice(0, 2), 'S5', 'Table S2 (continued)', 'Atom x y z Atom x y z', ...sbs.slice(2)].join('\n'));
   assert.deepEqual(ct.structures.map(s => [s.name, s.atoms.length]), [['Ammonia', 4], ['Water', 3]]); same(ct.structures[1], WATER);
+  // two side-by-side tables with their own column headings, only an empty line between them, stay two tables
+  const W4 = WATER.map(([s, x, y, zz]) => [s, x + 4, y, zz]);
+  const two = parseCoordinates(['Atom X Y Z Atom X Y Z', ...pairs(WATER, W4), '', 'Atom X Y Z Atom X Y Z', ...pairs(WATER, W4)].join('\n'), { columns: 'split' });
+  assert.deepEqual(two.structures.map(s => s.atoms.length), [3, 3, 3, 3]);
   // a side-by-side table that goes on in single rows after a page number (rows with comments the column reader leaves)
   const goes = parseCoordinates([...pairs(ETHANE.slice(0, 3), ETHANE.slice(3, 6)), 'S2', ...ETHANE.slice(6).map(a => `${cell(a)} ! end`)].join('\n'));
   assert.deepEqual(goes.structures.map(s => s.atoms.length), [8]);

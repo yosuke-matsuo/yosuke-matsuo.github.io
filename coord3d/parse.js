@@ -468,6 +468,9 @@ function parseLines(rawLines, options) {
       if (!tokens[j].length || (tokens[j].length <= 3 && rePageJunk.test(tx)) || rePageTail.test(tx) || reContinued.test(tx) || reXYZHeads.test(tx)) { pend.push(j); j++; continue; }
       // the right columns may run out first: rows get shorter, never longer
       const g = groupsOf(j); if (!g || g.length > width) break;
+      // repeated column headings only with a page number or a "(continued)" heading (another table may start there)
+      const isBreak = k => (tokens[k].length <= 3 && rePageJunk.test(cleaned[k].text)) || rePageTail.test(cleaned[k].text) || reContinued.test(cleaned[k].text);
+      if (pend.some(k => tokens[k].length && reXYZHeads.test(cleaned[k].text)) && !pend.some(isBreak)) break;
       rows.push(j); gaps.push(...pend.filter(k => tokens[k].length)); pend = []; j++; width = g.length;
     }
     // rows of numbers only ("6 x y z 1 x y z") are taken as atoms only in a table of three rows or more
