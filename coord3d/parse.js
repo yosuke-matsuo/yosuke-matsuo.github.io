@@ -8,10 +8,10 @@
 //   ignored = other lines that are not coordinates, each { line, text }
 //   notices = things to tell the user, each { kind, ... }
 // Line numbers are 1-based. Coordinates are returned in angstrom.
-import { SYMBOLS, Z_OF, BOHR } from './elements.js?v=20261212-2';
-import { readFormat } from './formats.js?v=20261212-2';
-import { findBonds } from './analyze.js?v=20261212-2';
-import { gaussianUnits } from './export.js?v=20261212-2';
+import { SYMBOLS, Z_OF, BOHR } from './elements.js?v=20261212-3';
+import { readFormat } from './formats.js?v=20261212-3';
+import { findBonds } from './analyze.js?v=20261212-3';
+import { gaussianUnits } from './export.js?v=20261212-3';
 
 const DUMMY = new Set(['X', 'Xx', 'Bq', 'Tv', 'Q', 'Du', 'Lp', 'Gh']);
 const MINUS_CLASS = '−–—‐‑‒﹣˗➖';
@@ -650,9 +650,10 @@ function parseLines(rawLines, options) {
       if (pdbNames.length) notices.push({ kind: 'pdbName', structure: structures.length, names: pdbNames });
       const parts = [...new Set(atoms.map(a => partOf.get(a)?.part).filter(p => p != null))];
       const table = partOf.get(atoms[0])?.table;
-      if (parts.length > 1 && atoms.every(a => partOf.has(a) && partOf.get(a).table === table) && columnsSeparate(atoms, a => partOf.get(a).part, table.named)) {
+      // options.columns: 'split' (one structure per column), 'join' (one structure) or automatic
+      if (parts.length > 1 && atoms.every(a => partOf.has(a) && partOf.get(a).table === table) && options.columns !== 'join' && (options.columns === 'split' || columnsSeparate(atoms, a => partOf.get(a).part, table.named))) {
         // separate molecules set side by side: one structure per column
-        table.notice.separate = true;
+        table.notice.separate = true; table.notice.chosen = options.columns === 'split';
         for (const p of parts) {
           const own = atoms.filter(a => partOf.get(a).part === p), label = table.names[p];
           structures.push({ ...s, atoms: own, name: label || (name ? `${name} (${p + 1})` : ''), declared: null });
@@ -677,5 +678,9 @@ function parseLines(rawLines, options) {
   }
   unread.sort((a, b) => a.line - b.line); fixes.sort((a, b) => a.line - b.line);
   if (doubleSpaced) notices.push({ kind: 'doubleSpaced' });
+  // two or more left-out lines that look like "atomic number x y z" with whole numbers among the coordinates
+  // ("6 0 0 0"): not read as atoms (four integers are also page numbers, counts and table rows), but reported
+  const zLines = ignored.filter(g => { const m = /^\s*(\d{1,3})(?:\s+-?\d+(?:\.\d+)?){3}\s*$/.exec(g.text); return m && +m[1] >= 1 && +m[1] <= 118; });
+  if (zLines.length >= 2) notices.push({ kind: 'zInteger', from: zLines[0].line, to: zLines[zLines.length - 1].line, count: zLines.length });
   return { structures, fixes, unread, ignored, notices, lines: N };
 }

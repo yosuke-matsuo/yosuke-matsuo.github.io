@@ -58,7 +58,7 @@
 <main id="main">
 <div class="intro">
 <noscript><p class="electron-note">This tool requires JavaScript.</p></noscript>
-<p class="electron-note"><strong data-t="electronHead">The electron mass is taken into account.</strong><span data-t="electronShort"> It is subtracted for positive ions and added for negative ions; ignoring it gives an error of about 2.7 ppm at <i>m</i>/<i>z</i> 200 (larger at lower <i>m</i>/<i>z</i>).</span><span data-t="electronSurvey"> A survey of about 3000 Supporting Information (SI) files from <i>Org. Lett.</i> (2023–2024) found errors in about 30% of the reported accurate-mass data; about two-thirds of these came from ignoring the electron mass (<a href="https://doi.org/10.1021/acs.orglett.4c03458" target="_blank" rel="noopener noreferrer">Christmann, <i>Org. Lett.</i> 2025, <i>27</i>, 4⁠–⁠7</a>).</span></p>
+<p class="electron-note"><strong data-t="electronHead">The electron mass is taken into account.</strong><span data-t="electronShort"> It is subtracted for positive ions and added for negative ions; ignoring it gives an error of about 2.7 ppm at <i>m</i>/<i>z</i> 200 (larger at lower <i>m</i>/<i>z</i>).</span></p>
 </div>
 
 <div class="tabs" role="tablist" id="tabs">
@@ -184,6 +184,7 @@
 <div class="equation"><i>m</i>/<i>z</i> = (Σ <i>n</i><sub>i</sub> <i>m</i><sub>i</sub> − <i>z</i> <i>m</i><sub>e</sub>) / |<i>z</i>|</div>
 <p data-t="definition"><i>n</i><sub>i</sub> is the number of atoms of element <i>i</i> in the ion (after adduct formation or loss), <i>m</i><sub>i</sub> is the isotope mass of element <i>i</i> and <i>z</i> is the signed charge number; for multiply charged ions the mass is divided by |<i>z</i>|.</p>
 <p data-t="electron">One electron mass is subtracted per positive charge and added per negative charge (<i>m</i><sub>e</sub> = 0.0005485799090441 Da).</p>
+<p data-t="electronSurvey">A survey of about 3000 Supporting Information (SI) files from <i>Org. Lett.</i> (2023–2024) found errors in about 30% of the roughly 100,000 reported accurate-mass values; about two-thirds of these came from ignoring the electron mass (<a href="https://doi.org/10.1021/acs.orglett.4c03458" target="_blank" rel="noopener noreferrer">Christmann, <i>Org. Lett.</i> 2025, <i>27</i>, 4⁠–⁠7</a>).</p>
 <p data-t="molecularWeightMethod" data-tabs="calculator">The molecular weight is calculated from the CIAAW abridged standard atomic weights and shown to two decimal places, or to fewer when an element in the formula has fewer decimal places in its abridged value (Pb).</p>
 <p data-t="ppm">Error (ppm) = (measured − calculated) / calculated × 10⁶. Error (mDa) = (measured − calculated) × 1000.</p>
 <p data-t="dbe" data-tabs="calculator finder batch">DBE = 1 + C + N/2 − (H + F + Cl + Br + I)/2 (value for the neutral M; non-integer values are shown as they are). Compositions with elements other than C, H, N, O, S and halogens are shown as —.</p>
