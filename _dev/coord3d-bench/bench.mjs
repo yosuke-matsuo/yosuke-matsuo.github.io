@@ -9,6 +9,8 @@
 //   atoms / triples: atoms read / lines of three decimals in the text (real SI without truth; not 100% at best)
 //   suspect: structures that fall apart into bonded fragments, have atoms < 0.5 A apart, or have <= 2 atoms
 //            (multi-molecule structures such as complexes also count)
+//   missing: expected samples (truth.json; for real/ also corpus.tsv) without this reader's text; their truth
+//            structures count as not found, so an incomplete corpus does not raise the rates
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -33,13 +35,19 @@ for (const set of ['syn', 'real']) {
   const d = path.join(corpus, set);
   if (!fs.existsSync(d)) continue;
   const truth = fs.existsSync(path.join(d, 'truth.json')) ? JSON.parse(fs.readFileSync(path.join(d, 'truth.json'), 'utf8')) : {};
-  const names = [...new Set(fs.readdirSync(d).filter(f => f.endsWith('.pdf')).map(f => f.slice(0, -4)))].sort();
+  const listed = set === 'real' ? fs.readFileSync(path.join(path.dirname(new URL(import.meta.url).pathname), 'corpus.tsv'), 'utf8')
+    .split('\n').filter(l => l && !l.startsWith('#')).map(l => `${l.split('\t')[0]}_SI`) : [];
+  const names = [...new Set([...fs.readdirSync(d).filter(f => f.endsWith('.pdf')).map(f => f.slice(0, -4)), ...Object.keys(truth), ...listed])].sort();
   out[set] = {};
   for (const rd of READERS) {
-    const m = { files: 0, files_ok: 0, structs: 0, structs_ok: 0, extra: 0, atoms: 0, triples: 0, suspect: 0, read: 0 };
+    const m = { files: 0, files_ok: 0, structs: 0, structs_ok: 0, extra: 0, atoms: 0, triples: 0, suspect: 0, read: 0, missing: 0 };
     for (const name of names) {
       const p = path.join(d, `${name}.${rd}.txt`);
-      if (!fs.existsSync(p)) continue;
+      if (!fs.existsSync(p)) {
+        m.missing++;
+        if (truth[name]) { m.files++; m.structs += truth[name].length; }
+        continue;
+      }
       const text = fs.readFileSync(p, 'utf8'), r = parseCoordinates(text);
       m.read += r.structures.length;
       for (const s of r.structures) {
