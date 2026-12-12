@@ -185,6 +185,10 @@ export function readAtom(t) {
 const reSeparator = /^[-=_*#~.─-╿\s]{3,}$/;
 const reHeader = /standard orientation|input orientation|z-matrix orientation|center\s+atomic|number\s+number|coordinates?\s*[([]|^cartesian\s+coordinates?:?$|^(?:atom|atoms|element|symbol|label|center|no\.?|#)?\s*x\s+y\s+z\b|^(?:atom|element|symbol|label|no\.?)\b.*\bx\b.*\by\b.*\bz\b|^xyz:?$|^\$|^\*\s*xyz|^\*$|^end$|^(?:#|%)\S|^-{2,}\s*link1|^no\s+lb\s+za/i;
 const rePageJunk = /^(?:\d{1,4}|S\s?-?\s?\d{1,4}|(?:page|p\.)\s*S?-?\d+(?:\s*(?:\/|of)\s*\d+)?|S?\d+\s*(?:\/|of)\s*S?\d+|[-–—]\s*S?\d+\s*[-–—])$/i;
+// a heading that says the table goes on ("Ethanol (continued)", "Table S2. Cont.")
+const reContinued = /(?:^|[\s(])(?:cont(?:inued|'d|\.)|続き)\)?\s*$/i;
+// column headings: X Y Z, after a word each ("IM x y z", "Atom X Y Z Atom X Y Z")
+const reXYZHeads = /^(?:\S+\s+)?x\s+y\s+z(?:\s+\S+\s+x\s+y\s+z)*$/i;
 // a running head or foot that ends with the page number ("Version December 7, 2019 submitted to Materials S7 of S31")
 const rePageTail = /(?:^|\s)(?:S\d{1,4}\s*(?:\/|of)\s*S\d{1,4}|page\s+S?\d{1,4}(?:\s*(?:\/|of)\s*S?\d{1,4})?)$/i;
 const reEnergyWord = /hartree|\ba\.u\.|kcal|kj\b|\bev\b|cm-1|cm−1|scf done|energy|energies|enthalpy|gibbs|imaginary|frequenc|nimag|zpe|zpve|\bE\s*[(=:]|\bG\s*[(=:]|\bH\s*[(=:]|エネルギー|振動数/i;
@@ -459,7 +463,9 @@ function parseLines(rawLines, options) {
     const rows = [i], gaps = []; let j = i + 1, pend = [], width = first.length;
     while (j < N) {
       if (rec[j]) break;
-      if (!tokens[j].length || (tokens[j].length <= 3 && rePageJunk.test(cleaned[j].text)) || rePageTail.test(cleaned[j].text)) { pend.push(j); j++; continue; }
+      // page breaks, and a "(continued)" heading with the column headings again
+      const tx = cleaned[j].text;
+      if (!tokens[j].length || (tokens[j].length <= 3 && rePageJunk.test(tx)) || rePageTail.test(tx) || reContinued.test(tx) || reXYZHeads.test(tx)) { pend.push(j); j++; continue; }
       // the right columns may run out first: rows get shorter, never longer
       const g = groupsOf(j); if (!g || g.length > width) break;
       rows.push(j); gaps.push(...pend.filter(k => tokens[k].length)); pend = []; j++; width = g.length;
@@ -714,9 +720,9 @@ function parseLines(rawLines, options) {
         const pageOnly = g.length >= 1 && g.filter(k => rec[k].cls !== 'blank').length <= 4 && g.length <= 10 && g.every(k => pageLine(k) || rec[k].pageHead || rec[k].cls === 'blank')
           && g.some(k => pageLine(k) || /\f/.test(rawLines[k])) && (g.some(pageLine) || g.every(k => rec[k].cls === 'blank' || rec[k].pageHead)) && !nextDeclared && declared === null;
         // a heading that says the table goes on ("Ethanol (continued)", "Table S2 (cont.)"), alone or at a page break
-        const contLine = k => rec[k].cls === 'text' && /(?:^|[\s(])(?:cont(?:inued|'d|\.)|続き)\)?\s*$/i.test(cleaned[k].text);
+        const contLine = k => rec[k].cls === 'text' && reContinued.test(cleaned[k].text);
         // the column headings and the name of the structure may be repeated under it
-        const repeated = k => rec[k].kind === 'header' || /^\S+\s+x\s+y\s+z$/i.test(cleaned[k].text) || (titleText !== null && cleaned[k].text === titleText);
+        const repeated = k => rec[k].kind === 'header' || reXYZHeads.test(cleaned[k].text) || (titleText !== null && cleaned[k].text === titleText);
         const goesOn = g.some(contLine) && g.filter(k => rec[k].cls !== 'blank').length <= 5 && g.every(k => contLine(k) || pageLine(k) || rec[k].pageHead || repeated(k) || rec[k].cls === 'blank') && !nextDeclared && declared === null;
         // the name in the middle of the table (a cell that spans the rows of the structure), directly between two rows,
         // when the rows after it are bonded to the atoms above it (a second structure of the same name is not)
@@ -724,6 +730,9 @@ function parseLines(rawLines, options) {
           && joinsOn(members.flatMap(m => m.atoms), next.atoms);
         // up to three unreadable atom lines (listed as such), with no empty line around them
         const unreadable = g.length >= 1 && g.length <= 3 && g.every(k => rec[k].bad) && next.from - prev.to - 1 === g.length;
+        // rows of two different side-by-side tables are not joined
+        const tableOf = x => x.atoms.find(t => t.table)?.table;
+        if (tableOf(prev) !== tableOf(next)) break;
         if (!(serial || pageOnly || goesOn || midName || unreadable)) break;
         members.push(next); end++;
       }

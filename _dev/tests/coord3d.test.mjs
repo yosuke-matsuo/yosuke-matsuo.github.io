@@ -1148,6 +1148,11 @@ test('PDF copies: atomic numbers side by side, row numbers, right columns that g
   const DIMER2 = [...shifted(-1.5), ...shifted(1.5)];
   const dm = parseCoordinates(['Dimer Monomer', ...pairs(DIMER2, WATER)].join('\n'), { columns: 'split' });
   assert.deepEqual(dm.structures.map(s => s.atoms.length), [6, 3]); same(dm.structures[0], DIMER2); same(dm.structures[1], WATER);
+  // a side-by-side table interrupted by a "(continued)" heading and its column headings stays one table
+  const AMMONIA = [['N', 0, 0, 0.11], ['H', 0, 0.94, -0.26], ['H', 0.814, -0.47, -0.26], ['H', -0.814, -0.47, -0.26]];
+  const sbs = pairs(AMMONIA, WATER);
+  const ct = parseCoordinates(['Ammonia Water', ...sbs.slice(0, 2), 'S5', 'Table S2 (continued)', 'Atom x y z Atom x y z', ...sbs.slice(2)].join('\n'));
+  assert.deepEqual(ct.structures.map(s => [s.name, s.atoms.length]), [['Ammonia', 4], ['Water', 3]]); same(ct.structures[1], WATER);
   // a table continued on the next page under its caption, column headings and the name again; the name also in the
   // middle of the rows (a cell spanning them); "0 1 - -" is the charge and multiplicity row of the table
   const lines = ETHANE.map(a => cell(a));
