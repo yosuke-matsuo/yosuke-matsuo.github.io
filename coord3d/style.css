@@ -43,7 +43,7 @@ textarea::placeholder{color:#6f7780;opacity:1}
 .viewer-box.dark{background:#101418}.viewer-box.dark .viewer-empty{color:#aab4bd}
 .viewer-box.transparent{background:repeating-conic-gradient(#e9ece6 0 25%,#fff 0 50%) 0 0/20px 20px}
 /* one line above the view: structure, formula and atom count, checks; it takes the place of the top margin */
-.view-head{display:flex;flex-wrap:wrap;align-items:center;gap:.25rem .9rem;min-height:2.4rem;margin-bottom:.35rem;font-size:.9rem}.view-head[hidden]{display:flex;visibility:hidden}.view-head+.viewer-box{margin-top:0}
+.view-head{display:flex;flex-wrap:wrap;align-items:center;gap:.25rem .9rem;min-height:2.4rem;margin-bottom:.35rem;font-size:.9rem}.view-head[hidden]{display:flex!important;visibility:hidden}.view-head+.viewer-box{margin-top:0}
 .view-head select{max-width:16rem}#warnLink.flag{color:var(--warn)}#quickSave select{max-width:14rem}#saveError,#spinWarn{margin:.5rem 0 0}
 .legend{display:flex;flex-wrap:wrap;gap:.25rem .9rem;margin:.5rem 0 0;padding:0;list-style:none;font-size:.86rem}.legend li{display:flex;align-items:center;gap:.3rem}
 .legend label{display:flex;align-items:center;gap:.3rem;cursor:pointer}

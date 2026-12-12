@@ -25,12 +25,12 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
   // and focus returns to the example button without scrolling (review 4e69767, 1280 x 900)
   {
     const p = await open('', { keepSettingsClosed: true }); await p.setViewportSize({ width: 1280, height: 900 });
-    const at = () => p.evaluate(() => [Math.round(document.querySelector('#paste').getBoundingClientRect().height), Math.round(document.querySelector('#example').getBoundingClientRect().top + scrollY), Math.round(scrollY)]);
+    const at = () => p.evaluate(() => [Math.round(document.querySelector('#paste').getBoundingClientRect().height), Math.round(document.querySelector('#example').getBoundingClientRect().top + scrollY), Math.round(scrollY), Math.round(document.querySelector('.viewer-box').getBoundingClientRect().top + scrollY)]);
     const before = await at();
     await p.click('#example'); await p.click('[data-example="catechin"]'); await p.waitForSelector('#structureTable tbody tr', { state: 'attached' }); await p.waitForTimeout(300);
     const after = await at(), viewTop = await p.evaluate(() => document.querySelector('#viewer').getBoundingClientRect().top);
     ok(JSON.stringify(before) === JSON.stringify(after) && viewTop >= 0 && viewTop < 400 && await p.evaluate(() => document.activeElement.id) === 'example',
-      `after choosing an example the input height, the button position and the scroll stay the same, and the view stays on screen (${JSON.stringify([before, after, Math.round(viewTop)])})`);
+      `after choosing an example the input height, the button position, the scroll and the view position stay the same, and the view stays on screen (${JSON.stringify([before, after, Math.round(viewTop)])})`);
     await p.close();
   }
 
