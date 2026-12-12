@@ -20,7 +20,7 @@
 // Open-shell structures (multiplicity above 1, odd electron count) and elements other than H, B, C, N, O, F, Si, P, S,
 // Cl, Se, Br, I are refused.
 
-import { covalentRadius } from './elements.js?v=20261212-6';
+import { covalentRadius } from './elements.js?v=20261212-7';
 
 const SUPPORTED = new Set([1, 5, 6, 7, 8, 9, 14, 15, 16, 17, 34, 35, 53]);
 const NEUTRAL = { 1: 1, 5: 3, 6: 4, 7: 3, 8: 2, 9: 1, 14: 4, 15: 3, 16: 2, 17: 1, 34: 2, 35: 1, 53: 1 };

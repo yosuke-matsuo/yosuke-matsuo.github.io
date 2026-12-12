@@ -43,14 +43,14 @@
  }
 }
 </script>
-<link rel="icon" href="../icon.svg?v=20261212-6" type="image/svg+xml">
-<link rel="apple-touch-icon" href="../apple-touch-icon.png?v=20261212-6">
-<link rel="stylesheet" href="../style.css?v=20261212-6">
+<link rel="icon" href="../icon.svg?v=20261212-7" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png?v=20261212-7">
+<link rel="stylesheet" href="../style.css?v=20261212-7">
 </head>
 <body>
 <a class="skip-link" href="#main" data-t="skip">Skip to content</a>
 <header class="site-header">
-<h1 class="brand"><img class="brand-icon" src="../icon.svg?v=20261212-6" alt="" width="26" height="26">Coord3D<span class="brand-sub" data-t="brandSub"> (3D Viewer and Converter for Molecular Coordinates)</span></h1>
+<h1 class="brand"><img class="brand-icon" src="../icon.svg?v=20261212-7" alt="" width="26" height="26">Coord3D<span class="brand-sub" data-t="brandSub"> (3D Viewer and Converter for Molecular Coordinates)</span></h1>
 <a class="home-link" href="../../en/tools.html" data-home="tools">← <span data-t="toolsPage">Tools</span></a>
 <div class="language-switch" role="group" aria-label="Language" data-t-label="languageLabel"><button type="button" id="langJa" lang="ja" aria-pressed="false">日本語</button><button type="button" id="langEn" lang="en" aria-pressed="true">English</button></div>
 </header>
@@ -77,7 +77,7 @@
 </div>
 <div class="pane" id="viewPane">
 <div class="view-head" id="viewHead" hidden><label class="inline-field" id="pickBox" hidden><span data-t="shownLabel">Structure</span><select id="structureSelect"></select></label><span id="viewInfo"></span><a href="#report" id="warnLink" hidden></a></div>
-<div class="viewer-box"><div id="viewer" tabindex="0" role="application" aria-label="3D view of the molecule. Drag to rotate, scroll to zoom. Arrow keys rotate, Shift + left and right switch structures, + and - zoom, 0 resets the view." data-t-label="viewerLabel"></div><p id="viewerEmpty" class="viewer-empty" data-t="viewerEmpty">The structure appears here.</p><button type="button" id="clearPick" class="clear-pick" data-t="clearPick" hidden>Clear selection</button><div class="struct-nav" id="structNav" hidden><button type="button" id="prevStruct" aria-label="Previous structure (←)" data-t-label="prevStruct" title="Previous structure (←)" data-t-title="prevStruct">‹</button><span id="structPos" aria-live="polite"></span><button type="button" id="nextStruct" aria-label="Next structure (→)" data-t-label="nextStruct" title="Next structure (→)" data-t-title="nextStruct">›</button></div><button type="button" id="fullScreen" class="full-toggle" data-t="fullScreen" aria-pressed="false" disabled>Full screen</button></div>
+<div class="viewer-box dark"><div id="viewer" tabindex="0" role="application" aria-label="3D view of the molecule. Drag to rotate, scroll to zoom. Arrow keys rotate, Shift + left and right switch structures, + and - zoom, 0 resets the view." data-t-label="viewerLabel"></div><p id="viewerEmpty" class="viewer-empty" data-t="viewerEmpty">The structure appears here.</p><button type="button" id="clearPick" class="clear-pick" data-t="clearPick" hidden>Clear selection</button><div class="struct-nav" id="structNav" hidden><button type="button" id="prevStruct" aria-label="Previous structure (←)" data-t-label="prevStruct" title="Previous structure (←)" data-t-title="prevStruct">‹</button><span id="structPos" aria-live="polite"></span><button type="button" id="nextStruct" aria-label="Next structure (→)" data-t-label="nextStruct" title="Next structure (→)" data-t-title="nextStruct">›</button></div><button type="button" id="fullScreen" class="full-toggle" data-t="fullScreen" aria-pressed="false" disabled>Full screen</button></div>
 <ul id="legend" class="legend" aria-label="Element colors" data-t-label="legendLabel" hidden></ul>
 <p id="picked" class="hint" role="status" data-t="pickHint">Click an atom to see its number and element; click two to four atoms in a row to see a distance, angle or dihedral (Esc clears the selection).</p>
 <p id="readSummary" class="read-summary" hidden></p>
@@ -94,7 +94,7 @@
 <details class="view-settings" id="viewSettings"><summary data-t="viewSettings">Display settings</summary>
 <div class="controls">
 <label class="inline-field"><span data-t="styleLabel">Style</span><select id="style"><option value="ball" data-t="styleBall">Ball and stick</option><option value="stick" data-t="styleStick">Stick</option><option value="spacefill" data-t="styleSpacefill">Space-filling</option><option value="line" data-t="styleLine">Line</option></select></label>
-<label class="inline-field"><span data-t="backgroundLabel">Background</span><select id="background"><option value="white" data-t="bgWhite" selected>White</option><option value="dark" data-t="bgDark">Black</option><option value="transparent" data-t="bgTransparent">Transparent (image)</option></select></label>
+<label class="inline-field"><span data-t="backgroundLabel">Background</span><select id="background"><option value="white" data-t="bgWhite">White</option><option value="dark" data-t="bgDark" selected>Black</option><option value="transparent" data-t="bgTransparent">Transparent (image)</option></select></label>
 <label class="inline-field"><span data-t="paletteLabel">Colors</span><select id="palette"><option value="standard" data-t="palStandard">Standard</option><option value="publication" data-t="palPublication">Muted</option><option value="pastel" data-t="palPastel">Pastel</option><option value="contrast" data-t="palContrast">High contrast</option><option value="mono" data-t="palMono">Grayscale</option></select></label>
 </div>
 <div class="controls">
@@ -170,7 +170,7 @@
 
 <footer><p>© 2026 <a href="../../en/index.html" data-home="index">Yosuke Matsuo</a> · <a href="../../en/tools.html" data-home="tools" data-t="toolsPage">Tools</a></p><p><a href="https://github.com/yosuke-matsuo/yosuke-matsuo.github.io/tree/main/coord3d" data-t="sourceCode" target="_blank" rel="noopener noreferrer">Source code</a> · <span data-t="codeLicense">Coord3D program: </span><a href="../LICENSE.txt">MIT License</a></p></footer>
 </main>
-<script src="../vendor/3Dmol-min.js?v=20261212-6"></script>
-<script type="module" src="../app.js?v=20261212-6"></script>
+<script src="../vendor/3Dmol-min.js?v=20261212-7"></script>
+<script type="module" src="../app.js?v=20261212-7"></script>
 </body>
 </html>
