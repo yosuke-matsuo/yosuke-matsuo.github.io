@@ -55,6 +55,7 @@ function page(lang) {
   set(/(<meta property="og:locale" content=")[^"]*(">)/, en ? 'en_US' : 'ja_JP');
   set(/(<link rel="canonical" href=")[^"]*(">)/, BASE + (en ? 'en/' : ''));
   set(/(<meta property="og:url" content=")[^"]*(">)/, BASE + (en ? 'en/' : ''));
+  set(/(<meta property="og:image" content="https:\/\/yosuke-matsuo\.github\.io\/images\/og\/hrms-calc-)[a-z]+(\.png">)/, en ? 'en' : 'ja');
   set(/(<button type="button" id="langJa" lang="ja" aria-pressed=")[a-z]+(")/, String(!en));
   set(/(<button type="button" id="langEn" lang="en" aria-pressed=")[a-z]+(")/, String(en));
   if (en) {
