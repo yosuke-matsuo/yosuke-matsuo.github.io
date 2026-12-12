@@ -5,7 +5,7 @@
 //
 // Result: { format, structures: [{ name, rows: [{ z, sym, x, y, zc, label, line }], unit, charge, mult, from, to }],
 //           fixes, unread, notices }. Coordinates are in the unit of the file ('angstrom' or 'bohr').
-import { SYMBOLS, Z_OF } from './elements.js?v=20261212-11';
+import { SYMBOLS, Z_OF } from './elements.js?v=20261212-12';
 
 const DUMMY = new Set(['X', 'Xx', 'Du', 'Lp', 'Q', 'A', 'L', 'R', 'Bq', 'Tv', 'Any', 'Het', 'Hev', 'Hal']);
 const cap = s => s[0].toUpperCase() + s.slice(1).toLowerCase();
@@ -157,22 +157,45 @@ function readMol(lines) {
 
 // ---- MOL2 (Tripos) ----
 // Formal charges are read from UNITY_ATOM_ATTR ("charge n" under each atom), as written by Coord3D and Open Babel.
+// The BOND section is kept, like the bond table of a MOL file, only to check the bond orders found later: types 1-3,
+// ar (aromatic) and am (amide C-N, a single bond in a Lewis structure) are compared; du, un, nc or a bond to an atom
+// not read leaves the structure unchecked. The partial charges of the ATOM section are not formal charges and are not used.
+const MOL2_BOND = { 1: 1, 2: 2, 3: 3, ar: 4, am: 1 };
 function readMol2(lines) {
   const B = builder(lines, 'MOL2'), N = lines.length;
-  let name = '', section = '', attrLeft = 0;
+  let name = '', section = '', attrLeft = 0, attrAtom = null, m = null;
+  const done = [];
   for (let i = 0; i < N; i++) {
     const L = lines[i].trim();
     if (!L || L[0] === '#') continue;
     if (L[0] === '@') {
       section = L.replace(/^@<TRIPOS>/i, '').toUpperCase(); attrLeft = 0;
       if (section === 'MOLECULE') { name = ''; for (let k = i + 1; k < N; k++) if (lines[k].trim()) { name = lines[k].trim(); break; } }
-      if (section === 'ATOM') B.open(name, i + 1);
+      if (section === 'ATOM') {
+        // row: atom ID -> index of the atom read; charges: formal charges from UNITY_ATOM_ATTR (null when none are written)
+        m = { s: B.open(name, i + 1), row: new Map(), bonds: [], charges: null, unchecked: false, hasBonds: false };
+        done.push(m);
+      }
       continue;
     }
     if (section === 'UNITY_ATOM_ATTR' && B.current) {
       const t = L.split(/\s+/);
-      if (attrLeft > 0) { attrLeft--; if (/^charge$/i.test(t[0]) && /^[+-]?\d+$/.test(t[1] || '')) B.current.charge = (B.current.charge || 0) + parseInt(t[1], 10); }
-      else if (/^\d+$/.test(t[0]) && /^\d+$/.test(t[1] || '')) attrLeft = parseInt(t[1], 10);
+      if (attrLeft > 0) {
+        attrLeft--;
+        if (/^charge$/i.test(t[0]) && /^[+-]?\d+$/.test(t[1] || '')) {
+          const q = parseInt(t[1], 10);
+          B.current.charge = (B.current.charge || 0) + q;
+          if (m) { m.charges = m.charges || new Map(); m.charges.set(attrAtom, (m.charges.get(attrAtom) || 0) + q); }
+        }
+      } else if (/^\d+$/.test(t[0]) && /^\d+$/.test(t[1] || '')) { attrAtom = parseInt(t[0], 10); attrLeft = parseInt(t[1], 10); }
+      continue;
+    }
+    if (section === 'BOND' && m) {
+      const t = L.split(/\s+/);
+      m.hasBonds = true;
+      const ia = m.row.get(parseInt(t[1], 10)), ib = m.row.get(parseInt(t[2], 10)), type = MOL2_BOND[(t[3] || '').toLowerCase()];
+      if (t.length < 4 || ia == null || ib == null || !type) m.unchecked = true;
+      else m.bonds.push([ia, ib, type]);
       continue;
     }
     if (section !== 'ATOM') continue;
@@ -182,7 +205,18 @@ function readMol2(lines) {
     // SYBYL types (C.3, N.am, Cl, Br, H) give the element; other force-field types (AMBER CA, OH, HO; GAFF ca, c3)
     // do not, and the element comes from the atom name
     const e = type && (type.includes('.') || Z_OF[type] || DUMMY.has(cap(type))) ? el(type.split('.')[0]) : null;
+    const before = B.current.rows.length;
     B.add(e || labelEl(t[1]), num(t[2]), num(t[3]), num(t[4]), i + 1, t[1]);
+    if (B.current.rows.length > before) m.row.set(parseInt(t[0], 10), before);
+  }
+  for (const { s, row, bonds, charges, unchecked, hasBonds } of done) {
+    if (!hasBonds) continue;
+    let bad = unchecked, ch = null;
+    if (charges) {
+      ch = Array(s.rows.length).fill(0);
+      for (const [k, q] of charges) { const r = row.get(k); if (r == null) bad = true; else ch[r] = q; }
+    }
+    s.input = { bonds, charges: ch, unchecked: bad };
   }
   return B.out;
 }

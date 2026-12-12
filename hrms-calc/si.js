@@ -1,5 +1,5 @@
 // Sentences for papers / Supporting Information, a checker for reported HRMS values, and batch input.
-import {IONS,ELECTRON_MASS,parseFormula,formula,mass,ionCounts} from './core.js?v=20261212-7';
+import {IONS,ELECTRON_MASS,parseFormula,formula,mass,ionCounts} from './core.js?v=20261212-9';
 const MINUS='−';
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
@@ -96,11 +96,11 @@ const FORMULA_BEFORE=new RegExp('(?:^|[\\s(\\[,;:])\\[?\\s*'+FORMULA+'\\s*(?:\\(
 // formula written after the value ("calcd 203.0526 for C6H12O6Na", "calcd 203.0526 (C6H12O6Na)")
 const FORMULA_AFTER=new RegExp('\\s*,?\\s*(?:for\\s+)?\\(?\\s*\\[?\\s*'+FORMULA+'\\s*\\)?(?=[\\s,;:.)\\]]|$)','y');
 const ION_AT=new RegExp('\\s*\\(?\\s*('+ION+')\\s*\\)?','y');
-// measured value: "found 203.0524", "found, 203.0524", "found: M+, 180.0629", "measured", "exp.", "実測値"
+// measured value: "found 203.0524", "found, 203.0524", "found: M+, 180.0629", "measured", "meas.", "exp.", "実測値", "実測"
 // (an ion notation may stand between the word and the value: "Found: [M+H]+ 183.0707")
 // (the word may be followed by m/z, an ion notation and a method in parentheses, in any order:
 // "found m/z [M+H]+ 183.0707", "found (ESI) 183.0707")
-const FOUND_KEY='(?:\\bfound|\\bobs(?:d|erved)?\\.?|\\bmeasured|\\bexp(?:t|tl|erimental)?\\.?|実測値)';
+const FOUND_KEY='(?:\\bfound|\\bobs(?:d|erved)?\\.?|\\bmeas(?:d|ured)?\\.?|\\bexp(?:t|tl|erimental)?\\.?|実測値?)';
 const FOUND_WORD=FOUND_KEY+'\\s*[:=,]?\\s*(?:(?:m\\/z|'+ION+'|\\(\\s*[A-Za-z][A-Za-z+\\-\\/ ]{0,14}\\)|M\\s*[+-]?(?![A-Za-z\\[(]))\\s*[:=,]?\\s*){0,3}';
 // a value is a whole number token: not part of 203.0526e2, 203.05261.2 or -203.0524
 const NUM='(\\d+\\.\\d+)(?![\\deE]|\\.\\d)';
@@ -170,7 +170,7 @@ export function checkText(text,{tolerancePpm=5,tolerance=tolerancePpm,toleranceU
   // measured value: after ("found 203.0524") or before ("m/z 203.0524 ... (calcd for")
   // (same sentence only, and close to the calculated value, so the next compound's value is not taken)
   let found=null,start=formulaStart??h.index,end=valueEnd;const near=v=>Math.abs(Number(v)-Number(vm[1]))<=0.5;
-  let after=s.slice(valueEnd,Math.min(nextKw,valueEnd+250));const stop=/(?<!\b(?:exp|exptl|obs|obsd|calc|calcd|theor))[.。](?=\s|$)(?!\s*(?:found|obs|measured|exp|実測))|\n\s*\n/i.exec(after);if(stop)after=after.slice(0,stop.index);
+  let after=s.slice(valueEnd,Math.min(nextKw,valueEnd+250));const stop=/(?<!\b(?:exp|exptl|obs|obsd|meas|measd|calc|calcd|theor))[.。](?=\s|$)(?!\s*(?:found|obs|meas|exp|実測))|\n\s*\n/i.exec(after);if(stop)after=after.slice(0,stop.index);
   // a value labelled "found" right after the calculated value ("…203.0526; Found 204.0524", "… 203.0526 (found
   // 204.0524)", "…203.0526、実測値 204.0524") belongs to this record even when it is far off; otherwise it must be
   // close to the calculated value (it may be the next compound's)
@@ -182,7 +182,12 @@ export function checkText(text,{tolerancePpm=5,tolerance=tolerancePpm,toleranceU
   if(fa&&nextKw<s.length&&nextStart.test(after.slice(0,fa.index))&&
    new RegExp('^[ \\t]*(?:'+ION+')?[ \\t]*[,;]?[ \\t]*[(\\[]?[ \\t]*$').test(s.slice(valueEnd+fa.index+fa[0].length,nextKw)))fa=null;
   if(fa&&(near(fa[1])||/^[ \t,;:.、(\])]*$/.test(after.slice(0,fa.index)))){found=fa[1];end=valueEnd+fa.index+fa[0].length;
-   const fi=new RegExp(ION).exec(fa[0]);if(fi)foundIon=parseIonNotation(fi[0]);}
+   const fi=new RegExp(ION).exec(fa[0]);if(fi)foundIon=parseIonNotation(fi[0]);
+   // an ion notation right after the measured value ("found 181.0707 [M+Na]+") is that value's ion, unless it starts
+   // the next record: the next "calcd" follows in the same sentence ("found 181.0707 [M+Na]+ calcd for …",
+   // "… [M+2H]2+ (ESI) calcd for …")
+   const ia=new RegExp('[ \\t]*\\(?[ \\t]*('+ION+')[ \\t]*\\)?','y');ia.lastIndex=end;const im=ia.exec(s);
+   if(im&&(nextKw===s.length||/[.;。\n]/.test(s.slice(ia.lastIndex,nextKw))||nextKw-ia.lastIndex>40)){if(!foundIon)foundIon=parseIonNotation(im[1]);end=ia.lastIndex;}}
   // "found" after another HRMS record's start (m/z, HRMS, an ion notation) is that record's value, not an unread one
   else if(fa&&!new RegExp('m\\/z|HR|\\bMS\\b|質量|'+ION).test(after.slice(0,fa.index)))foundSkipped=true;
   // "found" with a number that cannot be read as a value ("Found -203.0524")
@@ -198,7 +203,11 @@ export function checkText(text,{tolerancePpm=5,tolerance=tolerancePpm,toleranceU
   // the text quoted for the record keeps the unread measured value, up to the end of its line or the start of the
   // next record (only the quotation: the next record is still read from its own start)
   let quoteEnd=end;
-  if(found===null&&foundSkipped){const fw=new RegExp(FOUND_KEY,'i').exec(after),from=fw?fw.index+fw[0].length:0;
+  // "…181.0707; m/z 183.0707": a value after "m/z" alone is not taken as the measured value, but it is not ignored
+  // either (unless it starts the next record: "…181.0707. m/z 203.0524 [M+Na]+ (calcd for …")
+  const mz=found===null&&!foundSkipped?new RegExp('^[\\s,;:]*m\\/z\\s*[:=]?\\s*'+NUM).exec(after):null;
+  if(mz&&(nextKw===s.length||!new RegExp('^[ \\t]*(?:'+ION+')?[ \\t]*,?[ \\t]*[(\\[]?[ \\t]*$').test(s.slice(valueEnd+mz[0].length,nextKw)))){foundSkipped=true;quoteEnd=valueEnd+mz[0].length;}
+  else if(found===null&&foundSkipped){const fw=new RegExp(FOUND_KEY,'i').exec(after),from=fw?fw.index+fw[0].length:0;
    const cut=new RegExp('\\n|m\\/z|HR|\\bMS\\b|質量|'+ION).exec(after.slice(from));quoteEnd=valueEnd+(cut?from+cut.index:after.length);
    while(quoteEnd>valueEnd&&/[\s,;(\[]/.test(s[quoteEnd-1]))quoteEnd--;}
   // ion notations of this record: next to the formula, right after the value, otherwise the last one before "calcd"
@@ -331,11 +340,20 @@ export function parseBatch(text,defaultKey){
   row.label=cells.slice(0,fi).join(' ');row.formula=cells[fi];
   // "C6H12O6 Na": the name would be a formula with digits and the formula a bare symbol, so which is which is unclear
   // (cells separated by tabs are taken as written; "B C6H12O6" is still read as name B and formula C6H12O6)
-  if(!line.includes('\t')&&fi>0&&!/\d/.test(cells[fi])&&/\d/.test(cells[fi-1])&&isFormula(cells[fi-1])){row.error='ambiguous';row.bad=cells[fi];rows.push(row);return;}
+  // ("C6H12O6 181.0707 Na" too: a formula and a value before a bare symbol)
+  if(!line.includes('\t')&&fi>0&&!/\d/.test(cells[fi])&&!cells.slice(0,fi).some(c=>/^[+-]$/.test(c))&&cells.slice(0,fi).some(c=>/\d/.test(c)&&isFormula(c))){row.error='ambiguous';row.bad=cells[fi];rows.push(row);return;}
   // "C6H12 O6", "C6H12O6 H2O", "C6H12O6 + Na": the formula may have been split by a space, so the line is not
   // read until the name and the formula are separated with a tab (a short name such as B, C1 or S1 is kept)
   const multi=c=>isFormula(c)&&/\d/.test(c)&&(c.match(/[A-Z]/g)||[]).length>=2;
   if(!line.includes('\t')&&fi>0&&(multi(cells[fi-1])||cells.slice(0,fi).some(c=>/^[+-]$/.test(c)))){row.error='split';row.bad=cells.slice(0,fi+1).join(' ');rows.push(row);return;}
+  // "C6 H12O6", "C6 H12 O6": one-element names just before the formula that together with it are one formula in
+  // Hill order (C, H, then the others alphabetically), with no element twice ("C1 C6H12O6" and "S1 C6H12O6" are names)
+  if(!line.includes('\t')&&fi>0&&/^[A-Z][a-z]?\d+$/.test(cells[fi-1])){
+   let j=fi-1;while(j>0&&/^[A-Z][a-z]?\d+$/.test(cells[j-1]))j--;
+   const els=cells.slice(j,fi+1).join('').match(/[A-Z][a-z]?/g),rest=els.filter(e=>e!=='C'&&e!=='H');
+   const order=els.includes('C')?['C',...(els.includes('H')?['H']:[]),...rest.sort()]:[...els].sort(),hill=els.join()===order.join();
+   if(new Set(els).size===els.length&&hill){row.error='split';row.bad=cells.slice(j,fi+1).join(' ');rows.push(row);return;}
+  }
   row.counts=parseFormula(cells[fi]);
   const {keys,nums}=tail(fi+1);
   const distinct=[...new Set(keys)];

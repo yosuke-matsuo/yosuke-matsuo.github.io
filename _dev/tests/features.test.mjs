@@ -451,3 +451,29 @@ test('SI checker and batch: measured values after m/z, an ion or a method; split
     ['C6H12', 'O6', 'split'], ['C6H12', 'O6', 'split'], ['C6H12O6', 'H2O', 'split'], ['C6H12O6 +', 'Na', 'split'],
     ['B', 'C6H12O6', null], ['C1', 'C6H12O6', null], ['S1', 'C6H12O6', null], ['C6H12', 'O6', null], ['', 'C6H12O6', null]]);
 });
+
+test('SI checker and batch: ion after the measured value, other measured words, m/z alone; formulas split at an element (review 4e69767)', () => {
+  const pre = 'HRMS m/z: [M+H]+ calcd for C6H13O6 181.0707; ';
+  const one = t => { const r = checkText(t); assert.equal(r.length, 1, t); return r[0]; };
+  // an ion notation after the measured value is compared with the record's ion
+  let r = one(pre + 'found 181.0707 [M+Na]+');
+  assert.deepEqual([r.status, r.codes.includes('foundIon')], ['warn', true]); assert.ok(r.snippet.endsWith('[M+Na]+'), r.snippet);
+  assert.equal(one(pre + 'found 181.0707 [M+H]+.').status, 'ok');
+  // ...but not when it starts the next record
+  assert.deepEqual(checkText(pre + 'found 181.0707 [M+Na]+ calcd for C6H12O6Na 203.0526; found 203.0524').map(x => x.status), ['ok', 'ok']);
+  // also with an ionization method between the next record's ion and its "calcd" (Codex review)
+  const esi = checkText(pre + 'found 181.0707 [M+2H]2+ (ESI) calcd for C6H14O6 91.0390; found 91.0390');
+  assert.deepEqual(esi.map(x => [x.status, x.z, x.codes.includes('foundIon')]), [['ok', 1, false], ['ok', 2, false]]);
+  assert.equal(one(pre + 'found 181.0707 [M+Na]+; HRMS (ESI) was measured').codes.includes('foundIon'), true);
+  // "meas." and "実測" are measured values; a value after "m/z" alone is reported, not ignored
+  for (const w of ['meas.', '実測', '実測値']) { r = one(pre + w + ' 183.0707'); assert.deepEqual([r.found, r.codes.includes('foundOff')], ['183.0707', true], w); }
+  r = one(pre + 'm/z 183.0707');
+  assert.deepEqual([r.found, r.status, r.codes.includes('foundUnread')], [null, 'warn', true]); assert.ok(r.snippet.endsWith('183.0707'), r.snippet);
+  // m/z of the next record ("m/z 203.0524 [M+Na]+ (calcd for …") is still that record's measured value
+  assert.deepEqual(checkText(pre + 'found 181.0707. HRMS m/z 203.0524 [M+Na]+ (calcd for C6H12O6Na 203.0526)').map(x => [x.status, x.found]), [['ok', '181.0707'], ['ok', '203.0524']]);
+  // batch: a formula split at an element boundary, or a formula and a value before a bare symbol
+  const rows = parseBatch(['C6 H12O6', 'C₁₅ H₁₄O₆', 'C6 H12 O6', 'C6H12O6 181.0707 Na', 'B C6H12O6', 'C6\tH12O6', 'C1 C6H12O6', 'S1 C6H12O6 181.0707', 'N1 C6H12O6'].join('\n'), '[M+H]+');
+  assert.deepEqual(rows.map(x => [x.formula, x.error]), [['H12O6', 'split'], ['H14O6', 'split'], ['O6', 'split'], ['Na', 'ambiguous'],
+    ['C6H12O6', null], ['H12O6', null], ['C6H12O6', null], ['C6H12O6', null], ['C6H12O6', null]]);
+  assert.deepEqual([rows[0].bad, rows[2].bad], ['C6 H12O6', 'C6 H12 O6']);
+});
