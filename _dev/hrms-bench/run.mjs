@@ -4,8 +4,8 @@
 // git archive; the working tree is measured last. Without --ref, the commit last recorded in results.tsv is the
 // baseline. The statements read differently by the baseline (the first version) and the working tree are listed
 // for the PDFium and PDF.js text (up to --changes, default 40), so that each change can be checked by hand.
-// --record appends the working tree's numbers to results.tsv (date in JST, commit, label); only a committed
-// hrms-calc/ is recorded.
+// --record appends the working tree's numbers to results.tsv (date in JST, commit, label); with --record-refs the
+// --ref commits are recorded too, with the same label. Only a committed hrms-calc/ is recorded.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -71,9 +71,9 @@ if (runs.length > 1) {
 
 if (label) {
   const jst = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 16).replace('T', ' '), lines = [];
-  for (const [set, readers] of Object.entries(last.m))
+  for (const run of args.includes('--record-refs') ? runs : [last]) for (const [set, readers] of Object.entries(run.m))
     for (const [rd, m] of Object.entries(readers))
-      lines.push([jst, last.name, label, set, rd, m.files, m.records, m.unparsed, m.ok, m.warn, m.error, m.electron].join('\t'));
+      lines.push([jst, run.name, label, set, rd, m.files, m.records, m.unparsed, m.ok, m.warn, m.error, m.electron].join('\t'));
   if (!fs.existsSync(RESULTS)) fs.writeFileSync(RESULTS, 'date_jst\tcommit\tlabel\tset\treader\tfiles\trecords\tunparsed\tok\twarn\terror\telectron\n');
   fs.appendFileSync(RESULTS, lines.join('\n') + '\n');
   console.log(`\nrecorded ${lines.length} rows in ${path.relative(repo, RESULTS)}`);
