@@ -129,7 +129,7 @@ def english(page):
     # full-width separators of the Japanese text (e.g. between links) become ASCII in the English text
     s = re.sub(r'>([^<]*)<', lambda m: '>' + m.group(1).replace(' ｜ ', ' | ') + '<', s)
     # labels for screen readers and the alt-text prefixes of the publication images
-    for ja, en in (('パンくずリスト', 'Breadcrumb'), ('言語', 'Language'), ('メイン', 'Main'), ('ページ内', 'On this page')):
+    for ja, en in (('パンくずリスト', 'Breadcrumb'), ('言語', 'Language'), ('メイン', 'Main'), ('ページ内', 'On this page'), ('出版年', 'Year')):
         s = s.replace(f'aria-label="{ja}"', f'aria-label="{en}"')
     s = s.replace('="目次の図：', '="TOC graphic: ').replace('="雑誌の表紙：', '="Journal cover: ')
     s = s.replace('data-language="ja" lang="ja" aria-pressed="true"', 'data-language="ja" lang="ja" aria-pressed="false"', 1)
@@ -152,7 +152,19 @@ def english(page):
             target = 'coord3d/en/index.html'
         rel = posixpath.relpath(target, posixpath.join('en', here))
         return f'{attr}="{rel if rel.startswith("../") else "./" + rel}{rest}"'
+    # a link marked hreflang="ja" goes to a Japanese page that has no English counterpart (e.g. publications#reviews)
+    def to_ja(m):
+        tag = m.group(0)
+        if 'hreflang="ja"' not in tag:
+            return tag
+        def fix(h):
+            name, rest = re.match(r'([^?#]*)(.*)', h.group(1)).groups()
+            target = posixpath.normpath(posixpath.join(here, name))
+            return 'data-href-ja="' + posixpath.relpath(target, posixpath.join('en', here)) + rest + '"'
+        return re.sub(r'\bhref="([^"]*)"', fix, tag, count=1)
+    s = re.sub(r'<a\b[^>]*>', to_ja, s)
     s = re.sub(r'\b(href|src)="([^"]*)"', path, s)
+    s = s.replace('data-href-ja="', 'href="')
 
     # researchmap in English (the Japanese page links to ?lang=ja)
     s = re.sub(r'(https://researchmap\.jp/read0135024[^"?]*)\?lang=ja', r'\1?lang=en', s)

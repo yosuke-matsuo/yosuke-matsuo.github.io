@@ -163,8 +163,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   {
     const p = await page({ permissions: ['clipboard-read', 'clipboard-write'] });
     await p.goto(`${BASE}/hrms-calc/index.html`);
-    ok(await p.isVisible('#calcPlaceholder') && (await p.textContent('#calcMain')) === '' && !(await p.isVisible('#calcSi')) && await p.isVisible('.electron-note'),
-      'calculator: empty box with a placeholder before calculating; electron note shown at the top');
+    ok(await p.isVisible('#calcPlaceholder') && (await p.textContent('#calcMain')) === '' && !(await p.isVisible('#calcSi')) && await p.isVisible('#method .electron-note'),
+      'calculator: empty box with a placeholder before calculating; electron note in the method section');
     await p.fill('#formula', 'C6H12O6');
     ok((await p.textContent('.result-mz strong')) === '181.0707' && !(await p.isVisible('#calcPlaceholder')), 'calculator: result appears in the box while typing ([M+H]+ 181.0707, 4 decimal places by default)');
     await pickIon(p, 'calcIon', '[M+HCOO]-'); await p.fill('#calcFound', '225.0614');
@@ -483,11 +483,11 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
       if (/data-lang="en"/.test(outside)) bad.push(f);
     }
     const top = fs.readFileSync(path.join(root, 'index.html'), 'utf8').replace(/<template[\s\S]*?<\/template>/g, '').replace(/<[^>]+>/g, ' ');
-    ok(!bad.length && !top.includes('Exact Mass Calculator') && !/松尾 洋介）\s*Yosuke Matsuo/.test(top), `no English-only text outside <template> in the initial HTML (${bad})`);
+    ok(!bad.length && !top.includes('Calculate exact masses') && !/松尾 洋介）\s*Yosuke Matsuo/.test(top), `no English-only text outside <template> in the initial HTML (${bad})`);
     const p = await page(); await p.goto(`${BASE}/index.html?lang=en`);
     const en = await p.evaluate(() => ({ t: document.querySelectorAll('template').length, h1: document.querySelector('h1').innerText, more: document.querySelector('#tools').innerText }));
     await p.click('[data-language="ja"]'); const ja = await p.evaluate(() => document.querySelector('#tools').innerText);
-    ok(en.t === 0 && en.h1 === 'Yosuke Matsuo' && en.more.includes('Exact Mass Calculator') && ja.includes('精密質量計算ツール') && !ja.includes('Exact Mass Calculator'), `English text restored from <template> and switched with the language (${en.h1})`);
+    ok(en.t === 0 && en.h1 === 'Yosuke Matsuo' && en.more.includes('Calculate exact masses') && ja.includes('精密質量の計算') && !ja.includes('Calculate exact masses'), `English text restored from <template> and switched with the language (${en.h1})`);
     await p.ctx.close();
   }
   // 22. English pages (en/): up to date with the Japanese pages, hreflang pairs, English only, earlier ?lang= links, language buttons
@@ -655,6 +655,41 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     await p.click('[data-language="ja"]');
     const j = await p.evaluate(() => [...document.querySelectorAll('main a')].map(a => a.getAttribute('href')));
     ok(j.includes('/index.html'), `404 in Japanese links to the Japanese pages (${j})`);
+    await p.ctx.close();
+  }
+  // copy buttons on runnable Gaussian inputs: the text as written (blank lines kept), none on output excerpts;
+  // a refused clipboard selects the text and does not report success
+  for (const lang of ['', 'en/']) {
+    const p = await page({ permissions: ['clipboard-read', 'clipboard-write'] });
+    await p.goto(`${BASE}/${lang}gaussian/start.html`);
+    const n = await p.$$eval('.copy-btn', b => b.length), pre = await p.$eval('pre[data-copy]', e => e.textContent);
+    await p.click('.copy-btn'); await p.waitForTimeout(150);
+    const got = await p.evaluate(() => navigator.clipboard.readText()), lines = got.split('\n');
+    ok(n === 1 && got === pre && got.endsWith('\n\n') && lines.filter(l => /^[A-Z][a-z]?\s+-?\d/.test(l)).length === 35 && lines.includes('0 1') && (await p.textContent('.copy-status')) === (lang ? 'Copied' : 'コピーしました') && (await p.textContent('.copy-kind')) === (lang ? 'Complete input' : '入力ファイル全体'),
+      `${lang || 'ja/'}start: one copy button (the catechin input), 35 atoms, charge and multiplicity, final blank line kept (${n} buttons)`);
+    await p.goto(`${BASE}/${lang}gaussian/reaction.html`);
+    await p.evaluate(() => { navigator.clipboard.writeText = () => Promise.reject(new Error('denied')); });
+    const i = await p.$$eval('pre[data-copy]', ps => ps.findIndex(x => 'chk' in x.dataset));
+    await p.locator('.copy-btn').nth(i).click(); await p.waitForTimeout(150);
+    const st = await p.locator('.copy-status').nth(i).textContent(), sel = await p.evaluate(() => getSelection().rangeCount ? getSelection().getRangeAt(0).toString() : "");
+    const pre2 = await p.locator('pre[data-copy]').nth(i).textContent();
+    ok(!/^(コピーしました|Copied)$/.test(st) && st.length > 0 && sel === pre2 && pre2.endsWith('\n\n') && (await p.locator('.copy-kind').nth(i).textContent()).includes(lang ? 'Requires a previous checkpoint' : '前の計算のchkが必要'),
+      `${lang || 'ja/'}reaction: a refused copy selects the input instead of reporting success; Geom=AllCheck input is complete and needs the earlier checkpoint (${st})`);
+    await p.goto(`${BASE}/${lang}gaussian/troubleshooting.html`);
+    ok((await p.$$eval('.copy-btn', b => b.length)) === 0, `${lang || 'ja/'}troubleshooting: error messages have no copy button`);
+    await p.ctx.close();
+  }
+  // top page: the English page links to the Japanese-only reviews and presentations on the Japanese page
+  {
+    const p = await page(); await p.goto(`${BASE}/en/index.html`);
+    const links = await p.$$eval('.home-links a', a => a.map(x => [x.textContent, new URL(x.href).pathname + new URL(x.href).hash]));
+    ok(JSON.stringify(links) === JSON.stringify([['Research', '/en/research.html'], ['Selected papers', '/en/publications.html'], ['Reviews (Japanese)', '/publications.html'], ['Presentations (Japanese)', '/publications.html']].map(([t, u], k) => [t, u + ['', '#papers', '#reviews', '#presentations'][k]])) && !(await p.$('.name-ja')),
+      `English top page: links, reviews and presentations on the Japanese page; no Japanese name (${JSON.stringify(links)})`);
+    await p.goto(`${BASE}/index.html`);
+    ok((await p.textContent('h1')) === 'Yosuke Matsuo松尾 洋介' && (await p.$$eval('.home-figure img', i => i.map(x => x.getAttribute('src')))).join() === './images/toc/10.5650_oleoscience.23.575.png' && !(await p.$('.home-figure figcaption')), 'Japanese top page: English name first with the Japanese name, one figure without a caption');
+    await p.click('.home-figure .toc-link'); await p.waitForTimeout(150);
+    const open = await p.evaluate(() => document.querySelector('dialog.lightbox').open); await p.keyboard.press('Escape'); await p.waitForTimeout(150);
+    ok(open && await p.evaluate(() => document.activeElement.classList.contains('toc-link')), 'the top figure enlarges; Esc returns the focus to it');
     await p.ctx.close();
   }
   await browser.close(); console.log(fails ? `${fails} check(s) failed` : 'all browser checks passed'); process.exit(fails ? 1 : 0);

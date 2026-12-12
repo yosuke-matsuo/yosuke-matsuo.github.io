@@ -44,21 +44,20 @@
  }
 }
 </script>
-<link rel="icon" href="../icon.svg?v=20261212-3" type="image/svg+xml">
-<link rel="apple-touch-icon" href="../apple-touch-icon.png?v=20261212-3">
-<link rel="stylesheet" href="../style.css?v=20261212-3">
+<link rel="icon" href="../icon.svg?v=20261212-4" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png?v=20261212-4">
+<link rel="stylesheet" href="../style.css?v=20261212-4">
 </head>
 <body>
 <a class="skip-link" href="#main" data-t="skip">Skip to content</a>
 <header class="site-header">
-<h1 class="brand"><img class="brand-icon" src="../icon.svg?v=20261212-3" alt="" width="26" height="26">HRMS Calc<span class="brand-sub" data-t="brandSub"> (Exact Mass Calculator)</span></h1>
+<h1 class="brand"><img class="brand-icon" src="../icon.svg?v=20261212-4" alt="" width="26" height="26">HRMS Calc<span class="brand-sub" data-t="brandSub"> (Exact Mass Calculator)</span></h1>
 <a class="home-link" href="../../en/tools.html" data-home="tools">← <span data-t="toolsPage">Tools</span></a>
 <div class="language-switch" role="group" aria-label="Language" data-t-label="languageLabel"><button type="button" id="langJa" lang="ja" aria-pressed="false">日本語</button><button type="button" id="langEn" lang="en" aria-pressed="true">English</button></div>
 </header>
 <main id="main">
 <div class="intro">
 <noscript><p class="electron-note">This tool requires JavaScript.</p></noscript>
-<p class="electron-note"><strong data-t="electronHead">The electron mass is taken into account.</strong><span data-t="electronShort"> It is subtracted for positive ions and added for negative ions; ignoring it gives an error of about 2.7 ppm at <i>m</i>/<i>z</i> 200 (larger at lower <i>m</i>/<i>z</i>).</span></p>
 </div>
 
 <div class="tabs" role="tablist" id="tabs">
@@ -75,22 +74,22 @@
 <div class="field"><span class="field-label" id="calcIon-label" data-t="ion">Ion type</span><select id="calcIon" hidden aria-labelledby="calcIon-label"></select></div>
 <label><span data-t="optionalFound">Measured <i>m</i>/<i>z</i> (optional)</span><input id="calcFound" inputmode="decimal" autocomplete="off" placeholder="181.0707"></label>
 <label><span data-t="digits">Decimal places of calculated values</span><select data-digits></select></label>
-</div>
-<p class="hint" data-t="syntax">Enter the formula of the neutral molecule and select the ion type separately, such as [M + H]<sup>+</sup>, [M + Na]<sup>+</sup> or [M − H]<sup>−</sup> (for the [M + Na]<sup>+</sup> of glucose, enter C<sub>6</sub>H<sub>12</sub>O<sub>6</sub> and select [M + Na]<sup>+</sup>). Parentheses, isotopes and charges cannot be entered.</p>
 <button class="primary" data-t="calculate">Calculate</button>
+</div>
+<p class="hint" data-t="syntax">Enter the formula of the neutral molecule and select the ion type separately. Parentheses, isotopes and charges cannot be entered.</p>
 </form>
 <div id="calcResult" class="result-box">
 <p id="calcPlaceholder" class="placeholder" data-t="calcPlaceholder">Enter a molecular formula.</p>
 <div id="calcMain" aria-live="polite"></div>
-<div class="actions link-row" id="calcLinkRow" hidden><button type="button" id="calcLink" data-t="linkCopy">Copy a link to these inputs</button><span id="calcLinkStatus" class="hint" role="status"></span></div>
+<div class="actions link-row" id="calcLinkRow" hidden><button type="button" id="calcLink" class="text-button" data-t="linkCopy">Copy a link to these inputs</button><span id="calcLinkStatus" class="hint" role="status"></span></div>
 <div id="calcSi" class="result-block" hidden>
 <h2 data-t="siTitle">Statement for papers and SI</h2>
 <div class="si-options">
 <label class="check"><input type="checkbox" data-si="append" checked><span data-t="siAppend">Write Na, K, Li or Cl at the end of the formula (e.g., C<sub>6</sub>H<sub>12</sub>O<sub>6</sub>Na)</span></label>
 </div>
 <p class="hint si-source"><span data-t="siSource">Follows the example format in the <i>J. Org. Chem.</i> (ACS) author guidelines. The guidelines also require the ionization method and the mass analyzer type; add them after HRMS, as in HRMS (ESI/Q-TOF). The calculated value is given to four decimal places regardless of the display setting; the measured value is kept as entered.</span> <a href="https://researcher-resources.acs.org/publish/author_guidelines/pdf?coden=joceah" target="_blank" rel="noopener noreferrer"><i>J. Org. Chem.</i> Author Guidelines</a> · <a href="#journals" data-t="journalsLink">Formats in major journals</a></p>
-<p id="siText" class="si-text"></p>
-<div class="actions"><button type="button" id="siCopy" data-t="siCopy">Copy statement</button><span id="siCopyStatus" class="hint" role="status"></span></div>
+<div class="si-row"><p id="siText" class="si-text"></p>
+<div class="actions"><button type="button" id="siCopy" data-t="siCopy">Copy statement</button><span id="siCopyStatus" class="hint" role="status"></span></div></div>
 </div>
 <div id="calcIso" class="result-block" hidden>
 <h2 data-t="isoTitle">Isotope pattern</h2>
@@ -184,6 +183,7 @@
 <div class="equation"><i>m</i>/<i>z</i> = (Σ <i>n</i><sub>i</sub> <i>m</i><sub>i</sub> − <i>z</i> <i>m</i><sub>e</sub>) / |<i>z</i>|</div>
 <p data-t="definition"><i>n</i><sub>i</sub> is the number of atoms of element <i>i</i> in the ion (after adduct formation or loss), <i>m</i><sub>i</sub> is the isotope mass of element <i>i</i> and <i>z</i> is the signed charge number; for multiply charged ions the mass is divided by |<i>z</i>|.</p>
 <p data-t="electron">One electron mass is subtracted per positive charge and added per negative charge (<i>m</i><sub>e</sub> = 0.0005485799090441 Da).</p>
+<p class="electron-note"><strong data-t="electronHead">The electron mass is taken into account.</strong><span data-t="electronShort"> It is subtracted for positive ions and added for negative ions; ignoring it gives an error of about 2.7 ppm at <i>m</i>/<i>z</i> 200 (larger at lower <i>m</i>/<i>z</i>).</span></p>
 <p data-t="electronSurvey">A survey of about 3000 Supporting Information (SI) files from <i>Org. Lett.</i> (2023–2024) found errors in about 30% of the roughly 100,000 reported accurate-mass values; about two-thirds of these came from ignoring the electron mass (<a href="https://doi.org/10.1021/acs.orglett.4c03458" target="_blank" rel="noopener noreferrer">Christmann, <i>Org. Lett.</i> 2025, <i>27</i>, 4⁠–⁠7</a>).</p>
 <p data-t="molecularWeightMethod" data-tabs="calculator">The molecular weight is calculated from the CIAAW abridged standard atomic weights and shown to two decimal places, or to fewer when an element in the formula has fewer decimal places in its abridged value (Pb).</p>
 <p data-t="ppm">Error (ppm) = (measured − calculated) / calculated × 10⁶. Error (mDa) = (measured − calculated) × 1000.</p>
@@ -209,6 +209,6 @@
 
 <footer><p>© 2026 <a href="../../en/index.html" data-home="index">Yosuke Matsuo</a> · <a href="../../en/tools.html" data-home="tools" data-t="toolsPage">Tools</a></p><p><a href="https://github.com/yosuke-matsuo/yosuke-matsuo.github.io/tree/main/hrms-calc" data-t="sourceCode" target="_blank" rel="noopener noreferrer">Source code</a> · <span data-t="codeLicense">HRMS Calc code: </span><a href="../LICENSE.txt">MIT License</a></p></footer>
 </main>
-<script type="module" src="../app.js?v=20261212-3"></script>
+<script type="module" src="../app.js?v=20261212-4"></script>
 </body>
 </html>

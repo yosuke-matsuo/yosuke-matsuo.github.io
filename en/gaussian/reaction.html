@@ -23,8 +23,8 @@
 <title data-ja="遷移状態と反応経路（TS・IRC）｜Gaussian入門" data-en="Transition states and reaction paths (TS/IRC) | Gaussian guide">Transition states and reaction paths (TS/IRC) | Gaussian guide</title>
 <link rel="icon" href="../../images/icon.svg?v=20261211-3" type="image/svg+xml"/>
 <link rel="apple-touch-icon" href="../../images/apple-touch-icon.png?v=20261211-3"/>
-<link rel="stylesheet" href="../../styles.css?v=20261212-4"/>
-<script defer src="../../app.js?v=20261212-4"></script>
+<link rel="stylesheet" href="../../styles.css?v=20261212-5"/>
+<script defer src="../../app.js?v=20261212-5"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">Skip to content</a>
@@ -78,7 +78,7 @@ B 1 12 F" data-en="#p B3LYP/6-31G(d) Opt=ModRedundant
 
 (title, blank line, charge and multiplicity, coordinates, blank line, then:)
 
-B 1 12 F">#p B3LYP/6-31G(d) Opt=ModRedundant
+B 1 12 F" data-copy="partial">#p B3LYP/6-31G(d) Opt=ModRedundant
 
 (title, blank line, charge and multiplicity, coordinates, blank line, then:)
 
@@ -95,7 +95,7 @@ B 1 12 F</pre>
 </section>
 <section class="content-section reading" id="tsopt">
 <h2 data-en="TS search" data-ja="TS探索">TS search</h2>
-<pre class="input-block keep-lines" translate="no" lang="en">%chk=ts.chk
+<pre class="input-block keep-lines" translate="no" lang="en" data-copy="route">%chk=ts.chk
 #p B3LYP/6-31G(d) Opt=(TS,CalcFC) Freq</pre>
 <p><span data-lang="en"><code translate="no">CalcFC</code> computes the Hessian at the start.</span></p>
 <p><span data-lang="en">For errors such as reaching the step limit or a wrong number of negative eigenvalues, see <a href="./errors-ts.html">TS errors</a> and <a href="#recovery">Retrying a TS search</a>.</span></p>
@@ -121,9 +121,11 @@ B 1 12 F</pre>
 </section>
 <section class="content-section reading" id="irc">
 <h2 data-en="Checking the reaction path with IRC (intrinsic reaction coordinate)" data-ja="IRC（固有反応座標）による反応経路の確認">Checking the reaction path with IRC (intrinsic reaction coordinate)</h2>
-<pre class="input-block keep-lines" translate="no" lang="en">%oldchk=ts.chk
+<pre class="input-block keep-lines" translate="no" lang="en" data-copy="full" data-chk="">%oldchk=ts.chk
 %chk=ts_irc_fwd.chk
-#p B3LYP/6-31G(d) IRC=(RCFC,Forward,MaxPoints=40) Geom=AllCheck Guess=Read</pre>
+#p B3LYP/6-31G(d) IRC=(RCFC,Forward,MaxPoints=40) Geom=AllCheck Guess=Read
+
+</pre>
 <p><span data-lang="en">Run <code translate="no">Reverse</code> the same way. Look at the endpoint structures; if they are still changing, increase <code translate="no">MaxPoints</code>. Relax the endpoints with Opt Freq and confirm they fall into the reactant and product (or intermediate) minima.</span></p>
 <p><span data-lang="en"><code translate="no">Forward</code>/<code translate="no">Reverse</code> are just labels; identify the reactant side from the structures.</span></p>
 <h3 data-en="References" data-ja="参考資料">References</h3>
@@ -133,7 +135,7 @@ B 1 12 F</pre>
 </section>
 <section class="content-section reading" id="conditions">
 <h2 data-en="Calculation settings: transition states" data-ja="計算条件：遷移状態">Calculation settings: transition states</h2><p class="note"><span data-lang="en">For the rest of the input, see <a href="./start.html#input">Parts of an input file</a>; for what each keyword does, see the <a href="./keywords.html">keyword reference</a>.</span></p>
-<article class="method-entry"><h3 id="ts-direct"><span data-lang="en">Direct TS search (<code translate="no">Opt=TS</code>)</span></h3><p><span data-lang="en">The standard form when a good TS guess exists. If the structure oscillates, reduce <code translate="no">MaxStep</code> (e.g., <code translate="no">MaxStep=5</code>; in units of 0.01 Bohr or 0.01 rad; default 30).</span></p><pre class="input-block keep-lines" translate="no" lang="en">%chk=ts-direct.chk
+<article class="method-entry"><h3 id="ts-direct"><span data-lang="en">Direct TS search (<code translate="no">Opt=TS</code>)</span></h3><p><span data-lang="en">The standard form when a good TS guess exists. If the structure oscillates, reduce <code translate="no">MaxStep</code> (e.g., <code translate="no">MaxStep=5</code>; in units of 0.01 Bohr or 0.01 rad; default 30).</span></p><pre class="input-block keep-lines" translate="no" lang="en" data-copy="route">%chk=ts-direct.chk
 #p M062X/6-31+G(d,p) Opt=(TS,CalcFC,Tight)
    SCRF=(SMD,Solvent=Acetonitrile)</pre><p class="muted"><span data-en="See: " data-ja="参考：">See: </span><a href="https://gaussian.com/opt/" target="_blank" rel="noopener noreferrer" data-ja="Gaussian公式：Opt" data-en="Gaussian: Opt">Gaussian: Opt</a></p></article>
 <article class="method-entry"><h3 data-en="QST2" data-ja="QST2" id="ts-qst2">QST2</h3><p><span data-lang="en">Searches from reactant and product. Atom order must match exactly; write a title/charge-multiplicity/coordinate block for each. Do not add <code translate="no">Opt=TS</code>.</span></p><pre class="input-block keep-lines" translate="no" data-ja="%chk=ts-qst2.chk
@@ -162,7 +164,7 @@ product
 
 0 1
 (coordinates, same atom order)
-">%chk=ts-qst2.chk
+" data-copy="partial">%chk=ts-qst2.chk
 #p M062X/6-31+G(d,p) Opt=(QST2,CalcFC,Tight)
    SCRF=(SMD,Solvent=Acetonitrile)
 
@@ -176,21 +178,27 @@ product
 0 1
 (coordinates, same atom order)
 </pre><p class="muted"><span data-en="See: " data-ja="参考：">See: </span><a href="https://gaussian.com/qst2/" target="_blank" rel="noopener noreferrer" data-ja="Gaussian公式：QST2/QST3" data-en="Gaussian: QST2/QST3">Gaussian: QST2/QST3</a></p></article>
-<article class="method-entry"><h3 data-en="Freq of the converged TS" data-ja="収束したTSのFreq" id="ts-freq">Freq of the converged TS</h3><p data-en="Use the same settings as the TS search." data-ja="TS探索と同じ条件で計算します。">Use the same settings as the TS search.</p><pre class="input-block keep-lines" translate="no" lang="en">%oldchk=ts-direct.chk
+<article class="method-entry"><h3 data-en="Freq of the converged TS" data-ja="収束したTSのFreq" id="ts-freq">Freq of the converged TS</h3><p data-en="Use the same settings as the TS search." data-ja="TS探索と同じ条件で計算します。">Use the same settings as the TS search.</p><pre class="input-block keep-lines" translate="no" lang="en" data-copy="full" data-chk="">%oldchk=ts-direct.chk
 %chk=ts_freq.chk
 #p M062X/6-31+G(d,p) Freq Geom=AllCheck Guess=Read
-   SCRF=(SMD,Solvent=Acetonitrile)</pre><p class="muted"><span data-en="See: " data-ja="参考：">See: </span><a href="https://gaussian.com/freq/" target="_blank" rel="noopener noreferrer" data-ja="Gaussian公式：Freq" data-en="Gaussian: Freq">Gaussian: Freq</a></p></article>
+   SCRF=(SMD,Solvent=Acetonitrile)
+
+</pre><p class="muted"><span data-en="See: " data-ja="参考：">See: </span><a href="https://gaussian.com/freq/" target="_blank" rel="noopener noreferrer" data-ja="Gaussian公式：Freq" data-en="Gaussian: Freq">Gaussian: Freq</a></p></article>
 </section>
 <section class="content-section reading" id="conditions-irc">
 <h2 data-en="Calculation settings: IRC" data-ja="計算条件：IRC">Calculation settings: IRC</h2>
-<article class="method-entry"><h3 data-en="HPC (default algorithm)" data-ja="HPC（既定のアルゴリズム）" id="irc-hpc">HPC (default algorithm)</h3><p><span data-lang="en">Start from the coordinates of the TS confirmed by the frequency calculation. Without a direction option both directions are followed in one job; here Forward and Reverse are separate jobs so that each can be redone on its own. The defaults are <code translate="no">MaxPoints=10</code> and <code translate="no">StepSize=10</code> (in units of 0.01 Bohr); with a smaller <code translate="no">StepSize</code>, increase <code translate="no">MaxPoints</code> to follow the same path length. Read the <code translate="no">.chk</code> of the TS Freq job with <code translate="no">%oldchk</code> and use its Hessian with <code translate="no">RCFC</code>. Keep the functional, basis set and solvent model of the TS search and Freq.</span></p><pre class="input-block keep-lines" translate="no" lang="en">%oldchk=ts_freq.chk
+<article class="method-entry"><h3 data-en="HPC (default algorithm)" data-ja="HPC（既定のアルゴリズム）" id="irc-hpc">HPC (default algorithm)</h3><p><span data-lang="en">Start from the coordinates of the TS confirmed by the frequency calculation. Without a direction option both directions are followed in one job; here Forward and Reverse are separate jobs so that each can be redone on its own. The defaults are <code translate="no">MaxPoints=10</code> and <code translate="no">StepSize=10</code> (in units of 0.01 Bohr); with a smaller <code translate="no">StepSize</code>, increase <code translate="no">MaxPoints</code> to follow the same path length. Read the <code translate="no">.chk</code> of the TS Freq job with <code translate="no">%oldchk</code> and use its Hessian with <code translate="no">RCFC</code>. Keep the functional, basis set and solvent model of the TS search and Freq.</span></p><pre class="input-block keep-lines" translate="no" lang="en" data-copy="full" data-chk="">%oldchk=ts_freq.chk
 %chk=ts_irc_fwd.chk
 #p M062X/6-31+G(d,p) IRC=(RCFC,Forward,HPC,MaxPoints=80,StepSize=5)
-   Geom=AllCheck Guess=Read SCRF=(SMD,Solvent=Acetonitrile)</pre><p class="muted"><span data-en="See: " data-ja="参考：">See: </span><a href="https://gaussian.com/irc/" target="_blank" rel="noopener noreferrer" data-ja="Gaussian公式：IRC" data-en="Gaussian: IRC">Gaussian: IRC</a></p></article>
-<article class="method-entry"><h3 data-en="LQA (when the HPC corrector does not converge)" data-ja="LQA（HPCの補正段階が収束しないとき）" id="irc-lqa">LQA (when the HPC corrector does not converge)</h3><p data-en="Same TS, direction and step size; only the algorithm changes to LQA." data-ja="同じTS・同じ方向・同じ刻みで、アルゴリズムだけをLQAに変えます。">Same TS, direction and step size; only the algorithm changes to LQA.</p><pre class="input-block keep-lines" translate="no" lang="en">%oldchk=ts_freq.chk
+   Geom=AllCheck Guess=Read SCRF=(SMD,Solvent=Acetonitrile)
+
+</pre><p class="muted"><span data-en="See: " data-ja="参考：">See: </span><a href="https://gaussian.com/irc/" target="_blank" rel="noopener noreferrer" data-ja="Gaussian公式：IRC" data-en="Gaussian: IRC">Gaussian: IRC</a></p></article>
+<article class="method-entry"><h3 data-en="LQA (when the HPC corrector does not converge)" data-ja="LQA（HPCの補正段階が収束しないとき）" id="irc-lqa">LQA (when the HPC corrector does not converge)</h3><p data-en="Same TS, direction and step size; only the algorithm changes to LQA." data-ja="同じTS・同じ方向・同じ刻みで、アルゴリズムだけをLQAに変えます。">Same TS, direction and step size; only the algorithm changes to LQA.</p><pre class="input-block keep-lines" translate="no" lang="en" data-copy="full" data-chk="">%oldchk=ts_freq.chk
 %chk=ts_irc_fwd_lqa.chk
 #p M062X/6-31+G(d,p) IRC=(RCFC,Forward,LQA,MaxPoints=80,StepSize=5)
-   Geom=AllCheck Guess=Read SCRF=(SMD,Solvent=Acetonitrile)</pre><p class="muted"><span data-en="See: " data-ja="参考：">See: </span><a href="https://gaussian.com/irc/" target="_blank" rel="noopener noreferrer" data-ja="Gaussian公式：IRC" data-en="Gaussian: IRC">Gaussian: IRC</a></p></article>
+   Geom=AllCheck Guess=Read SCRF=(SMD,Solvent=Acetonitrile)
+
+</pre><p class="muted"><span data-en="See: " data-ja="参考：">See: </span><a href="https://gaussian.com/irc/" target="_blank" rel="noopener noreferrer" data-ja="Gaussian公式：IRC" data-en="Gaussian: IRC">Gaussian: IRC</a></p></article>
 </section>
 <section class="content-section reading" id="recovery">
 <h2 data-en="Retrying a TS search" data-ja="TS再探索の手順">Retrying a TS search</h2>
@@ -206,7 +214,7 @@ product
 <section class="content-section reading" id="mode-freq">
 <h3 data-en="Frequency calculation to inspect the imaginary modes" data-ja="虚振動の動きを調べる振動数計算">Frequency calculation to inspect the imaginary modes</h3>
 <p data-en="The eigenvectors printed by the optimizer (Gaussian&#x27;s Berny method) are partial, so they cannot be used as atomic displacements. Run Freq alone at the stopped geometry to obtain vibrational modes that give the motion of all atoms in Cartesian coordinates." data-ja="最適化（GaussianのBerny法）の出力に出る固有ベクトルは一部の成分だけなので、原子の変位としては使えません。止まった構造でFreqだけを実行し、全原子の動きを直交座標で表した振動モードを得ます。">The eigenvectors printed by the optimizer (Gaussian&#x27;s Berny method) are partial, so they cannot be used as atomic displacements. Run Freq alone at the stopped geometry to obtain vibrational modes that give the motion of all atoms in Cartesian coordinates.</p>
-<pre class="input-block keep-lines" translate="no" lang="en">#p B3LYP/6-31G(d) Freq</pre>
+<pre class="input-block keep-lines" translate="no" lang="en" data-copy="route">#p B3LYP/6-31G(d) Freq</pre>
 <p data-en="This Freq is for finding directions only; use the same functional, basis set and solvent as the TS search. Do not use its frequencies or thermochemistry, and do not start an IRC from it." data-ja="このFreqは方向を調べるためのものです。汎関数・基底関数・溶媒はTS探索と同じにします。振動数と熱力学量は使わず、IRCの出発点にもしません。">This Freq is for finding directions only; use the same functional, basis set and solvent as the TS search. Do not use its frequencies or thermochemistry, and do not start an IRC from it.</p>
 </section>
 <section class="content-section reading" id="displace">

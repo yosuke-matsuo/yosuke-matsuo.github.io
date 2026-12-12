@@ -117,3 +117,27 @@ footer{padding:1.6rem 0 2.2rem;border-top:1px solid var(--line);color:var(--mute
 .viewer-box:hover :is(.full-toggle,.struct-nav),.viewer-box:focus-within :is(.full-toggle,.struct-nav),.viewer-box.full :is(.full-toggle,.struct-nav),.viewer-box:fullscreen :is(.full-toggle,.struct-nav){opacity:1}
 @media(hover:none){.full-toggle,.struct-nav{opacity:1}}
 @media(max-width:820px){#paste{flex:none}}
+/* layout of 2026-12: task line, input on the left (about 40%), view on the right (about 60%), result under the view */
+.task-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:.3rem 1.5rem;margin:.6rem 0 0}
+.task-line{margin:0;color:#233f33;font-size:1.1rem;font-weight:600}
+.method-lead{max-width:45em}
+#method .features{max-width:45em;padding-left:1.2em}
+.workspace{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}
+.pane-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.3rem 1rem;min-height:2.4rem;margin-bottom:.35rem}
+.pane-top .pane-label{margin:0;font-size:1rem}
+.example-menu{position:relative}
+.example-menu summary{display:inline-flex;align-items:center;min-height:2.4rem;padding:.4rem .8rem;border:1px solid #b6c0c9;border-radius:.2rem;background:var(--surface);cursor:pointer;list-style:none}
+.example-menu summary::-webkit-details-marker{display:none}
+.example-menu summary::after{content:"▾";margin-left:.4rem;color:var(--muted)}
+.example-menu[open] summary::after{content:"▴"}
+.example-list{position:absolute;z-index:20;top:calc(100% + .25rem);left:0;display:flex;flex-direction:column;gap:.3rem;width:max-content;max-width:calc(100vw - 2rem);padding:.4rem;border:1px solid var(--line);border-radius:.3rem;background:#fff;box-shadow:0 6px 18px rgba(20,30,40,.12)}
+.example-list button{text-align:left;background:#fff;white-space:normal}
+#inputPane .controls button,#inputPane .example-menu summary{min-height:2.5rem}
+.read-summary{display:flex;flex-wrap:wrap;align-items:baseline;gap:.2rem 1.2rem;margin:.8rem 0 0;padding:.6rem 0;border-top:1px solid var(--line);font-size:.95rem;font-variant-numeric:tabular-nums}
+.read-head{color:#233f33;font-weight:600}
+.view-settings{margin-top:.8rem}
+.view-settings summary{color:var(--blue);font-size:.92rem;cursor:pointer}
+.view-settings .controls:first-of-type{margin-top:.5rem}
+@media(max-width:820px){.workspace{grid-template-columns:1fr}}
+#inputPane .controls{align-items:center}#inputPane .controls>button,#inputPane .example-menu summary{height:2.5rem;padding-top:0;padding-bottom:0}
+@media(max-width:560px){.example-menu[open]{flex-basis:100%}.example-list{position:static;width:auto;margin-top:.3rem;box-shadow:none}}
