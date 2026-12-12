@@ -71,14 +71,25 @@ function joinSpacedNumbers(s, signWasApart) {
 
 // coordinates of an atom read from a line, as numbers (a minus sign may be U+2212)
 const coordsOf = a => a.coords.map(v => parseFloat(String(v).replace(/[−–]/, '-')));
-// whether atoms (as read, taken in angstrom) of one part are bonded to the other and none of them coincide
+// whether atoms (as read, taken in angstrom) of one part are bonded to the other and none of them coincide; atoms are
+// put in cells of 3 A, and only atoms in the cells around are compared (a bond is shorter than 6 A)
 function joinsOn(before, after) {
-  const d = (a, b) => { const p = coordsOf(a), q = coordsOf(b); return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); };
+  const C = 3, key = (i, j, k) => `${i},${j},${k}`, cells = new Map();
+  for (const b of before) {
+    const p = coordsOf(b), c = p.map(v => Math.floor(v / C)), k = key(...c);
+    if (!cells.has(k)) cells.set(k, []);
+    cells.get(k).push([b, p]);
+  }
   let bond = false;
-  for (const a of after) for (const b of before) {
-    const x = d(a, b), r = covalentRadius(a.el.z) + covalentRadius(b.el.z);
-    if (x < 0.5 * r) return false;
-    if (x < 1.2 * r) bond = true;
+  for (const a of after) {
+    const p = coordsOf(a), c = p.map(v => Math.floor(v / C));
+    for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) for (let k = -2; k <= 2; k++) {
+      for (const [b, q] of cells.get(key(c[0] + i, c[1] + j, c[2] + k)) || []) {
+        const x = Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]), r = covalentRadius(a.el.z) + covalentRadius(b.el.z);
+        if (x < 0.5 * r) return false;
+        if (x < 1.2 * r) bond = true;
+      }
+    }
   }
   return bond;
 }

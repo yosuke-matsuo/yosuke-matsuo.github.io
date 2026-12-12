@@ -1106,6 +1106,11 @@ test('PDF copies: digits spaced one by one, running heads at page breaks, contin
   // the same text once, not next to a page number, is a title: two structures
   const titled = parseCoordinates(['Ethane', ...rowsOf(ETHANE.slice(0, 5)), '', 'Ethane cation', ...rowsOf(ETHANE.slice(5))].join('\n'));
   assert.equal(titled.structures.length, 2);
+  // a long chain cut by its name repeated at a page break is read without a long wait
+  const chain = Array.from({ length: 6000 }, (_, i) => `C ${(i * 1.5).toFixed(4)} 0.0000 0.0000`);
+  let t1 = Date.now();
+  const long = parseCoordinates(['Chain', ...chain.slice(0, 3000), 'S1', 'Chain', ...chain.slice(3000), 'S2'].join('\n'));
+  assert.deepEqual(long.structures.map(s => s.atoms.length), [6000]); assert.ok(Date.now() - t1 < 3000, `${Date.now() - t1} ms`);
   // two structures of the same name with page numbers after each stay two structures
   const pages = parseCoordinates(['Water', ...rowsOf(WATER), 'S1', 'Water', ...rowsOf(WATER), 'S2'].join('\n'));
   assert.deepEqual(pages.structures.map(s => s.atoms.length), [3, 3]);
