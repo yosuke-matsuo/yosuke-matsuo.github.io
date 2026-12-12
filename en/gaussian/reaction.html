@@ -23,8 +23,8 @@
 <title data-ja="遷移状態と反応経路（TS・IRC）｜Gaussian入門" data-en="Transition states and reaction paths (TS/IRC) | Gaussian guide">Transition states and reaction paths (TS/IRC) | Gaussian guide</title>
 <link rel="icon" href="../../images/icon.svg?v=20261211-3" type="image/svg+xml"/>
 <link rel="apple-touch-icon" href="../../images/apple-touch-icon.png?v=20261211-3"/>
-<link rel="stylesheet" href="../../styles.css?v=20261211-9"/>
-<script defer src="../../app.js?v=20261211-9"></script>
+<link rel="stylesheet" href="../../styles.css?v=20261212-1"/>
+<script defer src="../../app.js?v=20261212-1"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">Skip to content</a>
@@ -95,7 +95,8 @@ B 1 12 F</pre>
 </section>
 <section class="content-section reading" id="tsopt">
 <h2 data-en="TS search" data-ja="TS探索">TS search</h2>
-<pre class="input-block keep-lines" translate="no" lang="en">#p B3LYP/6-31G(d) Opt=(TS,CalcFC) Freq</pre>
+<pre class="input-block keep-lines" translate="no" lang="en">%chk=ts.chk
+#p B3LYP/6-31G(d) Opt=(TS,CalcFC) Freq</pre>
 <p><span data-lang="en"><code translate="no">CalcFC</code> computes the Hessian at the start.</span></p>
 <p><span data-lang="en">For errors such as reaching the step limit or a wrong number of negative eigenvalues, see <a href="./errors-ts.html">TS errors</a> and <a href="#recovery">Retrying a TS search</a>.</span></p>
 <h3 data-en="References" data-ja="参考資料">References</h3>
@@ -112,7 +113,7 @@ B 1 12 F</pre>
 <li data-en="The Freq part of the output says Stationary point found." data-ja="Freqの部分に Stationary point found がある。">The Freq part of the output says Stationary point found.</li>
 </ul>
 <p><span data-lang="en">If there are two or more imaginary frequencies, displace the structure along the extra mode and search again (see <a href="#recovery">Retrying a TS search</a>). If there is none, the search has converged to a minimum; rebuild the guess (<a href="#guess">Prepare a TS guess</a>).</span></p>
-<p><span data-lang="en">Compute the barrier from the <i>G</i> of the TS and the reactant, calculated under the same conditions and standard state. Use the <i>G</i> of the most stable conformer of the reactant. When the number of molecules changes (e.g., a bimolecular reaction), convert the standard state from 1 atm to 1 mol/L (1.89 kcal/mol per species at 298.15 K). For combining a higher-level SP with thermal corrections and for low-frequency corrections, see <a href="./conformers.html#sp-thermal">Combining SP with thermal corrections</a>.</span></p>
+<p><span data-lang="en">Compute the barrier from the <i>G</i> of the TS and the reactant, calculated under the same conditions and standard state. Use the <i>G</i> of the most stable conformer of the reactant. Gaussian gives <i>G</i> for a standard state of 1 atm in the gas phase. Converting to 1 mol/L in solution raises the <i>G</i> of each species by 1.89 kcal/mol (<i>RT</i> ln 24.46) at 298.15 K. For a bimolecular reaction in which A and B form the TS, the barrier <i>G</i>(TS) − <i>G</i>(A) − <i>G</i>(B) becomes 1.89 kcal/mol lower. For the barrier from the complex of A and B (AB), <i>G</i>(TS) − <i>G</i>(AB), the conversion cancels, so state which reference the energy diagram uses. For combining a higher-level SP with thermal corrections and for low-frequency corrections, see <a href="./conformers.html#sp-thermal">Combining SP with thermal corrections</a>.</span></p>
 <h3 data-en="References" data-ja="参考資料">References</h3>
 <ul class="compact-list reference-list">
 <li><a href="https://gaussian.com/freq/" target="_blank" rel="noopener noreferrer" data-ja="Gaussian公式：Freq" data-en="Gaussian: Freq">Gaussian: Freq</a></li>
@@ -120,7 +121,7 @@ B 1 12 F</pre>
 </section>
 <section class="content-section reading" id="irc">
 <h2 data-en="Checking the reaction path with IRC (intrinsic reaction coordinate)" data-ja="IRC（固有反応座標）による反応経路の確認">Checking the reaction path with IRC (intrinsic reaction coordinate)</h2>
-<pre class="input-block keep-lines" translate="no" lang="en">%oldchk=ts_freq.chk
+<pre class="input-block keep-lines" translate="no" lang="en">%oldchk=ts.chk
 %chk=ts_irc_fwd.chk
 #p B3LYP/6-31G(d) IRC=(RCFC,Forward,MaxPoints=40) Geom=AllCheck Guess=Read</pre>
 <p><span data-lang="en">Run <code translate="no">Reverse</code> the same way. Look at the endpoint structures; if they are still changing, increase <code translate="no">MaxPoints</code>. Relax the endpoints with Opt Freq and confirm they fall into the reactant and product (or intermediate) minima.</span></p>
@@ -182,12 +183,14 @@ product
 </section>
 <section class="content-section reading" id="conditions-irc">
 <h2 data-en="Calculation settings: IRC" data-ja="計算条件：IRC">Calculation settings: IRC</h2>
-<article class="method-entry"><h3 data-en="HPC (default algorithm)" data-ja="HPC（既定のアルゴリズム）" id="irc-hpc">HPC (default algorithm)</h3><p><span data-lang="en">Start from the coordinates of the TS confirmed by the frequency calculation. Without a direction option both directions are followed in one job; here Forward and Reverse are separate jobs so that each can be redone on its own. The defaults are <code translate="no">MaxPoints=10</code> and <code translate="no">StepSize=10</code> (in units of 0.01 Bohr); with a smaller <code translate="no">StepSize</code>, increase <code translate="no">MaxPoints</code> to follow the same path length. If the <code translate="no">.chk</code> from the TS Freq job is available, reuse its Hessian with <code translate="no">RCFC</code> and <code translate="no">%oldchk</code> instead of <code translate="no">CalcFC</code>.</span></p><pre class="input-block keep-lines" translate="no" lang="en">%chk=irc-hpc.chk
-#p M062X/6-31+G(d,p) IRC=(CalcFC,Forward,HPC,MaxPoints=80,StepSize=5)
-   SCRF=(SMD,Solvent=Acetonitrile)</pre><p class="muted"><span data-en="See: " data-ja="参考：">See: </span><a href="https://gaussian.com/irc/" target="_blank" rel="noopener noreferrer" data-ja="Gaussian公式：IRC" data-en="Gaussian: IRC">Gaussian: IRC</a></p></article>
-<article class="method-entry"><h3 data-en="LQA (when the HPC corrector does not converge)" data-ja="LQA（HPCの補正段階が収束しないとき）" id="irc-lqa">LQA (when the HPC corrector does not converge)</h3><p data-en="Same TS, direction and step size; only the algorithm changes to LQA." data-ja="同じTS・同じ方向・同じ刻みで、アルゴリズムだけをLQAに変えます。">Same TS, direction and step size; only the algorithm changes to LQA.</p><pre class="input-block keep-lines" translate="no" lang="en">%chk=irc-lqa.chk
-#p M062X/6-31+G(d,p) IRC=(CalcFC,Forward,LQA,MaxPoints=80,StepSize=5)
-   SCRF=(SMD,Solvent=Acetonitrile)</pre><p class="muted"><span data-en="See: " data-ja="参考：">See: </span><a href="https://gaussian.com/irc/" target="_blank" rel="noopener noreferrer" data-ja="Gaussian公式：IRC" data-en="Gaussian: IRC">Gaussian: IRC</a></p></article>
+<article class="method-entry"><h3 data-en="HPC (default algorithm)" data-ja="HPC（既定のアルゴリズム）" id="irc-hpc">HPC (default algorithm)</h3><p><span data-lang="en">Start from the coordinates of the TS confirmed by the frequency calculation. Without a direction option both directions are followed in one job; here Forward and Reverse are separate jobs so that each can be redone on its own. The defaults are <code translate="no">MaxPoints=10</code> and <code translate="no">StepSize=10</code> (in units of 0.01 Bohr); with a smaller <code translate="no">StepSize</code>, increase <code translate="no">MaxPoints</code> to follow the same path length. Read the <code translate="no">.chk</code> of the TS Freq job with <code translate="no">%oldchk</code> and use its Hessian with <code translate="no">RCFC</code>. Keep the functional, basis set and solvent model of the TS search and Freq.</span></p><pre class="input-block keep-lines" translate="no" lang="en">%oldchk=ts_freq.chk
+%chk=ts_irc_fwd.chk
+#p M062X/6-31+G(d,p) IRC=(RCFC,Forward,HPC,MaxPoints=80,StepSize=5)
+   Geom=AllCheck Guess=Read SCRF=(SMD,Solvent=Acetonitrile)</pre><p class="muted"><span data-en="See: " data-ja="参考：">See: </span><a href="https://gaussian.com/irc/" target="_blank" rel="noopener noreferrer" data-ja="Gaussian公式：IRC" data-en="Gaussian: IRC">Gaussian: IRC</a></p></article>
+<article class="method-entry"><h3 data-en="LQA (when the HPC corrector does not converge)" data-ja="LQA（HPCの補正段階が収束しないとき）" id="irc-lqa">LQA (when the HPC corrector does not converge)</h3><p data-en="Same TS, direction and step size; only the algorithm changes to LQA." data-ja="同じTS・同じ方向・同じ刻みで、アルゴリズムだけをLQAに変えます。">Same TS, direction and step size; only the algorithm changes to LQA.</p><pre class="input-block keep-lines" translate="no" lang="en">%oldchk=ts_freq.chk
+%chk=ts_irc_fwd_lqa.chk
+#p M062X/6-31+G(d,p) IRC=(RCFC,Forward,LQA,MaxPoints=80,StepSize=5)
+   Geom=AllCheck Guess=Read SCRF=(SMD,Solvent=Acetonitrile)</pre><p class="muted"><span data-en="See: " data-ja="参考：">See: </span><a href="https://gaussian.com/irc/" target="_blank" rel="noopener noreferrer" data-ja="Gaussian公式：IRC" data-en="Gaussian: IRC">Gaussian: IRC</a></p></article>
 </section>
 <section class="content-section reading" id="recovery">
 <h2 data-en="Retrying a TS search" data-ja="TS再探索の手順">Retrying a TS search</h2>
@@ -239,6 +242,6 @@ product
 </section>
 </div>
 </main>
-<footer><p class="copyright">© 2026 Yosuke Matsuo</p><p data-ja="最終更新：2026年12月11日" data-en="Last updated: December 11, 2026" class="copyright">Last updated: December 11, 2026</p></footer>
+<footer><p class="copyright">© 2026 Yosuke Matsuo</p><p data-ja="最終更新：2026年12月12日" data-en="Last updated: December 12, 2026" class="copyright">Last updated: December 12, 2026</p></footer>
 </body>
 </html>

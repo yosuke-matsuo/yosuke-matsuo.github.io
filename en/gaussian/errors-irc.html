@@ -23,8 +23,8 @@
 <title data-ja="IRCエラー｜Gaussian入門" data-en="IRC errors | Gaussian guide">IRC errors | Gaussian guide</title>
 <link rel="icon" href="../../images/icon.svg?v=20261211-3" type="image/svg+xml"/>
 <link rel="apple-touch-icon" href="../../images/apple-touch-icon.png?v=20261211-3"/>
-<link rel="stylesheet" href="../../styles.css?v=20261211-9"/>
-<script defer src="../../app.js?v=20261211-9"></script>
+<link rel="stylesheet" href="../../styles.css?v=20261212-1"/>
+<script defer src="../../app.js?v=20261212-1"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">Skip to content</a>
@@ -41,7 +41,7 @@
 <h2 data-en="Errors during an IRC" data-ja="IRCのエラー">Errors during an IRC</h2>
 <article class="error-entry"><h3 data-en="Corrector iterations do not converge" data-ja="補正の反復が収束しない" id="corrector">Corrector iterations do not converge</h3><pre class="error-marker" translate="no" lang="en">Maximum number of corrector steps exceded</pre><p><strong data-en="Cause: " data-ja="原因：">Cause: </strong><span data-en="The path-correction iterations (corrector) did not converge within the iteration limit." data-ja="経路を補正する反復（corrector）が上限の回数までに収束しません。">The path-correction iterations (corrector) did not converge within the iteration limit.</span></p><strong data-en="What to do" data-ja="対処" class="action-label">What to do</strong><ol class="compact-list">
 <li data-en="Check whether an SCF failure or a memory/disk shortage happened first." data-ja="SCFの失敗やメモリ・ディスク不足が先に起きていないかを確認します。">Check whether an SCF failure or a memory/disk shortage happened first.</li>
-<li><span data-lang="en">If this error occurs with the default algorithm (no option, or <code translate="no">IRC=HPC</code>), recompute from the same TS with <code translate="no">IRC=LQA</code>: read the TS Freq <code translate="no">.chk</code> with <code translate="no">%oldchk</code> and keep the direction of the original job (input below).</span></li>
+<li><span data-lang="en">If this error occurs with the default algorithm (no option, or <code translate="no">IRC=HPC</code>), recompute from the same TS with <code translate="no">IRC=LQA</code>: read the TS Freq <code translate="no">.chk</code> with <code translate="no">%oldchk</code> and keep the direction and the functional, basis set and solvent model of the original job (the input below continues <a href="./reaction.html#conditions-irc">Calculation settings: IRC</a>).</span></li>
 <li><span data-lang="en">Reducing <code translate="no">StepSize</code> (e.g., 10 → 5) can also help.</span></li>
 </ol></article>
 <article class="error-entry"><h3 data-en="IRC point limit reached" data-ja="IRCの点数の上限に達した" id="irc-maxpoints">IRC point limit reached</h3><pre class="error-marker" translate="no" lang="en">Maximum number of steps reached.</pre><p><strong data-en="Cause: " data-ja="原因：">Cause: </strong><span><span data-lang="en">The IRC ran to <code translate="no">MaxPoints</code> and stopped normally, but the endpoint may not have reached a minimum yet.</span></span></p><strong data-en="What to do" data-ja="対処" class="action-label">What to do</strong><ol class="compact-list">
@@ -54,8 +54,8 @@
 <h2 data-en="Example input for retracing with LQA" data-ja="LQAで再追跡する入力例">Example input for retracing with LQA</h2>
 <pre class="input-block keep-lines" translate="no" lang="en">%oldchk=ts_freq.chk
 %chk=ts_irc_fwd_lqa.chk
-#p B3LYP/6-31G(d) SCRF=(SMD,Solvent=Methanol)
- IRC=(RCFC,Forward,LQA,MaxPoints=80,StepSize=5) Geom=AllCheck Guess=Read</pre>
+#p M062X/6-31+G(d,p) IRC=(RCFC,Forward,LQA,MaxPoints=80,StepSize=5)
+   Geom=AllCheck Guess=Read SCRF=(SMD,Solvent=Acetonitrile)</pre>
 <p><span data-lang="en">If <code translate="no">Reverse</code> failed, change <code translate="no">Forward</code> to <code translate="no">Reverse</code> and <code translate="no">%chk</code> to <code translate="no">ts_irc_rev_lqa.chk</code>. <code translate="no">Geom=AllCheck</code> reads the title, geometry, charge and multiplicity from the <code translate="no">.chk</code>, so omit the title, the charge/multiplicity line and the coordinates. Halving <code translate="no">StepSize</code> doubles the <code translate="no">MaxPoints</code> needed to follow the same path length.</span></p>
 </section>
 <section class="content-section reading" id="related">
@@ -68,6 +68,6 @@
 </section>
 </div>
 </main>
-<footer><p class="copyright">© 2026 Yosuke Matsuo</p><p data-ja="最終更新：2026年12月9日" data-en="Last updated: December 9, 2026" class="copyright">Last updated: December 9, 2026</p></footer>
+<footer><p class="copyright">© 2026 Yosuke Matsuo</p><p data-ja="最終更新：2026年12月12日" data-en="Last updated: December 12, 2026" class="copyright">Last updated: December 12, 2026</p></footer>
 </body>
 </html>
