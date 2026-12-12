@@ -43,20 +43,20 @@
  }
 }
 </script>
-<link rel="icon" href="../icon.svg?v=20261212-12" type="image/svg+xml">
-<link rel="apple-touch-icon" href="../apple-touch-icon.png?v=20261212-12">
-<link rel="stylesheet" href="../style.css?v=20261212-12">
+<link rel="icon" href="../icon.svg?v=20261212-14" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png?v=20261212-14">
+<link rel="stylesheet" href="../style.css?v=20261212-14">
 </head>
 <body>
 <a class="skip-link" href="#main" data-t="skip">Skip to content</a>
 <header class="site-header">
-<h1 class="brand"><img class="brand-icon" src="../icon.svg?v=20261212-12" alt="" width="26" height="26">Coord3D<span class="brand-sub" data-t="brandSub"> (3D Viewer and Converter for Molecular Coordinates)</span></h1>
+<h1 class="brand"><img class="brand-icon" src="../icon.svg?v=20261212-14" alt="" width="26" height="26">Coord3D<span class="brand-sub" data-t="brandSub"> (3D Viewer and Converter for Molecular Coordinates)</span></h1>
 <a class="home-link" href="../../en/tools.html" data-home="tools">← <span data-t="toolsPage">Tools</span></a>
 <div class="language-switch" role="group" aria-label="Language" data-t-label="languageLabel"><button type="button" id="langJa" lang="ja" aria-pressed="false">日本語</button><button type="button" id="langEn" lang="en" aria-pressed="true">English</button></div>
 </header>
 <main id="main">
 <div class="intro">
-<p class="lead" data-t="intro">Paste Cartesian coordinates copied from a paper's supporting information (SI) to view and save molecular structures in 3D. Minus signs and line breaks altered by copying from a PDF are repaired, and page numbers within the coordinates are skipped. Tables with several structures side by side are also read.</p>
+<p class="lead" data-t="intro">Paste coordinates copied from a paper's supporting information (SI) to view and save structures in 3D. Broken lines and minus signs from PDF copies are repaired, and page numbers and side-by-side coordinate tables are handled.</p>
 <noscript><p class="notice" data-t="noscript">This tool requires JavaScript.</p></noscript>
 <div class="task-head"><p class="task-line" data-t="taskLine">Paste coordinates or drop a file.</p><a href="#method" data-t="formatsLink">Formats and parsing</a></div>
 </div>
@@ -74,7 +74,6 @@
 <button type="button" id="clear" data-t="clear">Clear</button>
 </div>
 <p id="fileStatus" class="hint" role="status"></p><p id="exampleUndo" class="hint" hidden><span data-t="exampleReplaced">The input was replaced with the example.</span> <button type="button" class="link-button" id="undoExample" data-t="exampleUndo">Restore previous input</button></p>
-<p class="hint" id="formatsNote" data-t="formatsNote">Reads lines with an element symbol and X, Y, Z (XYZ, Gaussian and ORCA input and output, and more), and MOL, SDF, MOL2, PDB, CIF, CML, cube, fchk, Molden and Chemical JSON. See <a href="#method">How coordinates are read and checked</a>.</p>
 </div>
 <div class="pane" id="viewPane">
 <div class="view-head" id="viewHead" hidden><label class="inline-field" id="pickBox" hidden><span data-t="shownLabel">Structure</span><select id="structureSelect"></select></label><span id="viewInfo"></span><a href="#report" id="warnLink" hidden></a></div>
@@ -84,8 +83,11 @@
 <p id="readSummary" class="read-summary" hidden></p>
 <div class="controls" id="quickSave" hidden>
 <label class="inline-field"><span data-t="formatLabel">Format</span><select id="format"><option value="xyz" data-t="fmtXyz">XYZ (.xyz)</option><option value="gjf" data-t="fmtGjf">Gaussian input (.gjf)</option><option value="orca" data-t="fmtOrca">ORCA input (.inp)</option><option value="csv" data-t="fmtCsv">CSV (.csv)</option><option value="pdb" data-t="fmtPdb">PDB (.pdb)</option><option value="mol" data-t="fmtMol">MOL (.mol)</option><option value="sdf" data-t="fmtSdf">SDF (.sdf)</option><option value="mol2" data-t="fmtMol2">MOL2 (.mol2)</option></select></label>
-<button type="button" class="primary" id="saveFile" data-t="saveFile">Save file</button><button type="button" id="copyText" data-t="copyText">Copy</button><button type="button" id="saveAll" hidden></button><span id="saveStatus" class="hint" role="status"></span>
+<button type="button" class="primary" id="saveFile" aria-describedby="saveError spinWarn" data-t="saveFile">Save file</button><button type="button" id="copyText" aria-describedby="saveError spinWarn" data-t="copyText">Copy</button><button type="button" id="saveAll" aria-describedby="saveAllNote" hidden></button><span id="saveStatus" class="hint" role="status"></span>
 </div>
+<p id="saveAllNote" class="hint" hidden></p>
+<p id="saveError" class="error" role="status" hidden></p>
+<p id="spinWarn" class="error" role="status" hidden></p>
 <div class="controls">
 <button type="button" id="resetView" data-t="resetView">Reset view</button>
 <button type="button" id="mirror" data-t="mirror" disabled>Mirror image</button>
@@ -108,9 +110,6 @@
 <label class="check"><input type="checkbox" id="fog" checked><span data-t="fog">Fade the back</span></label>
 </div>
 </details>
-<p id="saveAllNote" class="hint" hidden></p>
-<p id="saveError" class="error" role="status" hidden></p>
-<p id="spinWarn" class="error" role="status" hidden></p>
 <div id="save" class="save-box" hidden>
 <div class="save-fields">
 <label class="field wide"><span data-t="nameLabel">Name (used for the file name)</span><input type="text" id="name" autocomplete="off" spellcheck="false"></label>
@@ -171,7 +170,7 @@
 
 <footer><p>© 2026 <a href="../../en/index.html" data-home="index">Yosuke Matsuo</a> · <a href="../../en/tools.html" data-home="tools" data-t="toolsPage">Tools</a></p><p><a href="https://github.com/yosuke-matsuo/yosuke-matsuo.github.io/tree/main/coord3d" data-t="sourceCode" target="_blank" rel="noopener noreferrer">Source code</a> · <span data-t="codeLicense">Coord3D program: </span><a href="../LICENSE.txt">MIT License</a></p></footer>
 </main>
-<script src="../vendor/3Dmol-min.js?v=20261212-12"></script>
-<script type="module" src="../app.js?v=20261212-12"></script>
+<script src="../vendor/3Dmol-min.js?v=20261212-14"></script>
+<script type="module" src="../app.js?v=20261212-14"></script>
 </body>
 </html>

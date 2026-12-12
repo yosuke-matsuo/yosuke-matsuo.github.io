@@ -21,6 +21,19 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
   const view = p => p.evaluate(() => { const c = document.querySelector('#viewer canvas'); if (!c) return null; const g = document.createElement('canvas'); g.width = c.width; g.height = c.height; const x = g.getContext('2d'); x.drawImage(c, 0, 0); const d = x.getImageData(0, 0, g.width, g.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 0 && (Math.abs(d[i] - d[0]) > 15 || Math.abs(d[i + 1] - d[1]) > 15 || Math.abs(d[i + 2] - d[2]) > 15)) n++; return n; }); // pixels that differ from the background (top-left corner)
   const overflow = p => p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 
+  // choosing an example keeps the page where it was: the input does not grow with what is read on the right,
+  // and focus returns to the example button without scrolling (review 4e69767, 1280 x 900)
+  {
+    const p = await open('', { keepSettingsClosed: true }); await p.setViewportSize({ width: 1280, height: 900 });
+    const at = () => p.evaluate(() => [Math.round(document.querySelector('#paste').getBoundingClientRect().height), Math.round(document.querySelector('#example').getBoundingClientRect().top + scrollY), Math.round(scrollY), Math.round(document.querySelector('.viewer-box').getBoundingClientRect().top + scrollY)]);
+    const before = await at();
+    await p.click('#example'); await p.click('[data-example="catechin"]'); await p.waitForSelector('#structureTable tbody tr', { state: 'attached' }); await p.waitForTimeout(300);
+    const after = await at(), viewTop = await p.evaluate(() => document.querySelector('#viewer').getBoundingClientRect().top);
+    ok(JSON.stringify(before) === JSON.stringify(after) && viewTop >= 0 && viewTop < 400 && await p.evaluate(() => document.activeElement.id) === 'example',
+      `after choosing an example the input height, the button position, the scroll and the view position stay the same, and the view stays on screen (${JSON.stringify([before, after, Math.round(viewTop)])})`);
+    await p.close();
+  }
+
   // 1. empty page, example, report, 3D view
   {
     const p = await open('');
@@ -50,10 +63,11 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
     const quick = await p.evaluate(() => { const q = document.querySelector('#quickSave'), png = document.querySelector('#readSummary'); return [!q.hidden && document.querySelector('#viewPane').contains(q), q.getBoundingClientRect().top - png.getBoundingClientRect().bottom, document.querySelector('#saveFile').textContent, document.querySelector('#previewBox').open]; });
     ok(quick[0] && quick[1] >= 0 && quick[1] < 30 && quick[2] === 'ファイルを保存' && !quick[3], `format, save and copy sit under the reading result; the file contents are folded (${JSON.stringify(quick)})`);
     const layout = await p.evaluate(() => { const r = id => document.getElementById(id).getBoundingClientRect(), rows = [...document.querySelectorAll('#viewSettings .controls')];
-      return [Math.abs(r('inputPane').bottom - r('viewPane').bottom), r('paste').height, rows[1].querySelectorAll('label.check').length, rows[1].querySelector('select').id, document.querySelector('.viewer-box').contains(document.querySelector('#fullScreen')) && getComputedStyle(document.querySelector('#fullScreen')).opacity === '0',
-        document.querySelector('#formatsNote a').getAttribute('href'), document.querySelector('#formatsNote').textContent.includes('MOL・SDF'), document.querySelector('#savePngLarge').previousElementSibling.id]; });
-    ok(layout[0] < 1 && layout[1] > 420 && layout[2] === 6 && layout[3] === 'shading' && layout[4] && layout[5] === '#method' && layout[6] && layout[7] === 'savePng',
-      `the text box reaches the bottom of the view column; shading and the check boxes share one row; the full-screen button sits in the corner of the view, hidden until hover or focus; the high-resolution button sits next to the image button; the formats line links to the method (${JSON.stringify(layout)})`);
+      return [Math.abs(r('paste').top - r('viewer').top), r('paste').height, rows[1].querySelectorAll('label.check').length, rows[1].querySelector('select').id, document.querySelector('.viewer-box').contains(document.querySelector('#fullScreen')) && getComputedStyle(document.querySelector('#fullScreen')).opacity === '0',
+        document.querySelector('.task-head a').getAttribute('href'), !document.querySelector('#formatsNote'), document.querySelector('#savePngLarge').previousElementSibling.id,
+        document.querySelector('#quickSave').nextElementSibling.id, document.querySelector('#saveFile').getAttribute('aria-describedby')]; });
+    ok(layout[0] < 2 && Math.abs(layout[1] - 416) < 2 && layout[2] === 6 && layout[3] === 'shading' && layout[4] && layout[5] === '#method' && layout[6] && layout[7] === 'savePng' && layout[8] === 'saveAllNote' && layout[9] === 'saveError spinWarn',
+      `the text box and the view start at the same height and the text box keeps its own height; shading and the check boxes share one row; the full-screen button sits in the corner of the view, hidden until hover or focus; the high-resolution button sits next to the image button; the formats link goes to the method; save errors follow the save buttons (${JSON.stringify(layout)})`);
     await p.click('#fullScreen'); await p.waitForFunction(() => document.fullscreenElement !== null);
     const full = await p.evaluate(() => { const b = document.querySelector('.viewer-box').getBoundingClientRect(); return [document.fullscreenElement === document.querySelector('.viewer-box'), Math.round(b.width) === innerWidth && Math.round(b.height) === innerHeight, document.querySelector('#fullScreen').textContent === '全画面を終了' && getComputedStyle(document.querySelector('#fullScreen')).opacity === '1', document.querySelector('#fullScreen').getAttribute('aria-pressed'), document.querySelector('#viewer canvas').getBoundingClientRect().width === innerWidth]; });
     ok(full[0] && full[1] && full[2] && full[3] === 'true' && full[4], `Full screen shows the view box alone, the 3D view resized (${JSON.stringify(full)})`);

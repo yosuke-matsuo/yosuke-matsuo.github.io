@@ -42,20 +42,20 @@
  }
 }
 </script>
-<link rel="icon" href="icon.svg?v=20261212-12" type="image/svg+xml">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=20261212-12">
-<link rel="stylesheet" href="style.css?v=20261212-12">
+<link rel="icon" href="icon.svg?v=20261212-14" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=20261212-14">
+<link rel="stylesheet" href="style.css?v=20261212-14">
 </head>
 <body>
 <a class="skip-link" href="#main" data-t="skip">本文へ移動</a>
 <header class="site-header">
-<h1 class="brand"><img class="brand-icon" src="icon.svg?v=20261212-12" alt="" width="26" height="26">Coord3D<span class="brand-sub" data-t="brandSub">（分子座標の3D表示・変換ツール）</span></h1>
+<h1 class="brand"><img class="brand-icon" src="icon.svg?v=20261212-14" alt="" width="26" height="26">Coord3D<span class="brand-sub" data-t="brandSub">（分子座標の3D表示・変換ツール）</span></h1>
 <a class="home-link" href="../tools.html" data-home="tools">← <span data-t="toolsPage">ツール</span></a>
 <div class="language-switch" role="group" aria-label="言語" data-t-label="languageLabel"><button type="button" id="langJa" lang="ja" aria-pressed="true">日本語</button><button type="button" id="langEn" lang="en" aria-pressed="false">English</button></div>
 </header>
 <main id="main">
 <div class="intro">
-<p class="lead" data-t="intro">論文の補足資料（SI）からコピーした座標を、そのまま貼り付けて分子の立体構造を表示・保存できます。PDFからのコピーで崩れたマイナス記号や改行を補正し、途中に混ざったページ番号を除いて読み取ります。複数の構造が横に並んだ表にも対応しています。</p>
+<p class="lead" data-t="intro">論文の補足資料（SI）からコピーした座標を貼り付けて、分子を3D表示・保存できます。PDFからのコピーで崩れた改行やマイナス記号を補正し、混ざったページ番号や横に並んだ座標の表も読み取ります。</p>
 <noscript><p class="notice" data-t="noscript">このツールにはJavaScriptが必要です。 / This tool requires JavaScript.</p></noscript>
 <div class="task-head"><p class="task-line" data-t="taskLine">座標を貼り付けるか、ファイルをドロップしてください。</p><a href="#method" data-t="formatsLink">対応形式と読み取り方</a></div>
 </div>
@@ -73,7 +73,6 @@
 <button type="button" id="clear" data-t="clear">消去</button>
 </div>
 <p id="fileStatus" class="hint" role="status"></p><p id="exampleUndo" class="hint" hidden><span data-t="exampleReplaced">入力を例で置き換えました。</span> <button type="button" class="link-button" id="undoExample" data-t="exampleUndo">前の入力に戻す</button></p>
-<p class="hint" id="formatsNote" data-t="formatsNote">読める形式：元素記号と XYZ 座標の行（XYZ、Gaussian・ORCA の入力と出力など）、MOL・SDF・MOL2・PDB・CIF・CML・cube・fchk・Molden・Chemical JSON。詳しくは<a href="#method">読み取りと確認の方法</a>。</p>
 </div>
 <div class="pane" id="viewPane">
 <div class="view-head" id="viewHead" hidden><label class="inline-field" id="pickBox" hidden><span data-t="shownLabel">構造</span><select id="structureSelect"></select></label><span id="viewInfo"></span><a href="#report" id="warnLink" hidden></a></div>
@@ -83,8 +82,11 @@
 <p id="readSummary" class="read-summary" hidden></p>
 <div class="controls" id="quickSave" hidden>
 <label class="inline-field"><span data-t="formatLabel">形式</span><select id="format"><option value="xyz" data-t="fmtXyz">XYZ（.xyz）</option><option value="gjf" data-t="fmtGjf">Gaussian 入力（.gjf）</option><option value="orca" data-t="fmtOrca">ORCA 入力（.inp）</option><option value="csv" data-t="fmtCsv">CSV（.csv）</option><option value="pdb" data-t="fmtPdb">PDB（.pdb）</option><option value="mol" data-t="fmtMol">MOL（.mol）</option><option value="sdf" data-t="fmtSdf">SDF（.sdf）</option><option value="mol2" data-t="fmtMol2">MOL2（.mol2）</option></select></label>
-<button type="button" class="primary" id="saveFile" data-t="saveFile">ファイルを保存</button><button type="button" id="copyText" data-t="copyText">コピー</button><button type="button" id="saveAll" hidden></button><span id="saveStatus" class="hint" role="status"></span>
+<button type="button" class="primary" id="saveFile" aria-describedby="saveError spinWarn" data-t="saveFile">ファイルを保存</button><button type="button" id="copyText" aria-describedby="saveError spinWarn" data-t="copyText">コピー</button><button type="button" id="saveAll" aria-describedby="saveAllNote" hidden></button><span id="saveStatus" class="hint" role="status"></span>
 </div>
+<p id="saveAllNote" class="hint" hidden></p>
+<p id="saveError" class="error" role="status" hidden></p>
+<p id="spinWarn" class="error" role="status" hidden></p>
 <div class="controls">
 <button type="button" id="resetView" data-t="resetView">視点を戻す</button>
 <button type="button" id="mirror" data-t="mirror" disabled>鏡像を作る</button>
@@ -107,9 +109,6 @@
 <label class="check"><input type="checkbox" id="fog" checked><span data-t="fog">奥を薄く</span></label>
 </div>
 </details>
-<p id="saveAllNote" class="hint" hidden></p>
-<p id="saveError" class="error" role="status" hidden></p>
-<p id="spinWarn" class="error" role="status" hidden></p>
 <div id="save" class="save-box" hidden>
 <div class="save-fields">
 <label class="field wide"><span data-t="nameLabel">名前（ファイル名に使います）</span><input type="text" id="name" autocomplete="off" spellcheck="false"></label>
@@ -170,7 +169,7 @@
 
 <footer><p>© 2026 <a href="../index.html" data-home="index">Yosuke Matsuo</a> · <a href="../tools.html" data-home="tools" data-t="toolsPage">ツール</a></p><p><a href="https://github.com/yosuke-matsuo/yosuke-matsuo.github.io/tree/main/coord3d" data-t="sourceCode" target="_blank" rel="noopener noreferrer">ソースコード</a> · <span data-t="codeLicense">Coord3D のプログラム：</span><a href="LICENSE.txt">MIT License</a></p></footer>
 </main>
-<script src="vendor/3Dmol-min.js?v=20261212-12"></script>
-<script type="module" src="app.js?v=20261212-12"></script>
+<script src="vendor/3Dmol-min.js?v=20261212-14"></script>
+<script type="module" src="app.js?v=20261212-14"></script>
 </body>
 </html>

@@ -8,10 +8,10 @@
 //   ignored = other lines that are not coordinates, each { line, text }
 //   notices = things to tell the user, each { kind, ... }
 // Line numbers are 1-based. Coordinates are returned in angstrom.
-import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261212-12';
-import { readFormat } from './formats.js?v=20261212-12';
-import { findBonds } from './analyze.js?v=20261212-12';
-import { gaussianUnits } from './export.js?v=20261212-12';
+import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261212-14';
+import { readFormat } from './formats.js?v=20261212-14';
+import { findBonds } from './analyze.js?v=20261212-14';
+import { gaussianUnits } from './export.js?v=20261212-14';
 
 const DUMMY = new Set(['X', 'Xx', 'Bq', 'Tv', 'Q', 'Du', 'Lp', 'Gh']);
 const MINUS_CLASS = '−–—‐‑‒﹣˗➖';

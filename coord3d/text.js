@@ -11,7 +11,7 @@ export const strings = {
  ja: {
   title: 'Coord3D（分子座標の3D表示・変換ツール）', brandSub: '（分子座標の3D表示・変換ツール）', toolsPage: 'ツール', skip: '本文へ移動', languageLabel: '言語',
   metaDescription: '論文の補足資料（SI）からコピーした分子の直交座標や、XYZ・Gaussian の出力・MOL・PDB・CIF などのファイルを3Dで表示し、XYZ・PDB・MOL・SDF・MOL2・Gaussian 入力・ORCA 入力・CSV・画像に変換して保存するブラウザー用ツール。',
-  intro: '論文の補足資料（SI）からコピーした座標を、そのまま貼り付けて分子の立体構造を表示・保存できます。PDFからのコピーで崩れたマイナス記号や改行を補正し、途中に混ざったページ番号を除いて読み取ります。複数の構造が横に並んだ表にも対応しています。',
+  intro: '論文の補足資料（SI）からコピーした座標を貼り付けて、分子を3D表示・保存できます。PDFからのコピーで崩れた改行やマイナス記号を補正し、混ざったページ番号や横に並んだ座標の表も読み取ります。',
   lead: '保存する前に、原子数・単位・読み取り結果を確認してください。',
   feat1: '原子数の行がない座標、Gaussian の出力の表も読める',
   feat2: 'PDF のコピーで崩れたマイナス記号・改行を直し、途中に混ざったページ番号は飛ばして読む',
@@ -31,7 +31,6 @@ export const strings = {
   showH: '水素を表示', showNumbers: '番号を表示', showMeasure: '計測値を表示', prevStruct: '前の構造（←）', nextStruct: '次の構造（→）', outline: '輪郭線',
   backgroundLabel: '背景', bgWhite: '白', bgDark: '黒', bgTransparent: '透明（画像）',
   resetView: '視点を戻す', savePng: '画像を保存（PNG）', savePngLarge: '高解像度で保存（PNG）', fullScreen: '全画面', exitFullScreen: '全画面を終了', clearPick: '選択を解除',
-  formatsNote: '読める形式：元素記号と XYZ 座標の行（XYZ、Gaussian・ORCA の入力と出力など）、MOL・SDF・MOL2・PDB・CIF・CML・cube・fchk・Molden・Chemical JSON。詳しくは<a href="#method">読み取りと確認の方法</a>。',
   paletteLabel: '配色', palStandard: '標準', palPublication: '落ち着いた色', palPastel: 'パステル', palContrast: '高コントラスト', palMono: '白黒',
   shadingLabel: '陰影', shadeOff: 'なし', shadeWeak: '弱い', shadeStrong: '強い', perspective: '遠近法', fog: '奥を薄く',
   pickHint: '原子をクリックすると番号と元素を、2〜4個続けてクリックすると距離・角度・二面角を表示します（Esc で選択を解除）。',
@@ -133,7 +132,7 @@ export const strings = {
  en: {
   title: 'Coord3D (3D Viewer and Converter for Molecular Coordinates)', brandSub: ' (3D Viewer and Converter for Molecular Coordinates)', toolsPage: 'Tools', skip: 'Skip to content', languageLabel: 'Language',
   metaDescription: 'A browser tool that shows molecular Cartesian coordinates in 3D and converts them to XYZ, PDB, MOL, SDF, MOL2, Gaussian input, ORCA input, CSV, or images. It reads coordinates pasted from the supporting information of papers and XYZ, Gaussian output, MOL, PDB, CIF, and other files.',
-  intro: "Paste Cartesian coordinates copied from a paper's supporting information (SI) to view and save molecular structures in 3D. Minus signs and line breaks altered by copying from a PDF are repaired, and page numbers within the coordinates are skipped. Tables with several structures side by side are also read.",
+  intro: "Paste coordinates copied from a paper's supporting information (SI) to view and save structures in 3D. Broken lines and minus signs from PDF copies are repaired, and page numbers and side-by-side coordinate tables are handled.",
   lead: 'Check the atom count, units and parsing notes before saving.',
   feat1: 'Reads coordinates without an atom-count line and Gaussian orientation tables',
   feat2: 'Corrects minus signs and line breaks garbled by copying from a PDF, and skips page numbers mixed in',
@@ -153,7 +152,6 @@ export const strings = {
   showH: 'Show hydrogens', showNumbers: 'Show numbers', showMeasure: 'Show measurements', prevStruct: 'Previous structure (←)', nextStruct: 'Next structure (→)', outline: 'Outline',
   backgroundLabel: 'Background', bgWhite: 'White', bgDark: 'Black', bgTransparent: 'Transparent (image)',
   resetView: 'Reset view', savePng: 'Save image (PNG)', savePngLarge: 'Save high resolution (PNG)', fullScreen: 'Full screen', exitFullScreen: 'Exit full screen', clearPick: 'Clear selection',
-  formatsNote: 'Reads lines with an element symbol and X, Y, Z (XYZ, Gaussian and ORCA input and output, and more), and MOL, SDF, MOL2, PDB, CIF, CML, cube, fchk, Molden and Chemical JSON. See <a href="#method">How coordinates are read and checked</a>.',
   paletteLabel: 'Colors', palStandard: 'Standard', palPublication: 'Muted', palPastel: 'Pastel', palContrast: 'High contrast', palMono: 'Grayscale',
   shadingLabel: 'Shading', shadeOff: 'None', shadeWeak: 'Weak', shadeStrong: 'Strong', perspective: 'Perspective', fog: 'Fade the back',
   pickHint: 'Click an atom to see its number and element; click two to four atoms in a row to see a distance, angle or dihedral (Esc clears the selection).',
