@@ -22,8 +22,8 @@
 <title data-ja="配座と安定構造｜Gaussian入門" data-en="Conformers and stable structures | Gaussian guide">配座と安定構造｜Gaussian入門</title>
 <link rel="icon" href="../images/icon.svg?v=20261211-3" type="image/svg+xml"/>
 <link rel="apple-touch-icon" href="../images/apple-touch-icon.png?v=20261211-3"/>
-<link rel="stylesheet" href="../styles.css?v=20261212-3"/>
-<script defer src="../app.js?v=20261212-3"></script>
+<link rel="stylesheet" href="../styles.css?v=20261212-4"/>
+<script defer src="../app.js?v=20261212-4"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">本文へ移動</a>
@@ -50,7 +50,7 @@
 </section>
 <section class="content-section reading" id="energies">
 <h2><span data-lang="ja">電子エネルギー<i>E</i>とGibbs自由エネルギー<i>G</i></span><template data-lang="en"><span data-lang="en" hidden>Electronic energy <i>E</i> and Gibbs free energy <i>G</i></span></template></h2>
-<p><span data-lang="ja">電子エネルギー<i>E</i>（HF・DFTではSCF Doneの値）とGibbs自由エネルギー<i>G</i>（Freq出力のSum of electronic and thermal Free Energies）は別の量です。<i>G</i>には熱運動とエントロピーが入るので、配座の存在率は通常<i>G</i>から求めます（手順によっては<i>E</i>を使うものもあります）。</span><template data-lang="en"><span data-lang="en" hidden>The electronic energy <i>E</i> (for HF and DFT, the SCF Done value) and the Gibbs free energy <i>G</i> (Sum of electronic and thermal Free Energies in the Freq output) are different quantities. <i>G</i> includes thermal motion and entropy, so conformer populations are usually computed from <i>G</i> (some protocols use <i>E</i>).</span></template></p>
+<p><span data-lang="ja">電子エネルギー<i>E</i>（HF・DFTではSCF Doneの値）とGibbs自由エネルギー<i>G</i>（Freq出力のSum of electronic and thermal Free Energies）は別の量です。<i>G</i>には熱運動とエントロピーが入るので、配座の存在率は通常<i>G</i>から求めます（手順によっては<i>E</i>を使うものもあります）。分子内水素結合をつくりやすいポリヒドロキシ化合物では、三重ζ以上の基底関数とSMDで求めた<i>G</i>から存在率を求めたときだけDP4+で正しく判定できた例が報告されています（<a href="https://doi.org/10.1002/mrc.5491" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Amichetti <i>et al.</i>, <i>Magn. Reson. Chem.</i> 2025, 63, 74</a>）。</span><template data-lang="en"><span data-lang="en" hidden>The electronic energy <i>E</i> (for HF and DFT, the SCF Done value) and the Gibbs free energy <i>G</i> (Sum of electronic and thermal Free Energies in the Freq output) are different quantities. <i>G</i> includes thermal motion and entropy, so conformer populations are usually computed from <i>G</i> (some protocols use <i>E</i>). For polyhydroxylated molecules prone to intramolecular hydrogen bonding, DP4+ gave correct assignments only when populations were based on <i>G</i> computed with at least a triple-ζ basis set and SMD (<a href="https://doi.org/10.1002/mrc.5491" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Amichetti <i>et al.</i>, <i>Magn. Reson. Chem.</i> 2025, 63, 74</a>).</span></template></p>
 <p><span data-lang="ja">高いレベルのエネルギーを使うときは、下の<a href="#sp-thermal">SPと熱補正の組み合わせ</a>を参照します。</span><template data-lang="en"><span data-lang="en" hidden>To use a higher-level energy, see <a href="#sp-thermal">Combining SP with thermal corrections</a> below.</span></template></p>
 <h3 data-en="References" data-ja="参考資料">参考資料</h3>
 <ul class="compact-list reference-list">
