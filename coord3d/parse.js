@@ -718,7 +718,10 @@ function parseLines(rawLines, options) {
         // marks the break in text from some readers); at least one page number or form feed
         const pageLine = k => rec[k].kind === 'page' || (rec[k].kind === 'count' && rec[k].page);
         const pageOnly = g.length >= 1 && g.filter(k => rec[k].cls !== 'blank').length <= 4 && g.length <= 10 && g.every(k => pageLine(k) || rec[k].pageHead || rec[k].cls === 'blank')
-          && g.some(k => pageLine(k) || /\f/.test(rawLines[k])) && (g.some(pageLine) || g.every(k => rec[k].cls === 'blank' || rec[k].pageHead)) && !nextDeclared && declared === null;
+          && g.some(k => pageLine(k) || /\f/.test(rawLines[k])) && (g.some(pageLine) || g.every(k => rec[k].cls === 'blank' || rec[k].pageHead)) && !nextDeclared && declared === null
+          // over a running head (which may also be the name of a structure) only when the rows after it are bonded
+          // to the atoms above it and none coincide
+          && (!g.some(k => rec[k].pageHead) || joinsOn(members.flatMap(m => m.atoms), next.atoms));
         // a heading that says the table goes on ("Ethanol (continued)", "Table S2 (cont.)"), alone or at a page break
         const contLine = k => rec[k].cls === 'text' && reContinued.test(cleaned[k].text);
         // the column headings and the name of the structure may be repeated under it

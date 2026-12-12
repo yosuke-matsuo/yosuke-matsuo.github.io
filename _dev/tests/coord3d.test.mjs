@@ -1106,6 +1106,11 @@ test('PDF copies: digits spaced one by one, running heads at page breaks, contin
   // the same text once, not next to a page number, is a title: two structures
   const titled = parseCoordinates(['Ethane', ...rowsOf(ETHANE.slice(0, 5)), '', 'Ethane cation', ...rowsOf(ETHANE.slice(5))].join('\n'));
   assert.equal(titled.structures.length, 2);
+  // two structures of the same name with page numbers after each stay two structures
+  const pages = parseCoordinates(['Water', ...rowsOf(WATER), 'S1', 'Water', ...rowsOf(WATER), 'S2'].join('\n'));
+  assert.deepEqual(pages.structures.map(s => s.atoms.length), [3, 3]);
+  const pages2 = parseCoordinates(['Water', ...rowsOf(WATER), 'S1', 'Water', ...rowsOf(WATER.map(([s, x, y, z]) => [s, x + 4, y, z])), 'S2'].join('\n'));
+  assert.deepEqual(pages2.structures.map(s => s.atoms.length), [3, 3]);
   // a table that goes on under "(continued)", e.g. in the next column of the page
   const cont = parseCoordinates(['Ethane', ...rowsOf(ETHANE.slice(0, 4)), 'Ethane (continued)', ...rowsOf(ETHANE.slice(4))].join('\n'));
   assert.deepEqual(cont.structures.map(s => [s.name, s.atoms.length]), [['Ethane', 8]]);
