@@ -22,8 +22,8 @@
 <title data-ja="用語集｜Gaussian入門" data-en="Glossary | Gaussian guide">用語集｜Gaussian入門</title>
 <link rel="icon" href="../images/icon.svg?v=20261211-3" type="image/svg+xml"/>
 <link rel="apple-touch-icon" href="../images/apple-touch-icon.png?v=20261211-3"/>
-<link rel="stylesheet" href="../styles.css?v=20261212-2"/>
-<script defer src="../app.js?v=20261212-2"></script>
+<link rel="stylesheet" href="../styles.css?v=20261212-3"/>
+<script defer src="../app.js?v=20261212-3"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">本文へ移動</a>
@@ -120,7 +120,7 @@
 </tr>
 <tr>
 <td data-en="Dispersion correction (D3)" data-ja="分散力補正（D3）">分散力補正（D3）</td>
-<td><span data-lang="ja">弱い引力（分散力）をDFTに足す補正で、<code translate="no">EmpiricalDispersion=GD3BJ</code> のように指定します。配座のエネルギー差や分子間相互作用の計算で必要になります。</span><template data-lang="en"><span data-lang="en" hidden>A correction that adds weak attractive (dispersion) interactions to DFT, specified as, e.g., <code translate="no">EmpiricalDispersion=GD3BJ</code>. Needed for conformer energy differences and intermolecular interactions.</span></template></td>
+<td><span data-lang="ja">弱い引力（分散力）をDFTに足す補正で、<code translate="no">EmpiricalDispersion=GD3BJ</code> のように指定します。配座のエネルギー差や分子間相互作用では分散力の扱いが重要です。分散力補正を含む汎関数（<code translate="no">wB97XD</code> など）には加えず、加えるときはその汎関数のパラメーターがあるかを確かめます。</span><template data-lang="en"><span data-lang="en" hidden>A correction that adds weak attractive (dispersion) interactions to DFT, specified as, e.g., <code translate="no">EmpiricalDispersion=GD3BJ</code>. Dispersion matters for conformer energy differences and intermolecular interactions. Do not add it to functionals that already include it (such as <code translate="no">wB97XD</code>), and check that parameters exist for the functional you use.</span></template></td>
 </tr>
 <tr>
 <td data-en="Solvent model (IEFPCM, SMD)" data-ja="溶媒モデル（IEFPCM, SMD）">溶媒モデル（IEFPCM, SMD）</td>
@@ -160,7 +160,7 @@
 </tr>
 <tr>
 <td data-en="Stationary point found" data-ja="Stationary point found">Stationary point found</td>
-<td data-en="Shows that the optimization converged to a stationary point (a structure where the forces are nearly zero: a minimum or a saddle point). With Opt Freq the test is repeated in the Freq step; if it is not printed there, the structure is not a stationary point." data-ja="最適化が収束し、停留点（力がほぼゼロの構造。極小や鞍点）に着いたことを示す出力。Opt FreqではFreqの部分でも判定し直し、そこで出なければ停留点ではありません。">最適化が収束し、停留点（力がほぼゼロの構造。極小や鞍点）に着いたことを示す出力。Opt FreqではFreqの部分でも判定し直し、そこで出なければ停留点ではありません。</td>
+<td data-en="Shows that the optimization converged to a stationary point (a structure where the forces are nearly zero: a minimum or a saddle point). With Opt Freq the test is repeated in the Freq step; if it is not printed there, the number of imaginary frequencies alone cannot establish a minimum or a transition state." data-ja="最適化が収束し、停留点（力がほぼゼロの構造。極小や鞍点）に着いたことを示す出力。Opt FreqではFreqの部分でも判定し直し、そこで出なければ、虚振動の本数だけで極小や遷移状態とは判断できません。">最適化が収束し、停留点（力がほぼゼロの構造。極小や鞍点）に着いたことを示す出力。Opt FreqではFreqの部分でも判定し直し、そこで出なければ、虚振動の本数だけで極小や遷移状態とは判断できません。</td>
 </tr>
 <tr>
 <td data-en="Imaginary frequency" data-ja="虚振動">虚振動</td>
@@ -168,7 +168,7 @@
 </tr>
 <tr>
 <td><span data-lang="ja"><i>E</i>と<i>G</i></span><template data-lang="en"><span data-lang="en" hidden><i>E</i> and <i>G</i></span></template></td>
-<td><span data-lang="ja"><i>E</i>（SCF Doneの値）は電子エネルギー、<i>G</i>（Sum of electronic and thermal Free Energies）はGibbs自由エネルギー。</span><template data-lang="en"><span data-lang="en" hidden><i>E</i> (the SCF Done value) is the electronic energy; <i>G</i> (Sum of electronic and thermal Free Energies) is the Gibbs free energy.</span></template></td>
+<td><span data-lang="ja"><i>E</i>（HF・DFTではSCF Doneの値）は電子エネルギー、<i>G</i>（Sum of electronic and thermal Free Energies）はGibbs自由エネルギー。</span><template data-lang="en"><span data-lang="en" hidden><i>E</i> (for HF and DFT, the SCF Done value) is the electronic energy; <i>G</i> (Sum of electronic and thermal Free Energies) is the Gibbs free energy.</span></template></td>
 </tr>
 <tr>
 <td data-en="Boltzmann distribution" data-ja="ボルツマン分布">ボルツマン分布</td>
@@ -189,6 +189,6 @@
 </section>
 </div>
 </main>
-<footer><p class="copyright">© 2026 Yosuke Matsuo</p><p data-ja="最終更新：2026年12月9日" data-en="Last updated: December 9, 2026" class="copyright">最終更新：2026年12月9日</p></footer>
+<footer><p class="copyright">© 2026 Yosuke Matsuo</p><p data-ja="最終更新：2026年12月12日" data-en="Last updated: December 12, 2026" class="copyright">最終更新：2026年12月12日</p></footer>
 </body>
 </html>
