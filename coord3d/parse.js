@@ -617,9 +617,12 @@ function parseLines(rawLines, options) {
     const e0 = elementOf(t[0]), e1 = t.length > 1 && isIndex(t[0]) ? elementOf(t[1]) : null;
     const lead = e0 && !isNum(t[0]) ? 1 : e1 && !isNum(t[1]) ? 2 : 0;
     // an atomic number alone on its line, right before the line with its element ("6 ⏎ C 2.518656 ⏎ -0.826577 1.255396",
-    // a PDFium copy of a "6 C x y z" table): taken as the first column when such lines repeat (not a lone atom count)
+    // a PDFium copy of a "6 C x y z" table): taken as the first column when such lines repeat; a whole atom row after it
+    // must not be followed by another atom row (the count line, an atom-like title and the atoms of an XYZ block,
+    // "1 ⏎ H 0.0 0.0 0.0 ⏎ H 0.0 0.0 1.0", stay apart)
     const zAt = k => k >= 0 && k < N && tokens[k].length === 1 && /^\d{1,3}$/.test(tokens[k][0]) && k + 1 < N && tokens[k + 1].length >= 1 &&
-      !isNum(tokens[k + 1][0]) && elementOf(tokens[k + 1][0])?.z === parseInt(tokens[k][0], 10);
+      !isNum(tokens[k + 1][0]) && elementOf(tokens[k + 1][0])?.z === parseInt(tokens[k][0], 10) &&
+      !(readAtom(tokens[k + 1]) && k + 2 < N && readAtom(tokens[k + 2]));
     const loneZ = zAt(i) && [...Array(8).keys()].filter(d => zAt(i + 2 + d) || zAt(i - 2 - d)).length >= 2;
     const prefix = loneZ || (lead ? t.slice(lead).every(x => isNum(x) || x === '-' || x === '+') : t.length >= 2 && t.every(x => isNum(x) || x === '-' || x === '+') && isInt(t[0]));
     if (prefix) {

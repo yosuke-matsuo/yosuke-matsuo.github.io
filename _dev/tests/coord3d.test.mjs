@@ -1240,6 +1240,9 @@ test('PDF copies (Chrome/PDFium): atomic number on its own line, rows split, the
   const lines = ['Table S1. Cartesian coordinates of ethane', 'Z Atom x y z'];
   ETHANE.forEach((a, i) => lines.push(String(Z[a[0]]), ...shapes[i % 4]([a[0], ...a.slice(1).map(f)])));
   same(one(lines.join('\n')), ETHANE);
+  // XYZ blocks whose count is the atomic number of an atom-like title stay apart ("1 ⏎ H 0.0 0.0 0.0 ⏎ H 0.0 0.0 1.0")
+  const block = '1\nH 0.0 0.0 0.0\nH 0.0 0.0 1.0';
+  assert.deepEqual(parseCoordinates([block, block, block].join('\n')).structures.map(s => s.atoms.length), [1, 1, 1]);
   // "0.658600" copied as "0.65860" with the 0 at the start of the next line
   const torn = ETHANE.map(([s, ...v]) => `${s} ${v.map(f).join(' ')}`).join('\n')
     .replace('H -1.140400 0.658600 0.784500', 'H -1.140400 0.65860\n0 0.784500');
