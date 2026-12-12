@@ -1,12 +1,12 @@
 // Coord3D: the page. Reading is in parse.js, checks in analyze.js, files in export.js; this file shows them.
 // Nothing is sent anywhere: the page makes no network requests and loads no external resource (checked by the tests).
-import { strings } from './text.js?v=20261212-2';
-import { parseCoordinates } from './parse.js?v=20261212-2';
-import { analyze, spinPossible, summarizeFixes, lineRanges, distance, angle, dihedral, mirrorImage } from './analyze.js?v=20261212-2';
-import { toXyz, toXyzAll, toGjf, toOrca, toCsv, toPdb, toMol, toSdf, toMol2, fileName, defaultName } from './export.js?v=20261212-2';
-import { perceiveBondOrders } from './bondorder.js?v=20261212-2';
-import { Z_OF, vdwRadius } from './elements.js?v=20261212-2';
-import { paletteColor, setPngDpi } from './figure.js?v=20261212-2';
+import { strings } from './text.js?v=20261212-3';
+import { parseCoordinates } from './parse.js?v=20261212-3';
+import { analyze, spinPossible, summarizeFixes, lineRanges, distance, angle, dihedral, mirrorImage } from './analyze.js?v=20261212-3';
+import { toXyz, toXyzAll, toGjf, toOrca, toCsv, toPdb, toMol, toSdf, toMol2, fileName, defaultName } from './export.js?v=20261212-3';
+import { perceiveBondOrders } from './bondorder.js?v=20261212-3';
+import { Z_OF, vdwRadius } from './elements.js?v=20261212-3';
+import { paletteColor, setPngDpi } from './figure.js?v=20261212-3';
 
 const $ = id => document.getElementById(id);
 const lang = document.documentElement.lang === 'en' ? 'en' : 'ja';
@@ -34,6 +34,8 @@ const saveSettings = () => { try { localStorage.setItem(STORE, JSON.stringify(se
 // State
 let result = { structures: [], fixes: [], unread: [], ignored: [], notices: [] };
 let analyses = [], names = [], charges = [], mults = [], current = 0, picked = [];
+// true after a mirror image or a change of name, charge or multiplicity: reading the text again drops these
+let edited = false;
 // bond orders and formal charges of each structure, for the charge and multiplicity they were found with
 let perceptions = [];
 const MAX_PERCEIVE = 1000;
@@ -282,6 +284,7 @@ document.addEventListener('keydown', e => {
 $('fullScreen').onclick = () => toggleFull();
 // the mirror image of the structure shown, added as another structure
 $('mirror').onclick = () => {
+  edited = true;
   const s = structure(); if (!s) return;
   const m = mirrorImage(s), i = result.structures.length;
   result.structures.push(m); analyses.push(analyze(m)); names.push(t.mirrorName(label(current))); charges.push(charges[current]); mults.push(mults[current]);
@@ -352,8 +355,25 @@ function renderSave() {
   const needSpin = f === 'gjf' || f === 'orca', q = charges[current], m = mults[current];
   const bad = needSpin && out.text != null && !spinPossible(analyses[current].electrons, q, m);
   $('spinWarn').hidden = !bad; if (bad) $('spinWarn').textContent = t.spinWarn(Number.isFinite(q) ? q : '?', Number.isFinite(m) ? m : '?', analyses[current].electrons);
-  $('chargeNote').hidden = !((needSpin || WITH_ORDERS.includes(f)) && s.charge != null && q === s.charge && m === s.mult);
+  // where the charge and multiplicity come from: the pasted input, or the defaults 0 and 1 (nothing stated)
+  const fromInput = s.charge != null && q === s.charge && m === s.mult, assumed = s.charge == null && s.mult == null && q === 0 && m === 1;
+  $('chargeNote').hidden = !((needSpin || WITH_ORDERS.includes(f)) && (fromInput || assumed));
+  $('chargeNote').textContent = assumed ? t.chargeAssumed : t.chargeFromInput;
   const all = $('saveAll'); all.hidden = !(n > 1 && (f === 'xyz' || f === 'csv' || f === 'sdf')); if (!all.hidden) all.textContent = f === 'xyz' ? t.saveAllXyz(n) : f === 'sdf' ? t.saveAllSdf(n) : t.saveAllCsv(n);
+  // SDF of all structures: the ones that cannot be written are named before saving
+  const note = $('saveAllNote'); note.hidden = true; all.disabled = false;
+  if (!all.hidden && f === 'sdf') {
+    const left = sdfItems().filter(x => !x.ok).map(x => x.index);
+    if (left.length) {
+      const k = n - left.length; all.disabled = !k;
+      if (k) all.textContent = t.saveAllSdfSome(k, n);
+      note.hidden = false; note.textContent = t.sdfLeftOut(left.map(i => label(i)).join(lang === 'ja' ? '、' : ', '));
+    }
+  }
+}
+// every structure with whether it can be written to SDF (bond orders found, within V2000)
+function sdfItems() {
+  return result.structures.map((s, i) => { const x = { structure: s, name: label(i), bonds: analyses[i].bonds, perceived: perceived(i), index: i }; x.ok = x.perceived.ok && toSdf([x]) != null; return x; });
 }
 $('saveFile').onclick = () => { const out = output(); if (structure() && out.text != null) download(`${fileName(label(current), defaultName(current))}.${EXT[settings.format]}`, out.text, settings.format === 'csv' ? 'text/csv' : 'text/plain'); };
 $('saveAll').onclick = () => {
@@ -361,8 +381,7 @@ $('saveAll').onclick = () => {
   if (settings.format === 'csv') { download('structures.csv', toCsv(result.structures, all), 'text/csv'); return; }
   if (settings.format !== 'sdf') { download('structures.xyz', toXyzAll(result.structures, all), 'text/plain'); return; }
   // SDF: the structures whose bond orders were found and that fit V2000
-  const items = result.structures.map((s, i) => ({ structure: s, name: all[i], bonds: analyses[i].bonds, perceived: perceived(i) }))
-    .filter(x => x.perceived.ok && toSdf([x]) != null);
+  const items = sdfItems().filter(x => x.ok);
   if (!items.length) { status(t.sdfNone, true); return; }
   download('structures.sdf', toSdf(items), 'text/plain');
   if (items.length < all.length) status(t.sdfSome(items.length, all.length), true);
@@ -377,10 +396,10 @@ $('copyText').onclick = async () => {
     status(ok ? t.copied : t.copyFailed, !ok);
   }
 };
-$('name').oninput = () => { names[current] = $('name').value; const b = $('structureTable').tBodies[0].rows[current]; if (b) b.querySelector('.select').textContent = label(current); const o = $('structureSelect').options[current]; if (o) o.textContent = label(current); renderHead(); status(''); renderSave(); };
+$('name').oninput = () => { edited = true; names[current] = $('name').value; const b = $('structureTable').tBodies[0].rows[current]; if (b) b.querySelector('.select').textContent = label(current); const o = $('structureSelect').options[current]; if (o) o.textContent = label(current); renderHead(); status(''); renderSave(); };
 $('format').onchange = () => { settings.format = $('format').value; saveSettings(); status(''); renderSave(); };
-$('charge').oninput = () => { charges[current] = $('charge').value.trim() === '' ? NaN : Number($('charge').value); renderSave(); draw(false); };
-$('mult').oninput = () => { mults[current] = $('mult').value.trim() === '' ? NaN : Number($('mult').value); renderSave(); draw(false); };
+$('charge').oninput = () => { edited = true; charges[current] = $('charge').value.trim() === '' ? NaN : Number($('charge').value); renderSave(); draw(false); };
+$('mult').oninput = () => { edited = true; mults[current] = $('mult').value.trim() === '' ? NaN : Number($('mult').value); renderSave(); draw(false); };
 $('route').oninput = () => { settings.route = $('route').value; saveSettings(); renderSave(); };
 $('keywords').oninput = () => { settings.keywords = $('keywords').value; saveSettings(); renderSave(); };
 
@@ -453,9 +472,10 @@ function renderReport() {
   });
   for (const x of result.notices) {
     if (x.kind === 'column') strong.push(t.warnColumn(x.from, x.to, x.atoms));
-    else if (x.kind === 'sideBySide') strong.push(x.separate ? t.warnSideBySideSeparate(x.from, x.to, x.cols) : t.warnSideBySide(x.from, x.to, x.cols, x.atoms));
+    else if (x.kind === 'sideBySide') strong.push((x.chosen ? t.warnSideBySideSplit(x.from, x.to, x.cols) : x.separate ? t.warnSideBySideSeparate(x.from, x.to, x.cols) : t.warnSideBySide(x.from, x.to, x.cols, x.atoms)) + t.columnsHint);
     else if (x.kind === 'columnSuspect') strong.push(t.warnColumnSuspect(x.from, x.to));
     else if (x.kind === 'serialAsZ') strong.push(t.warnSerialAsZ(label(x.structure)));
+    else if (x.kind === 'zInteger') strong.push(t.warnZInteger(x.from, x.to, x.count));
     else if (x.kind === 'pdbName') strong.push(t.warnPdbName(label(x.structure), x.names.join(', ')));
     else if (x.kind === 'doubleSpaced') plain.push(t.warnDoubleSpaced);
     else if (x.kind === 'flat') strong.push(t.warnFlat(label(x.structure)));
@@ -492,8 +512,10 @@ function select(i) {
 
 // ---- reading ----
 function read() {
-  const text = $('paste').value;
-  result = parseCoordinates(text, { unit: $('unit').value });
+  const text = $('paste').value, lost = edited; edited = false;
+  result = parseCoordinates(text, { unit: $('unit').value, columns: $('columns').value });
+  // the choice for side-by-side tables is shown while such a table is read or a choice is set
+  $('columnsField').hidden = !result.notices.some(x => x.kind === 'sideBySide') && $('columns').value === 'auto';
   analyses = result.structures.map(analyze); perceptions = [];
   names = result.structures.map((s, i) => s.name || t.unnamed(i + 1));
   charges = result.structures.map(s => s.charge ?? 0); mults = result.structures.map(s => s.mult ?? 1);
@@ -506,12 +528,14 @@ function read() {
   if (!any && isFull()) toggleFull(false);
   renderStructures(); renderReport(); markScrollable();
   if (any) select(0); else { $('picked').textContent = t.pickHint; renderHead(); draw(false); }
+  if (lost && any) status(t.editsLost, true);
 }
 $('structureSelect').onchange = () => select(Number($('structureSelect').value));
 let timer = 0;
 $('paste').addEventListener('input', () => { $('fileStatus').textContent = ''; clearTimeout(timer); timer = setTimeout(read, 200); });
 $('paste').addEventListener('paste', () => { clearTimeout(timer); timer = setTimeout(read, 0); });
 $('unit').onchange = read;
+$('columns').onchange = read;
 $('clear').onclick = () => { $('paste').value = ''; $('fileStatus').textContent = ''; read(); $('paste').focus(); };
 
 // Files are read in the browser and put into the paste box, so the report shows their line numbers.

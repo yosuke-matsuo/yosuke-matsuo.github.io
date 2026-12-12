@@ -1030,3 +1030,21 @@ test('Gaussian normal-mode displacements after a structure are not read as anoth
   const one = 'H 0.000 0.000 0.000\nH 0.740 0.000 0.000\n\n Frequencies -- 4400.284\n Red. masses -- 1.008\n Frc consts  -- 5.750\n IR Inten    -- 0.000\n Atom  AN      X      Y      Z\n  1 1 0.71 0.00 0.00\n  2 1 -0.71 0.00 0.00\n';
   assert.equal(parseCoordinates(one).structures.length, 1);
 });
+
+test('side-by-side columns chosen by the user; lines of atomic numbers', () => {
+  const far = ['N 10.000000 0.000000 0.110000 O 0.000000 0.000000 0.117300', 'H 10.000000 0.940000 -0.260000 H 0.000000 0.757200 -0.469200',
+    'H 10.814000 -0.470000 -0.260000 H 0.000000 -0.757200 -0.469200', 'H 9.186000 -0.470000 -0.260000'].join('\n');
+  const joined = parseCoordinates(far, { columns: 'join' });
+  assert.deepEqual(joined.structures.map(s => s.atoms.length), [7]);
+  assert.ok(!joined.notices.find(n => n.kind === 'sideBySide').separate);
+  const cut = ['C -0.756000 0.000000 0.000000 H -1.140400 -0.508200 0.880300', 'C 0.756000 0.000000 0.000000 H 1.140400 1.016400 0.000000',
+    'H -1.140400 1.016400 0.000000 H 1.140400 -0.508200 -0.880300', 'H -1.140400 -0.508200 -0.880300 H 1.140400 -0.508200 0.880300'].join('\n');
+  const split = parseCoordinates(cut, { columns: 'split' });
+  assert.deepEqual(split.structures.map(s => s.atoms.map(a => a.sym).join('')), ['CCHH', 'HHHH']);
+  const n = split.notices.find(x => x.kind === 'sideBySide'); assert.ok(n.separate && n.chosen);
+  // an atomic number with integer coordinates is not read as an atom line (it may be a count or serial line); the user is told
+  const z = parseCoordinates('6 0 0 0\n8 1.23 0 0');
+  assert.equal(z.structures.length, 0);
+  assert.deepEqual(z.notices.find(x => x.kind === 'zInteger'), { kind: 'zInteger', from: 1, to: 2, count: 2 });
+  assert.ok(!parseCoordinates('page 3\n12\n2 3 4 5').notices.some(x => x.kind === 'zInteger'));
+});

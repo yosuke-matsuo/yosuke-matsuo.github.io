@@ -1,8 +1,8 @@
-import {ELEMENTS,IONS,parseFormula,ion,ionCounts,ppm,dbe,isotopePattern,halogenIsotopologues} from './core.js?v=20261212-2';
+import {ELEMENTS,IONS,parseFormula,ion,ionCounts,ppm,dbe,isotopePattern,halogenIsotopologues} from './core.js?v=20261212-3';
 // the supplementary Br/Cl table never prevents an otherwise valid exact-mass result
 const optionalHalogens=(c,z)=>{try{return halogenIsotopologues(c,z);}catch{return [];}};
-import {ionLabel,formulaHtml,siFormula,siSentence,checkText,parseBatch,readFound,normalize} from './si.js?v=20261212-2';
-import {strings,rich} from './text.js?v=20261212-2';
+import {ionLabel,formulaHtml,siFormula,siSentence,checkText,parseBatch,readFound,normalize} from './si.js?v=20261212-3';
+import {strings,rich} from './text.js?v=20261212-3';
 const $=id=>document.getElementById(id);
 const EXAMPLES={
  batch:'Glucose\tC6H12O6\t[M+Na]+\t203.0524\nCatechin\tC15H14O6\t[M-H]-\t289.0716\nPunicalagin\tC48H28O30\t[M-2H]2-\t541.0263\nCaffeine C8H10N4O2 [M+H]+ 195.0877',
@@ -128,7 +128,7 @@ function calculate(showErrors){
   const counts=parseFormula(plain),key=$('calcIon').value,r=ion(counts,key),found=readFound($('calcFound').value);
   const ic=ionCounts(counts,key);calcState={counts,key,r,found,pattern:isotopePattern(ic,r.z),halogens:optionalHalogens(ic,r.z)};
   setUrl({f:fRaw,ion:key,found},'calculator');
- }catch(e){calcState=showErrors?{error:e.message,symbol:e.symbol}:null;}
+ }catch(e){calcState=showErrors?{error:e.message,symbol:e.symbol}:null;clearCalcUrl();}
  renderCalc();
 }
 function renderCalc(){
@@ -200,7 +200,9 @@ for(const [e,v]of Object.entries(ELEMENTS)){
 {const order=['C','H','N','O','S','P','F','Cl','Br','I','B','Si','Na','K'];const box=$('ranges');[...box.children].sort((x,y)=>order.indexOf(x.querySelector('b').textContent)-order.indexOf(y.querySelector('b').textContent)).forEach(n=>box.append(n));}
 function cancel(){if(worker){worker.terminate();worker=null;}$('cancel').disabled=true;$('searchButton').disabled=false;}
 function clearSearch(){cancel();last=null;$('searchStatus').textContent='';$('copyStatus').textContent='';$('copy').disabled=$('searchLink').disabled=true;renderResults();}
-$('searchForm').oninput=event=>{if(event.target.matches('[data-digits]'))return;clearSearch();if(event.target.closest('#extraRanges'))$('extraElements').open=true;};
+// editing a condition clears the previous result and its address
+function clearFinderUrl(){if(hashParams().has('mz'))setUrl(null,'finder');}
+$('searchForm').oninput=event=>{if(event.target.matches('[data-digits]'))return;clearSearch();clearFinderUrl();if(event.target.closest('#extraRanges'))$('extraElements').open=true;};
 function checkRanges(){for(const input of document.querySelectorAll('.range input'))input.removeAttribute('aria-invalid');
  for(const div of document.querySelectorAll('.range')){const [a,b]=div.querySelectorAll('input');for(const input of [a,b]){const v=input.value.trim();let why=null;
   if(v==='')why='rangeEmpty';else if(!/^-?\d+$/.test(v))why='rangeInt';else if(Number(v)<0||Number(v)>1000)why='rangeBounds';
@@ -209,17 +211,19 @@ function checkRanges(){for(const input of document.querySelectorAll('.range inpu
  if(![...document.querySelectorAll('.range input')].some(i=>i.dataset.bound==='max'&&Number(i.value)>0))return {input:document.querySelector('.range input[data-bound=max]'),text:t('rangeNone')};
  return null;}
 $('searchForm').onsubmit=event=>{event.preventDefault();clearSearch();
+ // an empty measured m/z or tolerance is not read as 0
+ for(const id of ['found','tolerance'])if($(id).value.trim()===''){$(id).setAttribute('aria-invalid','true');$(id).focus();$('searchStatus').textContent=t('errorSearch');return;}else $(id).removeAttribute('aria-invalid');
  const bad=checkRanges();if(bad){if(bad.input.closest('details'))bad.input.closest('details').open=true;bad.input.setAttribute('aria-invalid','true');bad.input.focus();$('searchStatus').textContent=bad.text;return;}
  try{
   const ranges=[...document.querySelectorAll('.range')].map(div=>{const inputs=div.querySelectorAll('input');return [inputs[0].dataset.element,Number(inputs[0].value),Number(inputs[1].value)];});
-  worker=new Worker(new URL('./worker.js?v=20261212-2',import.meta.url),{type:'module'});$('cancel').disabled=false;$('searchButton').disabled=true;$('searchStatus').textContent=t('running');
+  worker=new Worker(new URL('./worker.js?v=20261212-3',import.meta.url),{type:'module'});$('cancel').disabled=false;$('searchButton').disabled=true;$('searchStatus').textContent=t('running');
   worker.onmessage=({data})=>{cancel();if(data.error){say($('searchStatus'),errorText(data.error));return;}last=data;renderResults();$('copy').disabled=!data.results.length;$('searchLink').disabled=false;};
   worker.onerror=()=>{cancel();$('searchStatus').textContent=t('errorGeneric');};
   worker.postMessage({found:Number($('found').value),tolerance:Number($('tolerance').value),unit:$('unit').value,adduct:$('searchIon').value,ranges,filters:{dbe:$('filterDbe').checked,ratio:$('filterRatio').checked}});
   setUrl(finderParams(),'finder');
  }catch(e){cancel();say($('searchStatus'),errorText(e.message));}};
 $('cancel').onclick=()=>{cancel();$('searchStatus').textContent=t('stopped');};
-$('copy').onclick=async()=>{if(!last)return;const fl=[$('filterDbe').checked&&'DBE',$('filterRatio').checked&&(lang==='ja'?'元素比':'element ratios')].filter(Boolean).join(', ');const context=`${t('found')}: ${$('found').value}\t${$('searchIon').value}\t±${$('tolerance').value} ${$('unit').value}\t${last.complete?t('complete'):t('incomplete')}`+(fl?`\t${lang==='ja'?'絞り込み':'Filters'}: ${fl}`:'')+(last.excluded?`\t${t('excludedFmt')(last.excluded)}`:'');try{await navigator.clipboard.writeText([context,headers().join('\t'),...last.results.map(r=>resultValues(r).join('\t'))].join('\n'));$('copyStatus').textContent=t('copyOk');}catch{$('copyStatus').textContent=t('copyFail');}};
+$('copy').onclick=async()=>{if(!last)return;const fl=[$('filterDbe').checked&&'DBE',$('filterRatio').checked&&(lang==='ja'?'元素比':'element ratios')].filter(Boolean).join(', ');const context=`${t('found')}: ${$('found').value}\t${$('searchIon').value}\t±${$('tolerance').value} ${$('unit').value}\t${last.complete?t('complete'):t('incomplete')}\t${lang==='ja'?'原子数':'Atom counts'}: ${finderParams().r.replace(/,/g,', ')}`+(fl?`\t${lang==='ja'?'絞り込み':'Filters'}: ${fl}`:'')+(last.excluded?`\t${t('excludedFmt')(last.excluded)}`:'');try{await navigator.clipboard.writeText([context,headers().join('\t'),...last.results.map(r=>resultValues(r).join('\t'))].join('\n'));$('copyStatus').textContent=t('copyOk');}catch{$('copyStatus').textContent=t('copyFail');}};
 
 // ---------- batch ----------
 function batchHeaders(){return [t('line'),t('label'),t('formula'),t('ion'),t('ionFormula'),t('mz'),t('measured'),lang==='ja'?`${t('diff')}（ppm）`:`${t('diff')} (ppm)`,'DBE',t('note')];}
@@ -293,7 +297,7 @@ function renderCheck(){
   li.append(el('p',{className:'check-head'},el('span',{className:`badge ${r.status}`,textContent:t(STATUS_TEXT[r.status])}),' ',html('span',rich(r.codes.map(codeText).filter(Boolean).join(' ')))));
   li.append(html('p',rich(r.snippet),'check-snippet'));
   if(r.recalculated!==null){
-   const parts=[`${t('stated')} ${r.stated}`,`${t('recalc')} ${r.recalculated.toFixed(4)} (${signed(r.diffMDa,2)} mDa)`];
+   const parts=[`${t('stated')} ${r.stated}`,`${t('recalc')} ${r.recalculated.toFixed(Math.max(4,(String(r.stated).split('.')[1]||'').length))} (${signed(r.diffMDa,2)} mDa)`];
    if(r.found!==null)parts.push(`${t('measured')} ${r.found} (${signed(r.ppm,2)} ppm, ${signed(r.foundMDa,2)} mDa)`);
    li.append(html('p',rich(parts.join(' · ')),'check-values'));
   }
@@ -328,7 +332,8 @@ function translate(){
  $('checkInput').placeholder='HRMS (ESI) m/z: [M + Na]+ Calcd for C6H12O6Na 203.0526; Found 203.0524.';
  renderResults();renderCalc();renderBatch();renderCheck();
 }
-function setLanguage(value){if(value===lang)return;try{localStorage.setItem('ym-language',value);}catch(e){}location.href=otherPage(value);}
+// the batch list and the pasted text are not in the address, so they would be lost: ask first
+function setLanguage(value){if(value===lang)return;if(['batchInput','checkInput'].some(id=>$(id).value.trim())&&!confirm(t('langLoses')))return;try{localStorage.setItem('ym-language',value);}catch(e){}location.href=otherPage(value);}
 $('langJa').onclick=()=>setLanguage('ja');$('langEn').onclick=()=>setLanguage('en');
 translate();
 

@@ -1,5 +1,5 @@
 // Sentences for papers / Supporting Information, a checker for reported HRMS values, and batch input.
-import {IONS,ELECTRON_MASS,parseFormula,formula,mass,ionCounts} from './core.js?v=20261212-2';
+import {IONS,ELECTRON_MASS,parseFormula,formula,mass,ionCounts} from './core.js?v=20261212-3';
 const MINUS='−';
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
@@ -235,8 +235,9 @@ export function checkText(text,{tolerancePpm=5,tolerance=tolerancePpm,toleranceU
   if(conflict)rec.codes.push('chargeConflict');
   else if(ionConflict)rec.codes.push('ionConflict');
   rec.z=r.z;rec.recalculated=r.shown;rec.diffMDa=(S-r.shown)*1000;rec.codes.unshift(r.code);
-  // with fewer than four decimals the value may also agree when the electron mass is left out
-  if(d<4&&['ok','rounding'].includes(r.code)&&Math.abs(S-mass(F)/Math.abs(r.z))<=unit+1e-9)rec.codes.push('fewDigits');
+  // with fewer than four decimals the value rounded without the electron mass may be the same number:
+  // then the stated digits cannot show whether the electron mass was taken into account
+  if(d<4&&['ok','rounding'].includes(r.code)&&Math.abs(S-mass(F)/Math.abs(r.z))<=tol)rec.codes.push('fewDigits');
   // the written ion formula minus the atoms the notation adds (plus those it removes) must be k whole molecules M:
   // [M+Na]+ needs Na, and [2M+H]+ C6H13O5 would give M with 2.5 O
   if(br&&!conflict&&!ionConflict&&!['neutralFormula','neutralFormulaElectron'].includes(r.code)){

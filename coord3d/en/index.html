@@ -43,22 +43,22 @@
  }
 }
 </script>
-<link rel="icon" href="../icon.svg?v=20261212-2" type="image/svg+xml">
-<link rel="apple-touch-icon" href="../apple-touch-icon.png?v=20261212-2">
-<link rel="stylesheet" href="../style.css?v=20261212-2">
+<link rel="icon" href="../icon.svg?v=20261212-3" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png?v=20261212-3">
+<link rel="stylesheet" href="../style.css?v=20261212-3">
 </head>
 <body>
 <a class="skip-link" href="#main" data-t="skip">Skip to content</a>
 <header class="site-header">
-<h1 class="brand"><img class="brand-icon" src="../icon.svg?v=20261212-2" alt="" width="26" height="26">Coord3D<span class="brand-sub" data-t="brandSub"> (3D Viewer and Converter for Molecular Coordinates)</span></h1>
+<h1 class="brand"><img class="brand-icon" src="../icon.svg?v=20261212-3" alt="" width="26" height="26">Coord3D<span class="brand-sub" data-t="brandSub"> (3D Viewer and Converter for Molecular Coordinates)</span></h1>
 <a class="home-link" href="../../en/tools.html" data-home="tools">← <span data-t="toolsPage">Tools</span></a>
 <div class="language-switch" role="group" aria-label="Language" data-t-label="languageLabel"><button type="button" id="langJa" lang="ja" aria-pressed="false">日本語</button><button type="button" id="langEn" lang="en" aria-pressed="true">English</button></div>
 </header>
 <main id="main">
 <div class="intro">
 <noscript><p class="notice" data-t="noscript">This tool requires JavaScript.</p></noscript>
-<p class="lead" data-t="lead">Paste coordinates copied from the SI (Supporting Information / Supplementary Material) of a paper to view them in 3D and save them.</p>
-<ul class="features"><li data-t="feat1">Reads coordinates without an atom-count line and Gaussian orientation tables</li><li data-t="feat2">Corrects minus signs and line breaks garbled by copying from a PDF, and skips page numbers mixed in</li><li data-t="feat3">Shows each structure separately when a table has coordinates of several structures side by side</li><li data-t="feat4">Saves XYZ, MOL, SDF, MOL2, PDB, Gaussian/ORCA input, and PNG files</li></ul>
+<p class="lead" data-t="lead">Paste coordinates copied from the SI (Supporting Information / Supplementary Material) of a paper to view them in 3D and save them. Check the atom count, units and parsing notes before saving.</p>
+<ul class="features"><li data-t="feat1">Reads coordinates without an atom-count line and Gaussian orientation tables</li><li data-t="feat2">Corrects minus signs and line breaks garbled by copying from a PDF, and skips page numbers mixed in</li><li data-t="feat3">Splits a table with coordinates of several structures side by side into separate structures, inferring the boundaries from the headings and columns (the split can be changed)</li><li data-t="feat4">Saves XYZ, MOL, SDF, MOL2, PDB, Gaussian/ORCA input, and PNG files</li></ul>
 </div>
 
 <div class="workspace">
@@ -67,6 +67,7 @@
 <textarea id="paste" rows="16" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="Paste coordinates from an SI here.&#10;&#10;Example:&#10;C   -0.7560   0.0000   0.0000&#10;C    0.7560   0.0000   0.0000&#10;H   -1.1404   1.0164   0.0000&#10;…" data-t-placeholder="pastePlaceholder"></textarea>
 <div class="controls">
 <label class="inline-field"><span data-t="unitLabel">Unit</span><select id="unit"><option value="auto" data-t="unitAuto">Auto (Å unless stated)</option><option value="angstrom" data-t="unitAngstrom">Å</option><option value="bohr" data-t="unitBohr">Bohr</option></select></label>
+<label class="inline-field" id="columnsField" hidden><span data-t="columnsLabel">Side-by-side table</span><select id="columns"><option value="auto" data-t="columnsAuto">Auto</option><option value="split" data-t="columnsSplit">One structure per column</option><option value="join" data-t="columnsJoin">One structure</option></select></label>
 <button type="button" id="openFile" data-t="openFile">Open files</button><input type="file" id="file" multiple hidden>
 <button type="button" id="example" data-t="example">Insert example</button>
 <button type="button" id="clear" data-t="clear">Clear</button>
@@ -103,6 +104,7 @@
 <label class="inline-field"><span data-t="formatLabel">Format</span><select id="format"><option value="xyz" data-t="fmtXyz">XYZ (.xyz)</option><option value="gjf" data-t="fmtGjf">Gaussian input (.gjf)</option><option value="orca" data-t="fmtOrca">ORCA input (.inp)</option><option value="csv" data-t="fmtCsv">CSV (.csv)</option><option value="pdb" data-t="fmtPdb">PDB (.pdb)</option><option value="mol" data-t="fmtMol">MOL (.mol)</option><option value="sdf" data-t="fmtSdf">SDF (.sdf)</option><option value="mol2" data-t="fmtMol2">MOL2 (.mol2)</option></select></label>
 <button type="button" class="primary" id="saveFile" data-t="saveFile">Save file</button><button type="button" id="copyText" data-t="copyText">Copy</button><button type="button" id="saveAll" hidden></button><span id="saveStatus" class="hint" role="status"></span>
 </div>
+<p id="saveAllNote" class="hint" hidden></p>
 <p id="saveError" class="error" role="status" hidden></p>
 <p id="spinWarn" class="error" role="status" hidden></p>
 <div id="save" class="save-box" hidden>
@@ -163,7 +165,7 @@
 
 <footer><p>© 2026 <a href="../../en/index.html" data-home="index">Yosuke Matsuo</a> · <a href="../../en/tools.html" data-home="tools" data-t="toolsPage">Tools</a></p><p><a href="https://github.com/yosuke-matsuo/yosuke-matsuo.github.io/tree/main/coord3d" data-t="sourceCode" target="_blank" rel="noopener noreferrer">Source code</a> · <span data-t="codeLicense">Coord3D program: </span><a href="../LICENSE.txt">MIT License</a></p></footer>
 </main>
-<script src="../vendor/3Dmol-min.js?v=20261212-2"></script>
-<script type="module" src="../app.js?v=20261212-2"></script>
+<script src="../vendor/3Dmol-min.js?v=20261212-3"></script>
+<script type="module" src="../app.js?v=20261212-3"></script>
 </body>
 </html>
