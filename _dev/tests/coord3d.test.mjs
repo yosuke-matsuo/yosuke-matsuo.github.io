@@ -1245,3 +1245,19 @@ test('PDF copies (Chrome/PDFium): atomic number on its own line, rows split, the
     .replace('H -1.140400 0.658600 0.784500', 'H -1.140400 0.65860\n0 0.784500');
   const t = one(torn); same(t, ETHANE); assert.ok(kinds(t.result).includes('joined'));
 });
+
+test('tables of energies, distances and page numbers in an SI are not read as atoms', () => {
+  // energies (Hartree) of intermediates named IM1, s-IM1, TS1: no structure
+  const energies = ['Table S5. Energies', 'IM1 0.56325 0.48645 -1728.55868 -1727.99542 -1728.07223',
+    's-IM1 0.33175 0.26121 -2547.66195 -2547.33020 -2547.40074', 'TS1 0.32913 0.26057 -2547.63402 -2547.30489 -2547.37345'].join('\n');
+  assert.equal(parseCoordinates(energies).structures.length, 0);
+  // distances in a table ("C-Pd 2.20 2.12 2.18"): no structure
+  assert.equal(parseCoordinates('Bond lengths\nC-Pd 2.20 2.12 2.18\nN-Pd 2.06 2.10 2.07').structures.length, 0);
+  // an atom with a large coordinate and a small extra column is still read
+  assert.equal(one('H 4520.27 5114.03 7794.27 20\nH 4451.31 3109.54 7794.27 26').atoms.length, 2);
+  // PDB-style names (CB, HB) are still read
+  assert.deepEqual(one('CB 0.0 0.0 0.0\nHB 0.0 0.0 1.09').atoms.map(a => a.sym), ['C', 'H']);
+  // "SI32" between the rows of one structure is a page number
+  const lines = rows(ETHANE).split('\n');
+  same(one(['Ethane', ...lines.slice(0, 4), 'SI32', ...lines.slice(4)].join('\n')), ETHANE);
+});

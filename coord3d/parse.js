@@ -126,6 +126,8 @@ const PDB_NAMES = new Set(['CA', 'CD', 'CE', 'HE', 'HG', 'HO', 'ND', 'NE', 'OG',
 export function elementOf(token) {
   const m = /^([A-Za-z]{1,3})(\d+[A-Za-z']{0,2}|\(\d+\)|_\d+|'+|\*|\([A-Za-z]+=[^)]*\)|-[A-Za-z][\w.+*-]*)?[:.]?$/.exec(token);
   if (!m) return null;
+  // a bond ("C-Pd 2.20 2.12 2.18" in a table of distances) is not an atom label
+  if (m[2] && /^-[A-Z][a-z]?$/.test(m[2]) && Z_OF[m[2].slice(1)] && /[a-z]/.test(m[2])) return null;
   const letters = m[1], label = m[2] ? token.replace(/[:.]$/, '') : '';
   const cap = letters[0].toUpperCase() + letters.slice(1).toLowerCase();
   if (DUMMY.has(cap) || (m[2] && /^-bq$/i.test(m[2]))) return { dummy: true, sym: cap };
@@ -133,7 +135,8 @@ export function elementOf(token) {
   if (Z_OF[cap]) return { z: Z_OF[cap], sym: cap, label, ...ghost, ...(PDB_NAMES.has(letters) ? { ambiguous: letters } : {}) };
   if (cap === 'D' || cap === 'T') return { z: 1, sym: 'H', label, isotope: cap, ...ghost };
   // PDB-style labels: an element letter followed by a capital letter (CA, HB)
-  if (letters.length === 2 && /[A-Z]/.test(letters[1]) && Z_OF[letters[0].toUpperCase()]) return { z: Z_OF[letters[0].toUpperCase()], sym: letters[0].toUpperCase(), label: token };
+  // (atom names in PDB files start with C, H, N, O, S or P; "IM1" is an intermediate, not iodine)
+  if (letters.length === 2 && /[A-Z]/.test(letters[1]) && /^[CHNOSP]$/i.test(letters[0])) return { z: Z_OF[letters[0].toUpperCase()], sym: letters[0].toUpperCase(), label: token };
   return null;
 }
 
@@ -153,6 +156,10 @@ const byZ = (t, coords, extra = {}) => {
 
 // Tokens of one atom line. Returns { el, coords: [x, y, z] as strings, serial, frozen, extraColumns, bohr }
 // or { zmatrix: true } or null.
+// a row of a table of energies ("IM1 0.56325 0.48645 -1728.55868 -1727.99542 -1728.07223"): two or more values of
+// 100 or more, one of them in the extra columns after x y z (v starts at x)
+const big = x => Math.abs(Number(x)) >= 100;
+const energies = v => v.slice(3).some(big) && v.filter(big).length >= 2;
 export function readAtom(t) {
   const n = t.length, e0 = n ? elementOf(t[0]) : null, e1 = n > 1 ? elementOf(t[1]) : null;
   const nums = (a, b) => t.slice(a, b).every(isNum), dots = (a, b) => t.slice(a, b).every(hasDot);
@@ -170,14 +177,14 @@ export function readAtom(t) {
     // a number split by a space, and is reported as unreadable
     if (n === 5 && (t[1] === '0' || t[1] === '-1') && (dots(2, 5) || t.slice(2, 5).every(isInt))) return atom(e0, t.slice(2, 5), { frozen: parseInt(t[1], 10) });
     if (n === 5 && isInt(t[1]) && dots(2, 5)) return atom(e0, t.slice(2, 5), { serial: parseInt(t[1], 10) });
-    if (n >= 5 && dots(1, 4) && nums(4, n)) return atom(e0, t.slice(1, 4), { extraColumns: true });
+    if (n >= 5 && dots(1, 4) && nums(4, n) && !energies(t.slice(1))) return atom(e0, t.slice(1, 4), { extraColumns: true });
     return null;
   }
   if (e1 && !isNum(t[1]) && isIndex(t[0])) {
     if (n === 5 && nums(2, 5)) return atom(e1, t.slice(2, 5), { serial: indexOf(t[0]) });
     // ORCA: NO LB ZA FRAG MASS X Y Z (atomic units)
     if (n === 8 && hasDot(t[2]) && isInt(t[3]) && hasDot(t[4]) && dots(5, 8)) return atom(e1, t.slice(5, 8), { serial: indexOf(t[0]) + 1, bohr: true });
-    if (n >= 6 && dots(2, 5) && nums(5, n)) return atom(e1, t.slice(2, 5), { serial: indexOf(t[0]), extraColumns: true });
+    if (n >= 6 && dots(2, 5) && nums(5, n) && !energies(t.slice(2))) return atom(e1, t.slice(2, 5), { serial: indexOf(t[0]), extraColumns: true });
     return null;
   }
   // x y z El ... (MOL block, Turbomole coord)
@@ -195,7 +202,7 @@ export function readAtom(t) {
 
 const reSeparator = /^[-=_*#~.─-╿\s]{3,}$/;
 const reHeader = /standard orientation|input orientation|z-matrix orientation|center\s+atomic|number\s+number|coordinates?\s*[([]|^cartesian\s+coordinates?:?$|^(?:atom|atoms|element|symbol|label|center|no\.?|#)?\s*x\s+y\s+z\b|^(?:atom|element|symbol|label|no\.?)\b.*\bx\b.*\by\b.*\bz\b|^xyz:?$|^\$|^\*\s*xyz|^\*$|^end$|^(?:#|%)\S|^-{2,}\s*link1|^no\s+lb\s+za/i;
-const rePageJunk = /^(?:\d{1,4}|S\s?-?\s?\d{1,4}|(?:page|p\.)\s*S?-?\d+(?:\s*(?:\/|of)\s*\d+)?|S?\d+\s*(?:\/|of)\s*S?\d+|[-–—]\s*S?\d+\s*[-–—])$/i;
+const rePageJunk = /^(?:\d{1,4}|SI?\s?-?\s?\d{1,4}|(?:page|p\.)\s*S?-?\d+(?:\s*(?:\/|of)\s*\d+)?|S?\d+\s*(?:\/|of)\s*S?\d+|[-–—]\s*S?\d+\s*[-–—])$/i;
 // a heading that says the table goes on ("Ethanol (continued)", "Table S2. Cont.")
 const reContinued = /(?:^|[\s(])(?:cont(?:inued|'d|\.)|続き)\)?\s*$/i;
 // column headings: X Y Z, after a word each ("IM x y z", "Atom X Y Z Atom X Y Z")
