@@ -15,6 +15,7 @@ Coord3D のメモ（_dev/ は GitHub Pages では公開されません）
 - 確認：_dev/tests/coord3d_bondorder_check.py（RDKit で作った 81 分子。推定結果と、書いた MOL・MOL2 を RDKit と
   Open Babel 3.1 で読み直して元の分子と一致。N2O は N#[N+][O-] の形になる）。RDKit は、スルホン酸イオン・硫酸イオン・
   炭酸イオンなどの MOL2 の電荷を読めない（Open Babel が書いた MOL2 でも同じ）。
+- 多重結合の長さ：C・N・O の間の二重結合は共有結合半径の和（Cordero 2008）より短く、三重結合はその 0.85 倍より短いものだけを認める（H のないエタン C2 を C≡C にしないため）。N2O は MMFF の構造（N–N 1.46 Å、N–O 1.42 Å）が単結合ほど長く断られるので、比較では数えない。
 
 3Dmol.js
 - npm の 3dmol 2.5.5 の build/3Dmol-min.js と LICENSE を coord3d/vendor/ に同梱（BSD 3-Clause）。

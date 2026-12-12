@@ -14,9 +14,13 @@
 //      first the fewest charges, heteroatoms before carbon.
 //   3. The bond orders must fit the shape: an atom of B, C, N or O with a triple bond or two double bonds must be
 //      nearly linear (at least 150°) and one with a double bond and three neighbours nearly planar (sum of angles at
-//      least 340°). A structure without all its hydrogens usually fails here instead of being read as another molecule.
+//      least 340°). A double or triple bond between C, N and O must also be shorter than a single bond: shorter than
+//      the sum of the covalent radii, and a triple bond shorter than 0.85 times that sum (C≡C 1.20 Å against 1.52 Å).
+//      A structure without all its hydrogens usually fails here instead of being read as another molecule.
 // Open-shell structures (multiplicity above 1, odd electron count) and elements other than H, B, C, N, O, F, Si, P, S,
 // Cl, Se, Br, I are refused.
+
+import { covalentRadius } from './elements.js?v=20261212-2';
 
 const SUPPORTED = new Set([1, 5, 6, 7, 8, 9, 14, 15, 16, 17, 34, 35, 53]);
 const NEUTRAL = { 1: 1, 5: 3, 6: 4, 7: 3, 8: 2, 9: 1, 14: 4, 15: 3, 16: 2, 17: 1, 34: 2, 35: 1, 53: 1 };
@@ -30,6 +34,7 @@ const CHOICE_LIMIT = 729;
 const PLUS_ORDER = [7, 15, 16, 34, 8, 6], MINUS_ORDER = [8, 16, 34, 7, 5, 6];
 const SHAPE_CHECKED = new Set([5, 6, 7, 8]);
 const SP_MIN_ANGLE = 150, SP2_MIN_ANGLE_SUM = 340;
+const LENGTH_CHECKED = new Set([6, 7, 8]), DOUBLE_MAX = 1, TRIPLE_MAX = 0.85;
 const STEP_LIMIT = 400000;
 
 // pairs of opposite formal charges tried beyond the net charge
@@ -105,6 +110,13 @@ function angle(a, c, b) {
 function fitsShape(atoms, bonds, orders) {
   const nb = atoms.map(() => []);
   bonds.forEach(([i, j], k) => { nb[i].push([j, orders[k]]); nb[j].push([i, orders[k]]); });
+  const tooLong = bonds.some(([i, j], k) => {
+    const a = atoms[i], b = atoms[j];
+    if (orders[k] < 2 || !LENGTH_CHECKED.has(a.z) || !LENGTH_CHECKED.has(b.z)) return false;
+    const d = Math.hypot(a.x - b.x, a.y - b.y, a.zc - b.zc), single = covalentRadius(a.z) + covalentRadius(b.z);
+    return d >= single * (orders[k] === 3 ? TRIPLE_MAX : DOUBLE_MAX);
+  });
+  if (tooLong) return false;
   return atoms.every((a, c) => {
     if (!SHAPE_CHECKED.has(a.z)) return true;
     const list = nb[c], triple = list.filter(x => x[1] === 3).length, double = list.filter(x => x[1] === 2).length;

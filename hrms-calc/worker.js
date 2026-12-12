@@ -1,2 +1,2 @@
-import {search} from './core.js?v=20261211-1';
+import {search} from './core.js?v=20261212-2';
 onmessage=({data})=>{try{postMessage(search(data));}catch(e){postMessage({error:e.message});}};

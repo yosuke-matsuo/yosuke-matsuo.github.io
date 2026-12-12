@@ -7,7 +7,8 @@ MMFF); Coord3D finds the bonds from distances and assigns bond orders and charge
 and the MOL and MOL2 files written from it, must give the same molecule (canonical SMILES without stereochemistry).
 Known differences that are not counted: N2O is written as N#[N+][O-] (another valid form), and RDKit does not read
 the charges of some ions in MOL2 (sulfonate, sulfate, carbonate, tropylium, cyclopentadienide, isocyanide; RDKit
-also fails on the MOL2 that Open Babel writes for these). Not run by GitHub Actions.
+also fails on the MOL2 that Open Babel writes for these). N2O is refused for its MMFF structure, whose N-N (1.46 A) and
+N-O (1.42 A) are as long as single bonds; it is reported but not counted. Not run by GitHub Actions.
 """
 import json, os, subprocess, sys
 from rdkit import Chem, RDLogger
@@ -25,6 +26,7 @@ SMILES = ['C', 'CC', 'C=C', 'C#C', 'c1ccccc1', 'CCO', 'CC(=O)O', 'CC(=O)[O-]', '
  '[C-]#[N+]C', 'C[N+]([O-])=CC', 'NC(=[NH2+])N', 'C1=CC=C[CH+]C=C1', '[cH-]1cccc1', 'Cn1cc[n+](C)c1', 'c1cc[nH+]cc1',
  '[O-][N+](=O)[O-]', '[O-]S(=O)(=O)[O-]', 'OP(=O)([O-])[O-]', 'C=C([O-])C', 'CS(C)(=O)=N', 'COP(=S)(OC)OC', 'F[B-](F)(F)F', 'C[Se]C', 'CN=C=S',
  'CN=C=NC', 'C=C=C', 'C=C=O', 'O=C=O', 'C[N+](=O)[O-]', '[N-]=[N+]=O', 'C[P+](C)(C)C', 'O=C([O-])[O-]', 'CC(=O)OC(C)=O', 'c1ccc2c(c1)sc1ccccc12']
+MMFF_TOO_LONG = {'[N-]=[N+]=O'}
 SAME_FORM = {'[N-]=[N+]=O': 'N#[N+][O-]'}
 RDKIT_MOL2_IONS = {'CS(=O)(=O)[O-]', '[O-]S(=O)(=O)[O-]', 'O=C([O-])[O-]', 'C1=CC=C[CH+]C=C1', '[cH-]1cccc1', '[C-]#[N+]C'}
 NODE = r"""
@@ -60,6 +62,7 @@ def main():
     fails = 0
     for d, r in zip(data, res):
         ref = canon(Chem.MolFromSmiles(d['smiles'])); want = {ref, SAME_FORM.get(d['smiles'])}
+        if not r['ok'] and d['smiles'] in MMFF_TOO_LONG and r['reason'] == 'shape': print('not counted', d['smiles'], 'refused: shape (MMFF bond lengths)'); continue
         if not r['ok']: print('FAIL', d['smiles'], 'refused:', r['reason']); fails += 1; continue
         got = {'RDKit mol': canon(Chem.MolFromMolBlock(r['mol'], removeHs=False))}
         if d['smiles'] not in RDKIT_MOL2_IONS: got['RDKit mol2'] = canon(Chem.MolFromMol2Block(r['mol2'], removeHs=False))

@@ -984,3 +984,49 @@ test('distance, angle and dihedral of picked atoms; the mirror image', () => {
   assert.ok(Math.abs(distance(m.atoms[0], m.atoms[2]) - distance(s.atoms[0], s.atoms[2])) < 1e-12);
   assert.equal(s.atoms[0].x, -0.756);
 });
+
+test('units: Units=AU on a route continuation line, "a.u." alone on the comment line; ORCA output with Bohrs', () => {
+  const h = 'H 0.0 0.0 0.0\nH 1.4 0.0 0.0', d = s => distance(...s.atoms);
+  for (const t of ['#p HF/STO-3G\n Units=AU\n\ntest\n\n0 1\n' + h, '2\na.u.\n' + h]) {
+    const s = parseCoordinates(t).structures[0];
+    assert.equal(s.unit, 'bohr', t);
+    assert.ok(Math.abs(d(s) - 1.4 * BOHR) < 1e-12);
+  }
+  // the title line of a Gaussian input and an energy in a.u. do not set the unit
+  for (const t of ['#p HF/STO-3G\n\ntest Units=AU\n\n0 1\n' + h, '2\nE = -1.17 a.u.\n' + h]) assert.equal(parseCoordinates(t).structures[0].unit, 'angstrom', t);
+  const h2 = parseCoordinates('H 0.0 0.0 0.0\nH 0.74 0.0 0.0').structures[0];
+  const o = toOrca(h2, 'H2', { keywords: '! HF STO-3G Bohrs' });
+  assert.match(o, /^ {2}H\s+1\.398397\d*\s/m);
+  assert.ok(Math.abs(d(parseCoordinates(o).structures[0]) - 0.74) < 1e-6);
+  assert.match(toOrca(h2, 'H2', { keywords: '! HF STO-3G' }), /^ {2}H\s+0\.740000/m);
+  assert.equal(toOrca(h2, 'H2', { keywords: '! HF Angs Bohrs' }), null);
+});
+
+test('isotope labels (Iso=, M  ISO, mass difference, V3000 MASS=) are reported as skipped', () => {
+  const mol = d => `x\n  test\n\n  2  1  0  0  0  0  0  0  0  0999 V2000\n    0.0000    0.0000    0.0000 C  ${d}  0  0  0  0  0  0  0  0  0  0  0\n    1.2200    0.0000    0.0000 O   0  0  0  0  0  0  0  0  0  0  0  0\n  1  2  2  0\n`;
+  const kinds = t => parseCoordinates(t).fixes.filter(f => f.kind === 'isotopeLabel').map(f => f.line);
+  assert.deepEqual(kinds('C(Iso=13) 0.0 0.0 0.0\nO 1.22 0.0 0.0'), [1]);
+  assert.deepEqual(kinds(mol(' 0') + 'M  ISO  1   1  13\nM  END\n'), [8]);
+  assert.deepEqual(kinds(mol(' 1') + 'M  END\n'), [5]);
+  assert.deepEqual(kinds(mol(' 0') + 'M  END\n'), []);
+  const v3 = 'x\n  test\n\n  0  0  0     0  0            999 V3000\nM  V30 BEGIN CTAB\nM  V30 COUNTS 2 1 0 0 0\nM  V30 BEGIN ATOM\nM  V30 1 C 0 0 0 0 MASS=13\nM  V30 2 O 1.22 0 0 0\nM  V30 END ATOM\nM  V30 END CTAB\nM  END\n';
+  assert.deepEqual(kinds(v3), [8]);
+  assert.ok(strings.ja.fix.isotopeLabel && strings.en.fix.isotopeLabel);
+});
+
+test('bond orders: a multiple bond as long as a single bond is refused (C2 of ethane without H)', () => {
+  const B = atoms => { const a = atoms.map(([sym, z, x]) => ({ sym, z, x, y: 0, zc: 0 })); return perceiveBondOrders(a, findBonds(a).bonds, 0, 1); };
+  assert.equal(B([['C', 6, 0], ['C', 6, 1.54]]).reason, 'shape');
+  assert.equal(B([['C', 6, 0], ['C', 6, 1.33]]).reason, 'shape');
+  assert.deepEqual(B([['C', 6, 0], ['O', 8, 1.128]]), { ok: true, orders: [3], charges: [-1, 1] });
+  assert.deepEqual(B([['N', 7, 0], ['N', 7, 1.128], ['O', 8, 2.312]]).orders, [3, 1]);
+});
+
+test('Gaussian normal-mode displacements after a structure are not read as another structure', () => {
+  const t = 'H 0.000 0.000 0.000\nH 0.740 0.000 0.000\n\n                      1                      2\n                      A                      A\n Frequencies --   4400.2841              4500.1000\n Red. masses --      1.0078                 1.0000\n Frc consts  --     11.4975                 1.0000\n IR Inten    --      0.0000                 0.0000\n  Atom  AN      X      Y      Z        X      Y      Z\n     1   1     0.71   0.00   0.00     0.00   0.71   0.00\n     2   1    -0.71   0.00   0.00     0.00  -0.71   0.00\n';
+  const r = parseCoordinates(t);
+  assert.equal(r.structures.length, 1);
+  assert.ok(Math.abs(distance(...r.structures[0].atoms) - 0.74) < 1e-12);
+  const one = 'H 0.000 0.000 0.000\nH 0.740 0.000 0.000\n\n Frequencies -- 4400.284\n Red. masses -- 1.008\n Frc consts  -- 5.750\n IR Inten    -- 0.000\n Atom  AN      X      Y      Z\n  1 1 0.71 0.00 0.00\n  2 1 -0.71 0.00 0.00\n';
+  assert.equal(parseCoordinates(one).structures.length, 1);
+});

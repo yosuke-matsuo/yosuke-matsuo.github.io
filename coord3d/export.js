@@ -1,5 +1,5 @@
 // Files written by Coord3D: XYZ, Gaussian input, ORCA input, CSV, PDB, MOL, SDF, MOL2. Coordinates are in angstrom.
-import { BOHR } from './elements.js?v=20261212-1';
+import { BOHR } from './elements.js?v=20261212-2';
 const num = (v, d = 8, w = 16) => (Object.is(Number(v.toFixed(d)), -0) ? 0 : v).toFixed(d).padStart(w);
 const sym = a => a.sym.padEnd(2);
 const oneLine = s => String(s || '').replace(/\s+/g, ' ').trim();
@@ -36,10 +36,20 @@ export function toGjf(structure, name, { route, charge = 0, mult = 1 }) {
   return [r.startsWith('#') ? r : '# ' + r, '', oneLine(name) || 'Title', '', `${charge} ${mult}`, ...structure.atoms.map(a => ` ${sym(a)}${num(a.x * k)}${num(a.y * k)}${num(a.zc * k)}`), '', ''].join('\n');
 }
 
-// ORCA input: keyword line, "* xyz charge multiplicity", atoms, "*".
+// Unit of the coordinates set on an ORCA keyword line: 'bohr' with Bohrs, 'angstrom' with Angs or neither,
+// null when both are given (ORCA 6 manual, 2.2.1: Angstrom is the default; ! Bohrs reads the coordinates in Bohr).
+export function orcaUnits(keywords) {
+  const s = String(keywords || ''), bohr = /(?:^|[\s!])bohrs(?=\s|$)/i.test(s), ang = /(?:^|[\s!])angs(?=\s|$)/i.test(s);
+  return bohr && ang ? null : bohr ? 'bohr' : 'angstrom';
+}
+
+// ORCA input: keyword line, "* xyz charge multiplicity", atoms, "*". With Bohrs on the keyword line the coordinates
+// are written in Bohr; with both Angs and Bohrs the unit is unclear and null is returned.
 export function toOrca(structure, name, { keywords, charge = 0, mult = 1 }) {
-  const k = oneLine(keywords) || '!';
-  return [`# ${oneLine(name)}`, k.startsWith('!') ? k : '! ' + k, '', `* xyz ${charge} ${mult}`, ...structure.atoms.map(a => `  ${sym(a)}${num(a.x)}${num(a.y)}${num(a.zc)}`), '*', ''].join('\n');
+  const k = oneLine(keywords) || '!', u = orcaUnits(k);
+  if (!u) return null;
+  const f = u === 'bohr' ? 1 / BOHR : 1;
+  return [`# ${oneLine(name)}`, k.startsWith('!') ? k : '! ' + k, '', `* xyz ${charge} ${mult}`, ...structure.atoms.map(a => `  ${sym(a)}${num(a.x * f)}${num(a.y * f)}${num(a.zc * f)}`), '*', ''].join('\n');
 }
 
 const csvCell = v => (/[",\n\r]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));

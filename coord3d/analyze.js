@@ -1,6 +1,6 @@
 // Composition, molecular weight, bonds from distances, and checks of a structure read by parse.js.
-import { SYMBOLS, covalentRadius, BOND_TOLERANCE } from './elements.js?v=20261212-1';
-import { ATOMIC_WEIGHTS } from './atomic-weights.js?v=20261212-1';
+import { SYMBOLS, covalentRadius, BOND_TOLERANCE } from './elements.js?v=20261212-2';
+import { ATOMIC_WEIGHTS } from './atomic-weights.js?v=20261212-2';
 
 export const CLOSE_LIMIT = 0.5; // angstrom: two atoms closer than this are reported
 
@@ -86,7 +86,7 @@ export function analyze(structure) {
 export const spinPossible = (electrons, charge, mult) => Number.isInteger(charge) && Number.isInteger(mult) && mult >= 1 && electrons - charge >= 0 && (electrons - charge - (mult - 1)) % 2 === 0 && mult - 1 <= electrons - charge;
 
 // Corrections grouped by kind: [{ kind, lines: [..], examples: [text, ...] }] in a fixed order.
-const ORDER = ['column', 'sideBySide', 'joined', 'pageSplit', 'skippedInside', 'minus', 'signSpace', 'minusJoined', 'spacedDigits', 'fullwidth', 'decimalComma', 'dExponent', 'extraColumns', 'comment', 'frozen', 'isotope', 'dummy', 'altLoc'];
+const ORDER = ['column', 'sideBySide', 'joined', 'pageSplit', 'skippedInside', 'minus', 'signSpace', 'minusJoined', 'spacedDigits', 'fullwidth', 'decimalComma', 'dExponent', 'extraColumns', 'comment', 'frozen', 'isotope', 'isotopeLabel', 'dummy', 'altLoc'];
 export function summarizeFixes(fixes) {
   const by = new Map();
   for (const f of fixes) { if (!by.has(f.kind)) by.set(f.kind, { kind: f.kind, lines: [], items: [] }); const g = by.get(f.kind); if (!g.lines.includes(f.line)) { g.lines.push(f.line); g.items.push(f); } }

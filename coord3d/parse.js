@@ -8,10 +8,10 @@
 //   ignored = other lines that are not coordinates, each { line, text }
 //   notices = things to tell the user, each { kind, ... }
 // Line numbers are 1-based. Coordinates are returned in angstrom.
-import { SYMBOLS, Z_OF, BOHR } from './elements.js?v=20261212-1';
-import { readFormat } from './formats.js?v=20261212-1';
-import { findBonds } from './analyze.js?v=20261212-1';
-import { gaussianUnits } from './export.js?v=20261212-1';
+import { SYMBOLS, Z_OF, BOHR } from './elements.js?v=20261212-2';
+import { readFormat } from './formats.js?v=20261212-2';
+import { findBonds } from './analyze.js?v=20261212-2';
+import { gaussianUnits } from './export.js?v=20261212-2';
 
 const DUMMY = new Set(['X', 'Xx', 'Bq', 'Tv', 'Q', 'Du', 'Lp', 'Gh']);
 const MINUS_CLASS = '−–—‐‑‒﹣˗➖';
@@ -170,7 +170,9 @@ const reBohr = /\bbohrs?\b|ボーア/i, reAu = /\ba\.?u\.?(?![\w])|atomic units|
 const reAngstrom = /angstr|angstroem|Ångstr|[ÅÅ]|オングストローム/i;
 const reNotCoordUnit = /hartrees?\s*\/\s*bohr|force|gradient|勾配/i;
 // headings of tables that have the layout of coordinates but hold other values
-const reOtherTable = /hartrees?\s*\/\s*bohr|\bforces?\b|gradient|displacement|velocit|勾配/i;
+// headings of tables that are not coordinates: forces, gradients, displacements, and the normal modes of a Gaussian
+// frequency calculation ("Frequencies --", "IR Inten --", "Atom  AN  X  Y  Z")
+const reOtherTable = /hartrees?\s*\/\s*bohr|\bforces?\b|gradient|displacement|velocit|勾配|frequencies\s*--|red\.\s*masses\s*--|frc\s+consts\s*--|ir\s+inten\s*--|^\s*atom\s+an\b/i;
 
 function unitOf(text) {
   if (reNotCoordUnit.test(text)) return null;
@@ -179,7 +181,8 @@ function unitOf(text) {
   if (/^#/.test(text) && gaussianUnits(text)) return gaussianUnits(text);
   // "a.u." right after a number is the unit of that value (an energy: "E = -76.40 a.u."), not of the coordinates
   const au = text.replace(/[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?\s*(?:a\.?u\.?|hartrees?|eh)(?![\w])/gi, ' ');
-  if (reBohr.test(text) || (reAu.test(au) && reCoordWord.test(text))) return 'bohr';
+  // "a.u." with a word about coordinates, or alone on a line (an XYZ comment line "a.u.")
+  if (reBohr.test(text) || (reAu.test(au) && (reCoordWord.test(text) || unitOnly(text)))) return 'bohr';
   if (reAngstrom.test(text)) return 'angstrom';
   return null;
 }
@@ -522,6 +525,16 @@ function parseLines(rawLines, options) {
     else if (t.length >= 4 && t.length <= 6 && /^[A-Za-z]{1,3}\d*$/.test(t[0]) && !e0 && t.slice(1).every(isNum) && dotted >= 3) r.near = 'unknownElement';
   }
 
+  // a Gaussian route section runs from the # line to the first empty line: Units=AU on a continuation line
+  // (" Units=AU") is the unit of the input that follows, so it is given to the # line
+  for (let i = 0; i < N; i++) {
+    if (rec[i].cls !== 'text' || !/^#/.test(cleaned[i].text)) continue;
+    let route = cleaned[i].text, k = i + 1;
+    for (; k < N && rec[k].cls === 'text' && k - i <= 20; k++) route += ' ' + cleaned[k].text;
+    const u = gaussianUnits(route); if (u) rec[i].unit = u;
+    i = k - 1;
+  }
+
   // double-spaced lists: every atom line is followed by an empty line
   let spaced = 0, dense = 0;
   for (let i = 0; i + 1 < N; i++) if (rec[i].cls === 'atom') { if (rec[i + 1].cls === 'atom') dense++; else if (rec[i + 1].cls === 'blank' && i + 2 < N && rec[i + 2].cls === 'atom') spaced++; }
@@ -622,6 +635,8 @@ function parseLines(rawLines, options) {
       if (a.el.dummy || (orca && a.el.ghost)) { fixes.push({ line: a.line, kind: 'dummy', text: rawLines[a.line - 1].trim() }); continue; }
       if (!c.every(v => Number.isFinite(v) && Math.abs(v) < 1e5)) { unread.push({ line: a.line, text: rawLines[a.line - 1].trim(), reason: 'badNumber' }); continue; }
       if (a.el.isotope) fixes.push({ line: a.line, kind: 'isotope', text: rawLines[a.line - 1].trim() });
+      // Gaussian atom parameters for the mass number (C(Iso=13)): the mass is not kept
+      if (/\(\s*iso\s*=/i.test(a.el.label || '')) fixes.push({ line: a.line, kind: 'isotopeLabel', text: rawLines[a.line - 1].trim() });
       if (a.extraColumns) fixes.push({ line: a.line, kind: 'extraColumns', text: rawLines[a.line - 1].trim() });
       if (a.frozen != null) fixes.push({ line: a.line, kind: 'frozen', text: rawLines[a.line - 1].trim() });
       atoms.push({ z: a.el.z, sym: a.el.sym, x: c[0] * f, y: c[1] * f, zc: c[2] * f, label: a.el.label || '', line: a.line });

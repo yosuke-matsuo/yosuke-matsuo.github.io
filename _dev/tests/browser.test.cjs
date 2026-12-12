@@ -171,7 +171,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     await p.fill('#formula', 'Ｃ₆H₁₂ O₆'); await pickIon(p, 'calcIon', '[M+Na]+');
     ok((await p.textContent('.result-mz strong')) === '203.0526', 'calculator: a formula with subscript, full-width characters and spaces is read (203.0526)');
     await p.fill('#formula', 'CuSO4·5H2O'); await p.press('#formula', 'Enter');
-    ok((await p.textContent('#calcMain')).includes('分子式を確認'), 'calculator: a hydrate dot gives a formula error instead of another composition');
+    ok((await p.textContent('#calcMain')).includes('水和物'), 'calculator: a hydrate dot gives a formula error instead of another composition');
     await p.fill('#formula', 'c6h12o6'); await p.press('#formula', 'Enter');
     ok((await p.textContent('#calcMain')).includes('大文字と小文字'), 'calculator: the formula error mentions upper and lower case');
     await p.fill('#formula', 'C6H12O6'); await navClick(p, '#langEn'); await p.waitForSelector('.result-mz');

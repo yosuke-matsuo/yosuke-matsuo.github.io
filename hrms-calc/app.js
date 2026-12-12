@@ -1,8 +1,8 @@
-import {ELEMENTS,IONS,parseFormula,ion,ionCounts,ppm,dbe,isotopePattern,halogenIsotopologues} from './core.js?v=20261211-1';
+import {ELEMENTS,IONS,parseFormula,ion,ionCounts,ppm,dbe,isotopePattern,halogenIsotopologues} from './core.js?v=20261212-2';
 // the supplementary Br/Cl table never prevents an otherwise valid exact-mass result
 const optionalHalogens=(c,z)=>{try{return halogenIsotopologues(c,z);}catch{return [];}};
-import {ionLabel,formulaHtml,siFormula,siSentence,checkText,parseBatch,readFound,normalize} from './si.js?v=20261211-1';
-import {strings,rich} from './text.js?v=20261211-1';
+import {ionLabel,formulaHtml,siFormula,siSentence,checkText,parseBatch,readFound,normalize} from './si.js?v=20261212-2';
+import {strings,rich} from './text.js?v=20261212-2';
 const $=id=>document.getElementById(id);
 const EXAMPLES={
  batch:'Glucose\tC6H12O6\t[M+Na]+\t203.0524\nCatechin\tC15H14O6\t[M-H]-\t289.0716\nPunicalagin\tC48H28O30\t[M-2H]2-\t541.0263\nCaffeine C8H10N4O2 [M+H]+ 195.0877',
@@ -33,7 +33,7 @@ async function copyRich(text,markup,status){
   status.textContent=t('copyOk');
  }catch{try{await navigator.clipboard.writeText(text);status.textContent=t('copyOk');}catch{status.textContent=t('copyFail');}}
 }
-function errorText(code,symbol){if(code==='element')return t('errElement')(symbol||'');return t({formula:'errorFormula',composition:'errorComposition',range:'errorRange',search:'errorSearch',found:'errorFound',lines:'errorLines'}[code]||'errorGeneric');}
+function errorText(code,symbol){if(code==='element')return t('errElement')(symbol||'');return t({formula:'errorFormula',composition:'errorComposition',range:'errorRange',search:'errorSearch',found:'errorFound',lines:'errorLines',isotope:'errorIsotope',hydrate:'errorHydrate'}[code]||'errorGeneric');}
 
 // ---------- ion selects ----------
 const POS=Object.keys(IONS).filter(k=>IONS[k][1]>0),NEG=Object.keys(IONS).filter(k=>IONS[k][1]<0);
@@ -122,8 +122,10 @@ function calculate(showErrors){
  try{
   // subscript and full-width characters and spaces of a pasted formula are read as in the batch tab;
   // a middle dot (hydrate, CuSO4·5H2O) is an error rather than being dropped
-  if(/[·•∙⋅]/.test(fRaw))throw Error('formula');
-  const counts=parseFormula(normalize(fRaw).normalize('NFKC').replace(/\s+/g,'')),key=$('calcIon').value,r=ion(counts,key),found=readFound($('calcFound').value);
+  if(/[·•∙⋅]/.test(fRaw))throw Error('hydrate');
+  // a superscript digit is a mass number (¹³C), not an atom count
+  const plain=normalize(fRaw).normalize('NFKC').replace(/\s+/g,'');if(/\^/.test(plain))throw Error('isotope');
+  const counts=parseFormula(plain),key=$('calcIon').value,r=ion(counts,key),found=readFound($('calcFound').value);
   const ic=ionCounts(counts,key);calcState={counts,key,r,found,pattern:isotopePattern(ic,r.z),halogens:optionalHalogens(ic,r.z)};
   setUrl({f:fRaw,ion:key,found},'calculator');
  }catch(e){calcState=showErrors?{error:e.message,symbol:e.symbol}:null;}
@@ -210,7 +212,7 @@ $('searchForm').onsubmit=event=>{event.preventDefault();clearSearch();
  const bad=checkRanges();if(bad){if(bad.input.closest('details'))bad.input.closest('details').open=true;bad.input.setAttribute('aria-invalid','true');bad.input.focus();$('searchStatus').textContent=bad.text;return;}
  try{
   const ranges=[...document.querySelectorAll('.range')].map(div=>{const inputs=div.querySelectorAll('input');return [inputs[0].dataset.element,Number(inputs[0].value),Number(inputs[1].value)];});
-  worker=new Worker(new URL('./worker.js?v=20261211-1',import.meta.url),{type:'module'});$('cancel').disabled=false;$('searchButton').disabled=true;$('searchStatus').textContent=t('running');
+  worker=new Worker(new URL('./worker.js?v=20261212-2',import.meta.url),{type:'module'});$('cancel').disabled=false;$('searchButton').disabled=true;$('searchStatus').textContent=t('running');
   worker.onmessage=({data})=>{cancel();if(data.error){say($('searchStatus'),errorText(data.error));return;}last=data;renderResults();$('copy').disabled=!data.results.length;$('searchLink').disabled=false;};
   worker.onerror=()=>{cancel();$('searchStatus').textContent=t('errorGeneric');};
   worker.postMessage({found:Number($('found').value),tolerance:Number($('tolerance').value),unit:$('unit').value,adduct:$('searchIon').value,ranges,filters:{dbe:$('filterDbe').checked,ratio:$('filterRatio').checked}});
@@ -240,7 +242,7 @@ function renderBatch(){
  if(!batchRows){$('batchStatus').textContent='';return;}
  if(!batchRows.length){$('batchStatus').textContent=t('batchEmpty');return;}
  for(const b of batchRows){
-  if(b.error)b.message=b.code==='element'?t('errElement')(b.bad):b.code==='token'?t('errToken')(b.bad):b.code==='ion'?t('errIon')(b.bad):b.code==='ionConflict'?t('errIonConflict')(b.bad):errorText(b.code);
+  if(b.error)b.message=b.code==='element'?t('errElement')(b.bad):b.code==='token'?t('errToken')(b.bad):b.code==='ion'?t('errIon')(b.bad):b.code==='ionConflict'?t('errIonConflict')(b.bad):b.code==='ambiguous'?t('errAmbiguous')(b.label,b.bad):errorText(b.code);
   const v=batchValues(b);if(b.formula&&(!b.error||b.counts))v[2]=H(formulaHtml(b.error?b.formula:b.r.formula));if(v[3])v[3]=H(ionLabel(v[3]).html);if(v[4])v[4]=H(formulaHtml(v[4]));
   // on screen a true minus sign; the copied table keeps ASCII '-' for spreadsheets
   for(const i of [7,8])if(typeof v[i]==='string'||typeof v[i]==='number')v[i]=String(v[i]).replace(/^-/,'−');
@@ -266,7 +268,7 @@ $('batchCopySi').onclick=()=>{
 };
 
 // ---------- checker ----------
-const CODE_TEXT={ok:'cOk',rounding:'cRounding',electron:'cElectron',electronSign:'cElectronSign',neutralFormula:'cNeutralFormula',neutralFormulaElectron:'cNeutralFormulaElectron',mismatch:'cMismatch',adductMissing:'cAdductMissing',foundUnread:'cFoundUnread',chargeAssumed:'cChargeAssumed',chargeConflict:'cChargeConflict',ionConflict:'cIonConflict',noFormula:'cNoFormula',noValue:'cNoValue',fewDigits:'cFewDigits',formula:'cFormula',element:'cElement'};
+const CODE_TEXT={ok:'cOk',rounding:'cRounding',electron:'cElectron',electronSign:'cElectronSign',neutralFormula:'cNeutralFormula',neutralFormulaElectron:'cNeutralFormulaElectron',mismatch:'cMismatch',adductMissing:'cAdductMissing',foundUnread:'cFoundUnread',chargeAssumed:'cChargeAssumed',chargeConflict:'cChargeConflict',ionConflict:'cIonConflict',noFormula:'cNoFormula',noValue:'cNoValue',fewDigits:'cFewDigits',formula:'cFormula',element:'cElement',isotope:'cIsotope',hydrate:'cHydrate',multimer:'cMultimer',foundIon:'cFoundIon'};
 const STATUS_TEXT={ok:'stOk',warn:'stWarn',error:'stError',unparsed:'stUnparsed'};
 // an empty, negative or non-numeric tolerance stops the check (it is not replaced by a default)
 function tolValue(){const raw=$('checkTol').value.trim(),v=Number(raw);return raw!==''&&Number.isFinite(v)&&v>=0?v:null;}
