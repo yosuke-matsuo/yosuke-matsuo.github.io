@@ -23,8 +23,8 @@
 <title data-ja="はじめてのGaussian計算｜Gaussian入門" data-en="Your first Gaussian calculation | Gaussian guide">Your first Gaussian calculation | Gaussian guide</title>
 <link rel="icon" href="../../images/icon.svg?v=20261211-3" type="image/svg+xml"/>
 <link rel="apple-touch-icon" href="../../images/apple-touch-icon.png?v=20261211-3"/>
-<link rel="stylesheet" href="../../styles.css?v=20261212-2"/>
-<script defer src="../../app.js?v=20261212-2"></script>
+<link rel="stylesheet" href="../../styles.css?v=20261212-3"/>
+<script defer src="../../app.js?v=20261212-3"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">Skip to content</a>
@@ -190,6 +190,7 @@ sbatch run_g16.sh</pre>
 <section class="content-section reading" id="output">
 <h2 data-en="4. Checking the output" data-ja="4. 出力の確認">4. Checking the output</h2>
 <p data-en="Three places tell you whether the job succeeded. Find them with your text editor&#x27;s search." data-ja="成功したかどうかは次の3か所で分かります。テキストエディターの検索機能で探します。">Three places tell you whether the job succeeded. Find them with your text editor&#x27;s search.</p>
+<p><span data-lang="en">These outputs are from the catechin calculation on this page. In the first job, Stationary point found was not printed at the end of the frequency step, so the optimization was continued with <code translate="no">Opt=CalcFC Freq</code> (<code translate="no">CalcFC</code> computes the exact Hessian at the first step); the frequencies and free energy are from that continued job. If the <code translate="no">.chk</code> is still available, you can also continue as recommended in the Gaussian FAQ (<a href="./errors-opt-scf.html#freq-check">Not converged in the frequency job after optimization</a>).</span></p>
 <ol class="step-list">
 <li><strong data-en="Normal termination at the end" data-ja="末尾に Normal termination があるか" class="step-title">Normal termination at the end</strong><div class="step-body"><pre class="input-block keep-lines" translate="no" lang="en"> Normal termination of Gaussian 16 at ...</pre>
 <p data-en="With Opt Freq the frequency job follows the optimization, so this line appears twice. If you see Error termination instead, the cause is printed a few lines above it. When an optimization stops at its step limit, however, the output ends with Error termination request processed by link 9999. and the cause, Number of steps exceeded, is printed much earlier." data-ja="Opt Freqでは最適化の後に振動数計算が続くので、この行は2回出ます。代わりに Error termination があれば、その数行上に原因が書かれています。ただし、最適化が回数の上限で止まったときは、末尾が Error termination request processed by link 9999. になり、原因の Number of steps exceeded はずっと上にあります。">With Opt Freq the frequency job follows the optimization, so this line appears twice. If you see Error termination instead, the cause is printed a few lines above it. When an optimization stops at its step limit, however, the output ends with Error termination request processed by link 9999. and the cause, Number of steps exceeded, is printed much earlier.</p></div></li>
@@ -201,13 +202,13 @@ sbatch run_g16.sh</pre>
  Predicted change in Energy=-9.745202D-09
  Optimization completed.
     -- Stationary point found.</pre>
-<p><span data-lang="en">“Stationary point found” means the optimization has converged (normally all four items are YES; it is also printed when Maximum Force and RMS Force are below 1/100 of their thresholds, whatever the displacements). The table is printed at every optimization cycle. With Opt Freq the test is repeated at the end of the frequency job; check that Stationary point found appears there as well. If it does not, the structure is not a stationary point even if there are no imaginary frequencies (see “<a href="./errors-opt-scf.html#freq-check">Not converged in the frequency job after optimization</a>” in Troubleshooting).</span></p></div></li>
+<p><span data-lang="en">“Stationary point found” means the optimization has converged (normally all four items are YES; it is also printed when Maximum Force and RMS Force are below 1/100 of their thresholds, whatever the displacements; <a href="https://gaussian.com/faq3/" target="_blank" rel="noopener noreferrer">Gaussian FAQ</a>). The table is printed at every optimization cycle. With Opt Freq the test is repeated at the end of the frequency job; check that Stationary point found appears there as well. If it does not, the number of imaginary frequencies alone cannot establish a minimum or a transition state (see “<a href="./errors-opt-scf.html#freq-check">Not converged in the frequency job after optimization</a>” in Troubleshooting).</span></p></div></li>
 <li><strong data-en="Imaginary frequencies" data-ja="虚振動がないか" class="step-title">Imaginary frequencies</strong><div class="step-body"><pre class="input-block keep-lines" translate="no" lang="en"> Frequencies --     28.7801                36.2275                55.1887
  Red. masses --      6.1207                 6.1679                 6.6287</pre>
 <p><span data-lang="en">Imaginary frequencies are printed as negative values. If Stationary point found is printed and the first value on the first Frequencies line is positive (frequencies are listed in ascending order), the structure is a minimum. Even one negative value (e.g., -45.6) means it is not yet a minimum (see <a href="./conformers.html#opt">Optimization and frequencies in Conformers and stable structures</a>).</span></p>
 <p data-en="The Freq output also contains thermochemistry. The free energy used for conformer comparison is this line (in hartree; multiply a difference by 627.51 to get kcal/mol):" data-ja="Freqの出力には熱力学量も含まれます。配座比較に使う自由エネルギーは次の行です。単位はhartreeで、差に627.51を掛けるとkcal/molになります。">The Freq output also contains thermochemistry. The free energy used for conformer comparison is this line (in hartree; multiply a difference by 627.51 to get kcal/mol):</p>
 <pre class="input-block keep-lines" translate="no" lang="en"> Sum of electronic and thermal Free Energies=        -1031.108599</pre>
-<p><span data-lang="en">These outputs are from the catechin calculation on this page. In the first job, Stationary point found was not printed at the end of the frequency step, so the optimization was continued with <code translate="no">Opt=CalcFC Freq</code> (<code translate="no">CalcFC</code> computes the exact Hessian at the first step); the frequencies and free energy are from that continued job. If the <code translate="no">.chk</code> is still available, you can also continue as recommended in the Gaussian FAQ (<a href="./errors-opt-scf.html#freq-check">Not converged in the frequency job after optimization</a>).</span></p></div></li>
+</div></li>
 </ol>
 </section>
 <section class="content-section reading" id="errors">
@@ -248,6 +249,6 @@ Error termination request processed by link 9999.</pre></td>
 </section>
 </div>
 </main>
-<footer><p class="copyright">© 2026 Yosuke Matsuo</p><p data-ja="最終更新：2026年12月11日" data-en="Last updated: December 11, 2026" class="copyright">Last updated: December 11, 2026</p></footer>
+<footer><p class="copyright">© 2026 Yosuke Matsuo</p><p data-ja="最終更新：2026年12月12日" data-en="Last updated: December 12, 2026" class="copyright">Last updated: December 12, 2026</p></footer>
 </body>
 </html>

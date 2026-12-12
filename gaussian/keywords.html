@@ -22,8 +22,8 @@
 <title data-ja="Gaussianキーワード一覧｜Gaussian入門" data-en="Gaussian keyword reference | Gaussian guide">Gaussianキーワード一覧｜Gaussian入門</title>
 <link rel="icon" href="../images/icon.svg?v=20261211-3" type="image/svg+xml"/>
 <link rel="apple-touch-icon" href="../images/apple-touch-icon.png?v=20261211-3"/>
-<link rel="stylesheet" href="../styles.css?v=20261212-2"/>
-<script defer src="../app.js?v=20261212-2"></script>
+<link rel="stylesheet" href="../styles.css?v=20261212-3"/>
+<script defer src="../app.js?v=20261212-3"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">本文へ移動</a>
@@ -39,7 +39,7 @@
 <section class="content-section reading" id="how">
 <h2 data-en="Syntax rules" data-ja="書き方の決まり">書き方の決まり</h2>
 <ul class="compact-list">
-<li data-en="Link 0 lines start with % and come before the route line. The route line starts with # and may be wrapped over several lines, with no blank line in between." data-ja="Link 0の行は%で始め、ルート行より前に書きます。ルート行は # で始め、複数行に折り返せます（行の間に空行を入れずに続けて書きます）。">Link 0の行は%で始め、ルート行より前に書きます。ルート行は # で始め、複数行に折り返せます（行の間に空行を入れずに続けて書きます）。</li>
+<li data-en="Link 0 lines start with % and come before the route line. The route line starts with # and may be wrapped over several lines, with no blank line in between; it ends at the first blank line." data-ja="Link 0の行は%で始め、ルート行より前に書きます。ルート行は # で始め、複数行に折り返せます（行の間に空行を入れずに続けて書きます）。ルート行は最初の空行で終わります。">Link 0の行は%で始め、ルート行より前に書きます。ルート行は # で始め、複数行に折り返せます（行の間に空行を入れずに続けて書きます）。ルート行は最初の空行で終わります。</li>
 <li><span data-lang="ja">大文字・小文字は区別されません。<code translate="no">Opt</code> と <code translate="no">opt</code> と <code translate="no">OPT</code> は同じです。</span><template data-lang="en"><span data-lang="en" hidden>Keywords are case-insensitive: <code translate="no">Opt</code>, <code translate="no">opt</code> and <code translate="no">OPT</code> are the same.</span></template></li>
 <li><span data-lang="ja">オプションが1つなら <code translate="no">Opt=Tight</code>、2つ以上なら <code translate="no">Opt=(TS,CalcFC)</code> のように括弧でくくります。</span><template data-lang="en"><span data-lang="en" hidden>One option: <code translate="no">Opt=Tight</code>. Two or more: wrap in parentheses, <code translate="no">Opt=(TS,CalcFC)</code>.</span></template></li>
 <li><span data-lang="ja">汎関数と基底関数は <code translate="no">B3LYP/6-31G(d)</code> のようにスラッシュでつなぎます。</span><template data-lang="en"><span data-lang="en" hidden>Functional and basis set are joined with a slash: <code translate="no">B3LYP/6-31G(d)</code>.</span></template></li>
@@ -247,7 +247,7 @@
 </tr>
 <tr>
 <td><code translate="no">EmpiricalDispersion=GD3BJ</code></td>
-<td><span data-lang="ja">分散力（弱い引力）の経験的補正。B3LYPなどに加えます。M06系には <code translate="no">GD3BJ</code> のパラメーターがなく、加える場合は <code translate="no">GD3</code> を使います。<code translate="no">wB97XD</code> は分散力補正を含むので、加えません。</span><template data-lang="en"><span data-lang="en" hidden>Empirical dispersion correction; add to functionals such as B3LYP. M06-type functionals have no <code translate="no">GD3BJ</code> parameters; use <code translate="no">GD3</code> for them. <code translate="no">wB97XD</code> already includes a dispersion correction, so do not add one.</span></template></td>
+<td><span data-lang="ja">分散力（弱い引力）の経験的補正。B3LYPなどに加えます。M06系には <code translate="no">GD3BJ</code> のパラメーターがなく、<code translate="no">GD3</code> のパラメーターがあります（<a href="https://gaussian.com/dft/" target="_blank" rel="noopener noreferrer">Gaussian公式：DFT</a>）。M06系は中距離の分散力の一部を汎関数自体で扱うので、加えるかどうかは手順や比べる文献の条件に合わせます。<code translate="no">wB97XD</code> は分散力補正を含むので、加えません。</span><template data-lang="en"><span data-lang="en" hidden>Empirical dispersion correction; add to functionals such as B3LYP. M06-type functionals have <code translate="no">GD3</code> but no <code translate="no">GD3BJ</code> parameters (<a href="https://gaussian.com/dft/" target="_blank" rel="noopener noreferrer">Gaussian: DFT</a>). They treat part of the medium-range dispersion themselves, so whether to add a correction depends on the protocol or the work you compare with. <code translate="no">wB97XD</code> already includes a dispersion correction, so do not add one.</span></template></td>
 </tr>
 <tr>
 <td><code translate="no">SCRF=(SMD,Solvent=Methanol)</code></td>
@@ -330,7 +330,7 @@
 </tr>
 <tr>
 <td><code translate="no">CPHF=RdFreq</code></td>
-<td data-en="Computes optical rotation or polarizability at a given wavelength; a line such as 589nm follows the coordinates." data-ja="旋光度や分極率を指定した波長で計算します。座標の後に589nmのような行を書きます。">旋光度や分極率を指定した波長で計算します。座標の後に589nmのような行を書きます。</td>
+<td data-en="Computes optical rotation or polarizability at a given wavelength; a line such as 589.3nm follows the coordinates." data-ja="旋光度や分極率を指定した波長で計算します。座標の後に589.3nmのような行を書きます。">旋光度や分極率を指定した波長で計算します。座標の後に589.3nmのような行を書きます。</td>
 </tr>
 <tr>
 <td><code translate="no">Pop=NBO / Pop=Full</code></td>
@@ -362,11 +362,11 @@
 </tr>
 <tr>
 <td><code translate="no">IRC=StepSize=N</code></td>
-<td data-en="Step size per point (in 0.01 Bohr; default 10); smaller steps follow the path more finely." data-ja="1点あたりの刻み幅（0.01 Bohr単位。既定は10）。小さくすると経路を細かくたどります。">1点あたりの刻み幅（0.01 Bohr単位。既定は10）。小さくすると経路を細かくたどります。</td>
+<td data-en="Step size per point (in 0.01 Bohr; default 10; a negative N is taken in 0.01 amu¹ᐟ² Bohr); smaller steps follow the path more finely." data-ja="1点あたりの刻み幅（0.01 Bohr単位。既定は10。負の値なら絶対値を0.01 amu¹ᐟ² Bohr単位とみなします）。小さくすると経路を細かくたどります。">1点あたりの刻み幅（0.01 Bohr単位。既定は10。負の値なら絶対値を0.01 amu¹ᐟ² Bohr単位とみなします）。小さくすると経路を細かくたどります。</td>
 </tr>
 <tr>
 <td><code translate="no">IRC=MaxCycle=N</code></td>
-<td data-en="Maximum number of steps (default 20)." data-ja="ステップ数の上限（既定は20）。">ステップ数の上限（既定は20）。</td>
+<td data-en="Maximum number of steps (default 20); not the number of path points (MaxPoints)." data-ja="ステップ数の上限（既定は20）。たどる点の数（MaxPoints）とは別の指定です。">ステップ数の上限（既定は20）。たどる点の数（MaxPoints）とは別の指定です。</td>
 </tr>
 <tr>
 <td><code translate="no">IRC=LQA / HPC</code></td>
@@ -374,7 +374,7 @@
 </tr>
 <tr>
 <td><code translate="no">IRC=Restart</code></td>
-<td><span data-lang="ja">途中で止まったIRCを <code translate="no">%chk</code> から続けます。</span><template data-lang="en"><span data-lang="en" hidden>Continues a stopped IRC from <code translate="no">%chk</code>.</span></template></td>
+<td><span data-lang="ja">途中で止まったIRCを <code translate="no">%chk</code> から続けます。正常終了したIRCに点を追加するときにも使います。</span><template data-lang="en"><span data-lang="en" hidden>Continues a stopped IRC from <code translate="no">%chk</code>; also adds points to a completed IRC.</span></template></td>
 </tr>
 </tbody></table></div>
 </section>
@@ -423,6 +423,6 @@
 </section>
 </div>
 </main>
-<footer><p class="copyright">© 2026 Yosuke Matsuo</p><p data-ja="最終更新：2026年12月11日" data-en="Last updated: December 11, 2026" class="copyright">最終更新：2026年12月11日</p></footer>
+<footer><p class="copyright">© 2026 Yosuke Matsuo</p><p data-ja="最終更新：2026年12月12日" data-en="Last updated: December 12, 2026" class="copyright">最終更新：2026年12月12日</p></footer>
 </body>
 </html>

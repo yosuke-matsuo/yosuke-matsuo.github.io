@@ -23,8 +23,8 @@
 <title data-ja="Gaussianのエラー対応｜Gaussian入門" data-en="Troubleshooting Gaussian errors | Gaussian guide">Troubleshooting Gaussian errors | Gaussian guide</title>
 <link rel="icon" href="../../images/icon.svg?v=20261211-3" type="image/svg+xml"/>
 <link rel="apple-touch-icon" href="../../images/apple-touch-icon.png?v=20261211-3"/>
-<link rel="stylesheet" href="../../styles.css?v=20261212-2"/>
-<script defer src="../../app.js?v=20261212-2"></script>
+<link rel="stylesheet" href="../../styles.css?v=20261212-3"/>
+<script defer src="../../app.js?v=20261212-3"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">Skip to content</a>
@@ -39,7 +39,7 @@
 <nav aria-label="On this page" class="section-nav"><a href="#howto" data-ja="エラーの探し方" data-en="How to find the error">How to find the error</a><a href="#index" data-ja="エラー一覧" data-en="Error index">Error index</a><a href="#first" data-ja="入力の書式エラー" data-en="Input format errors">Input format errors</a><a href="#resources" data-ja="メモリ・ディスク・チェックポイントのエラー" data-en="Memory, disk and checkpoint errors">Memory, disk and checkpoint errors</a></nav>
 <section class="content-section reading" id="howto">
 <h2 data-en="How to find the error" data-ja="エラーの探し方">How to find the error</h2>
-<p><span data-lang="en">Look at the end of the output file (<code translate="no">.log</code>/<code translate="no">.out</code>). The cause is printed a few lines above Error termination. If the output ends with Error termination request processed by link 9999., search for Optimization stopped., which is printed much earlier, and read the cause on the line after it (Number of steps exceeded if the step limit was reached). If there is no termination line at all, the job may still be running or may have been killed by a time, memory or disk limit.</span></p>
+<p><span data-lang="en">Look at the end of the output file (<code translate="no">.log</code>/<code translate="no">.out</code>). Read the lines above Error termination. If the output ends with Error termination request processed by link 9999., search for Optimization stopped., which is printed much earlier, and read the cause on the line after it (Number of steps exceeded if the step limit was reached). If there is no termination line at all, the job may still be running or may have been killed by a time, memory or disk limit.</span></p>
 </section>
 <section class="content-section reading" id="index">
 <h2 data-en="Error index" data-ja="エラー一覧">Error index</h2>
@@ -139,12 +139,13 @@ Error termination request processed by link 9999.</pre></td>
 </section>
 <section class="content-section reading" id="first">
 <h2 data-en="Input format errors" data-ja="入力の書式エラー">Input format errors</h2>
-<p><span data-lang="en">If the output is short and ends with Error termination in <code translate="no">l1.exe</code> (route-line errors), <code translate="no">l101.exe</code>, <code translate="no">l202.exe</code> or <code translate="no">l301.exe</code>, the problem is almost always in the input file. Check the following:</span></p>
+<p><span data-lang="en">If the output is short and ends with Error termination in <code translate="no">l1.exe</code> (route-line errors), <code translate="no">l101.exe</code>, <code translate="no">l202.exe</code> or <code translate="no">l301.exe</code>, the problem is almost always in the input file. For ordinary Cartesian input, check the following:</span></p>
 <ol class="compact-list">
 <li data-en="Blank lines: one after the route line, one after the title, one after the coordinates." data-ja="空行の位置：ルート行の後、タイトルの後、座標の後に1行ずつ。">Blank lines: one after the route line, one after the title, one after the coordinates.</li>
 <li><span data-lang="en">Spelling of the route-line keywords (<code translate="no">Opt Freq</code>, <code translate="no">B3LYP</code>, <code translate="no">6-31G(d)</code>).</span></li>
 <li data-en="Exactly one charge/multiplicity line." data-ja="電荷と多重度の行が1行だけあること。">Exactly one charge/multiplicity line.</li>
-<li data-en="Coordinates in four columns (symbol x y z), with no full-width characters (including full-width spaces)." data-ja="座標が「元素記号 x y z」の4列であること。全角文字（全角スペースを含む）が混ざっていないこと。">Coordinates in four columns (symbol x y z), with no full-width characters (including full-width spaces).</li>
+<li data-en="Coordinates in four columns (symbol x y z; five with a freeze flag), with no full-width characters (including full-width spaces)." data-ja="座標が「元素記号 x y z」の4列（凍結の指定を入れるときは5列）であること。全角文字（全角スペースを含む）が混ざっていないこと。">Coordinates in four columns (symbol x y z; five with a freeze flag), with no full-width characters (including full-width spaces).</li>
+<li><span data-lang="en">With <code translate="no">Geom=AllCheck</code>, omit the title, the charge/multiplicity line and the coordinates; with <code translate="no">Geom=Check</code>, omit only the coordinates.</span></li>
 <li><span data-lang="en">A blank line after any extra input such as <code translate="no">ModRedundant</code> or a basis-set block.</span></li>
 </ol>
 <p><span data-lang="en">See <a href="./start.html#input">Parts of an input file</a> for a correct example.</span></p>
@@ -167,6 +168,6 @@ NtrErr Called from FileIO.</pre><p><strong data-en="Cause: " data-ja="原因："
 
 </div>
 </main>
-<footer><p class="copyright">© 2026 Yosuke Matsuo</p><p data-ja="最終更新：2026年12月11日" data-en="Last updated: December 11, 2026" class="copyright">Last updated: December 11, 2026</p></footer>
+<footer><p class="copyright">© 2026 Yosuke Matsuo</p><p data-ja="最終更新：2026年12月12日" data-en="Last updated: December 12, 2026" class="copyright">Last updated: December 12, 2026</p></footer>
 </body>
 </html>

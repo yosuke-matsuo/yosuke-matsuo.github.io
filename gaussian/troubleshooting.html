@@ -22,8 +22,8 @@
 <title data-ja="Gaussianのエラー対応｜Gaussian入門" data-en="Troubleshooting Gaussian errors | Gaussian guide">Gaussianのエラー対応｜Gaussian入門</title>
 <link rel="icon" href="../images/icon.svg?v=20261211-3" type="image/svg+xml"/>
 <link rel="apple-touch-icon" href="../images/apple-touch-icon.png?v=20261211-3"/>
-<link rel="stylesheet" href="../styles.css?v=20261212-2"/>
-<script defer src="../app.js?v=20261212-2"></script>
+<link rel="stylesheet" href="../styles.css?v=20261212-3"/>
+<script defer src="../app.js?v=20261212-3"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">本文へ移動</a>
@@ -38,7 +38,7 @@
 <nav aria-label="ページ内" class="section-nav"><a href="#howto" data-ja="エラーの探し方" data-en="How to find the error">エラーの探し方</a><a href="#index" data-ja="エラー一覧" data-en="Error index">エラー一覧</a><a href="#first" data-ja="入力の書式エラー" data-en="Input format errors">入力の書式エラー</a><a href="#resources" data-ja="メモリ・ディスク・チェックポイントのエラー" data-en="Memory, disk and checkpoint errors">メモリ・ディスク・チェックポイントのエラー</a></nav>
 <section class="content-section reading" id="howto">
 <h2 data-en="How to find the error" data-ja="エラーの探し方">エラーの探し方</h2>
-<p><span data-lang="ja">出力ファイル（<code translate="no">.log</code>/<code translate="no">.out</code>）の末尾を見ます。Error termination の数行上に原因の文字列があります。末尾が Error termination request processed by link 9999. なら、ずっと上にある Optimization stopped. を検索し、その直後の行で原因を確かめます（回数の上限なら Number of steps exceeded）。終了行がなければ、まだ実行中か、時間・メモリ・ディスクの制限で強制終了された可能性があります。</span><template data-lang="en"><span data-lang="en" hidden>Look at the end of the output file (<code translate="no">.log</code>/<code translate="no">.out</code>). The cause is printed a few lines above Error termination. If the output ends with Error termination request processed by link 9999., search for Optimization stopped., which is printed much earlier, and read the cause on the line after it (Number of steps exceeded if the step limit was reached). If there is no termination line at all, the job may still be running or may have been killed by a time, memory or disk limit.</span></template></p>
+<p><span data-lang="ja">出力ファイル（<code translate="no">.log</code>/<code translate="no">.out</code>）の末尾を見ます。Error termination の数行上を見ます。末尾が Error termination request processed by link 9999. なら、ずっと上にある Optimization stopped. を検索し、その直後の行で原因を確かめます（回数の上限なら Number of steps exceeded）。終了行がなければ、まだ実行中か、時間・メモリ・ディスクの制限で強制終了された可能性があります。</span><template data-lang="en"><span data-lang="en" hidden>Look at the end of the output file (<code translate="no">.log</code>/<code translate="no">.out</code>). Read the lines above Error termination. If the output ends with Error termination request processed by link 9999., search for Optimization stopped., which is printed much earlier, and read the cause on the line after it (Number of steps exceeded if the step limit was reached). If there is no termination line at all, the job may still be running or may have been killed by a time, memory or disk limit.</span></template></p>
 </section>
 <section class="content-section reading" id="index">
 <h2 data-en="Error index" data-ja="エラー一覧">エラー一覧</h2>
@@ -138,12 +138,13 @@ Error termination request processed by link 9999.</pre></td>
 </section>
 <section class="content-section reading" id="first">
 <h2 data-en="Input format errors" data-ja="入力の書式エラー">入力の書式エラー</h2>
-<p><span data-lang="ja">出力が短く、<code translate="no">l1.exe</code>（ルート行の誤り）、<code translate="no">l101.exe</code>、<code translate="no">l202.exe</code>、<code translate="no">l301.exe</code> で Error termination している場合は、ほとんどが入力ファイルの問題です。次を確認します。</span><template data-lang="en"><span data-lang="en" hidden>If the output is short and ends with Error termination in <code translate="no">l1.exe</code> (route-line errors), <code translate="no">l101.exe</code>, <code translate="no">l202.exe</code> or <code translate="no">l301.exe</code>, the problem is almost always in the input file. Check the following:</span></template></p>
+<p><span data-lang="ja">出力が短く、<code translate="no">l1.exe</code>（ルート行の誤り）、<code translate="no">l101.exe</code>、<code translate="no">l202.exe</code>、<code translate="no">l301.exe</code> で Error termination している場合は、ほとんどが入力ファイルの問題です。通常の直交座標の入力では、次を確認します。</span><template data-lang="en"><span data-lang="en" hidden>If the output is short and ends with Error termination in <code translate="no">l1.exe</code> (route-line errors), <code translate="no">l101.exe</code>, <code translate="no">l202.exe</code> or <code translate="no">l301.exe</code>, the problem is almost always in the input file. For ordinary Cartesian input, check the following:</span></template></p>
 <ol class="compact-list">
 <li data-en="Blank lines: one after the route line, one after the title, one after the coordinates." data-ja="空行の位置：ルート行の後、タイトルの後、座標の後に1行ずつ。">空行の位置：ルート行の後、タイトルの後、座標の後に1行ずつ。</li>
 <li><span data-lang="ja">ルート行のキーワードの綴り（<code translate="no">Opt Freq</code>、<code translate="no">B3LYP</code>、<code translate="no">6-31G(d)</code>）。</span><template data-lang="en"><span data-lang="en" hidden>Spelling of the route-line keywords (<code translate="no">Opt Freq</code>, <code translate="no">B3LYP</code>, <code translate="no">6-31G(d)</code>).</span></template></li>
 <li data-en="Exactly one charge/multiplicity line." data-ja="電荷と多重度の行が1行だけあること。">電荷と多重度の行が1行だけあること。</li>
-<li data-en="Coordinates in four columns (symbol x y z), with no full-width characters (including full-width spaces)." data-ja="座標が「元素記号 x y z」の4列であること。全角文字（全角スペースを含む）が混ざっていないこと。">座標が「元素記号 x y z」の4列であること。全角文字（全角スペースを含む）が混ざっていないこと。</li>
+<li data-en="Coordinates in four columns (symbol x y z; five with a freeze flag), with no full-width characters (including full-width spaces)." data-ja="座標が「元素記号 x y z」の4列（凍結の指定を入れるときは5列）であること。全角文字（全角スペースを含む）が混ざっていないこと。">座標が「元素記号 x y z」の4列（凍結の指定を入れるときは5列）であること。全角文字（全角スペースを含む）が混ざっていないこと。</li>
+<li><span data-lang="ja"><code translate="no">Geom=AllCheck</code> ではタイトル・電荷と多重度・座標を書かず、<code translate="no">Geom=Check</code> では座標だけを省きます。</span><template data-lang="en"><span data-lang="en" hidden>With <code translate="no">Geom=AllCheck</code>, omit the title, the charge/multiplicity line and the coordinates; with <code translate="no">Geom=Check</code>, omit only the coordinates.</span></template></li>
 <li><span data-lang="ja"><code translate="no">ModRedundant</code> や基底関数の追加入力がある場合は、その後の空行。</span><template data-lang="en"><span data-lang="en" hidden>A blank line after any extra input such as <code translate="no">ModRedundant</code> or a basis-set block.</span></template></li>
 </ol>
 <p><span data-lang="ja"><a href="./start.html#input">入力ファイルの中身</a>に正しい例があります。</span><template data-lang="en"><span data-lang="en" hidden>See <a href="./start.html#input">Parts of an input file</a> for a correct example.</span></template></p>
@@ -166,6 +167,6 @@ NtrErr Called from FileIO.</pre><p><strong data-en="Cause: " data-ja="原因："
 
 </div>
 </main>
-<footer><p class="copyright">© 2026 Yosuke Matsuo</p><p data-ja="最終更新：2026年12月11日" data-en="Last updated: December 11, 2026" class="copyright">最終更新：2026年12月11日</p></footer>
+<footer><p class="copyright">© 2026 Yosuke Matsuo</p><p data-ja="最終更新：2026年12月12日" data-en="Last updated: December 12, 2026" class="copyright">最終更新：2026年12月12日</p></footer>
 </body>
 </html>
