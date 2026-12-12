@@ -5,7 +5,7 @@
 //
 // Result: { format, structures: [{ name, rows: [{ z, sym, x, y, zc, label, line }], unit, charge, mult, from, to }],
 //           fixes, unread, notices }. Coordinates are in the unit of the file ('angstrom' or 'bohr').
-import { SYMBOLS, Z_OF } from './elements.js?v=20261212-1';
+import { SYMBOLS, Z_OF } from './elements.js?v=20261212-2';
 
 const DUMMY = new Set(['X', 'Xx', 'Du', 'Lp', 'Q', 'A', 'L', 'R', 'Bq', 'Tv', 'Any', 'Het', 'Hev', 'Hal']);
 const cap = s => s[0].toUpperCase() + s.slice(1).toLowerCase();
@@ -77,13 +77,15 @@ function readMol(lines) {
       for (let k = 0; k < n && j < N; k++, j++) {
         const A = lines[j], t = A.trim().split(/\s+/);
         if (/^M  |^\$\$\$\$/.test(A)) break;
-        let x, y, z, sym, code;
-        if (t.length >= 4 && [0, 1, 2].every(c => Number.isFinite(num(t[c]))) && !Number.isFinite(num(t[3]))) { [x, y, z] = t.slice(0, 3).map(num); sym = t[3]; code = t[5]; }
-        else { x = num(A.slice(0, 10)); y = num(A.slice(10, 20)); z = num(A.slice(20, 30)); sym = A.slice(31, 34).trim(); code = A.slice(36, 39).trim(); }
+        let x, y, z, sym, code, dm;
+        if (t.length >= 4 && [0, 1, 2].every(c => Number.isFinite(num(t[c]))) && !Number.isFinite(num(t[3]))) { [x, y, z] = t.slice(0, 3).map(num); sym = t[3]; dm = t[4]; code = t[5]; }
+        else { x = num(A.slice(0, 10)); y = num(A.slice(10, 20)); z = num(A.slice(20, 30)); sym = A.slice(31, 34).trim(); dm = A.slice(34, 36).trim(); code = A.slice(36, 39).trim(); }
         if (!A.trim()) continue;
         const before = s.rows.length;
         B.add(el(sym), x, y, z, j + 1);
         if (s.rows.length > before) charge += CHARGE_CODE[code] || 0;
+        // mass difference column of the fixed layout: the isotope is not kept
+        if (s.rows.length > before && /^-?[1-9]$/.test(dm || '')) B.fix(j + 1, 'isotopeLabel');
       }
       // the atom count of the counts line (without the dummy atoms left out): fewer atom lines are reported
       if (n >= 1) s.declared = n - B.out.fixes.slice(fixesBefore).filter(f => f.kind === 'dummy').length;
@@ -95,6 +97,8 @@ function readMol(lines) {
       // V3000: a line ending in "-" continues on the next "M  V30" line
       if (v3) while (/^M\s+V30\s.*-\s*$/.test(A) && j + 1 < N && /^M\s+V30\s/.test(lines[j + 1])) A = A.replace(/-\s*$/, '') + lines[++j].replace(/^M\s+V30\s/, '');
       if (v2) {
+        // isotopes (M  ISO): the mass numbers are not kept
+        if (/^M\s+ISO\s/.test(A)) B.fix(j + 1, 'isotopeLabel');
         const m = /^M\s+CHG\s+\d+\s+(.*)$/.exec(A);
         if (m) { const t = m[1].trim().split(/\s+/); chg = chg || 0; for (let k = 1; k < t.length; k += 2) chg += parseInt(t[k], 10) || 0; }
         continue;
@@ -108,6 +112,7 @@ function readMol(lines) {
       B.add(el(t[1]), num(t[2]), num(t[3]), num(t[4]), at + 1);
       const m = /\bCHG=(-?\d+)/.exec(A);
       if (m && s.rows.length > before) charge += parseInt(m[1], 10);
+      if (/\bMASS=/.test(A) && s.rows.length > before) B.fix(at + 1, 'isotopeLabel');
     }
     s.charge = chg ?? charge;
     i = j - (j < N && /\bV[23]000\s*$/.test(lines[j]) ? 1 : 0);

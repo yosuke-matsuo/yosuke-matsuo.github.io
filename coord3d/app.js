@@ -1,12 +1,12 @@
 // Coord3D: the page. Reading is in parse.js, checks in analyze.js, files in export.js; this file shows them.
 // Nothing is sent anywhere: the page makes no network requests and loads no external resource (checked by the tests).
-import { strings } from './text.js?v=20261212-1';
-import { parseCoordinates } from './parse.js?v=20261212-1';
-import { analyze, spinPossible, summarizeFixes, lineRanges, distance, angle, dihedral, mirrorImage } from './analyze.js?v=20261212-1';
-import { toXyz, toXyzAll, toGjf, toOrca, toCsv, toPdb, toMol, toSdf, toMol2, fileName, defaultName } from './export.js?v=20261212-1';
-import { perceiveBondOrders } from './bondorder.js?v=20261212-1';
-import { Z_OF, vdwRadius } from './elements.js?v=20261212-1';
-import { paletteColor, setPngDpi } from './figure.js?v=20261212-1';
+import { strings } from './text.js?v=20261212-2';
+import { parseCoordinates } from './parse.js?v=20261212-2';
+import { analyze, spinPossible, summarizeFixes, lineRanges, distance, angle, dihedral, mirrorImage } from './analyze.js?v=20261212-2';
+import { toXyz, toXyzAll, toGjf, toOrca, toCsv, toPdb, toMol, toSdf, toMol2, fileName, defaultName } from './export.js?v=20261212-2';
+import { perceiveBondOrders } from './bondorder.js?v=20261212-2';
+import { Z_OF, vdwRadius } from './elements.js?v=20261212-2';
+import { paletteColor, setPngDpi } from './figure.js?v=20261212-2';
 
 const $ = id => document.getElementById(id);
 const lang = document.documentElement.lang === 'en' ? 'en' : 'ja';
@@ -338,7 +338,8 @@ function output() {
     return text == null ? { error: t.molRange } : { text };
   }
   if (f === 'pdb') { const text = toPdb(s, name, bonds); return text == null ? { error: t.pdbRange } : { text }; }
-  return { text: f === 'gjf' ? toGjf(s, name, opt) : f === 'orca' ? toOrca(s, name, opt) : f === 'csv' ? toCsv([s], [name]) : toXyz(s, name) };
+  if (f === 'orca') { const text = toOrca(s, name, opt); return text == null ? { error: t.orcaUnits } : { text }; }
+  return { text: f === 'gjf' ? toGjf(s, name, opt) : f === 'csv' ? toCsv([s], [name]) : toXyz(s, name) };
 }
 function renderSave() {
   const s = structure(); if (!s) return;
