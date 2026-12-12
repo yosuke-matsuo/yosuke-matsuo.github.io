@@ -1184,6 +1184,12 @@ test('PDF copies: atomic numbers side by side, row numbers, right columns that g
   const cont = parseCoordinates(['Table S2. Coordinates', 'IM x y z', 'IM2', '0 1 - -', ...lines.slice(0, 3), 'IM2', ...lines.slice(3, 5),
     'S4', 'Table S2. Cont.', 'IM x y z', 'IM2', ...lines.slice(5)].join('\n'));
   assert.deepEqual(cont.structures.map(s => [s.name, s.atoms.length, s.charge, s.mult]), [['IM2', 8, 0, 1]]); same(cont.structures[0], ETHANE);
+  // the same in bohr (given as an option or above the table): the bonds between the parts are found in angstrom
+  const B = 1 / 0.529177210544, inBohr = ETHANE.map(([e, x, y, zz]) => cell([e, x * B, y * B, zz * B]));
+  for (const [head, opts] of [[[], { unit: 'bohr' }], [['Units: Bohr'], {}]]) {
+    const bo = parseCoordinates([...head, 'Ethane', inBohr[0], 'Ethane', ...inBohr.slice(1)].join('\n'), opts);
+    assert.deepEqual(bo.structures.map(s => s.atoms.length), [8]); same(bo.structures[0], ETHANE, 1e-5);
+  }
   // two structures of the same name one after the other stay two structures
   const twice = parseCoordinates(['Water', ...WATER.map(a => cell(a)), 'Water', ...WATER.map(a => cell(a))].join('\n'));
   assert.deepEqual(twice.structures.map(s => s.atoms.length), [3, 3]);

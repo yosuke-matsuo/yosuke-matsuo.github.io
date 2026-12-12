@@ -71,18 +71,18 @@ function joinSpacedNumbers(s, signWasApart) {
 
 // coordinates of an atom read from a line, as numbers (a minus sign may be U+2212)
 const coordsOf = a => a.coords.map(v => parseFloat(String(v).replace(/[−–]/, '-')));
-// whether atoms (as read, taken in angstrom) of one part are bonded to the other and none of them coincide; atoms are
-// put in cells of 3 A, and only atoms in the cells around are compared (a bond is shorter than 6 A)
-function joinsOn(before, after) {
+// whether atoms of one part are bonded to the other and none of them coincide (coordinates times f give angstrom);
+// atoms are put in cells of 3 A, and only atoms in the cells around are compared (a bond is shorter than 6 A)
+function joinsOn(before, after, f = 1) {
   const C = 3, key = (i, j, k) => `${i},${j},${k}`, cells = new Map();
   for (const b of before) {
-    const p = coordsOf(b), c = p.map(v => Math.floor(v / C)), k = key(...c);
+    const p = coordsOf(b).map(v => v * f), c = p.map(v => Math.floor(v / C)), k = key(...c);
     if (!cells.has(k)) cells.set(k, []);
     cells.get(k).push([b, p]);
   }
   let bond = false;
   for (const a of after) {
-    const p = coordsOf(a), c = p.map(v => Math.floor(v / C));
+    const p = coordsOf(a).map(v => v * f), c = p.map(v => Math.floor(v / C));
     for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) for (let k = -2; k <= 2; k++) {
       for (const [b, q] of cells.get(key(c[0] + i, c[1] + j, c[2] + k)) || []) {
         const x = Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]), r = covalentRadius(a.el.z) + covalentRadius(b.el.z);
@@ -726,6 +726,12 @@ function parseLines(rawLines, options) {
         if (rec[k].kind === 'other') titleText = cleaned[k].text;
         break;
       }
+      // the unit the atoms are read in (as decided below), for the bonds between parts
+      scanUnits(start);
+      const joins = (above, below) => {
+        const unit = options.unit === 'angstrom' || options.unit === 'bohr' ? options.unit : above.some(a => a.bohr) ? 'bohr' : unitNow;
+        return joinsOn(above, below, unit === 'bohr' ? BOHR : 1);
+      };
       while (end + 1 < runs.length) {
         const prev = runs[end], next = runs[end + 1], g = gapOf(prev.to, next.from);
         const a = prev.atoms[prev.atoms.length - 1], b = next.atoms[0];
@@ -738,7 +744,7 @@ function parseLines(rawLines, options) {
           && g.some(k => pageLine(k) || /\f/.test(rawLines[k])) && (g.some(pageLine) || g.every(k => rec[k].cls === 'blank' || rec[k].pageHead)) && !nextDeclared && declared === null
           // over a running head (which may also be the name of a structure) only when the rows after it are bonded
           // to the atoms above it and none coincide
-          && (!g.some(k => rec[k].pageHead) || joinsOn(members.flatMap(m => m.atoms), next.atoms));
+          && (!g.some(k => rec[k].pageHead) || joins(members.flatMap(m => m.atoms), next.atoms));
         // a heading that says the table goes on ("Ethanol (continued)", "Table S2 (cont.)"), alone or at a page break
         const contLine = k => rec[k].cls === 'text' && reContinued.test(cleaned[k].text);
         // the column headings and the name of the structure may be repeated under it
@@ -747,7 +753,7 @@ function parseLines(rawLines, options) {
         // the name in the middle of the table (a cell that spans the rows of the structure), directly between two rows,
         // when the rows after it are bonded to the atoms above it (a second structure of the same name is not)
         const midName = titleText !== null && g.length === 1 && cleaned[g[0]].text === titleText && next.from - prev.to === 2 && !nextDeclared && declared === null
-          && joinsOn(members.flatMap(m => m.atoms), next.atoms);
+          && joins(members.flatMap(m => m.atoms), next.atoms);
         // up to three unreadable atom lines (listed as such), with no empty line around them
         const unreadable = g.length >= 1 && g.length <= 3 && g.every(k => rec[k].bad) && next.from - prev.to - 1 === g.length;
         // rows of two different side-by-side tables are not joined
