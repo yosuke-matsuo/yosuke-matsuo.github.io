@@ -735,7 +735,7 @@ function parseLines(rawLines, options) {
         const unreadable = g.length >= 1 && g.length <= 3 && g.every(k => rec[k].bad) && next.from - prev.to - 1 === g.length;
         // rows of two different side-by-side tables are not joined
         const tableOf = x => x.atoms.find(t => t.table)?.table;
-        if (tableOf(prev) !== tableOf(next)) break;
+        if (tableOf(prev) && tableOf(next) && tableOf(prev) !== tableOf(next)) break;
         if (!(serial || pageOnly || goesOn || midName || unreadable)) break;
         members.push(next); end++;
       }

@@ -1158,6 +1158,9 @@ test('PDF copies: atomic numbers side by side, row numbers, right columns that g
   const sbs = pairs(AMMONIA, WATER);
   const ct = parseCoordinates(['Ammonia Water', ...sbs.slice(0, 2), 'S5', 'Table S2 (continued)', 'Atom x y z Atom x y z', ...sbs.slice(2)].join('\n'));
   assert.deepEqual(ct.structures.map(s => [s.name, s.atoms.length]), [['Ammonia', 4], ['Water', 3]]); same(ct.structures[1], WATER);
+  // a side-by-side table that goes on in single rows after a page number (rows with comments the column reader leaves)
+  const goes = parseCoordinates([...pairs(ETHANE.slice(0, 3), ETHANE.slice(3, 6)), 'S2', ...ETHANE.slice(6).map(a => `${cell(a)} ! end`)].join('\n'));
+  assert.deepEqual(goes.structures.map(s => s.atoms.length), [8]);
   // a table continued on the next page under its caption, column headings and the name again; the name also in the
   // middle of the rows (a cell spanning them); "0 1 - -" is the charge and multiplicity row of the table
   const lines = ETHANE.map(a => cell(a));
