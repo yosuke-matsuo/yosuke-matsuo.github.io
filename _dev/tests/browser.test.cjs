@@ -151,6 +151,14 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     ok(n < 15 && attrs, `publications ${w}px: ${n} of 15 images fetched on load; width/height/decoding/lazy set`);
     await p.ctx.close();
   }
+  // 8b. publications: a section only in Japanese (reviews) switches to the first shared section of the English page
+  {
+    const p = await page(); await p.goto(`${BASE}/publications.html#reviews`);
+    await Promise.all([p.waitForURL(/\/en\/publications\.html/), p.click('[data-language="en"]')]);
+    const u = new URL(p.url()), keep = await (async () => { await p.goto(`${BASE}/publications.html#p2016-jnp`); await Promise.all([p.waitForURL(/\/en\//), p.click('[data-language="en"]')]); return new URL(p.url()).hash; })();
+    ok(u.hash === '#papers' && keep === '#p2016-jnp', `publications: #reviews -> ${u.pathname}${u.hash}; a paper keeps its hash (${keep})`);
+    await p.ctx.close();
+  }
   // 9. HRMS Calc: calculator result box, statement, isotope pattern, tabs, batch, checker
   {
     const p = await page({ permissions: ['clipboard-read', 'clipboard-write'] });

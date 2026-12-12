@@ -52,7 +52,15 @@ if (document.querySelector('link[rel="alternate"][hreflang="en"]')) {
     const file = location.pathname.split('/').pop() || 'index.html';
     const u = new URL(lang === 'en' ? up + 'en/' + dir + file : up + '../' + dir + file, location.href);
     const q = new URLSearchParams(location.search); q.delete('lang');
-    u.search = q.toString(); u.hash = location.hash; return u.href;
+    u.search = q.toString(); u.hash = location.hash;
+    // a section only in Japanese (publications: reviews, presentations) is not on the English page:
+    // go to the first section that both pages have
+    const target = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    if (lang === 'en' && target && target.closest('[data-lang="ja"]')) {
+      const shared = document.querySelector('main section[id]:not([data-lang])');
+      u.hash = shared ? '#' + shared.id : '';
+    }
+    return u.href;
   };
   if (['ja', 'en'].includes(req) && req !== pageLang) location.replace(other(req));
   try { localStorage.setItem('ym-language', pageLang); } catch (e) {}
