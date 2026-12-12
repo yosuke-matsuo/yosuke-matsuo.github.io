@@ -46,7 +46,7 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
     const layout = await p.evaluate(() => { const r = id => document.getElementById(id).getBoundingClientRect(), rows = [...document.querySelectorAll('#viewPane > .controls')];
       return [Math.abs(r('inputPane').bottom - r('viewPane').bottom), r('paste').height, rows[1].querySelectorAll('label.check').length, rows[1].querySelector('select').id, document.querySelector('.viewer-box').contains(document.querySelector('#fullScreen')) && getComputedStyle(document.querySelector('#fullScreen')).opacity === '0',
         document.querySelector('#formatsNote a').getAttribute('href'), document.querySelector('#formatsNote').textContent.includes('MOL・SDF'), document.querySelector('#savePngLarge').previousElementSibling.id]; });
-    ok(layout[0] < 1 && layout[1] > 420 && layout[2] === 5 && layout[3] === 'shading' && layout[4] && layout[5] === '#method' && layout[6] && layout[7] === 'savePng',
+    ok(layout[0] < 1 && layout[1] > 420 && layout[2] === 6 && layout[3] === 'shading' && layout[4] && layout[5] === '#method' && layout[6] && layout[7] === 'savePng',
       `the text box reaches the bottom of the view column; shading and the check boxes share one row; the full-screen button sits in the corner of the view, hidden until hover or focus; the high-resolution button sits next to the image button; the formats line links to the method (${JSON.stringify(layout)})`);
     await p.click('#fullScreen'); await p.waitForFunction(() => document.fullscreenElement !== null);
     const full = await p.evaluate(() => { const b = document.querySelector('.viewer-box').getBoundingClientRect(); return [document.fullscreenElement === document.querySelector('.viewer-box'), Math.round(b.width) === innerWidth && Math.round(b.height) === innerHeight, document.querySelector('#fullScreen').textContent === '全画面を終了' && getComputedStyle(document.querySelector('#fullScreen')).opacity === '1', document.querySelector('#fullScreen').getAttribute('aria-pressed'), document.querySelector('#viewer canvas').getBoundingClientRect().width === innerWidth]; });
@@ -336,6 +336,22 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
     const x0 = await xs(); await p.click('#mirror'); await p.waitForTimeout(300);
     const opts = await p.$$eval('#structureSelect option', o => o.map(x => x.textContent)), x1 = await xs();
     ok(opts.join(',') === 'Ethanol,Water,Ethanol（鏡像）' && (await p.inputValue('#structureSelect')) === '2' && x1.every((v, k) => Number(v) === -Number(x0[k])), `the mirror image is added as another structure (${opts.join(',')})`);
+    // the previous and next structure: the buttons in the view, left and right, Shift + left and right in the view
+    const pos = async () => [await p.textContent('#structPos'), await p.inputValue('#structureSelect')].join(' ');
+    ok(await p.isVisible('#structNav') && (await pos()) === '3 / 3 2', `the structure buttons show with several structures (${await pos()})`);
+    await p.click('#nextStruct'); await p.waitForTimeout(150); const wrapped = await pos();
+    await p.keyboard.press('ArrowLeft'); await p.waitForTimeout(150); const back3 = await pos();
+    await p.focus('#viewer'); await p.keyboard.press('Shift+ArrowRight'); await p.waitForTimeout(150); const shifted = await pos();
+    await p.keyboard.press('ArrowRight'); await p.waitForTimeout(150); const turned = await pos();
+    ok(wrapped === '1 / 3 0' && back3 === '3 / 3 2' && shifted === '1 / 3 0' && turned === '1 / 3 0', `next and previous go round, Shift + arrows switch in the view, arrows alone turn it (${wrapped} / ${back3} / ${shifted} / ${turned})`);
+    await p.focus('#name'); await p.keyboard.press('ArrowRight'); await p.waitForTimeout(150);
+    ok((await pos()) === '1 / 3 0', 'arrows in a text field do not switch structures');
+    // the measured value in the view, on and off
+    await pickRow(1); await pickRow(2);
+    const shot = () => p.locator('#viewer canvas').screenshot();
+    const on = await shot(); await p.uncheck('#showMeasure'); await p.waitForTimeout(200); const off = await shot();
+    await p.check('#showMeasure'); await p.waitForTimeout(200); const on2 = await shot();
+    ok(!on.equals(off) && on.equals(on2) && (await p.evaluate(() => JSON.parse(localStorage.getItem('coord3d-settings')).showMeasure)) === true, 'the measured value is drawn in the view and can be turned off and on');
     ok(!p.errors.length, `no page errors (${p.errors.join('; ')})`);
     await p.ctx.close();
   }

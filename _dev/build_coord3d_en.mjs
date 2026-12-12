@@ -46,6 +46,7 @@ function page(lang) {
     if (typeof strings[lang][k] !== 'string') throw new Error(`no string: ${k}`);
     return `aria-label="${esc(strings[lang][k])}" data-t-label="${k}"`;
   });
+  h = h.replace(/title="[^"]*" data-t-title="(\w+)"/g, (m0, k) => `title="${esc(strings[lang][k])}" data-t-title="${k}"`);
   h = h.replace(/alt="[^"]*" data-t-alt="(\w+)"/g, (m0, k) => `alt="${esc(strings[lang][k])}" data-t-alt="${k}"`);
   h = h.replace(/placeholder="[^"]*" data-t-placeholder="(\w+)"/g, (m0, k) => `placeholder="${esc(strings[lang][k]).replace(/\n/g, '&#10;')}" data-t-placeholder="${k}"`);
   const set = (re, value) => { if (!re.test(h)) throw new Error(`not found: ${re}`); h = h.replace(re, (m0, a, b) => a + value + b); };
