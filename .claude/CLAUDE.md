@@ -54,6 +54,7 @@
 - coord3d のファイルを変更したら、版番号（?v=日付-番号）を全ファイルで同じ新しい値にする（テストで確認）。
 - 3Dmol.js は coord3d/vendor/ に同梱した版を使い、CDN から読まない。更新するときは _dev/coord3d-notes.txt の確認をやり直す。
 - 結合次数と形式電荷は bondorder.js で、距離から決めた結合と電荷・多重度から推定する（3D表示と MOL・SDF・MOL2 の保存に使う）。推定できない構造（開殻、対象外の元素、多重結合が原子の配置に合わないものなど）は理由を出して、これらの形式では保存しない。推定を変えたら _dev/tests/coord3d.test.mjs と _dev/tests/coord3d_bondorder_check.py で確かめる（方法と確認は _dev/coord3d-notes.txt）。MOL・SDF の読み込みは原子と座標だけを使う（ファイルの結合表と形式電荷は推定結果の照合だけに使い、矛盾するときはこれらの形式で保存しない）。
+- 読み取りの精度を上げる変更では、_dev/coord3d-bench の run.mjs で前の版と同じ試料で比べ、results.tsv に記録して、読み取れた率（合成の試料の一致率、実際の SI の原子の読み取り率と疑わしい構造の数）を前回と並べて報告する（方法は _dev/coord3d-notes.txt）。
 - CIF は対称操作を展開しない（非対称単位だけを読み、そのことを画面に出す。分率座標で、水素以外の原子が化学式（_chemical_formula_sum）より少ないときは、分子の一部である可能性を知らせる）。
 - データの値（elements.js の共有結合半径・Bohr 半径、atomic-weights.js）は、出典と照合した根拠がある場合だけ変更する。
 - MIT License は coord3d のコード（vendor/ を除く）に適用する。
