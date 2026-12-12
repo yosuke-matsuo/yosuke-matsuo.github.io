@@ -24,6 +24,9 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
   // 1. empty page, example, report, 3D view
   {
     const p = await open('');
+    // the example menu sits in line with the buttons beside it and looks like them
+    const row = await p.evaluate(() => ['#openFile', '#example', '#clear'].map(q => { const e = document.querySelector(q), b = e.getBoundingClientRect(), c = getComputedStyle(e); return [Math.round(b.top), Math.round(b.height), c.fontSize, c.color]; }));
+    ok(row.every(r => JSON.stringify(r) === JSON.stringify(row[0])), `the example menu lines up with the buttons beside it (${JSON.stringify(row)})`);
     ok(await p.isVisible('#viewerEmpty') && (await p.textContent('#viewerEmpty')) === '読み取った構造をここに表示します' && await p.isHidden('#results'), 'empty page says where the structure appears and shows no results');
     ok((await p.getAttribute('#paste', 'placeholder')).includes('C   -0.7560   0.0000   0.0000'), 'the paste box shows an example line');
     ok((await p.textContent('.privacy-note')).includes('どこにも送信しません'), 'the page says that nothing is sent');

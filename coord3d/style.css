@@ -140,4 +140,6 @@ footer{padding:1.6rem 0 2.2rem;border-top:1px solid var(--line);color:var(--mute
 .view-settings .controls:first-of-type{margin-top:.5rem}
 @media(max-width:820px){.workspace{grid-template-columns:1fr}}
 #inputPane .controls{align-items:center}#inputPane .controls>button,#inputPane .example-menu summary{height:2.5rem;padding-top:0;padding-bottom:0}
+/* the example menu looks like the buttons beside it */
+#inputPane .example-menu{margin:0}#inputPane .example-menu summary{padding-left:.45rem;padding-right:.45rem;color:var(--text);font-size:.86rem}
 @media(max-width:560px){.example-menu[open]{flex-basis:100%}.example-list{position:static;width:auto;margin-top:.3rem;box-shadow:none}}
