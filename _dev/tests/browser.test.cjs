@@ -62,6 +62,10 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     await p.click('#searchButton'); await p.waitForFunction(() => !document.querySelector('#searchButton').disabled);
     ok((await p.$$('#results tbody tr')).length > 0, 'worker search returns rows');
     await p.fill('#found', '181.0708'); ok((await p.$$('#results tbody tr')).length === 0 && (await p.textContent('#searchStatus')) === '', 'changing a condition clears old results');
+    ok(!new URL(await href(p)).hash.includes('mz='), 'changing a condition clears the previous search from the address');
+    await p.fill('#tolerance', ''); await p.click('#searchButton');
+    ok((await p.textContent('#searchStatus')).includes('許容誤差') && (await p.getAttribute('#tolerance', 'aria-invalid')) === 'true' && (await p.$$('#results tbody tr')).length === 0, 'an empty tolerance stops the search instead of being read as 0');
+    await p.fill('#tolerance', '5');
     // wide search -> cancel
     for (const [e, max] of [['C', 400], ['H', 800], ['N', 100], ['O', 200], ['S', 50]]) await p.fill(`#ranges input[data-element="${e}"][data-bound="max"]`, String(max));
     await p.fill('#tolerance', '1000'); await p.selectOption('#unit', 'mDa'); await p.fill('#found', '3000');
@@ -174,6 +178,11 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     ok((await p.textContent('#calcMain')).includes('水和物'), 'calculator: a hydrate dot gives a formula error instead of another composition');
     await p.fill('#formula', 'c6h12o6'); await p.press('#formula', 'Enter');
     ok((await p.textContent('#calcMain')).includes('大文字と小文字'), 'calculator: the formula error mentions upper and lower case');
+    // text in the batch tab is not in the address: switching the language asks first
+    await p.evaluate(() => { document.querySelector('#batchInput').value = 'C6H12O6'; }); let asked = '';
+    p.once('dialog', d => { asked = d.message(); d.dismiss(); }); await p.click('#langEn'); await p.waitForTimeout(300);
+    ok(asked.includes('一括計算') && !p.url().includes('/en/'), 'language switch with batch text asks and stays when cancelled');
+    await p.evaluate(() => { document.querySelector('#batchInput').value = ''; });
     await p.fill('#formula', 'C6H12O6'); await navClick(p, '#langEn'); await p.waitForSelector('.result-mz');
     ok((await p.textContent('.result-mz')).includes('Calculated m/z') && (await p.textContent('.tabs')).includes('Check SI text') && new URL(p.url()).pathname === '/hrms-calc/en/', 'calculator: the English page opens with the result kept (inputs after #)');
     // tabs: keyboard and address

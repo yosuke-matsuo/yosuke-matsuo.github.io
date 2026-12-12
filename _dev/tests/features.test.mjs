@@ -125,6 +125,9 @@ test('SI checker: verdicts', () => {
     ['HRMS m/z: [M + H]⁺ Calcd for C₆H₁₃O₆⁺ 181.0707; Found 181.0709.', 'ok', ['ok'], '181.0709', 1],
     // three decimals that would also fit without the electron mass, but not when they would not (C48H27O30-)
     ['HRMS m/z [M+Na]+ Calcd for C6H12O6Na 203.053', 'warn', ['ok', 'fewDigits'], null, 1],
+    // three decimals that differ with and without the electron mass: the value is distinguishable
+    ['HRMS m/z [M+H]+ calcd for C8H11O2 139.075', 'ok', ['ok'], null, 1],
+    ['HRMS m/z [M+H]+ calcd for C8H11O2 139.076', 'warn', ['rounding', 'fewDigits'], null, 1],
     ['HRMS m/z [M+Na]+ Calcd for C6H12O6Na 203.0527', 'warn', ['rounding'], null, 1],
     // [2M+H]+ of C6H13O5 would need M with 2.5 O; C12H25O12 is 2 C6H12O6 + H
     ['HRMS m/z [2M+H]+ calcd for C6H13O5 165.0757', 'error', ['ok', 'multimer'], null, 1],

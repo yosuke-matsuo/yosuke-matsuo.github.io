@@ -43,14 +43,14 @@
  }
 }
 </script>
-<link rel="icon" href="icon.svg?v=20261212-2" type="image/svg+xml">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=20261212-2">
-<link rel="stylesheet" href="style.css?v=20261212-2">
+<link rel="icon" href="icon.svg?v=20261212-3" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=20261212-3">
+<link rel="stylesheet" href="style.css?v=20261212-3">
 </head>
 <body>
 <a class="skip-link" href="#main" data-t="skip">本文へ移動</a>
 <header class="site-header">
-<h1 class="brand"><img class="brand-icon" src="icon.svg?v=20261212-2" alt="" width="26" height="26">HRMS Calc<span class="brand-sub" data-t="brandSub">（精密質量計算ツール）</span></h1>
+<h1 class="brand"><img class="brand-icon" src="icon.svg?v=20261212-3" alt="" width="26" height="26">HRMS Calc<span class="brand-sub" data-t="brandSub">（精密質量計算ツール）</span></h1>
 <a class="home-link" href="../tools.html" data-home="tools">← <span data-t="toolsPage">ツール</span></a>
 <div class="language-switch" role="group" aria-label="言語" data-t-label="languageLabel"><button type="button" id="langJa" lang="ja" aria-pressed="true">日本語</button><button type="button" id="langEn" lang="en" aria-pressed="false">English</button></div>
 </header>
@@ -75,7 +75,7 @@
 <label><span data-t="optionalFound">実測 <i>m</i>/<i>z</i>（任意）</span><input id="calcFound" inputmode="decimal" autocomplete="off" placeholder="181.0707"></label>
 <label><span data-t="digits">計算値の小数点以下の桁数</span><select data-digits></select></label>
 </div>
-<p class="hint" data-t="syntax">H・Na などの付加・脱離は「イオンの種類」で選びます。括弧・同位体・電荷は入力できません。</p>
+<p class="hint" data-t="syntax">中性分子の分子式を入力し、H・Na などの付加・脱離は「イオンの種類」で選びます（例：グルコースの [M + Na]<sup>+</sup> は、C<sub>6</sub>H<sub>12</sub>O<sub>6</sub> と入力して [M + Na]<sup>+</sup> を選びます）。括弧・同位体・電荷は入力できません。</p>
 <button class="primary" data-t="calculate">計算する</button>
 </form>
 <div id="calcResult" class="result-box">
@@ -87,7 +87,7 @@
 <div class="si-options">
 <label class="check"><input type="checkbox" data-si="append" checked><span data-t="siAppend">Na・K・Li・Cl を分子式の末尾に書く（例：C<sub>6</sub>H<sub>12</sub>O<sub>6</sub>Na）</span></label>
 </div>
-<p class="hint si-source"><span data-t="siSource"><i>J. Org. Chem.</i>（ACS）の投稿規定にある記載例の書式です。規定はイオン化法と質量分析計の種類の記載も求めているので、HRMS の後に (ESI/Q-TOF) のように補ってください。</span> <a href="https://researcher-resources.acs.org/publish/author_guidelines/pdf?coden=joceah" target="_blank" rel="noopener noreferrer"><i>J. Org. Chem.</i> Author Guidelines</a> · <a href="#journals" data-t="journalsLink">主な雑誌の書き方</a></p>
+<p class="hint si-source"><span data-t="siSource"><i>J. Org. Chem.</i>（ACS）の投稿規定にある記載例の書式です。規定はイオン化法と質量分析計の種類の記載も求めているので、HRMS の後に (ESI/Q-TOF) のように補ってください。計算値は画面の桁数の設定によらず小数4桁、実測値は入力どおりに書きます。</span> <a href="https://researcher-resources.acs.org/publish/author_guidelines/pdf?coden=joceah" target="_blank" rel="noopener noreferrer"><i>J. Org. Chem.</i> Author Guidelines</a> · <a href="#journals" data-t="journalsLink">主な雑誌の書き方</a></p>
 <p id="siText" class="si-text"></p>
 <div class="actions"><button type="button" id="siCopy" data-t="siCopy">記載文をコピー</button><span id="siCopyStatus" class="hint" role="status"></span></div>
 </div>
@@ -95,7 +95,7 @@
 <h2 data-t="isoTitle">同位体パターン</h2>
 <div id="isoChart" aria-hidden="true"></div>
 <div class="tableWrap"><table id="isoTable" class="compact"><thead></thead><tbody></tbody></table></div>
-<p class="hint" data-t="isoNote">相対強度は最も強いピークを100とし、0.1%以上のピークを最大20本表示します。</p>
+<p class="hint" data-t="isoNote">相対強度は最も強いピークを100とし、0.1%以上のピークを最大20本表示します。図の棒は等間隔に並べており、間隔は <i>m</i>/<i>z</i> の差を表しません。表の <i>m</i>/<i>z</i> は、同じ整数質量になる組み合わせの存在比による加重平均です。</p>
 <div id="haloBlock" hidden>
 <h3 data-t="haloTitle">Br・Cl の同位体の組み合わせ</h3>
 <div class="tableWrap"><table id="haloTable" class="compact"><thead></thead><tbody></tbody></table></div>
@@ -132,7 +132,7 @@
 <div class="rangeGrid" id="ranges"></div>
 <details id="extraElements"><summary data-t="moreElements">そのほかの元素（金属・希土類など）</summary><div class="rangeGrid" id="extraRanges"></div></details>
 <fieldset class="filters"><legend data-t="filterTitle">候補の絞り込み（任意）</legend>
-<label class="check"><input type="checkbox" id="filterDbe"><span data-t="filterDbe">DBE が0以上の整数になる組成だけ</span></label>
+<label class="check"><input type="checkbox" id="filterDbe"><span data-t="filterDbe">DBE が負または小数の組成を除く（DBE を計算できない組成は残す）</span></label>
 <label class="check"><input type="checkbox" id="filterRatio"><span data-t="filterRatio">元素比が一般的な範囲の組成だけ（H/C 0.2–3.1、N/C ≤ 1.3、O/C ≤ 1.2、P/C ≤ 0.3、S/C ≤ 0.8、Si/C ≤ 0.5。炭素を含まない組成は残します）</span></label>
 </fieldset>
 <div class="actions"><button class="primary" id="searchButton" data-t="search">候補を検索</button><button type="button" id="cancel" data-t="cancel" disabled>検索を中止</button><button type="button" id="resetSearch" class="text-button" data-t="reset">初期値に戻す</button></div>
@@ -159,7 +159,7 @@
 <div class="si-options">
 <label class="check"><input type="checkbox" data-si="append" checked><span data-t="siAppend">Na・K・Li・Cl を分子式の末尾に書く（例：C<sub>6</sub>H<sub>12</sub>O<sub>6</sub>Na）</span></label>
 </div>
-<p class="hint si-source"><span data-t="siSource"><i>J. Org. Chem.</i>（ACS）の投稿規定にある記載例の書式です。規定はイオン化法と質量分析計の種類の記載も求めているので、HRMS の後に (ESI/Q-TOF) のように補ってください。</span> <a href="https://researcher-resources.acs.org/publish/author_guidelines/pdf?coden=joceah" target="_blank" rel="noopener noreferrer"><i>J. Org. Chem.</i> Author Guidelines</a></p>
+<p class="hint si-source"><span data-t="siSource"><i>J. Org. Chem.</i>（ACS）の投稿規定にある記載例の書式です。規定はイオン化法と質量分析計の種類の記載も求めているので、HRMS の後に (ESI/Q-TOF) のように補ってください。計算値は画面の桁数の設定によらず小数4桁、実測値は入力どおりに書きます。</span> <a href="https://researcher-resources.acs.org/publish/author_guidelines/pdf?coden=joceah" target="_blank" rel="noopener noreferrer"><i>J. Org. Chem.</i> Author Guidelines</a></p>
 <div class="actions"><button type="button" id="batchCopySi" data-t="copySiAll">記載文をまとめてコピー</button><span id="batchCopyStatus" class="hint" role="status"></span></div>
 </div>
 </section>
@@ -186,7 +186,7 @@
 <p data-t="molecularWeightMethod" data-tabs="calculator">分子量は、CIAAW の標準原子量（簡略値）から計算し、小数第2位まで表示します。簡略値の桁が少ない元素（Pb）を含むときは、その桁までにします。</p>
 <p data-t="ppm">誤差（ppm）=（実測値 − 計算値）/ 計算値 × 10⁶。誤差（mDa）=（実測値 − 計算値）× 1000。</p>
 <p data-t="dbe" data-tabs="calculator finder batch">DBE = 1 + C + N/2 − (H + F + Cl + Br + I)/2（中性分子 M の値。小数もそのまま表示）。C・H・N・O・S・ハロゲン以外を含む組成では「—」とします。</p>
-<p data-tabs="finder"><span data-t="filterMethod">分子式検索の絞り込み：DBE の条件は、中性分子 M の DBE が整数で、かつ0以上であることです。DBE は C・H・N・O・S・ハロゲンを通常の原子価（C 4、N 3、H とハロゲン 1、O・S 2）として計算するので、ほかの元素を含む組成は判定せずに残します。整数であることは窒素ルール（窒素の数と整数質量の偶奇）と同じ条件ですが、0以上であることは窒素ルールには含まれません（例：CH<sub>6</sub> は窒素ルールを満たしますが、DBE は −1 です）。元素比の条件は、Kind と Fiehn が示した「一般的な範囲」（データベースの分子式の99.7%を含む範囲）のうち、H・N・O・P・S・Si の炭素に対する比を使います。</span> <a href="https://doi.org/10.1186/1471-2105-8-105" target="_blank" rel="noopener noreferrer">Kind &amp; Fiehn, <i>BMC Bioinformatics</i> 2007</a></p>
+<p data-tabs="finder"><span data-t="filterMethod">分子式検索の絞り込み：DBE の条件は、中性分子 M の DBE が整数で、かつ0以上であることです。DBE は C・H・N・O・S・ハロゲンを通常の原子価（C 4、N 3、H とハロゲン 1、O・S 2）として計算するので、ほかの元素を含む組成は判定せずに残します。整数であることは窒素ルール（窒素の数と整数質量の偶奇）と同じ条件ですが、0以上であることは窒素ルールには含まれません（例：CH<sub>6</sub> は窒素ルールを満たしますが、DBE は −1 です）。元素比の条件は、Kind と Fiehn が Wiley のマススペクトルデータベースの分子式（約45,000件）から求めた「一般的な範囲」（元素比ごとに、分子式の99.7%を含む範囲）のうち、H・N・O・P・S・Si の炭素に対する比を使います。この範囲はデータベースの統計で、範囲の外の組成もありえます。</span> <a href="https://doi.org/10.1186/1471-2105-8-105" target="_blank" rel="noopener noreferrer">Kind &amp; Fiehn, <i>BMC Bioinformatics</i> 2007</a></p>
 <p data-t="urlMethod" data-tabs="calculator finder">精密質量と分子式検索の入力は、ページのアドレスの「#」より後ろに入ります。この部分はサーバーに送られませんが、そのアドレスをブックマーク・共有すると、入力も一緒に伝わります。一括計算と記載チェックの入力はアドレスに入りません。</p>
 <p data-t="isotopes">84元素に対応し、各元素で天然存在比が最も高い同位体の質量を使います（例：B は ¹¹B、Fe は ⁵⁶Fe）。Tc・Pm など天然の同位体組成がない元素は使えません。</p>
 <p data-t="isoMethod" data-tabs="calculator">同位体パターンはNISTの存在比から計算し、同じ整数質量になる同位体の組み合わせを1本のピークにまとめます（<i>m</i>/<i>z</i> は存在比による加重平均）。これらの組み合わせは高分解能では別々のピークとして観測されることがあります。</p>
@@ -207,6 +207,6 @@
 
 <footer><p>© 2026 <a href="../index.html" data-home="index">Yosuke Matsuo</a> · <a href="../tools.html" data-home="tools" data-t="toolsPage">ツール</a></p><p><a href="https://github.com/yosuke-matsuo/yosuke-matsuo.github.io/tree/main/hrms-calc" data-t="sourceCode" target="_blank" rel="noopener noreferrer">ソースコード</a> · <span data-t="codeLicense">HRMS Calcのプログラム：</span><a href="LICENSE.txt">MIT License</a></p></footer>
 </main>
-<script type="module" src="app.js?v=20261212-2"></script>
+<script type="module" src="app.js?v=20261212-3"></script>
 </body>
 </html>
