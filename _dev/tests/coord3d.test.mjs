@@ -8,7 +8,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { parseCoordinates, cleanLine, elementOf, readAtom } from '../../coord3d/parse.js';
-import { analyze, formulaText, molecularWeight, findBonds, spinPossible, summarizeFixes, lineRanges, distance, angle, dihedral, mirrorImage } from '../../coord3d/analyze.js';
+import { analyze, formulaText, molecularWeight, findBonds, spinPossible, summarizeFixes, lineRanges, distance, angle, dihedral, mirrorImage, superpose } from '../../coord3d/analyze.js';
 import { toXyz, toXyzAll, toGjf, toOrca, toCsv, toPdb, toMol, toSdf, toMol2, fileName } from '../../coord3d/export.js';
 import { perceiveBondOrders, checkInputBonds } from '../../coord3d/bondorder.js';
 import { setPngDpi, crc32, paletteColor } from '../../coord3d/figure.js';
@@ -1433,4 +1433,44 @@ test('SI files saved by the owner: running foot at the end, a compound number ov
   assert.equal(cleanLine('H\t1\t1.09\t2\t109.5').text, 'H 1 1.09 2 109.5');
   assert.equal(parseCoordinates('O\nH\t1\t0.96\nH\t1\t0.96\t2\t104.5').structures.length, 0);
   same(one(WATER.map(([s, x, y, z]) => [s, x.toFixed(4), 1, y.toFixed(4), 1, z.toFixed(4), 1].join('\t')).join('\n')), WATER);
+});
+
+test('superposition: a turned and moved copy gives RMSD 0, the mirror image does not, other elements are not superposed', () => {
+  const read = text => parseCoordinates(text).structures[0];
+  const a = read('C 0.0 0.0 0.0\nC 1.53 0.0 0.0\nO 2.05 1.35 0.0\nC -0.52 -0.72 1.25\nH 2.9 1.4 0.4');
+  // turned 120 degrees about (1, 1, 1) (x -> y -> z -> x) and moved
+  const b = { atoms: a.atoms.map(p => ({ ...p, x: p.zc + 3, y: p.x - 1, zc: p.y + 2 })) };
+  const fit = superpose(a, b);
+  assert.equal(fit.count, 4); assert.ok(fit.rmsd < 1e-6);
+  fit.atoms.forEach((p, i) => assert.ok(distance(p, a.atoms[i]) < 1e-6));
+  const m = superpose(a, mirrorImage(b));
+  assert.ok(m.rmsd > 0.1, `the mirror image is not turned onto the structure (${m.rmsd})`);
+  // one atom of four moved by 0.4 A: the RMSD without a turn is 0.4 / 2; the best fit gives less, but not 0
+  const c = { atoms: a.atoms.map((p, i) => (i === 2 ? { ...p, zc: p.zc + 0.4 } : p)) };
+  const r = superpose(a, c).rmsd; assert.ok(r > 0.05 && r < 0.2, String(r));
+  assert.equal(superpose(a, { atoms: a.atoms.slice(0, 4) }), null);
+  assert.equal(superpose(a, { atoms: a.atoms.map((p, i) => (i === 2 ? { ...p, sym: 'N', z: 7 } : p)) }), null);
+  // only hydrogens: all the atoms are used
+  const h = read('H 0 0 0\nH 0.74 0 0'), hf = superpose(h, { atoms: h.atoms.map(p => ({ ...p, y: p.y + 1 })) });
+  assert.equal(hf.count, 2); assert.equal(hf.hydrogens, true);
+});
+
+test('structures of published papers: each one listed in app.js is a file of this site and is read without changes', async () => {
+  const app = fs.readFileSync(path.join(root, 'coord3d/app.js'), 'utf8');
+  const listed = [...app.matchAll(/'([a-z0-9-]+)': \{ source: '[^']+', load: \(\) => import\('\.\/structures\/([a-z0-9-]+)\.js\?v=[0-9-]+'\) \}/g)];
+  assert.ok(listed.length >= 1);
+  assert.deepEqual(listed.map(m => m[2] + '.js').sort(), fs.readdirSync(path.join(root, 'coord3d/structures')).sort());
+  for (const [, key, file] of listed) {
+    assert.equal(key, file);
+    const { default: text } = await import(`../../coord3d/structures/${file}.js`);
+    const r = parseCoordinates(text);
+    assert.ok(r.structures.length >= 1); assert.equal(r.fixes.length, 0); assert.equal(r.unread.length, 0);
+    for (const st of r.structures) { const a = analyze(st); assert.equal(a.close.length, 0); assert.equal(a.isolated.length, 0); }
+  }
+  const { default: trimer } = await import('../../coord3d/structures/epicatechin-trimer.js');
+  assert.equal(formulaText(parseCoordinates(trimer).structures[0].atoms), 'C45H36O18');
+  // mallotusinin: the 1C4 and 3S1 conformers, the same atoms in the same order (superposed in the comparison)
+  const { default: mal } = await import('../../coord3d/structures/mallotusinin.js');
+  const [c1, c2] = parseCoordinates(mal).structures;
+  assert.equal(formulaText(c1.atoms), 'C41H26O25'); assert.ok(superpose(c1, c2).rmsd > 0.5);
 });

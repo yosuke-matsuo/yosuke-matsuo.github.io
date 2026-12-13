@@ -472,5 +472,65 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
     ok(!p.errors.length, `no page errors (${p.errors.join('; ')})`);
     await p.ctx.close();
   }
+  // 8. comparing two structures: side by side with linked views, or overlaid; RMSD after superposition (made-up ethanol;
+  //    the second is the first turned 90 degrees about z and moved, so the RMSD is 0), methanol cannot be superposed
+  {
+    const A = [['C', -0.8544, 0.2235, 0.2418], ['C', 0.3871, -0.3585, -0.4015], ['O', 1.5316, 0.3843, -0.0073], ['H', -1.7476, -0.3278, -0.0651], ['H', -0.9749, 1.2758, -0.0359], ['H', -0.7771, 0.1892, 1.3335], ['H', 0.5283, -1.4032, -0.1080], ['H', 0.3103, -0.3138, -1.4917], ['H', 1.5966, 0.3305, 0.9614]];
+    const B = A.map(([e, x, y, z]) => [e, (-y + 5).toFixed(4), (x - 2).toFixed(4), (z + 1).toFixed(4)]);
+    const M = [['C', -0.7, 0.0, 0.0], ['O', 0.7, 0.0, 0.0], ['H', -1.06, 1.03, 0.0], ['H', -1.06, -0.51, 0.89], ['H', -1.06, -0.51, -0.89], ['H', 1.03, -0.9, 0.0]];
+    const xyz = (name, rows) => `${rows.length}\n${name}\n${rows.map(r => r.join(' ')).join('\n')}\n`;
+    for (const [w, h] of [[1280, 900], [390, 844]]) {
+      const p = await open(''); await p.setViewportSize({ width: w, height: h });
+      ok(await p.isHidden('#compareControls'), `${w}: no comparison for one structure`);
+      await p.fill('#paste', xyz('conf A', A) + xyz('conf B', B) + xyz('methanol', M)); await p.waitForTimeout(500);
+      ok(await p.isVisible('#compareControls') && await p.isDisabled('#compareMode') && await p.isHidden('#viewer2'), `${w}: one view until a structure is chosen to compare`);
+      ok((await p.$$eval('#compareWith option', o => o.map(x => x.textContent))).join('|') === 'なし（1画面）|2: conf B|3: methanol', `${w}: the structures other than the one shown can be compared`);
+      await p.selectOption('#compareWith', '1'); await p.waitForTimeout(400);
+      const box = await p.evaluate(() => { const r = id => document.getElementById(id).getBoundingClientRect(); return { pair: document.querySelector('.viewer-box').classList.contains('pair'), a: r('viewer'), b: r('viewer2') }; });
+      const beside = w > 820 ? Math.abs(box.a.top - box.b.top) < 2 && box.b.left >= box.a.right - 1 : Math.abs(box.a.left - box.b.left) < 2 && box.b.top >= box.a.bottom - 1;
+      ok(box.pair && beside && box.b.width > 100 && box.b.height > 100, `${w}: two views ${w > 820 ? 'side by side' : 'one above the other'} (${JSON.stringify(box)})`);
+      ok((await p.textContent('#compareInfo')) === '水素以外の原子 3 個で重ねた RMSD：0.000 Å' && (await p.textContent('#tag1')) === '1: conf A' && (await p.textContent('#tag2')) === '2: conf B', `${w}: names on the views and the RMSD (${await p.textContent('#compareInfo')})`);
+      const pix = id => p.evaluate(id => { const c = document.querySelector(`#${id} canvas`), g = document.createElement('canvas'); g.width = c.width; g.height = c.height; const x = g.getContext('2d'); x.drawImage(c, 0, 0); return Array.from(x.getImageData(0, 0, g.width, g.height).data.filter((v, i) => i % 97 === 0)).join(); }, id);
+      ok(await pix('viewer') === await pix('viewer2'), `${w}: the second structure, superposed, looks the same as the first`);
+      ok(await overflow(p) <= 0, `${w}: no sideways scroll with two views`);
+      if (w > 820) {
+        // dragging the second view turns the first too
+        const before = await pix('viewer'), r = box.b;
+        await p.mouse.move(r.x + r.width / 2, r.y + r.height / 2); await p.mouse.down(); await p.mouse.move(r.x + r.width / 2 + 90, r.y + r.height / 2 + 20, { steps: 5 }); await p.mouse.up(); await p.waitForTimeout(200);
+        ok(before !== await pix('viewer') && await pix('viewer') === await pix('viewer2'), 'dragging one view turns both the same way');
+        const png = await saved(p, () => p.click('#savePng')), pw = png.bytes.readUInt32BE(16), ph = png.bytes.readUInt32BE(20);
+        const one = await p.evaluate(() => [document.querySelector('#viewer canvas').width, document.querySelector('#viewer canvas').height]);
+        ok(png.name === 'conf_A_conf_B.png' && pw === 2 * one[0] && ph === one[1], `the image has both views side by side (${png.name} ${pw} x ${ph}, one view ${one})`);
+        // picking an atom marks it in both views
+        await p.click('#atomDetails summary'); await p.click('#atomTable tbody tr:nth-child(1) .pick'); await p.click('#atomTable tbody tr:nth-child(2) .pick'); await p.waitForTimeout(200);
+        ok(await pix('viewer') === await pix('viewer2'), 'picked atoms and their distance are shown in both views');
+        await p.keyboard.press('Escape');
+        await p.selectOption('#compareMode', 'overlay'); await p.waitForTimeout(300);
+        ok(await p.isHidden('#viewer2') && await p.isVisible('#tag2') && (await p.getAttribute('#tag2', 'class')).includes('overlay'), 'overlay: one view, the name of the second structure with its color');
+        await p.selectOption('#structureSelect', '1'); await p.waitForTimeout(300);
+        ok((await p.textContent('#tag1')) === '2: conf B' && (await p.textContent('#tag2')) === '1: conf A', 'choosing the structure compared as the one shown swaps the two');
+        await p.selectOption('#compareWith', '2'); await p.waitForTimeout(300);
+        ok((await p.textContent('#compareInfo')) === '元素の並びが同じでないため、重ね合わせはせず、中心だけをそろえています。', 'structures with other elements are only centered');
+        await p.selectOption('#compareWith', '-1'); await p.waitForTimeout(300);
+        ok(await p.isHidden('#tag1') && await p.isHidden('#compareInfo') && !(await p.evaluate(() => document.querySelector('.viewer-box').classList.contains('pair'))), 'no comparison: one view as before');
+      }
+      ok(!p.errors.length && !p.other.length, `${w}: no errors and no outside requests (${p.errors} ${p.other})`);
+      await p.close();
+    }
+  }
+
+  // 9. a structure of a published paper opened by a link (?s=), also in English; an unknown name opens the empty page
+  {
+    const p = await open('?s=epicatechin-trimer', { keepSettingsClosed: true }); await p.waitForSelector('#structureTable tbody tr', { state: 'attached' });
+    ok((await p.$eval('#paste', e => e.value)).startsWith('99\nCyclic epicatechin trimer 2, conformer 2aA') && (await p.textContent('#fileStatus')).includes('Eur. J. Org. Chem. 2021') && (await p.textContent('#structureTable tbody tr td.num')) === '99', 'the trimer of the paper is read from the link');
+    ok(!p.errors.length && !p.other.length, `no errors and no outside requests (${p.errors} ${p.other})`); await p.close();
+    const e = await open('en/?s=epicatechin-trimer', { keepSettingsClosed: true }); await e.waitForSelector('#structureTable tbody tr', { state: 'attached' });
+    ok((await e.textContent('#fileStatus')).startsWith('Coordinates from the SI'), 'the English page reads it too'); await e.close();
+    const m = await open('?s=mallotusinin&compare=2', { keepSettingsClosed: true }); await m.waitForSelector('#viewer2:not([hidden])'); await m.waitForTimeout(300);
+    ok((await m.textContent('#tag1')).includes('1C4-a') && (await m.textContent('#tag2')).includes('3S1-a') && /^水素以外の原子 66 個で重ねた RMSD：\d\.\d{3} Å$/.test(await m.textContent('#compareInfo')), `the two conformers of the paper open side by side (${await m.textContent('#compareInfo')})`); await m.close();
+    const u = await open('?s=constructor', { keepSettingsClosed: true }); await u.waitForTimeout(300);
+    ok((await u.$eval('#paste', e => e.value)) === '' && !u.errors.length, 'a name not listed is not loaded'); await u.close();
+  }
+
   await browser.close(); console.log(fails ? `${fails} check(s) failed` : 'all Coord3D browser checks passed'); process.exit(fails ? 1 : 0);
 })();
