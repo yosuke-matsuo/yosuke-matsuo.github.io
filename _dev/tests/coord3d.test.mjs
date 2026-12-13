@@ -1332,6 +1332,10 @@ test('SI files saved by the owner: running foot at the end, a compound number ov
   const [e0, x0, y0, z0] = L[0].trim().split(/\s+/);
   const split0 = one([`${e0} ${x0} ${y0.slice(0, -2)}`, `${y0.slice(-2)} ${z0}`, ...L.slice(1)].join('\n'));
   same(split0, ETHANE); assert.ok(split0.result.fixes.some(f => f.kind === 'numberJoined'));
+  // also in the last row, where only the rows above show the number of decimals
+  const [e7, x7, y7, z7] = L[7].trim().split(/\s+/);
+  const split7 = one([...L.slice(0, 7), `${e7} ${x7} ${y7.slice(0, -2)}`, `${y7.slice(-2)} ${z7}`].join('\n'));
+  same(split7, ETHANE); assert.ok(split7.result.fixes.some(f => f.kind === 'numberJoined'));
   for (const cut of [2, 3]) {
     const row = L[0], end = row.length - cut, t = [row.slice(0, end), row.slice(end), ...L.slice(1)];
     const p = parseCoordinates(t.join('\n'));

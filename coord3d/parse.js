@@ -8,10 +8,10 @@
 //   ignored = other lines that are not coordinates, each { line, text }
 //   notices = things to tell the user, each { kind, ... }
 // Line numbers are 1-based. Coordinates are returned in angstrom.
-import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261213-9';
-import { readFormat } from './formats.js?v=20261213-9';
-import { findBonds } from './analyze.js?v=20261213-9';
-import { gaussianUnits } from './export.js?v=20261213-9';
+import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261213-10';
+import { readFormat } from './formats.js?v=20261213-10';
+import { findBonds } from './analyze.js?v=20261213-10';
+import { gaussianUnits } from './export.js?v=20261213-10';
 
 const DUMMY = new Set(['X', 'Xx', 'Bq', 'Tv', 'Q', 'Du', 'Lp', 'Gh']);
 const MINUS_CLASS = '−–—‐‑‒﹣˗➖';
@@ -685,7 +685,8 @@ function parseLines(rawLines, options) {
   const placesAround = i => {
     let d = null, n = 0;
     for (let k = Math.max(0, i - 10); k <= Math.min(N - 1, i + 11); k++) {
-      if (k === i || k === i + 1 || rec[k] || !tokens[k].length) continue;
+      // rows above are already read (a row whose number was put back from the next line is left out)
+      if (k === i || k === i + 1 || !tokens[k].length || (rec[k] && !(rec[k].cls === 'atom' && rec[k + 1]?.cls !== 'cont'))) continue;
       const a = readAtom(tokens[k]); if (!a || a.zmatrix) continue;
       const nums = tokens[k].filter(hasDot).map(decimals);
       for (const x of nums) { if (x === null || (d !== null && x !== d)) return null; d = x; }
