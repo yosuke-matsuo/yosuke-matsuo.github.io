@@ -218,6 +218,143 @@ function columnsSeparate(atoms, partOf, named) {
   return [...groups.values()].every(g => g.size === 1) && [...groups.keys()].every(k => atoms.filter(a => partOf(a) === k).length >= 2);
 }
 
+// A table of two structures side by side that a PDF viewer copied column by column: on each page the rows of the left
+// column come first, then those of the right column, so the rows read as one structure (or as one structure and pieces
+// after a running head) hold two molecules that overlap in space. The rows are cut into 2, 3 or 4 parts that belong to
+// the left and the right column in turn (one or two pages). A cut is taken when both columns are then connected
+// molecules with no close atoms and no H with two bonds, and one such cut (with the fewest cuts) has the fewest long
+// bonds. A "1 2" line above the table is the column headings, not a charge and multiplicity.
+function regroupColumnCopies(structures, notices, fixes) {
+  for (let i = 0; i < structures.length; i++) {
+    const first = structures[i];
+    if (first.atoms.length < 6 || first.atoms.length > 600) continue;
+    const found = findBonds(first.atoms), at = first.atoms;
+    const short = ([p, q]) => Math.hypot(at[p].x - at[q].x, at[p].y - at[q].y, at[p].zc - at[q].zc) < 0.7 * (covalentRadius(at[p].z) + covalentRadius(at[q].z));
+    if (!found.close.length && !found.bonds.some(short)) continue;
+    // the pages after it: structures with no count and no charge line whose atoms are not one molecule by themselves
+    const segs = [first];
+    for (let j = i + 1; j < structures.length && segs.length < 2; j++) {
+      const s = structures[j];
+      if (s.declared != null || s.charge != null || s.from - first.to > 8 || s.unit !== first.unit) break;
+      if (!(s.atoms.length === 1 || piecesOf(s.atoms) > 1)) break;
+      segs.push(s);
+    }
+    const rows = segs.flatMap(s => s.atoms); const cut = bestColumnCut(rows);
+    if (!cut) continue;
+    const last = segs[segs.length - 1], labels = first.charge === 1 && first.mult === 2;
+    const made = [0, 1].map(c => ({ ...first, name: first.name ? `${first.name} (${c + 1})` : '', declared: null,
+      charge: labels ? null : first.charge, mult: labels ? null : first.mult, to: last.to,
+      atoms: rows.filter((a, k) => cut(k) === c) }));
+    fixes.push({ line: first.from, kind: 'columnCopy', text: `${first.from}–${last.to}` });
+    structures.splice(i, segs.length, ...made);
+    for (const x of notices) if (x.structure != null && x.structure > i) x.structure = x.structure <= i + segs.length - 1 ? i : x.structure - segs.length + 2;
+    i++;
+  }
+}
+
+// number of connected pieces of the atoms
+function piecesOf(atoms) {
+  const { bonds, contacts } = findBonds(atoms), root = atoms.map((a, k) => k), find = k => (root[k] === k ? k : (root[k] = find(root[k])));
+  for (const [p, q] of [...bonds, ...contacts]) root[find(p)] = find(q);
+  return atoms.filter((a, k) => find(k) === k).length;
+}
+
+// Atoms added one at a time to a set: connected pieces, a close pair, an H with two bonds and the number of long bonds
+// (longer than 1.1 times the sum of the covalent radii). nb[k]: [j, long] of the bonds of atom k; cl[k]: close atoms.
+function growingSet(atoms, nb, cl) {
+  const n = atoms.length, inS = new Uint8Array(n), root = new Int32Array(n), deg = new Int32Array(n);
+  const find = k => { while (root[k] !== k) k = root[k] = root[root[k]]; return k; };
+  const S = { pieces: 0, close: false, hOver: false, long: 0, narrow: 0, size: 0 };
+  // two atoms bonded to one atom (and not to each other) at an angle under 75 degrees
+  const bonded = (p, q) => nb[p].some(x => x[0] === q);
+  const narrow = (c, p, q) => {
+    if (bonded(p, q)) return 0;
+    const u = [atoms[p].x - atoms[c].x, atoms[p].y - atoms[c].y, atoms[p].zc - atoms[c].zc], v = [atoms[q].x - atoms[c].x, atoms[q].y - atoms[c].y, atoms[q].zc - atoms[c].zc];
+    return (u[0] * v[0] + u[1] * v[1] + u[2] * v[2]) / (Math.hypot(...u) * Math.hypot(...v)) > Math.cos(75 * Math.PI / 180) ? 1 : 0;
+  };
+  S.add = k => {
+    inS[k] = 1; root[k] = k; S.pieces++; S.size++;
+    for (const j of cl[k]) if (inS[j]) S.close = true;
+    const mine = [];
+    for (const x of nb[k]) if (inS[x[0]]) mine.push(x[0]);
+    for (let x = 0; x < mine.length; x++) for (let y = x + 1; y < mine.length; y++) S.narrow += narrow(k, mine[x], mine[y]);
+    for (const j of mine) for (const x of nb[j]) if (x[0] !== k && inS[x[0]]) S.narrow += narrow(j, k, x[0]);
+    for (const [j, long] of nb[k]) {
+      if (!inS[j]) continue;
+      if (++deg[k] > 1 && atoms[k].z === 1) S.hOver = true;
+      if (++deg[j] > 1 && atoms[j].z === 1) S.hOver = true;
+      if (long) S.long++;
+      const x = find(k), y = find(j); if (x !== y) { root[x] = y; S.pieces--; }
+    }
+  };
+  S.ok = () => S.size > 0 && S.pieces === 1 && !S.close && !S.hOver;
+  return S;
+}
+
+// The cut of the rows into the left (0) and right (1) column, as a function of the row index, or null. On each page
+// but the last, the left and the right column have the same number of rows (within 2); on the last page the cut may
+// fall anywhere (the right column may have no rows there). Up to three pages. For each cut of the pages before the
+// last, both columns are grown one row at a time over the last page, so the checks take about n² steps per page.
+function bestColumnCut(rows) {
+  const n = rows.length;
+  if (n > 600) return null;
+  const found = findBonds(rows), nb = rows.map(() => []), cl = rows.map(() => []);
+  // a bond shorter than 0.7 times the sum of the covalent radii (a triple bond is about 0.8 times) counts as close atoms
+  for (const [p, q] of [...found.bonds, ...found.contacts]) {
+    const A = rows[p], B = rows[q], d = Math.hypot(A.x - B.x, A.y - B.y, A.zc - B.zc), r = covalentRadius(A.z) + covalentRadius(B.z);
+    if (d < 0.7 * r) { cl[p].push(q); cl[q].push(p); continue; }
+    nb[p].push([q, d > 1.1 * r]); nb[q].push([p, d > 1.1 * r]);
+  }
+  for (const [p, q] of found.close) { cl[p].push(q); cl[q].push(p); }
+  let steps = 0;
+  for (let pages = 1; pages <= 3; pages++) {
+    let best = null, ties = 0;
+    // pre: [from, to, column] of the rows on the pages before the last
+    const lastPage = (pre, slack) => {
+      const pos = pre.length ? pre[pre.length - 1][1] : 0;
+      const A = growingSet(rows, nb, cl), B = growingSet(rows, nb, cl);
+      for (const [f, t, c] of pre) for (let k = f; k < t; k++) (c ? B : A).add(k);
+      if (A.close || B.close) return;
+      steps += n - pos;
+      const back = new Array(n + 1);
+      back[n] = B.close ? null : [B.ok(), B.long, B.narrow];
+      for (let c = n - 1; c > pos; c--) { B.add(c); if (B.close) break; back[c] = [B.ok(), B.long, B.narrow]; }
+      for (let c = pos + 1; c <= n - (pages === 1 ? 1 : 0); c++) {
+        A.add(c - 1); if (A.close) break;
+        const b = back[c];
+        if (!b || !b[0] || !A.ok()) continue;
+        // fewest long bonds, then fewest narrow angles, then the closest numbers of rows in the two columns of a page
+        const key = [A.long + b[1], A.narrow + b[2], slack], cmp = best ? key.findIndex((x, i) => x !== best.key[i]) : -2;
+        if (cmp === -2 || (cmp >= 0 && key[cmp] < best.key[cmp])) { best = { key, cuts: [...pre.map(x => x[1]), c] }; ties = 0; }
+        else if (cmp === -1) ties++;
+      }
+    };
+    // pairs of close atoms must fall in different columns
+    const closes = []; cl.forEach((list, p) => { for (const q of list) if (p < q) closes.push([p, q]); });
+    const walk = (pre, page, slack) => {
+      if (steps > 1e6) return;
+      if (pre.length) {
+        const end = pre[pre.length - 1][1], colorOf = k => { for (const [f, t, c] of pre) if (k >= f && k < t) return c; return -1; };
+        if (closes.some(([p, q]) => q < end && colorOf(p) === colorOf(q))) return;
+      }
+      if (page === pages) { lastPage(pre, slack); return; }
+      const pos = pre.length ? pre[pre.length - 1][1] : 0;
+      for (let L = 1; pos + 2 * L - 2 < n; L++) for (let d = -2; d <= 2; d++) {
+        const mid = pos + L, end = pos + 2 * L + d;
+        if (end <= mid || end >= n) continue;
+        walk([...pre, [pos, mid, 0], [mid, end, 1]], page + 1, slack + Math.abs(d));
+      }
+    };
+    walk([], 1, 0);
+    if (steps > 1e6) return null;
+    if (!best) continue;
+    if (ties) return null;
+    const cuts = best.cuts;
+    return k => { let c = 0; for (const x of cuts) if (k >= x) c ^= 1; return c; };
+  }
+  return null;
+}
+
 // Upper-case atom names of proteins that are also two-letter element symbols (CA: alpha carbon or calcium).
 // They are read as the element, and the page says that they may be atom names.
 const PDB_NAMES = new Set(['CA', 'CD', 'CE', 'HE', 'HG', 'HO', 'ND', 'NE', 'OG', 'SG', 'PA', 'PB']);
@@ -314,7 +451,7 @@ const reContinued = /(?:^|[\s(])(?:cont(?:inued|'d|\.)|続き)\)?\s*$/i;
 const reXYZHeads = /^(?:\S+\s+)?x\s+y\s+z(?:\s+\S+\s+x\s+y\s+z)*$/i;
 // a running head or foot that ends with the page number ("Version December 7, 2019 submitted to Materials S7 of S31")
 const rePageTail = /(?:^|\s)(?:S\d{1,4}\s*(?:\/|of)\s*S\d{1,4}|page\s+S?\d{1,4}(?:\s*(?:\/|of)\s*S?\d{1,4})?)$/i;
-const reEnergyWord = /hartree|\ba\.u\.|kcal|kj\b|\bev\b|cm-1|cm−1|scf done|energy|energies|enthalpy|gibbs|imaginary|frequenc|nimag|zpe|zpve|\bE\s*[(=:]|\bG\s*[(=:]|\bH\s*[(=:]|エネルギー|振動数/i;
+const reEnergyWord = /hartree|\ba\.u\.|kcal|kj\b|\bev\b|cm-1|cm−1|scf done|energy|energies|enthalp(?:y|ies)|gibbs|imaginary|frequenc|nimag|zpe|zpve|\bE\s*[(=:]|\bG\s*[(=:]|\bH\s*[(=:]|エネルギー|振動数/i;
 const reEnergyLead = /^(?:E|G|H|U|S|ZPE|ZPVE|SCF|energy|energies|electronic|gibbs|free|enthalpy|sum|total|thermal|zero|imaginary|lowest|freq|nimag|number|charge|multiplicity|エネルギー|電荷)/i;
 const reBohr = /\bbohrs?\b|ボーア/i, reAu = /\ba\.?u\.?(?![\w])|atomic units|原子単位/i, reCoordWord = /coordinat|cartesian|geometr|xyz|座標/i;
 const reAngstrom = /angstr|angstroem|Ångstr|[ÅÅ]|オングストローム/i;
@@ -1046,6 +1183,8 @@ function parseLines(rawLines, options) {
     }
     prevEnd = last.to; r = end + 1;
   }
+
+  if (options.columns !== 'join') regroupColumnCopies(structures, notices, fixes);
 
   // 6. what is left: unreadable lines and other text
   const nearAtom = i => { for (let k = Math.max(0, i - 2); k <= Math.min(N - 1, i + 2); k++) if (rec[k].cls === 'atom') return true; return false; };

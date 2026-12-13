@@ -1474,3 +1474,35 @@ test('structures of published papers: each one listed in app.js is a file of thi
   const [c1, c2] = parseCoordinates(mal).structures;
   assert.equal(formulaText(c1.atoms), 'C41H26O25'); assert.ok(superpose(c1, c2).rmsd > 0.5);
 });
+
+test('a table of two structures side by side copied column by column (left column, then right, on each page)', () => {
+  // chlorobenzene (left column) and fluorobenzene (right column) with the same ring: read together they overlap
+  const ring = k => [Math.cos(k * Math.PI / 3), Math.sin(k * Math.PI / 3)], f = v => v.toFixed(6);
+  const make = (x, d) => [...[0, 1, 2, 3, 4, 5].map(k => ['C', 1.39 * ring(k)[0], 1.39 * ring(k)[1], 0]),
+    [x, (1.39 + d) * ring(0)[0], (1.39 + d) * ring(0)[1], 0], ...[1, 2, 3, 4, 5].map(k => ['H', 2.47 * ring(k)[0], 2.47 * ring(k)[1], 0])];
+  const left = make('Cl', 1.74), right = make('F', 1.35), row = ([e, x, y, z]) => `${e} ${f(x)} ${f(y)} ${f(z)}`;
+  const round = a => a.map(([e, x, y, z]) => [e, +f(x), +f(y), +f(z)]);
+  // two pages: 7 rows of each column on the first page, the rest on the second page after a running head
+  const text = ['Conformer 1', 'MP2/cc-pVDZ', '1 2', ...left.slice(0, 7).map(row), ...right.slice(0, 7).map(row), 'Supplementary Information for a journal',
+    ...left.slice(7).map(row), ...right.slice(7).map(row)].join('\n');
+  const r = parseCoordinates(text);
+  assert.equal(r.structures.length, 2);
+  same(r.structures[0], round(left), 1e-6); same(r.structures[1], round(right), 1e-6);
+  // "1 2" above the table heads the columns; it is not a charge and multiplicity
+  assert.deepEqual(r.structures.map(s => [s.charge, s.mult]), [[null, null], [null, null]]);
+  assert.deepEqual(r.fixes.filter(x => x.kind === 'columnCopy').map(x => x.text), ['4–28']);
+  // the same with no line between the pages
+  const plain = parseCoordinates([...left.slice(0, 7), ...right.slice(0, 7), ...left.slice(7), ...right.slice(7)].map(row).join('\n'));
+  assert.equal(plain.structures.length, 2); same(plain.structures[0], round(left), 1e-6); same(plain.structures[1], round(right), 1e-6);
+  // one page
+  const page = parseCoordinates([...left, ...right].map(row).join('\n'));
+  assert.equal(page.structures.length, 2); same(page.structures[0], round(left), 1e-6);
+  // a structure with two overlapping molecules that do not split into two connected molecules stays as it was
+  const broken = parseCoordinates([...left.slice(0, 7), ...right.slice(0, 3)].map(row).join('\n'));
+  assert.equal(broken.structures.length, 1); assert.equal(broken.structures[0].atoms.length, 10);
+});
+
+test('thermochemistry lines of Gaussian above the atoms are not taken as the name', () => {
+  const s = one('Thermal correction to Enthalpy= 0.346960\nSum of electronic and thermal Enthalpies= -1636.524903\nSum of electronic and thermal Free Energies= -1636.607812\nE= -1636.8718634 a.u., number of negative frequencies = 0\n0 1\nO 0 0 0.1173\nH 0 0.7572 -0.4692\nH 0 -0.7572 -0.4692\n');
+  assert.equal(s.name, ''); assert.deepEqual([s.charge, s.mult], [0, 1]);
+});
