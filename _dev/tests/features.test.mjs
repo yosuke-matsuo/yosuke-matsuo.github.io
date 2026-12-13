@@ -512,6 +512,8 @@ test('SI checker: shapes found in real SI files (nested ion bracket, charge insi
     'HRMS (ESI) m/z: [M + H]+ calcd for C6H13O 6, 181.0707; found, 181.0705.'])
     assert.deepEqual(read(t), ['ok', 'C6H13O6', '[M+H]+', '181.0707', '181.0705'], t);
   assert.equal(one('HRMS m/z: [M + Na]+ Calcd for C6H12O6Na 203,0526; Found 203,0524').formula, 'C6H12O6Na');
+  // ...also with wide gaps from a layout copy
+  assert.deepEqual(read('HRMS calcd for C6    H13    O6 [M+H]+: 181.0707, found 181.0705'), ['ok', 'C6H13O6', '[M+H]+', '181.0707', '181.0705']);
   // a mass number before its element is not joined as a count: still an isotope label
   r = one('HRMS [M+H]+ calcd for C17H18O 35ClNO5S 383.0594, found 383.0593'); assert.deepEqual([r.status, r.codes], ['unparsed', ['isotopeFlat']]);
   // a charge written after the formula ("Na 2+") is not joined as a count
@@ -540,7 +542,8 @@ test('SI checker: shapes found in real SI files (nested ion bracket, charge insi
     assert.deepEqual(read(t), ['ok', 'C6H12O6Na', '[M+Na]+', '203.0526', '203.0524'], t);
   r = one('HRMS m/z calcd for [(C6H12O6\n) + Na]+: 203.0526; found: 203.0524.'); assert.deepEqual([r.status, r.stated, r.found], ['ok', '203.0526', '203.0524']);
   // long copies with runs of spaces (a layout copy of a PDF) are read in reasonable time (the formula-join rule was quadratic)
-  for (const t of [('Word' + ' '.repeat(300) + '\n').repeat(300), ('Ab Cd Ef Gh Ij Kl '.repeat(40) + '\n').repeat(100), ('calcd for ' + ' '.repeat(200) + 'Ab\n').repeat(200)]) {
+  for (const t of [('Word' + ' '.repeat(300) + '\n').repeat(300), ('Ab Cd Ef Gh Ij Kl '.repeat(40) + '\n').repeat(100), ('calcd for ' + ' '.repeat(200) + 'Ab\n').repeat(200),
+    ('calcd for C6' + '          H1'.repeat(30) + ' x\n').repeat(200)]) {
     const t0 = Date.now(); checkText(t); assert.ok(Date.now() - t0 < 3000, `${Date.now() - t0} ms`);
   }
   // the formula of M with a value near (not equal to) the ion from M: compared with that ion, not with the formula as the ion
