@@ -20,7 +20,8 @@
 // Open-shell structures (multiplicity above 1, odd electron count) and elements other than H, B, C, N, O, F, Si, P, S,
 // Cl, Se, Br, I are refused.
 
-import { covalentRadius } from './elements.js?v=20261213-10';
+import { covalentRadius } from './elements.js?v=20261213-11';
+import { IONIC } from './analyze.js?v=20261213-11';
 
 const SUPPORTED = new Set([1, 5, 6, 7, 8, 9, 14, 15, 16, 17, 34, 35, 53]);
 const NEUTRAL = { 1: 1, 5: 3, 6: 4, 7: 3, 8: 2, 9: 1, 14: 4, 15: 3, 16: 2, 17: 1, 34: 2, 35: 1, 53: 1 };
@@ -135,9 +136,23 @@ const combinations = function* (items, k, start = 0, chosen = []) {
 };
 
 // atoms: [{ z, x, y, zc }], bonds: [[i, j]] (from findBonds). Returns
-//   { ok: true, orders: [1|2|3 per bond], charges: [per atom] }
+//   { ok: true, orders: [1|2|3 per bond], charges: [per atom], ions?: [indices of the metal cations] }
 //   { ok: false, reason: 'openShell' | 'oddElectrons' | 'element' | 'hydrogen' | 'valence' | 'noStructure' | 'shape' | 'tooComplex', sym? }
+// Metals of groups 1 and 2 (IONIC) are cations (K+, Mg2+) with no bonds (findBonds gives their contacts separately):
+// the bond orders are found for the other atoms, with the charge of the cations taken from the total charge.
 export function perceiveBondOrders(atoms, bonds, charge = 0, mult = 1) {
+  if (!atoms.some(a => IONIC.has(a.z))) return perceiveCovalent(atoms, bonds, charge, mult);
+  if (!Number.isInteger(charge)) return { ok: false, reason: 'noStructure' };
+  const keep = [], place = new Map();
+  atoms.forEach((a, i) => { if (!IONIC.has(a.z)) { place.set(i, keep.length); keep.push(i); } });
+  if (!keep.length || bonds.some(([i, j]) => !place.has(i) || !place.has(j))) return { ok: false, reason: 'noStructure' };
+  const ions = atoms.reduce((s, a) => s + (IONIC.get(a.z) || 0), 0);
+  const r = perceiveCovalent(keep.map(i => atoms[i]), bonds.map(([i, j]) => [place.get(i), place.get(j)]), charge - ions, mult);
+  if (!r.ok) return r;
+  return { ok: true, orders: r.orders, charges: atoms.map((a, i) => (place.has(i) ? r.charges[place.get(i)] : IONIC.get(a.z))), ions: atoms.map((a, i) => i).filter(i => !place.has(i)) };
+}
+
+function perceiveCovalent(atoms, bonds, charge, mult) {
   const n = atoms.length;
   if (!Number.isInteger(charge) || !Number.isInteger(mult)) return { ok: false, reason: 'noStructure' };
   if (mult !== 1) return { ok: false, reason: 'openShell' };
@@ -254,6 +269,11 @@ function assign(atoms, bonds, charge, nb, degree, sulfur4) {
 export function checkInputBonds(bonds, input, result, charge) {
   if (!input) return null;
   if (input.unchecked) return { reason: 'inputUnchecked' };
+  // a bond to a metal of IONIC written in the file (some programs write K-O as a bond) is a contact here: it is left out,
+  // and the atoms at its ends are compared only through the total charge
+  const ionic = i => (result.ions || []).includes(i);
+  const metalBond = input.bonds.filter(([i, j]) => ionic(i) || ionic(j)), loose = new Set(metalBond.flatMap(([i, j]) => [i, j]));
+  if (metalBond.length) input = { ...input, bonds: input.bonds.filter(([i, j]) => !ionic(i) && !ionic(j)) };
   const key = (i, j) => (i < j ? `${i} ${j}` : `${j} ${i}`);
   const written = new Map(input.bonds.map(([i, j, t]) => [key(i, j), t]));
   const found = new Map(bonds.map(([i, j], k) => [key(i, j), k]));
@@ -269,11 +289,11 @@ export function checkInputBonds(bonds, input, result, charge) {
     sumIn[i] += t; sumIn[j] += t; sumOut[i] += o; sumOut[j] += o;
   }
   for (let i = 0; i < n; i++) {
-    if (aromatic[i] || sumIn[i] === sumOut[i]) continue;
+    if (aromatic[i] || loose.has(i) || sumIn[i] === sumOut[i]) continue;
     // name a bond of this atom whose order differs
     const b = input.bonds.find(([x, y, t]) => (x === i || y === i) && t !== 4 && t !== result.orders[found.get(key(x, y))]);
     if (b) return { reason: 'inputOrder', a: b[0], b: b[1], written: b[2], found: result.orders[found.get(key(b[0], b[1]))] };
   }
-  if (input.charges) for (let i = 0; i < n; i++) if (input.charges[i] !== result.charges[i]) return { reason: 'inputAtomCharge', a: i, written: input.charges[i], found: result.charges[i] };
+  if (input.charges) for (let i = 0; i < n; i++) if (!loose.has(i) && input.charges[i] !== result.charges[i]) return { reason: 'inputAtomCharge', a: i, written: input.charges[i], found: result.charges[i] };
   return null;
 }

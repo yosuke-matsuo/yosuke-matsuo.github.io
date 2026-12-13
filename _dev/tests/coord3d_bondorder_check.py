@@ -25,7 +25,8 @@ SMILES = ['C', 'CC', 'C=C', 'C#C', 'c1ccccc1', 'CCO', 'CC(=O)O', 'CC(=O)[O-]', '
  'c1ccc2c(c1)ccc1ccccc12', 'O=S(=O)(N)c1ccccc1', 'CC[S+](C)C', '[O-]c1ccccc1', 'C1CC1', 'OC1C=CC=CC=1', 'c1cnc2ncncc2n1',
  '[C-]#[N+]C', 'C[N+]([O-])=CC', 'NC(=[NH2+])N', 'C1=CC=C[CH+]C=C1', '[cH-]1cccc1', 'Cn1cc[n+](C)c1', 'c1cc[nH+]cc1',
  '[O-][N+](=O)[O-]', '[O-]S(=O)(=O)[O-]', 'OP(=O)([O-])[O-]', 'C=C([O-])C', 'CS(C)(=O)=N', 'COP(=S)(OC)OC', 'F[B-](F)(F)F', 'C[Se]C', 'CN=C=S',
- 'CN=C=NC', 'C=C=C', 'C=C=O', 'O=C=O', 'C[N+](=O)[O-]', '[N-]=[N+]=O', 'C[P+](C)(C)C', 'O=C([O-])[O-]', 'CC(=O)OC(C)=O', 'c1ccc2c(c1)sc1ccccc12']
+ 'CN=C=NC', 'C=C=C', 'C=C=O', 'O=C=O', 'C[N+](=O)[O-]', '[N-]=[N+]=O', 'C[P+](C)(C)C', 'O=C([O-])[O-]', 'CC(=O)OC(C)=O', 'c1ccc2c(c1)sc1ccccc12',
+ 'CC(=O)[O-].[Na+]', 'C[O-].[K+]', '[O-]c1ccccc1.[Li+]', 'O=C([O-])[O-].[Mg+2]', 'CC(=O)[O-].[Cs+]']
 MMFF_TOO_LONG = {'[N-]=[N+]=O'}
 SAME_FORM = {'[N-]=[N+]=O': 'N#[N+][O-]'}
 RDKIT_MOL2_IONS = {'CS(=O)(=O)[O-]', '[O-]S(=O)(=O)[O-]', 'O=C([O-])[O-]', 'C1=CC=C[CH+]C=C1', '[cH-]1cccc1', '[C-]#[N+]C'}

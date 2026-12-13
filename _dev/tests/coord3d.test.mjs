@@ -325,6 +325,33 @@ test('parse: many empty lines inside one structure are joined without rebuilding
   assert.ok(Date.now() - t < 3000, `${Date.now() - t} ms`);
 });
 
+test('bonds: contacts of group 1 and 2 metals are not bonds, and the metals are cations in the bond orders', () => {
+  // potassium methoxide: K+ at 2.6 A from the O; sodium over the middle of a benzene ring (a cation-pi contact)
+  const meok = 'C 0.0000 0.0000 0.0000\nO 1.3600 0.0000 0.0000\nH -0.3900 1.0200 0.0000\nH -0.3900 -0.5100 0.8830\nH -0.3900 -0.5100 -0.8830\nK 3.9600 0.0000 0.0000';
+  const ring = [[1.397, 0], [0.6985, 1.2098], [-0.6985, 1.2098], [-1.397, 0], [-0.6985, -1.2098], [0.6985, -1.2098]];
+  const bzna = [...ring.map(([x, y]) => `C ${x} ${y} 0`), ...ring.map(([x, y]) => `H ${x * 1.776} ${y * 1.776} 0`), 'Na 0 0 2.4'].join('\n');
+  const s1 = parseCoordinates(meok).structures[0], a1 = analyze(s1);
+  assert.deepEqual([a1.bonds.length, a1.contacts, a1.isolated], [4, [[1, 5]], []]);
+  const b1 = perceiveBondOrders(s1.atoms, a1.bonds, 0, 1);
+  assert.deepEqual([b1.ok, b1.charges, b1.ions], [true, [0, -1, 0, 0, 0, 1], [5]]);
+  assert.match(toMol(s1, 'MeOK', a1.bonds, b1), /M {2}CHG {2}2 {3}2 {2}-1 {3}6 {3}1/);
+  assert.ok(!/CONECT\s+6\b/.test(toPdb(s1, 'MeOK', a1.bonds)));
+  assert.equal(perceiveBondOrders(s1.atoms, a1.bonds, 1, 1).reason, 'oddElectrons');
+  const s2 = parseCoordinates(bzna).structures[0], a2 = analyze(s2), b2 = perceiveBondOrders(s2.atoms, a2.bonds, 1, 1);
+  assert.deepEqual([a2.bonds.length, a2.contacts.length], [12, 6]);
+  assert.deepEqual([b2.ok, b2.orders.filter(o => o === 2).length, b2.charges[12]], [true, 3, 1]);
+  // a MOL file that writes the K-O contact as a bond with no charges agrees with the result (only the total charge is
+  // compared for the atoms of that bond); a wrong order elsewhere is still found
+  const mol = (bonds, extra = '') => ['MeOK', '  test              3D', '', `  6${String(bonds.length).padStart(3)}  0  0  0  0  0  0  0  0999 V2000`,
+    ...meok.split('\n').map(l => { const [e, x, y, z] = l.split(' '); return `${(+x).toFixed(4).padStart(10)}${(+y).toFixed(4).padStart(10)}${(+z).toFixed(4).padStart(10)} ${e.padEnd(3)} 0  0  0  0  0  0  0  0  0  0  0  0`; }),
+    ...bonds.map(([p, q, t]) => `${String(p).padStart(3)}${String(q).padStart(3)}${String(t).padStart(3)}  0  0  0  0`), ...(extra ? [extra] : []), 'M  END'].join('\n');
+  const check = text => { const s = parseCoordinates(text).structures[0], a = analyze(s), b = perceiveBondOrders(s.atoms, a.bonds, s.charge ?? 0, 1); return checkInputBonds(a.bonds, s.input, b, s.charge ?? 0); };
+  const ch = [[1, 3, 1], [1, 4, 1], [1, 5, 1]];
+  assert.equal(check(mol([[1, 2, 1], ...ch, [2, 6, 1]])), null);
+  assert.equal(check(mol([[1, 2, 1], ...ch], 'M  CHG  2   2  -1   6   1')), null);
+  assert.equal(check(mol([[1, 2, 2], ...ch, [2, 6, 1]])).reason, 'inputOrder');
+});
+
 test('formats: a large CIF is read without its reflection data and embedded files', () => {
   const cell = '_cell_length_a 5\n_cell_length_b 5\n_cell_length_c 5\n_cell_angle_alpha 90\n_cell_angle_beta 90\n_cell_angle_gamma 90\n';
   const atoms = 'loop_\n_atom_site_label\n_atom_site_type_symbol\n_atom_site_fract_x\n_atom_site_fract_y\n_atom_site_fract_z\nO1 O 0 0 0.0235\nH1 H 0 0.1514 -0.0938\nH2 H 0 -0.1514 -0.0938\n';

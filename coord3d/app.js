@@ -1,13 +1,13 @@
 // Coord3D: the page. Reading is in parse.js, checks in analyze.js, files in export.js; this file shows them.
 // Nothing is sent anywhere: the page makes no network requests and loads no external resource (checked by the tests).
-import { strings } from './text.js?v=20261213-10';
-import { parseCoordinates } from './parse.js?v=20261213-10';
-import { trimCif } from './formats.js?v=20261213-10';
-import { analyze, spinPossible, summarizeFixes, lineRanges, distance, angle, dihedral, mirrorImage } from './analyze.js?v=20261213-10';
-import { toXyz, toXyzAll, toGjf, toOrca, toCsv, toPdb, toMol, toSdf, toMol2, fileName, defaultName } from './export.js?v=20261213-10';
-import { perceiveBondOrders, checkInputBonds } from './bondorder.js?v=20261213-10';
-import { Z_OF, vdwRadius } from './elements.js?v=20261213-10';
-import { paletteColor, setPngDpi } from './figure.js?v=20261213-10';
+import { strings } from './text.js?v=20261213-11';
+import { parseCoordinates } from './parse.js?v=20261213-11';
+import { trimCif } from './formats.js?v=20261213-11';
+import { analyze, spinPossible, summarizeFixes, lineRanges, distance, angle, dihedral, mirrorImage } from './analyze.js?v=20261213-11';
+import { toXyz, toXyzAll, toGjf, toOrca, toCsv, toPdb, toMol, toSdf, toMol2, fileName, defaultName } from './export.js?v=20261213-11';
+import { perceiveBondOrders, checkInputBonds } from './bondorder.js?v=20261213-11';
+import { Z_OF, vdwRadius } from './elements.js?v=20261213-11';
+import { paletteColor, setPngDpi } from './figure.js?v=20261213-11';
 
 const $ = id => document.getElementById(id);
 const lang = document.documentElement.lang === 'en' ? 'en' : 'ja';
@@ -108,6 +108,10 @@ function draw(fit) {
   } else {
     viewer.setStyle({}, { stick: { radius: 0.12, colorfunc }, sphere: { radius: 0.36, colorfunc } });
     viewer.setStyle({ elem: 'H' }, { stick: { radius: 0.12, colorfunc }, sphere: { radius: 0.25, colorfunc } });
+  }
+  // contacts of a metal of groups 1 and 2 (K+ with O, a cation-pi contact) as thin dashed lines, not bonds
+  if (settings.style !== 'spacefill') for (const [i, j] of analyses[current].contacts) {
+    if (place.has(i) && place.has(j)) viewer.addCylinder({ start: { x: s.atoms[i].x, y: s.atoms[i].y, z: s.atoms[i].zc }, end: { x: s.atoms[j].x, y: s.atoms[j].y, z: s.atoms[j].zc }, radius: 0.04, color: '#8a8f98', dashed: true, dashLength: 0.18, gapLength: 0.14, fromCap: 1, toCap: 1 });
   }
   const outline = settings.outline && settings.style !== 'line', ao = AO[settings.shading];
   viewer.setViewStyle({ style: [outline ? 'outline' : '', ao ? 'ambientOcclusion' : ''].join(' '), color: settings.background === 'dark' ? 'white' : 'black', width: 0.04, strength: ao });
