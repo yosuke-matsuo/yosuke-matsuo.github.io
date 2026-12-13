@@ -27,6 +27,14 @@ const indexOf = t => parseInt(t.replace(/\D/g, ''), 10);
 export function cleanLine(raw) {
   const fixes = new Set();
   let s = raw.replace(/[​-‍﻿­]/g, '');
+  // a publisher's download line run on after the coordinates of a row ("H 0.94 -2.97 2.92 Downloaded from ... on 13
+  // December 2026"): the row is read without it (the page number on the next line is a page break)
+  {
+    const m = /\s+(?=(?:Published on\b.{0,80}?\.\s*)?Downloaded (?:from|via|by)\s)/.exec(s);
+    if (m && m.index > 0 && reDownloaded.test(s.slice(m.index + m[0].length)) && (s.slice(0, m.index).match(/\d\.\d/g) || []).length >= 3) {
+      fixes.add('downloadCut'); s = s.slice(0, m.index);
+    }
+  }
   s = s.replace(/[！-～]/g, c => { if (/[０-９＋－．]/.test(c)) fixes.add('fullwidth'); return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); });
   // cells copied from a spreadsheet (separated by tabs): a decimal comma in a cell ("0,1173") and a coordinate that the
   // cell format shows without decimals ("0" for 0.000000) are read as numbers; within cells no number can be split
