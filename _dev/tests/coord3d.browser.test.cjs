@@ -527,7 +527,10 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
     const e = await open('en/?s=epicatechin-trimer', { keepSettingsClosed: true }); await e.waitForSelector('#structureTable tbody tr', { state: 'attached' });
     ok((await e.textContent('#sharedNote')).startsWith('Coordinates from the SI'), 'the English page reads it too'); await e.close();
     const m = await open('?s=mallotusinin&compare=2', { keepSettingsClosed: true }); await m.waitForSelector('#viewer2:not([hidden])'); await m.waitForTimeout(300);
-    ok((await m.textContent('#tag1')).includes('Mallotusinin ¹C₄') && (await m.textContent('#tag2')).includes('Mallotusinin ³S₁') && /^水素以外の原子 66 個で重ねた RMSD：\d\.\d{3} Å$/.test(await m.textContent('#compareInfo')), `the two conformers of the paper open side by side (${await m.textContent('#compareInfo')})`); await m.close();
+    ok((await m.textContent('#tag1')).includes('Mallotusinin 1C4') && (await m.textContent('#tag2')).includes('Mallotusinin 3S1') && /^水素以外の原子 66 個で重ねた RMSD：\d\.\d{3} Å$/.test(await m.textContent('#compareInfo')), `the two conformers of the paper open side by side (${await m.textContent('#compareInfo')})`);
+    ok((await m.innerHTML('#tag2')).includes('<sup>3</sup><i>S</i><sub>1</sub>') && (await m.$eval('#structureTable tbody tr:nth-child(1) .select', e => e.innerHTML)).includes('<sup>1</sup><i>C</i><sub>4</sub>') && (await m.inputValue('#name')).includes('¹C₄'), 'conformation symbols of the paper structures are shown with sub- and superscripts in the labels and the table, and stay plain in the name field');
+    await m.fill('#paste', '3\nX ¹C₄ y\nO 0 0 0\nH 0.96 0 0\nH -0.24 0.93 0\n'); await m.waitForTimeout(400);
+    ok(!(await m.$eval('#structureTable tbody tr:nth-child(1) .select', e => e.innerHTML)).includes('<sup>'), 'pasted names are shown as plain text'); await m.close();
     const g = await open('?s=goupiolone-b', { keepSettingsClosed: true }); await g.waitForSelector('#sharedNote:not([hidden])');
     ok((await g.textContent('#sharedNote')).includes('訂正後の構造') && (await g.textContent('#sharedNote')).includes('PCM'), 'a revised structure is marked as revised, with the conditions');
     await g.click('#example'); await g.click('[data-example="catechin"]'); await g.waitForTimeout(200);

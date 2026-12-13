@@ -124,6 +124,9 @@ footer { display: flex; justify-content: space-between; align-items: center; gap
 .pub-title-ja { margin: 0 0 .3rem; color: var(--muted); font-size: .9rem; }
 .pub-authors, .pub-source { margin: 0; font-size: .92rem; line-height: 1.6; }
 .pub-links { display: flex; flex-wrap: wrap; gap: .2rem 1.2rem; margin: .15rem 0 .6rem; font-size: .92rem; }
+/* 3D structures on this site's Coord3D, on their own line below the links to the paper */
+.pub-3d { display: flex; flex-wrap: wrap; gap: .2rem .6rem; margin: -.4rem 0 .6rem; font-size: .92rem; }
+.pub-3d > span:first-child { color: var(--muted); }
 .pub-desc { margin: 0 0 .4rem; }
 .pub-contrib { margin: 0 0 .4rem; color: var(--muted); font-size: .88rem; }
 .toc-wrap { margin-top: .8rem; }
