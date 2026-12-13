@@ -512,6 +512,12 @@ test('SI checker: shapes found in real SI files (nested ion bracket, charge insi
     'HRMS (ESI) m/z: [M + H]+ calcd for C6H13O 6, 181.0707; found, 181.0705.'])
     assert.deepEqual(read(t), ['ok', 'C6H13O6', '[M+H]+', '181.0707', '181.0705'], t);
   assert.equal(one('HRMS m/z: [M + Na]+ Calcd for C6H12O6Na 203,0526; Found 203,0524').formula, 'C6H12O6Na');
+  // ...also with wide gaps from a layout copy
+  assert.deepEqual(read('HRMS calcd for C6    H13    O6 [M+H]+: 181.0707, found 181.0705'), ['ok', 'C6H13O6', '[M+H]+', '181.0707', '181.0705']);
+  // any run of spaces between the keyword and the formula (a layout copy of a PDF)
+  for (const t of ['HRMS calcd for ' + ' '.repeat(40) + 'C6 H13 O6 [M+H]+: 181.0707, found 181.0705', 'HRMS calcd' + ' '.repeat(30) + 'for :' + ' '.repeat(30) + '[C6 H13 O6]+ [M+H]+: 181.0707, found 181.0705',
+    'HRMS calcd for ' + ' '.repeat(40) + '3a C6H13O6 [M+H]+: 181.0707, found 181.0705'])
+    assert.deepEqual(read(t).slice(0, 2), ['ok', 'C6H13O6'], t);
   // a mass number before its element is not joined as a count: still an isotope label
   r = one('HRMS [M+H]+ calcd for C17H18O 35ClNO5S 383.0594, found 383.0593'); assert.deepEqual([r.status, r.codes], ['unparsed', ['isotopeFlat']]);
   // a charge written after the formula ("Na 2+") is not joined as a count
@@ -527,6 +533,32 @@ test('SI checker: shapes found in real SI files (nested ion bracket, charge insi
   assert.deepEqual(read('HRMS (ESI): m/z calculated for [C6H12O6 Na]+ ([M+Na]+ ): 203.0526, measured: 203.0524'), ['ok', 'C6H12O6Na', '[M+Na]+', '203.0526', '203.0524']);
   assert.deepEqual(read('HRMS (ESI) m/z: calcd for C6H12O6Na+ [2a+Na]+\n 203.0526, found \n203.0524.'), ['ok', 'C6H12O6Na', '[M+Na]+', '203.0526', '203.0524']);
   assert.deepEqual(read("HRMS m/z: [3b' - H]- calcd for C6H11O6 179.0561, found 179.0563"), ['ok', 'C6H11O6', '[M-H]-', '179.0561', '179.0563']);
+  // "For" with a capital, "Calc’d" with a curly apostrophe, and a compound number or "Chemical Formula:" before the formula
+  assert.deepEqual(read('HRMS calcd. For C6H12O6Na: 203.0526, found 203.0524').slice(1), ['C6H12O6Na', '', '203.0526', '203.0524']);
+  assert.deepEqual(read('HRMS Calc’d for [C6H12O6 + Na]\n+\n: 203.0526 m/z, found: 203.0524').slice(3), ['203.0526', '203.0524']);
+  for (const t of ['HRMS calcd for 2a [C6H12O6Na]\n+\n203.0526, found 203.0524', 'HRMS (m/z) calcd for 2a-Cl [C6H12O6Na]+ 203.0526, found 203.0524',
+    'HRMS calculated for Chemical Formula: C6H12O6Na, [M+Na]+ m/z 203.0526, found 203.0524'])
+    assert.deepEqual(read(t).slice(0, 2).concat(read(t).slice(3)), ['ok', 'C6H12O6Na', '203.0526', '203.0524'], t);
+  // the ion notation before the formula ("calc. for [M + Na]+, [C6H12O6Na]+, 203.0526"; "[M+Na] [C6H12O6Na]+" without
+  // the ion's charge), an ion notation broken by a line break, and a formula in parentheses inside the bracket
+  for (const t of ['HRMS m/z calc. for [M +\nNa]+\n, [C6H12O6Na]\n+\n, 203.0526; found 203.0524', 'HRMS m/z calcd for [M+Na] [C6H12O6Na]\n+\n 203.0526, found 203.0524',
+    'HRMS m/z: Calcd for C6H12O6Na [M\n+ Na]+\n: 203.0526; found: 203.0524.'])
+    assert.deepEqual(read(t), ['ok', 'C6H12O6Na', '[M+Na]+', '203.0526', '203.0524'], t);
+  r = one('HRMS m/z calcd for [(C6H12O6\n) + Na]+: 203.0526; found: 203.0524.'); assert.deepEqual([r.status, r.stated, r.found], ['ok', '203.0526', '203.0524']);
+  // long copies with runs of spaces (a layout copy of a PDF) are read in reasonable time (the formula-join rule was quadratic)
+  for (const t of [('Word' + ' '.repeat(300) + '\n').repeat(300), ('Ab Cd Ef Gh Ij Kl '.repeat(40) + '\n').repeat(100), ('calcd for ' + ' '.repeat(200) + 'Ab\n').repeat(200), 'calcd for' + ' '.repeat(3000) + ': ' + ' '.repeat(3000) + '[ ' + ' '.repeat(3000) + 'x',
+    ('calcd for C6' + '          H1'.repeat(30) + ' x\n').repeat(200)]) {
+    const t0 = Date.now(); checkText(t); assert.ok(Date.now() - t0 < 3000, `${Date.now() - t0} ms`);
+  }
+  // the formula of M with a value near (not equal to) the ion from M: compared with that ion, not with the formula as the ion
+  r = one('HRMS calcd for C6H12O6 [M+H]+ 181.0708, found 181.0705');
+  assert.deepEqual([r.status, r.codes, r.recalculated.toFixed(4)], ['error', ['neutralFormulaMismatch'], '181.0707']);
+  assert.deepEqual(one('HRMS calcd for C6H12O6 [M+H]+ 181.0707, found 181.0705').codes, ['neutralFormula']);
+  // ...also when only the measured value is near that ion; far from it both, the formula is read as the ion
+  assert.deepEqual(one('HRMS calcd for C6H12O6 [M+H]+ 181.0800, found 181.0705').codes, ['neutralFormulaMismatch']);
+  assert.equal(one('HRMS calcd for C6H12O6 [M+H]+ 181.0800, found 181.0900').codes[0], 'mismatch');
+  // a word after the ion notation is not read as the formula
+  r = one('HRMS m/z calcd for [M+Na]+, Found 203.0524, 203.0526'); assert.notEqual(r.formula, 'Found');
   // a measured value directly followed by the next sentence's nucleus ("found 181.0705.1H NMR")
   assert.deepEqual(read('HRMS [M+H]+ calcd for C6H13O6 181.0707, found 181.0705.1H NMR (CDCl3)'), ['ok', 'C6H13O6', '[M+H]+', '181.0707', '181.0705']);
   assert.equal(one('HRMS [M+H]+ calcd for C6H13O6 181.0707, found 203.05261.2').found, null);

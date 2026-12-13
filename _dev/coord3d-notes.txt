@@ -100,6 +100,8 @@ PDF からのコピーの読み取り率（_dev/coord3d-bench/、2026-12-12〜�
   - epmc/：corpus_epmc.tsv の SI（2026-12-13〜）。python3 -I _dev/coord3d-bench/fetch_epmc.py <置き場> が Europe PMC の
     REST API（オープンアクセス論文の補足資料の zip）から取り、SHA-256 で確かめて <id>_SI.pdf にする（1 件に数分かかる）。
     座標の行（小数 3 つ）が 30 以上か、HRMS の calcd for が 3 以上ある SI を選んだ。
+  - drive/：corpus_drive.tsv の SI（2026-12-13〜）。持ち主が出版社のページから保存して渡した SI（PDF と、あれば同じ論文の
+    XYZ などの座標ファイル）。ファイル名と SHA-256 を記録する。座標ファイルのある SI は、それを正解（drive/truth.json）にする。
   - 各 PDF を PDFium（Chrome・Edge）、PDF.js（Firefox）、poppler（-layout あり・なし）、pypdf、pdfminer で文字にする。
 - 比較：node _dev/coord3d-bench/run.mjs --corpus <試料の置き場> [--ref <コミット>]... [--record <ラベル>] [--record-refs]
   - --ref を省くと results.tsv の最後のコミットと比べる。今の作業ツリーは最後に測る。

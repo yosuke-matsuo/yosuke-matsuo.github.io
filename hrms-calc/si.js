@@ -1,5 +1,5 @@
 // Sentences for papers / Supporting Information, a checker for reported HRMS values, and batch input.
-import {IONS,ELECTRON_MASS,parseFormula,formula,mass,ionCounts} from './core.js?v=20261213-4';
+import {IONS,ELECTRON_MASS,parseFormula,formula,mass,ionCounts} from './core.js?v=20261213-6';
 const MINUS='−';
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
@@ -62,7 +62,23 @@ const NORMALIZE=[
  [/([\[(]\s*\d*\s*M(?![a-z])[^\[\]()\n]{0,28}?[A-Za-z\d])\s*([+-])\s*([\])])(?!\s*\d*\s*[+-](?![\d.]))/g,m=>{const x=/^([\s\S]*?)\s*([+-])\s*([\])])$/.exec(m);return x[1]+x[3]+x[2];}]];
 // for the checker only: a bracketed formula with atoms taken away ("[C13H14N2 - H]-") is read as the ion formula
 // (C13H13N2-); it is left as written when the atoms cannot be taken away
+const KEYWORD_FOR=String.raw`\b(?:[Cc]alc(?:ulated|d\.?|['’]d|\.)?|CALC(?:ULATED|D\.?)?|[Rr]equires?)\s*(?:[Ff]or|FOR|[Aa]s)\s*(?::\s*)?`;
+const ION_FIRST=new RegExp(String.raw`(${KEYWORD_FOR})([\[(]\s*\d*\s*M(?![a-z])[^\])\n]{0,24}[\])])(?:\s*(\d*[+-]))?\s*(,)?\s*(\[\s*(?:[A-Z][a-z]?\d*)+\s*\]\s*(\d*[+-])|(?:[A-Z][a-z]?\d*)+(\d*[+-])?)(?![A-Za-z\d])\s*,?`);
+const SPLIT_FORMULA=/(\b(?:calc(?:ulated|d\.?|['’]d|\.)?|requires?)\s*(?:for|as)\s*(?::\s*)?(?:\[\s*)?)([A-Z][A-Za-z\d]*(?:[ \t]+(?:\d{1,3}(?:[A-Z][A-Za-z\d]*)?|[A-Z][A-Za-z\d]*)(?![\w.]|,\d|(?<=[ \t]\d{1,3})[ \t]*[+\-−–]))+)/i;
+const LABEL=String.raw`(?:\d{1,3}[a-z]{0,2}'?(?:-[A-Z][A-Za-z\d]*)?|[Cc]hemical\s+[Ff]ormula\s*:)\s+`,LABEL_AFTER=new RegExp(String.raw`^(${KEYWORD_FOR})${LABEL}`);
 const READ_ONLY=[
+ // an ion notation broken by a line break in a PDF copy ("[M\n+ H]+") is joined
+ [/[\[(]\s*\d*\s*M(?![a-z])[^\[\]()\n]{0,20}\n[^\[\]()\n]{0,20}[\])]\s*\d*\s*[+-]/g,m=>m.replace(/\s*\n\s*/,' ')],
+ // a formula in parentheses inside the bracket ("[(C15H19NO3) + H]+") is read without them
+ [/(?<=\[\s*)\(\s*((?:[A-Z][a-z]?\d*)+)\s*\)(?=\s*[+-]\s*\d*[A-Z])/g,m=>m.replace(/^\(\s*|\s*\)$/g,'')],
+ // a compound number or "Chemical Formula:" between the keyword and the formula ("calcd for 3b [C66H54OOsP3]+",
+ // "calculated for Chemical Formula: C27H17BrN2") is left out
+ [new RegExp(String.raw`(${KEYWORD_FOR})${LABEL}(?=[\[(]?\s*[A-Z][a-z]?\d)`,'g'),m=>LABEL_AFTER.exec(m)[1]],
+ // the ion notation first and the formula after it ("calc. for [M + Na]+, [C27H18F6NaO4S2]+, 607.0443",
+ // "calcd for [M+H] [C22H36IN2O3]+ 551.1613"): the formula is read first, and an ion written without its charge
+ // takes the charge of the formula
+ [new RegExp(ION_FIRST.source,'g'),m=>{const x=ION_FIRST.exec(m),charge=x[3]||x[6]||x[7];
+  return (x[4]&&charge)||(!x[3]&&x[6])?x[1]+x[5]+' '+x[2]+charge+' ':m;}],
  // an ion notation with the compound number in place of M ("[2a+Na]+", "[3b' - H]-") is read as [M+Na]+, [M-H]-
  [/(?<=[\[(]\s*)\d{1,3}[a-z]{1,2}'?(?=\s*[+-]\s*(?:\d*[A-Z][A-Za-z\d]*|e)\s*[\])]\s*\d*[+-](?![\d.]))/g,'M'],
  [/\[\s*((?:[A-Z][a-z]?\d*)+)\s*-\s*((?:[A-Z][a-z]?\d*)+)\s*\]\s*(\d*[+-])(?![\d.])/g,m=>{
@@ -71,15 +87,17 @@ const READ_ONLY=[
   return formula(a)+x[3];}catch{return m;}}],
  // a formula split by spaces in a PDF copy, right after the keyword ("calcd for C16 H15O 2", "Calcd for C 26H23 BN2 S2"):
  // the pieces are joined while the result is still a formula (a count only after an element symbol)
- [/(?<=\b(?:calc(?:ulated|d\.?|'d|\.)?|requires?)\s*(?:for|as)\s*:?\s*\[?\s*)[A-Z][A-Za-z\d]*(?:[ \t]+(?:\d{1,3}(?:[A-Z][A-Za-z\d]*)?|[A-Z][A-Za-z\d]*)(?![\w.]|,\d|(?<=[ \t]\d{1,3})[ \t]*[+\-−–]))+/gi,m=>{
+ // (the keyword is matched first: a lookbehind at every position was slow on long copies)
+ [new RegExp(SPLIT_FORMULA.source,'gi'),whole=>{
+  const x=SPLIT_FORMULA.exec(whole),m=x[2];
   const parts=m.split(/([ \t]+)/);let acc=parts[0],i=2;
   const ok=f=>{try{parseFormula(f);return /^(?:[A-Z][a-z]?\d*)+$/.test(f);}catch{return false;}};
-  if(!ok(acc))return m;
+  if(!ok(acc))return whole;
   for(;i<parts.length;i+=2){const t=parts[i];if(/^\d/.test(t)&&!/[A-Za-z]$/.test(acc))break;
    // a mass number before its element ("C17H18O 35ClNO5S") is left apart, to be reported as an isotope label
-   const iso=/^(\d+)([A-Z][a-z]?)/.exec(t);if(iso&&MASS_NUMBERS.some(([e,n])=>e===iso[2]&&String(n)===iso[1]))return m;
+   const iso=/^(\d+)([A-Z][a-z]?)/.exec(t);if(iso&&MASS_NUMBERS.some(([e,n])=>e===iso[2]&&String(n)===iso[1]))return whole;
    if(!ok(acc+t))break;acc+=t;}
-  return i===2?m:acc+parts.slice(i-1).join('');}]];
+  return i===2?whole:x[1]+acc+parts.slice(i-1).join('');}]];
 export function normalize(s){return NORMALIZE.reduce((t,[re,r])=>t.replace(re,r),String(s));}
 // the same, with the position in the original text of each character (for quoting the text as written)
 function normalizeMapped(s){
@@ -112,7 +130,7 @@ function bracketInfo(m){
  if(!mult||!z)return null;
  return {mult,z,delta,text:m[0].replace(/\s+/g,'')};
 }
-const CALC=/(?:\bcalc(?:ulated|d\.?|'d|\.)?|\btheor(?:etical|\.)?|\brequire[sd]?|計算値)(?![a-z])/gi;
+const CALC=/(?:\bcalc(?:ulated|d\.?|['’]d|\.)?|\btheor(?:etical|\.)?|\brequire[sd]?|計算値)(?![a-z])/gi;
 // ion notation such as [M+Na]+, [2M-H]-, (M+H)+ (starts with M, so "[C6H12O6+Na]+" is read as a formula)
 const ION='[\\[(]\\s*\\d*\\s*M(?![a-z])[^\\]\\)\\n]{0,28}[\\])]\\s*\\d*\\s*[+-]';
 const FORMULA='((?:[A-Z][a-z]?\\d*)+)(?:\\s*\\+\\s*((?:[A-Z][a-z]?\\d*)+)(?=\\s*[+\\])\\s:,;]))?\\s*[\\])]?\\s*(\\d*[+-](?![\\d.]))?';
@@ -154,7 +172,7 @@ const MASS_NUMBERS=[['H',2],['C',13],['N',15],['O',17],['O',18],['S',33],['S',34
 const FLAT_ISOTOPE=new RegExp('^[\\[(]?\\s*(?:[A-Z][a-z]?\\d*)+\\s+(?:'+MASS_NUMBERS.map(([e,n])=>n+e).join('|')+')(?![a-z])');
 const flatIsotope=t=>FLAT_ISOTOPE.test(t)||[...t.matchAll(/[A-Z][a-z]?(\d{3,})([A-Z][a-z]?)(?![a-z])/g)]
  .some(m=>MASS_NUMBERS.some(([e,n])=>e===m[2]&&m[1].endsWith(String(n))&&m[1].length>String(n).length));
-const RANK=['ok','rounding','neutralFormula','electron','electronSign','neutralFormulaElectron','mismatch'];
+const RANK=['ok','rounding','neutralFormula','electron','electronSign','neutralFormulaElectron','neutralFormulaMismatch','mismatch'];
 export function checkText(text,{tolerancePpm=5,tolerance=tolerancePpm,toleranceUnit='ppm'}={}){
  // a comma used as the decimal mark (203,0526): four or more digits and no other decimal point
  const n=normalizeMapped(text),src=String(text);
@@ -189,7 +207,7 @@ export function checkText(text,{tolerancePpm=5,tolerance=tolerancePpm,toleranceU
     recalculated:null,diffMDa:null,ppm:null,status:'unparsed',codes:[code]});
    prevEnd=e;
   };
-  const fw=take(/\s*(?:\.\s*)?(for|as)?\s*:?\s*/y);const forWord=!!(fw&&fw[1]);
+  const fw=take(/\s*(?:\.\s*)?(for|as)?\s*:?\s*/iy);const forWord=!!(fw&&fw[1]);
   // a mass number in the formula (C5^13CH12O6 from C₅¹³CH₁₂O₆), right after the keyword or just before it
   const ahead=s.slice(p,Math.min(nextKw,p+60)).split(/\s\d+\.\d/)[0],behind=/(\S*)\s*$/.exec(s.slice(Math.max(prevEnd,h.index-40),h.index))[1];
   if(/\^\d/.test(ahead)||/\^\d+[A-Z]|[A-Z][a-z]?\d*\^\d/.test(behind)){unparsed('isotope');return;}
@@ -293,6 +311,13 @@ export function checkText(text,{tolerancePpm=5,tolerance=tolerancePpm,toleranceU
      const ionOk=(mass(Fi)-z*ELECTRON_MASS)/az;
      if(Math.abs(S-ionOk)<=unit+1e-9)return {z,code:'neutralFormula',ref:ionOk,shown:ionOk};
      if(Math.abs(S-mass(Fi)/az)<=tol)return {z,code:'neutralFormulaElectron',ref:ionOk,shown:ionOk};
+     // the stated (or the measured) value is close to the ion from M within the tolerance, but the stated one is not
+     // equal to it: the formula is that of M and the value is off too (compared with the ion from M, not with the formula
+     // read as the ion, which would be about 1 Da off)
+     const near=v=>{const off=Math.abs(v-ionOk);return (toleranceUnit==='mDa'?off*1000:off/ionOk*1e6)<=tolerance+1e-9;};
+     // (not for [M]+ and the like, where the ion has the formula of M)
+     const same=Object.keys({...F,...Fi}).every(e=>(F[e]||0)===(Fi[e]||0));
+     if(!same&&(near(S)||(found!==null&&near(Number(found)))))return {z,code:'neutralFormulaMismatch',ref:ionOk,shown:ionOk};
     }
    }
    return {z,code:'mismatch',ref:ok,shown:ok};
@@ -309,7 +334,7 @@ export function checkText(text,{tolerancePpm=5,tolerance=tolerancePpm,toleranceU
   if(d<4&&['ok','rounding'].includes(r.code)&&Math.abs(S-mass(F)/Math.abs(r.z))<=tol)rec.codes.push('fewDigits');
   // the written ion formula minus the atoms the notation adds (plus those it removes) must be k whole molecules M:
   // [M+Na]+ needs Na, and [2M+H]+ C6H13O5 would give M with 2.5 O
-  if(br&&!conflict&&!ionConflict&&!['neutralFormula','neutralFormulaElectron'].includes(r.code)){
+  if(br&&!conflict&&!ionConflict&&!['neutralFormula','neutralFormulaElectron','neutralFormulaMismatch'].includes(r.code)){
    const left=[...new Set([...Object.keys(F),...Object.keys(br.delta)])].map(e=>(F[e]||0)-(br.delta[e]||0));
    if(left.some(n=>n<0)||left.every(n=>n===0))rec.codes.push('adductMissing');
    else if(left.some(n=>n%br.mult))rec.codes.push('multimer');
@@ -322,7 +347,7 @@ export function checkText(text,{tolerancePpm=5,tolerance=tolerancePpm,toleranceU
    // a measured value with few decimals (low resolution, "found 135.1") is off only beyond its own rounding
    const fUnit=10**-((found.split('.')[1]||'').length);
    if(Math.abs(toleranceUnit==='mDa'?rec.foundMDa:rec.ppm)>tolerance+1e-9&&Math.abs(Number(found)-r.ref)>fUnit/2+1e-9)rec.codes.push('foundOff');}
-  const errors=['electron','electronSign','neutralFormulaElectron','mismatch','adductMissing','multimer'];
+  const errors=['electron','electronSign','neutralFormulaElectron','neutralFormulaMismatch','mismatch','adductMissing','multimer'];
   rec.status=rec.codes.some(c=>errors.includes(c))?'error':rec.codes.some(c=>['rounding','fewDigits','neutralFormula','foundOff','foundUnread','foundIon','chargeAssumed','chargeConflict','ionConflict'].includes(c))?'warn':'ok';
  });
  return records;

@@ -8,10 +8,10 @@
 //   ignored = other lines that are not coordinates, each { line, text }
 //   notices = things to tell the user, each { kind, ... }
 // Line numbers are 1-based. Coordinates are returned in angstrom.
-import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261213-2';
-import { readFormat } from './formats.js?v=20261213-2';
-import { findBonds } from './analyze.js?v=20261213-2';
-import { gaussianUnits } from './export.js?v=20261213-2';
+import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261213-3';
+import { readFormat } from './formats.js?v=20261213-3';
+import { findBonds } from './analyze.js?v=20261213-3';
+import { gaussianUnits } from './export.js?v=20261213-3';
 
 const DUMMY = new Set(['X', 'Xx', 'Bq', 'Tv', 'Q', 'Du', 'Lp', 'Gh']);
 const MINUS_CLASS = '−–—‐‑‒﹣˗➖';
@@ -28,6 +28,21 @@ export function cleanLine(raw) {
   const fixes = new Set();
   let s = raw.replace(/[​-‍﻿­]/g, '');
   s = s.replace(/[！-～]/g, c => { if (/[０-９＋－．]/.test(c)) fixes.add('fullwidth'); return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); });
+  // cells copied from a spreadsheet (separated by tabs): a decimal comma in a cell ("0,1173") and a coordinate that the
+  // cell format shows without decimals ("0" for 0.000000) are read as numbers; within cells no number can be split
+  if (/\t/.test(s)) {
+    let cells = s.split('\t').map(c => c.trim());
+    if (cells.some(c => /^[+\-−]?\d+,\d+$/.test(c)) && !cells.some(c => /\d\.\d/.test(c))) { fixes.add('decimalComma'); cells = cells.map(c => /^[+\-−]?\d+,\d+$/.test(c) ? c.replace(',', '.') : c); }
+    // only rows that can only be Cartesian: "El x y z", "Z x y z", "1 El x y z", "1 Z x y z" or "x y z El" (a Z-matrix row
+    // "H 1 1.09 2 109.5" or a MOPAC row with optimization flags is left as it is)
+    const full = cells.filter(c => c !== ''), num = c => /^[+\-−]?\d+(?:\.\d*)?$/.test(c), dec = c => c.includes('.');
+    const int = c => /^\d+$/.test(c), sym = c => !num(c) && !!elementOf(c), lead = full.slice(0, -3);
+    const xyz = (full.length === 4 || full.length === 5) && full.slice(-3).every(num) && full.slice(-3).some(dec) &&
+      (lead.length === 1 ? sym(lead[0]) || int(lead[0]) : int(lead[0]) && (sym(lead[1]) || int(lead[1]))) ? full.length - 3
+      : full.length === 4 && full.slice(0, 3).every(num) && full.slice(0, 3).some(dec) && sym(full[3]) ? 0 : -1;
+    if (xyz >= 0) for (let k = xyz; k < xyz + 3; k++) if (!dec(full[k])) full[k] += '.0';
+    s = (xyz >= 0 ? full : cells).join(' ');
+  }
   s = s.replace(/[　  -   \t]/g, ' ');
   s = s.replace(reMinus, (m, pre) => { fixes.add('minus'); return pre + '-'; });
   s = s.replace(/(^|[\s,;(|])([+-])\s+(?=\.?\d)/g, (m, pre, sign) => { fixes.add('signSpace'); return pre + sign; });
@@ -626,16 +641,17 @@ function parseLines(rawLines, options) {
     const loneZ = zAt(i) && [...Array(8).keys()].filter(d => zAt(i + 2 + d) || zAt(i - 2 - d)).length >= 2;
     const prefix = loneZ || (lead ? t.slice(lead).every(x => isNum(x) || x === '-' || x === '+') : t.length >= 2 && t.every(x => isNum(x) || x === '-' || x === '+') && isInt(t[0]));
     if (prefix) {
-      let joined = t.slice(), used = [];
-      for (let j = i + 1; j < N && used.length < (loneZ ? 4 : 3); j++) {
+      let joined = t.slice(), used = [], signs = 0;
+      for (let j = i + 1; j < N && used.length - signs < (loneZ ? 4 : 3); j++) {
         if (rec[j]) { if (rec[j].cls === 'cont' && !tokens[j].length) continue; break; }
         const u = tokens[j];
         if (!u.length) { if (loneZ && !used.length) break; continue; }
         if (loneZ && !used.length ? !(elementOf(u[0]) && !isNum(u[0]) && u.slice(1).every(x => isNum(x) || x === '-' || x === '+') && u.length <= 4)
-          : !u.every(isNum) || u.length > 3) break;
+          // a sign alone on its line goes to the number on the next line ("N -1.633995 ⏎ -3.396321 ⏎ - ⏎ 0.076070")
+          : !(u.every(isNum) || (u.length === 1 && (u[0] === '-' || u[0] === '+') && joined[joined.length - 1] !== '-' && joined[joined.length - 1] !== '+')) || u.length > 3) break;
         const last = joined[joined.length - 1];
         joined = last === '-' || last === '+' ? joined.slice(0, -1).concat(last + u[0], u.slice(1)) : joined.concat(u);
-        used.push(j);
+        used.push(j); if (u.length === 1 && (u[0] === '-' || u[0] === '+')) signs++;
         a = readAtom(joined);
         if (a && !a.zmatrix && !a.extraColumns && !a.zOnly) break;
         a = null;
@@ -687,12 +703,22 @@ function parseLines(rawLines, options) {
       if (key.length < 3 || /\d\.\d/.test(key)) continue;
       if (!seen.has(key)) seen.set(key, []); seen.get(key).push(i);
     }
+    // the first and the last line that is not empty (the top of the first page and the foot of the last)
+    let firstText = 0, lastText = N - 1;
+    while (firstText < N && rec[firstText].cls === 'blank') firstText++;
+    while (lastText >= 0 && rec[lastText].cls === 'blank') lastText--;
     for (const lines of seen.values()) {
       if (lines.length < 2) continue;
-      // next to a page number, or at the top of a page (the first text line, or after a form feed)
+      // next to a page number, at the top of a page (the first text line, or after a form feed), or at the foot of the
+      // last page (the last text line, or before a form feed)
       const nearPage = lines.filter(i => [-2, -1, 1, 2].some(d => isPage(i + d)));
-      const top = i => /\f/.test(rawLines[i]) || rec.slice(0, i).every(r => r.cls === 'blank');
-      if (nearPage.length >= 1 && lines.every(i => nearPage.includes(i) || top(i))) for (const i of lines) rec[i].pageHead = true;
+      if (!nearPage.length) continue;
+      const top = i => /\f/.test(rawLines[i]) || i <= firstText;
+      const foot = i => (i + 1 < N && /\f/.test(rawLines[i + 1])) || i >= lastText;
+      // (a line repeated five times or more: at least four in five of them, as a page number torn in a copy, "S ⏎ 4", is
+      // not read as one)
+      const atEdge = lines.filter(i => nearPage.includes(i) || top(i) || foot(i)).length;
+      if (nearPage.length >= 1 && (atEdge === lines.length || (lines.length >= 5 && atEdge >= 0.8 * lines.length))) for (const i of lines) rec[i].pageHead = true;
     }
   }
 
@@ -706,9 +732,13 @@ function parseLines(rawLines, options) {
     i = k - 1;
   }
 
-  // double-spaced lists: every atom line is followed by an empty line
+  // double-spaced lists: every atom line (with the lines it was joined with) is followed by an empty line
   let spaced = 0, dense = 0;
-  for (let i = 0; i + 1 < N; i++) if (rec[i].cls === 'atom') { if (rec[i + 1].cls === 'atom') dense++; else if (rec[i + 1].cls === 'blank' && i + 2 < N && rec[i + 2].cls === 'atom') spaced++; }
+  for (let i = 0; i + 1 < N; i++) if (rec[i].cls === 'atom') {
+    let e = i + 1; while (e < N && (rec[e].cls === 'cont' || (rec[e].cls === 'blank' && e + 1 < N && rec[e + 1].cls === 'cont'))) e++;
+    if (e >= N) continue;
+    if (rec[e].cls === 'atom') dense++; else if (rec[e].cls === 'blank' && e + 1 < N && rec[e + 1].cls === 'atom') spaced++;
+  }
   const doubleSpaced = spaced >= 3 && dense === 0;
 
   // 4. runs of atom lines
@@ -778,6 +808,9 @@ function parseLines(rawLines, options) {
     // a lone number right above the atoms (no comment line, as an XYZ block has) that the atoms do not agree with
     // is a page number or a compound number, not a number of atoms
     if (declared !== null && count !== declared && countLine === start - 1 && rec[countLine].page) declared = null;
+    // a number at most a third of the atoms right below it ("1 ⏎ IM1 ⏎ 13 atoms", the number of "1IM1" on its own line)
+    // is not a number of atoms either
+    if (declared !== null && count >= 3 * declared) declared = null;
     if (declared === null || count >= declared) {
       // the text line just above the atoms (over a charge and multiplicity line or column headings): the name
       let titleText = null;
