@@ -1540,3 +1540,41 @@ test('column headings copied one per line between the title and the atoms are no
   assert.equal(r.structures[0].name, 'Table S3. Cartesian coordinates of formaldehyde');
   assert.equal(parseCoordinates(`Atom X Y Z\n${rows.join('\n')}\n`).structures[0].name, '');
 });
+
+test('a Gaussian orientation table copied one value per line, row by row, is rebuilt into atom rows', () => {
+  // water: center number, atomic number, atomic type, X, Y, Z; the column headings one per line
+  const rows = [[1, 8, 0, '0.000000', '0.000000', '0.117300'], [2, 1, 0, '0.000000', '0.757200', '-0.469200'], [3, 1, 0, '0.000000', '-0.757200', '-0.469200']];
+  const head = ['Table S8. M06-2X/6-31G(d,p) Cartesian coordinates and electronic energy (E, au) of water', 'HF=-76.4089', '-'.repeat(40), 'Center', 'Atomic', 'Atomic', 'Coordinates (Angstroms)', 'Number', 'Number', 'Type', 'X', 'Y', 'Z', '-'.repeat(40)];
+  const r = parseCoordinates([...head, ...rows.flat()].join('\n') + '\n');
+  assert.equal(r.structures.length, 1);
+  const s = r.structures[0];
+  assert.equal(s.atoms.map(a => a.sym).join(''), 'OHH');
+  assert.deepEqual(s.atoms.map(a => a.y), [0, 0.7572, -0.7572]);
+  assert.equal(s.name, head[0]);
+  assert.ok(r.fixes.some(x => x.kind === 'valueLines'));
+  // without the atomic type column (older Gaussian)
+  const five = parseCoordinates(rows.map(x => [x[0], x[1], x[3], x[4], x[5]]).flat().join('\n') + '\n');
+  assert.equal(five.structures[0].atoms.map(a => a.sym).join(''), 'OHH');
+  // numbers that do not count up from 1 are not taken as such a table
+  assert.ok(!parseCoordinates(['1', '8', '0', '0.1', '0.2', '0.3', '3', '1', '0', '0.4', '0.5', '0.6'].join('\n')).fixes.some(x => x.kind === 'valueLines'));
+});
+
+test('a name run on after the last row with a tab, and a title line of the charge and multiplicity only', () => {
+  const w = ['O 0.000000 0.000000 0.117300', 'H 0.000000 0.757200 -0.469200', 'H 0.000000 -0.757200 -0.469200'];
+  const text = ` water_A\nΔG = -76.400000 Hartree\n Charge = 0 Multiplicity = 1\n${w.join('\n')}\twater_B\nΔG = -76.300000 Hartree\n Charge = +1 Multiplicity = 2\n${w.join('\n')}\n`;
+  const r = parseCoordinates(text);
+  assert.deepEqual(r.structures.map(s => [s.name, s.atoms.length, s.charge, s.mult]), [['water_A', 3, 0, 1], ['water_B', 3, 1, 2]]);
+  assert.equal(r.unread.length, 0);
+  assert.ok(r.fixes.some(x => x.kind === 'tailCut'));
+  // cells of a spreadsheet keep their last column on the row
+  assert.ok(!parseCoordinates('O\t0.0\t0.0\t0.1173\tx\nH\t0.0\t0.7572\t-0.4692\tx\n').fixes.some(x => x.kind === 'tailCut'));
+});
+
+test('an XYZ block with a count of atoms is not regrouped into columns, even with repeated atoms', () => {
+  const w = 'O 0.000000 0.000000 0.117300\nH 0.000000 0.757200 -0.469200\nH 0.000000 -0.757200 -0.469200';
+  const r = parseCoordinates(`6\ntwo waters on top of each other\n${w}\n${w}\n`);
+  assert.equal(r.structures.length, 1);
+  assert.equal(r.structures[0].atoms.length, 6); assert.equal(r.structures[0].declared, 6);
+  assert.ok(!r.fixes.some(x => x.kind === 'columnCopy'));
+  assert.ok(analyze(r.structures[0]).close.length > 0);
+});
