@@ -26,7 +26,9 @@ const same = (w, s) => w.atoms.length === s.atoms.length &&
   w.atoms.every((a, i) => a[0] === s.atoms[i].sym && Math.abs(a[1] - s.atoms[i].x) <= TOL && Math.abs(a[2] - s.atoms[i].y) <= TOL && Math.abs(a[3] - s.atoms[i].zc) <= TOL);
 const fragments = atoms => {
   const root = atoms.map((a, i) => i), find = i => (root[i] === i ? i : (root[i] = find(root[i])));
-  for (const [p, q] of findBonds(atoms).bonds) root[find(p)] = find(q);
+  // contacts of group 1 and 2 metals (K+ with O) link the pieces too, as bonds did before they were told apart
+  const found = findBonds(atoms);
+  for (const [p, q] of [...found.bonds, ...(found.contacts || [])]) root[find(p)] = find(q);
   return new Set(atoms.map((a, i) => find(i))).size;
 };
 const triples = t => t.split('\n').reduce((n, l) => n + Math.floor((l.match(/[-−–]?\d+\.\d{3,}/g) || []).length / 3), 0);

@@ -892,6 +892,39 @@ test('unreadable atom lines are listed and do not split the structure; comments 
   assert.deepEqual(r.unread.map(x => x.line), [4]);
 });
 
+test('a negative first coordinate joined to the element symbol is split, and an unsplit one is listed', () => {
+  // "C-2.519495 ..." in the middle of a structure: read as an atom, not a line that ends the structure
+  const rows = ['C 0.000000 0.000000 0.000000', 'C-1.530000 0.000000 0.000000', 'Cl 1.770000 0.000000 0.000000'];
+  const s = one(rows.join('\n'));
+  same(s, [['C', 0, 0, 0], ['C', -1.53, 0, 0], ['Cl', 1.77, 0, 0]]);
+  assert.deepEqual(kinds(s.result), ['symbolJoined']);
+  same(one('C 0.0 0.0 0.0\nCl-1.77-0.5 0.0'), [['C', 0, 0, 0], ['Cl', -1.77, -0.5, 0]]);
+  // not a symbol: left as it is
+  assert.equal(cleanLine('Qq-1.5 0.0 0.0').text, 'Qq-1.5 0.0 0.0');
+  assert.equal(cleanLine('C-1 0.0 0.0').text, 'C-1 0.0 0.0');
+  // a positive coordinate joined to the symbol is listed as unreadable and does not split the structure
+  const r = parseCoordinates([rows[0], 'C1.530000 0.000000 0.000000', rows[2]].join('\n'));
+  assert.deepEqual([r.structures.map(x => x.atoms.length), r.unread.map(u => [u.line, u.reason])], [[2], [[2, 'unclear']]]);
+});
+
+test('two numbers joined with no sign are split by the decimals of the line; a download line after a row is cut', () => {
+  same(one('C 0.0000000000 0.0000000000 0.0000000000\nH -0.62627012353.4880819841 0.0000000000\nH 1.0000000000 0.0000000000 0.0000000000'),
+    [['C', 0, 0, 0], ['H', -0.6262701235, 3.4880819841, 0], ['H', 1, 0, 0]]);
+  // trailing zeros left out ("1.49382" for 1.493820)
+  same(one('C 0.000000 0.0 0.0\nC -0.127118 1.4587181.49382\nH 1.09 0.0 0.0'), [['C', 0, 0, 0], ['C', -0.127118, 1.458718, 1.49382], ['H', 1.09, 0, 0]]);
+  const r = parseCoordinates('C 0.000000 0.0 0.0\nC -0.127118 1.4587181.49382\nH 1.09 0.0 0.0');
+  assert.deepEqual(r.fixes.map(f => [f.line, f.kind]), [[2, 'numbersJoined']]);
+  // a number with fewer decimals than the line is not split, and neither is a version number
+  assert.equal(cleanLine('C 1.23456.789 0.1').text, 'C 1.23456.789 0.1');
+  // XYZ rows with the download line run on after the coordinates and the page number on the next line
+  const rows = ['8 0.000000 0.000000 0.000000', '6 1.200000 0.000000 0.000000', '1 1.800000 0.930000 0.000000', '1 1.800000 -0.930000 0.000000'];
+  const t = ['4', 'formaldehyde', rows[0], rows[1] + ' Downloaded from pubs. acs. org/ joceah/ article-supplement/ 1/ pdf/ x_si_001/ by A. Researcher on 13 December 2026', 'S10', rows[2], rows[3]].join('\n');
+  const x = parseCoordinates(t);
+  assert.deepEqual([x.structures.map(q => q.atoms.length), x.unread.length, x.fixes.some(f => f.kind === 'downloadCut' && f.line === 4)], [[4], 0, true]);
+  // a sentence that only mentions a download is not cut
+  assert.equal(cleanLine('Downloaded from the journal on 13 December 2026').text, 'Downloaded from the journal on 13 December 2026');
+});
+
 test('numbers joined by a minus sign are split', () => {
   const s = one('C -1.234567-2.345678 0.000000\nH -2.234567-2.345678 0.000000\nH -0.234567-2.345678 1.000000');
   same(s, [['C', -1.234567, -2.345678, 0], ['H', -2.234567, -2.345678, 0], ['H', -0.234567, -2.345678, 1]]);
