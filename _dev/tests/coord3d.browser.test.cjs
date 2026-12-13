@@ -527,7 +527,7 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
     const e = await open('en/?s=epicatechin-trimer', { keepSettingsClosed: true }); await e.waitForSelector('#structureTable tbody tr', { state: 'attached' });
     ok((await e.textContent('#sharedNote')).startsWith('Coordinates from the SI'), 'the English page reads it too'); await e.close();
     const m = await open('?s=mallotusinin&compare=2', { keepSettingsClosed: true }); await m.waitForSelector('#viewer2:not([hidden])'); await m.waitForTimeout(300);
-    ok((await m.textContent('#tag1')).includes('1C4-a') && (await m.textContent('#tag2')).includes('3S1-a') && /^水素以外の原子 66 個で重ねた RMSD：\d\.\d{3} Å$/.test(await m.textContent('#compareInfo')), `the two conformers of the paper open side by side (${await m.textContent('#compareInfo')})`); await m.close();
+    ok((await m.textContent('#tag1')).includes('Mallotusinin ¹C₄') && (await m.textContent('#tag2')).includes('Mallotusinin ³S₁') && /^水素以外の原子 66 個で重ねた RMSD：\d\.\d{3} Å$/.test(await m.textContent('#compareInfo')), `the two conformers of the paper open side by side (${await m.textContent('#compareInfo')})`); await m.close();
     const g = await open('?s=goupiolone-b', { keepSettingsClosed: true }); await g.waitForSelector('#sharedNote:not([hidden])');
     ok((await g.textContent('#sharedNote')).includes('訂正後の構造') && (await g.textContent('#sharedNote')).includes('PCM'), 'a revised structure is marked as revised, with the conditions');
     await g.click('#example'); await g.click('[data-example="catechin"]'); await g.waitForTimeout(200);
