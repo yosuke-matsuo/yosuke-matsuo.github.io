@@ -8,10 +8,10 @@
 //   ignored = other lines that are not coordinates, each { line, text }
 //   notices = things to tell the user, each { kind, ... }
 // Line numbers are 1-based. Coordinates are returned in angstrom.
-import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261213-6';
-import { readFormat } from './formats.js?v=20261213-6';
-import { findBonds } from './analyze.js?v=20261213-6';
-import { gaussianUnits } from './export.js?v=20261213-6';
+import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261213-7';
+import { readFormat } from './formats.js?v=20261213-7';
+import { findBonds } from './analyze.js?v=20261213-7';
+import { gaussianUnits } from './export.js?v=20261213-7';
 
 const DUMMY = new Set(['X', 'Xx', 'Bq', 'Tv', 'Q', 'Du', 'Lp', 'Gh']);
 const MINUS_CLASS = '−–—‐‑‒﹣˗➖';
@@ -672,7 +672,13 @@ function parseLines(rawLines, options) {
     if (j >= N || rec[j] || tokens[j].length < 1 || !/^\d{1,8}$/.test(tokens[j][0]) || !hasDot(last)) return null;
     const k = decimals(last); if (k === null) return null;
     const d = placesAround(i);
-    if (d !== null && k < d && tokens[j][0].length === d - k) return t.slice(0, -1).concat(last + tokens[j][0], tokens[j].slice(1));
+    // digits alone on their line must be followed by another atom row, and must not be the number of the atoms that
+    // follow (the count line of the next XYZ block)
+    const atomRow = k => k < N && !rec[k] && tokens[k].length && readAtom(tokens[k]) && !readAtom(tokens[k]).zmatrix;
+    const rowsFrom = k => { let n = 0; while (atomRow(k + n)) n++; return n; };
+    const lone = tokens[j].length === 1, count = parseInt(tokens[j][0], 10);
+    const countLine = lone && (!atomRow(j + 1) || rowsFrom(j + 1) === count || rowsFrom(j + 2) === count);
+    if (d !== null && k < d && tokens[j][0].length === d - k && !countLine) return t.slice(0, -1).concat(last + tokens[j][0], tokens[j].slice(1));
     // ("0." among numbers with decimals, the line after the digits another atom row)
     const others = t.filter(hasDot).slice(0, -1).map(decimals);
     return k === 0 && tokens[j].length === 1 && others.length && others.every(x => x > 0) && j + 1 < N && readAtom(tokens[j + 1]) ? 'unsure' : null;

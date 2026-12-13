@@ -1,13 +1,13 @@
 // Coord3D: the page. Reading is in parse.js, checks in analyze.js, files in export.js; this file shows them.
 // Nothing is sent anywhere: the page makes no network requests and loads no external resource (checked by the tests).
-import { strings } from './text.js?v=20261213-6';
-import { parseCoordinates } from './parse.js?v=20261213-6';
-import { trimCif } from './formats.js?v=20261213-6';
-import { analyze, spinPossible, summarizeFixes, lineRanges, distance, angle, dihedral, mirrorImage } from './analyze.js?v=20261213-6';
-import { toXyz, toXyzAll, toGjf, toOrca, toCsv, toPdb, toMol, toSdf, toMol2, fileName, defaultName } from './export.js?v=20261213-6';
-import { perceiveBondOrders, checkInputBonds } from './bondorder.js?v=20261213-6';
-import { Z_OF, vdwRadius } from './elements.js?v=20261213-6';
-import { paletteColor, setPngDpi } from './figure.js?v=20261213-6';
+import { strings } from './text.js?v=20261213-7';
+import { parseCoordinates } from './parse.js?v=20261213-7';
+import { trimCif } from './formats.js?v=20261213-7';
+import { analyze, spinPossible, summarizeFixes, lineRanges, distance, angle, dihedral, mirrorImage } from './analyze.js?v=20261213-7';
+import { toXyz, toXyzAll, toGjf, toOrca, toCsv, toPdb, toMol, toSdf, toMol2, fileName, defaultName } from './export.js?v=20261213-7';
+import { perceiveBondOrders, checkInputBonds } from './bondorder.js?v=20261213-7';
+import { Z_OF, vdwRadius } from './elements.js?v=20261213-7';
+import { paletteColor, setPngDpi } from './figure.js?v=20261213-7';
 
 const $ = id => document.getElementById(id);
 const lang = document.documentElement.lang === 'en' ? 'en' : 'ja';

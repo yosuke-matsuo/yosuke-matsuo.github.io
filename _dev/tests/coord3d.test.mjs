@@ -1325,6 +1325,11 @@ test('SI files saved by the owner: running foot at the end, a compound number ov
   // a page number after a whole row is not taken, also when the zeros at the end are left out in the table
   same(one([...L.slice(0, 4), '40', ...L.slice(4)].join('\n')), ETHANE);
   same(one([...L.slice(0, 4), '40', ...L.slice(4)].map(l => l.replace(/0+(?=\s|$)/g, m => m.length > 1 ? '0' : m)).join('\n')), ETHANE);
+  // the count line of the next XYZ block (with or without a comment line) is not taken as the rest of a short number
+  for (const title of ['water2', '']) {
+    const xyz = `3\nwater\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 -0.4692\nH 0.0000 -0.7572 -0.469\n3\n${title}\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 -0.4692\nH 0.0000 -0.7572 -0.4692`;
+    assert.deepEqual(parseCoordinates(xyz).structures.map(s => [s.atoms.length, s.atoms[2].zc]), [[3, -0.469], [3, -0.4692]]);
+  }
   // a row ending in "0." before a line of digits, with no other evidence, is listed as unreadable, not read as 0
   const u = parseCoordinates('C 0.00 0.00 0.\n7650\nC 0.00 0.00 -0.77\nH 1.02 0.00 1.16');
   assert.deepEqual(u.unread.map(x => [x.line, x.reason]), [[1, 'splitNumber']]);
