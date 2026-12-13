@@ -280,7 +280,7 @@ $('batchCopySi').onclick=()=>{
 };
 
 // ---------- checker ----------
-const CODE_TEXT={ok:'cOk',rounding:'cRounding',electron:'cElectron',electronSign:'cElectronSign',neutralFormula:'cNeutralFormula',neutralFormulaElectron:'cNeutralFormulaElectron',mismatch:'cMismatch',adductMissing:'cAdductMissing',foundUnread:'cFoundUnread',chargeAssumed:'cChargeAssumed',chargeConflict:'cChargeConflict',ionConflict:'cIonConflict',noFormula:'cNoFormula',noValue:'cNoValue',fewDigits:'cFewDigits',formula:'cFormula',element:'cElement',isotope:'cIsotope',isotopeFlat:'cIsotopeFlat',hydrate:'cHydrate',multimer:'cMultimer',foundIon:'cFoundIon'};
+const CODE_TEXT={ok:'cOk',rounding:'cRounding',electron:'cElectron',electronSign:'cElectronSign',neutralFormula:'cNeutralFormula',neutralFormulaElectron:'cNeutralFormulaElectron',neutralFormulaMismatch:'cNeutralFormulaMismatch',mismatch:'cMismatch',adductMissing:'cAdductMissing',foundUnread:'cFoundUnread',chargeAssumed:'cChargeAssumed',chargeConflict:'cChargeConflict',ionConflict:'cIonConflict',noFormula:'cNoFormula',noValue:'cNoValue',fewDigits:'cFewDigits',formula:'cFormula',element:'cElement',isotope:'cIsotope',isotopeFlat:'cIsotopeFlat',hydrate:'cHydrate',multimer:'cMultimer',foundIon:'cFoundIon'};
 const STATUS_TEXT={ok:'stOk',warn:'stWarn',error:'stError',unparsed:'stUnparsed'};
 // a record without a measured value matches only in its calculated value
 const statusText=r=>t(r.status==='ok'&&r.found===null?'stOkCalc':STATUS_TEXT[r.status]);

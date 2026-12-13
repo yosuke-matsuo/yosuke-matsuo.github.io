@@ -543,6 +543,13 @@ test('SI checker: shapes found in real SI files (nested ion bracket, charge insi
   for (const t of [('Word' + ' '.repeat(300) + '\n').repeat(300), ('Ab Cd Ef Gh Ij Kl '.repeat(40) + '\n').repeat(100), ('calcd for ' + ' '.repeat(200) + 'Ab\n').repeat(200)]) {
     const t0 = Date.now(); checkText(t); assert.ok(Date.now() - t0 < 3000, `${Date.now() - t0} ms`);
   }
+  // the formula of M with a value near (not equal to) the ion from M: compared with that ion, not with the formula as the ion
+  r = one('HRMS calcd for C6H12O6 [M+H]+ 181.0708, found 181.0705');
+  assert.deepEqual([r.status, r.codes, r.recalculated.toFixed(4)], ['error', ['neutralFormulaMismatch'], '181.0707']);
+  assert.deepEqual(one('HRMS calcd for C6H12O6 [M+H]+ 181.0707, found 181.0705').codes, ['neutralFormula']);
+  // ...also when only the measured value is near that ion; far from it both, the formula is read as the ion
+  assert.deepEqual(one('HRMS calcd for C6H12O6 [M+H]+ 181.0800, found 181.0705').codes, ['neutralFormulaMismatch']);
+  assert.equal(one('HRMS calcd for C6H12O6 [M+H]+ 181.0800, found 181.0900').codes[0], 'mismatch');
   // a word after the ion notation is not read as the formula
   r = one('HRMS m/z calcd for [M+Na]+, Found 203.0524, 203.0526'); assert.notEqual(r.formula, 'Found');
   // a measured value directly followed by the next sentence's nucleus ("found 181.0705.1H NMR")

@@ -171,7 +171,7 @@ const MASS_NUMBERS=[['H',2],['C',13],['N',15],['O',17],['O',18],['S',33],['S',34
 const FLAT_ISOTOPE=new RegExp('^[\\[(]?\\s*(?:[A-Z][a-z]?\\d*)+\\s+(?:'+MASS_NUMBERS.map(([e,n])=>n+e).join('|')+')(?![a-z])');
 const flatIsotope=t=>FLAT_ISOTOPE.test(t)||[...t.matchAll(/[A-Z][a-z]?(\d{3,})([A-Z][a-z]?)(?![a-z])/g)]
  .some(m=>MASS_NUMBERS.some(([e,n])=>e===m[2]&&m[1].endsWith(String(n))&&m[1].length>String(n).length));
-const RANK=['ok','rounding','neutralFormula','electron','electronSign','neutralFormulaElectron','mismatch'];
+const RANK=['ok','rounding','neutralFormula','electron','electronSign','neutralFormulaElectron','neutralFormulaMismatch','mismatch'];
 export function checkText(text,{tolerancePpm=5,tolerance=tolerancePpm,toleranceUnit='ppm'}={}){
  // a comma used as the decimal mark (203,0526): four or more digits and no other decimal point
  const n=normalizeMapped(text),src=String(text);
@@ -310,6 +310,13 @@ export function checkText(text,{tolerancePpm=5,tolerance=tolerancePpm,toleranceU
      const ionOk=(mass(Fi)-z*ELECTRON_MASS)/az;
      if(Math.abs(S-ionOk)<=unit+1e-9)return {z,code:'neutralFormula',ref:ionOk,shown:ionOk};
      if(Math.abs(S-mass(Fi)/az)<=tol)return {z,code:'neutralFormulaElectron',ref:ionOk,shown:ionOk};
+     // the stated (or the measured) value is close to the ion from M within the tolerance, but the stated one is not
+     // equal to it: the formula is that of M and the value is off too (compared with the ion from M, not with the formula
+     // read as the ion, which would be about 1 Da off)
+     const near=v=>{const off=Math.abs(v-ionOk);return (toleranceUnit==='mDa'?off*1000:off/ionOk*1e6)<=tolerance+1e-9;};
+     // (not for [M]+ and the like, where the ion has the formula of M)
+     const same=Object.keys({...F,...Fi}).every(e=>(F[e]||0)===(Fi[e]||0));
+     if(!same&&(near(S)||(found!==null&&near(Number(found)))))return {z,code:'neutralFormulaMismatch',ref:ionOk,shown:ionOk};
     }
    }
    return {z,code:'mismatch',ref:ok,shown:ok};
@@ -326,7 +333,7 @@ export function checkText(text,{tolerancePpm=5,tolerance=tolerancePpm,toleranceU
   if(d<4&&['ok','rounding'].includes(r.code)&&Math.abs(S-mass(F)/Math.abs(r.z))<=tol)rec.codes.push('fewDigits');
   // the written ion formula minus the atoms the notation adds (plus those it removes) must be k whole molecules M:
   // [M+Na]+ needs Na, and [2M+H]+ C6H13O5 would give M with 2.5 O
-  if(br&&!conflict&&!ionConflict&&!['neutralFormula','neutralFormulaElectron'].includes(r.code)){
+  if(br&&!conflict&&!ionConflict&&!['neutralFormula','neutralFormulaElectron','neutralFormulaMismatch'].includes(r.code)){
    const left=[...new Set([...Object.keys(F),...Object.keys(br.delta)])].map(e=>(F[e]||0)-(br.delta[e]||0));
    if(left.some(n=>n<0)||left.every(n=>n===0))rec.codes.push('adductMissing');
    else if(left.some(n=>n%br.mult))rec.codes.push('multimer');
@@ -339,7 +346,7 @@ export function checkText(text,{tolerancePpm=5,tolerance=tolerancePpm,toleranceU
    // a measured value with few decimals (low resolution, "found 135.1") is off only beyond its own rounding
    const fUnit=10**-((found.split('.')[1]||'').length);
    if(Math.abs(toleranceUnit==='mDa'?rec.foundMDa:rec.ppm)>tolerance+1e-9&&Math.abs(Number(found)-r.ref)>fUnit/2+1e-9)rec.codes.push('foundOff');}
-  const errors=['electron','electronSign','neutralFormulaElectron','mismatch','adductMissing','multimer'];
+  const errors=['electron','electronSign','neutralFormulaElectron','neutralFormulaMismatch','mismatch','adductMissing','multimer'];
   rec.status=rec.codes.some(c=>errors.includes(c))?'error':rec.codes.some(c=>['rounding','fewDigits','neutralFormula','foundOff','foundUnread','foundIon','chargeAssumed','chargeConflict','ionConflict'].includes(c))?'warn':'ok';
  });
  return records;
