@@ -8,10 +8,10 @@
 //   ignored = other lines that are not coordinates, each { line, text }
 //   notices = things to tell the user, each { kind, ... }
 // Line numbers are 1-based. Coordinates are returned in angstrom.
-import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261213-7';
-import { readFormat } from './formats.js?v=20261213-7';
-import { findBonds } from './analyze.js?v=20261213-7';
-import { gaussianUnits } from './export.js?v=20261213-7';
+import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261213-8';
+import { readFormat } from './formats.js?v=20261213-8';
+import { findBonds } from './analyze.js?v=20261213-8';
+import { gaussianUnits } from './export.js?v=20261213-8';
 
 const DUMMY = new Set(['X', 'Xx', 'Bq', 'Tv', 'Q', 'Du', 'Lp', 'Gh']);
 const MINUS_CLASS = '−–—‐‑‒﹣˗➖';
@@ -663,11 +663,11 @@ function parseLines(rawLines, options) {
     }
     return n >= 3 ? d : null;
   };
-  // a number broken by a line break ("C 0.0000 0.0000 0.76 ⏎ 50"): the digits on the next line are put back when the
-  // last number has fewer decimals than all coordinates around it and the digits make up the difference; a page
-  // number after a whole row ("C 0.0000 0.0000 0.7650 ⏎ 50") is not taken. With no such evidence, a row ending in a
-  // decimal point ("0.") before a line of digits is not read
-  const brokenNumber = (i, t) => {
+  // a number broken by a line break in a row that is short of coordinates ("C 0.0000 0.00 ⏎ 00 0.7650"): the digits
+  // that start the next line are put back when the number has fewer decimals than all coordinates around it and the
+  // digits make up the difference. A whole row is not changed ("C 0.0000 0.0000 0.765 ⏎ 2" may end with a page
+  // number); a whole row ending in a decimal point ("0.") before a line of digits is listed as unreadable
+  const brokenNumber = (i, t, complete) => {
     const j = i + 1, last = t[t.length - 1];
     if (j >= N || rec[j] || tokens[j].length < 1 || !/^\d{1,8}$/.test(tokens[j][0]) || !hasDot(last)) return null;
     const k = decimals(last); if (k === null) return null;
@@ -678,7 +678,7 @@ function parseLines(rawLines, options) {
     const rowsFrom = k => { let n = 0; while (atomRow(k + n)) n++; return n; };
     const lone = tokens[j].length === 1, count = parseInt(tokens[j][0], 10);
     const countLine = lone && (!atomRow(j + 1) || rowsFrom(j + 1) === count || rowsFrom(j + 2) === count);
-    if (d !== null && k < d && tokens[j][0].length === d - k && !countLine) return t.slice(0, -1).concat(last + tokens[j][0], tokens[j].slice(1));
+    if (!complete && d !== null && k < d && tokens[j][0].length === d - k && !countLine) return t.slice(0, -1).concat(last + tokens[j][0], tokens[j].slice(1));
     // ("0." among numbers with decimals, the line after the digits another atom row)
     const others = t.filter(hasDot).slice(0, -1).map(decimals);
     return k === 0 && tokens[j].length === 1 && others.length && others.every(x => x > 0) && j + 1 < N && readAtom(tokens[j + 1]) ? 'unsure' : null;
@@ -689,7 +689,7 @@ function parseLines(rawLines, options) {
     if (!t.length) { rec[i] = { cls: 'blank' }; continue; }
     let a = readAtom(t);
     {
-      const fixed = (a && !a.zmatrix) || (!a && t.length >= 2 && elementOf(t[0]) && !isNum(t[0]) && t.slice(1).every(isNum)) ? brokenNumber(i, t) : null;
+      const fixed = (a && !a.zmatrix) || (!a && t.length >= 2 && elementOf(t[0]) && !isNum(t[0]) && t.slice(1).every(isNum)) ? brokenNumber(i, t, !!a) : null;
       if (fixed === 'unsure') { rec[i] = { cls: 'text', suspect: 'splitNumber', bad: true }; continue; }
       const b = fixed && readAtom(fixed);
       if (b && !b.zmatrix && !b.extraColumns && !b.zOnly) {

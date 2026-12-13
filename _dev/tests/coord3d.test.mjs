@@ -1316,12 +1316,20 @@ test('SI files saved by the owner: running foot at the end, a compound number ov
   same(one([W3[0], '', W3[1], '', W3[2]].join('\n')), WATER);
   for (const t of [[...W3, '', ...W3], [...L, '', ...far], ['A', ...W3, '', 'B', ...W3]])
     assert.deepEqual(parseCoordinates(t.join('\n')).structures.map(s => s.atoms.length), [t.length > 10 ? 8 : 3, 3]);
-  // a number broken by a line break is put back when every other coordinate has the same number of decimals
-  for (const [k, cut] of [[0, 2], [0, 3], [0, 4]]) {
-    const row = L[k], end = row.length - cut, t = [row.slice(0, end), row.slice(end), ...L.slice(1)];
-    const p = one(t.join('\n')); same(p, ETHANE); assert.ok(p.result.fixes.some(f => f.kind === 'numberJoined'), t[0]);
+  // a number broken by a line break in a row short of coordinates is put back when every other coordinate has the
+  // same number of decimals; a whole row is not changed (the line after it may be a page number) and the line after
+  // it is listed as skipped
+  const [e0, x0, y0, z0] = L[0].trim().split(/\s+/);
+  const split0 = one([`${e0} ${x0} ${y0.slice(0, -2)}`, `${y0.slice(-2)} ${z0}`, ...L.slice(1)].join('\n'));
+  same(split0, ETHANE); assert.ok(split0.result.fixes.some(f => f.kind === 'numberJoined'));
+  for (const cut of [2, 3]) {
+    const row = L[0], end = row.length - cut, t = [row.slice(0, end), row.slice(end), ...L.slice(1)];
+    const p = parseCoordinates(t.join('\n'));
+    assert.deepEqual([p.structures.map(s => s.atoms.length), p.fixes.filter(f => f.kind === 'numberJoined').length, p.fixes.some(f => f.kind === 'skippedInside' && f.line === 2)], [[8], 0, true], t[0]);
   }
-  same(one([L[0].replace(/ (\S+)$/, ' 0.00'), '00 ' + L[0].split(' ')[3], ...L.slice(1)].join('\n').replace(/^(C 0\.0000) 0\.0000 0\.00\n00/, '$1 0.00\n00')), ETHANE);
+  assert.deepEqual(parseCoordinates([L[0].slice(0, -4), L[0].slice(-4), ...L.slice(1)].join('\n')).unread.map(u => [u.line, u.reason]), [[1, 'splitNumber']]);
+  const pageAfter = 'C 0.0000 0.0000 0.765\n2\nC 0.0000 0.0000 -0.7650\nH 0.0000 1.0200 1.1600\nH 0.0000 -1.0200 1.1600\nH 1.0200 0.0000 -1.1600\nH -1.0200 0.0000 -1.1600';
+  assert.equal(parseCoordinates(pageAfter).structures[0].atoms[0].zc, 0.765);
   // a page number after a whole row is not taken, also when the zeros at the end are left out in the table
   same(one([...L.slice(0, 4), '40', ...L.slice(4)].join('\n')), ETHANE);
   same(one([...L.slice(0, 4), '40', ...L.slice(4)].map(l => l.replace(/0+(?=\s|$)/g, m => m.length > 1 ? '0' : m)).join('\n')), ETHANE);
