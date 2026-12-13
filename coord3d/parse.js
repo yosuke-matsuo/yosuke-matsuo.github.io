@@ -33,9 +33,13 @@ export function cleanLine(raw) {
   if (/\t/.test(s)) {
     let cells = s.split('\t').map(c => c.trim());
     if (cells.some(c => /^[+\-−]?\d+,\d+$/.test(c)) && !cells.some(c => /\d\.\d/.test(c))) { fixes.add('decimalComma'); cells = cells.map(c => /^[+\-−]?\d+,\d+$/.test(c) ? c.replace(',', '.') : c); }
+    // only rows that can only be Cartesian: "El x y z", "Z x y z", "1 El x y z", "1 Z x y z" or "x y z El" (a Z-matrix row
+    // "H 1 1.09 2 109.5" or a MOPAC row with optimization flags is left as it is)
     const full = cells.filter(c => c !== ''), num = c => /^[+\-−]?\d+(?:\.\d*)?$/.test(c), dec = c => c.includes('.');
-    const xyz = full.length >= 4 && full.slice(-3).every(num) && full.slice(-3).some(dec) ? full.length - 3
-      : full.length >= 4 && full.slice(0, 3).every(num) && full.slice(0, 3).some(dec) && !num(full[3]) ? 0 : -1;
+    const int = c => /^\d+$/.test(c), sym = c => !num(c) && !!elementOf(c), lead = full.slice(0, -3);
+    const xyz = (full.length === 4 || full.length === 5) && full.slice(-3).every(num) && full.slice(-3).some(dec) &&
+      (lead.length === 1 ? sym(lead[0]) || int(lead[0]) : int(lead[0]) && (sym(lead[1]) || int(lead[1]))) ? full.length - 3
+      : full.length === 4 && full.slice(0, 3).every(num) && full.slice(0, 3).some(dec) && sym(full[3]) ? 0 : -1;
     if (xyz >= 0) for (let k = xyz; k < xyz + 3; k++) if (!dec(full[k])) full[k] += '.0';
     s = (xyz >= 0 ? full : cells).join(' ');
   }

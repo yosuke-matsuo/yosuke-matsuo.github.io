@@ -1292,4 +1292,8 @@ test('SI files saved by the owner: running foot at the end, a compound number ov
   same(one(cells(([s, x, y, z]) => [s, x, y, z].map(String).join('\t').replace(/\./g, ','))), WATER);
   same(one(cells(([s, x, y, z]) => [x, y, z, s].join('\t'))), WATER);
   same(one('No.\tAN\tX\tY\tZ\n' + WATER.map(([s, x, y, z], i) => [i + 1, s === 'O' ? 8 : 1, x, y, z].join('\t')).join('\n')), WATER);
+  // other rows with tabs are left as they are: a Z-matrix row is not read as a Cartesian atom, a MOPAC row keeps its flags
+  assert.equal(cleanLine('H\t1\t1.09\t2\t109.5').text, 'H 1 1.09 2 109.5');
+  assert.equal(parseCoordinates('O\nH\t1\t0.96\nH\t1\t0.96\t2\t104.5').structures.length, 0);
+  same(one(WATER.map(([s, x, y, z]) => [s, x.toFixed(4), 1, y.toFixed(4), 1, z.toFixed(4), 1].join('\t')).join('\n')), WATER);
 });
