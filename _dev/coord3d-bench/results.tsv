@@ -221,3 +221,27 @@ date_jst	commit	label	set	reader	files	files_ok	structs	structs_ok	extra	atoms	t
 2026-12-13 18:15	e3ddaa1	a publisher's download line alone is a page break	drive	pypdf	0	0	0	0	0	33864	34089	227	476	0
 2026-12-13 18:15	e3ddaa1	a publisher's download line alone is a page break	drive	pdfminer	0	0	0	0	0	34137	33152	1797	2094	0
 2026-12-13 18:15	e3ddaa1	a publisher's download line alone is a page break	drive	poppler	0	0	0	0	0	18145	9059	479	782	0
+2026-12-13 18:26	01f0f64	empty lines inside a structure, numbers split by a line break	syn	pdfium	11	11	17	17	0	279	279	0	17	0
+2026-12-13 18:26	01f0f64	empty lines inside a structure, numbers split by a line break	syn	pdfjs	11	11	17	17	0	279	270	0	17	0
+2026-12-13 18:26	01f0f64	empty lines inside a structure, numbers split by a line break	syn	poppler-layout	11	11	17	17	0	279	279	0	17	0
+2026-12-13 18:26	01f0f64	empty lines inside a structure, numbers split by a line break	syn	pypdf	11	8	17	11	6	279	126	4	17	0
+2026-12-13 18:26	01f0f64	empty lines inside a structure, numbers split by a line break	syn	pdfminer	11	4	17	9	8	177	44	5	17	0
+2026-12-13 18:26	01f0f64	empty lines inside a structure, numbers split by a line break	syn	poppler	11	1	17	4	11	118	0	10	15	0
+2026-12-13 18:26	01f0f64	empty lines inside a structure, numbers split by a line break	real	pdfium	0	0	0	0	0	23708	25005	245	671	0
+2026-12-13 18:26	01f0f64	empty lines inside a structure, numbers split by a line break	real	pdfjs	0	0	0	0	0	23828	25176	222	660	0
+2026-12-13 18:26	01f0f64	empty lines inside a structure, numbers split by a line break	real	poppler-layout	0	0	0	0	0	23755	25176	272	692	0
+2026-12-13 18:26	01f0f64	empty lines inside a structure, numbers split by a line break	real	pypdf	0	0	0	0	0	23638	23486	416	847	0
+2026-12-13 18:26	01f0f64	empty lines inside a structure, numbers split by a line break	real	pdfminer	0	0	0	0	0	16847	16308	189	544	0
+2026-12-13 18:26	01f0f64	empty lines inside a structure, numbers split by a line break	real	poppler	0	0	0	0	0	6367	2000	812	949	0
+2026-12-13 18:26	01f0f64	empty lines inside a structure, numbers split by a line break	epmc	pdfium	0	0	0	0	0	23394	25170	111	351	0
+2026-12-13 18:26	01f0f64	empty lines inside a structure, numbers split by a line break	epmc	pdfjs	0	0	0	0	0	23386	25523	113	348	0
+2026-12-13 18:26	01f0f64	empty lines inside a structure, numbers split by a line break	epmc	poppler-layout	0	0	0	0	0	20937	25547	317	509	0
+2026-12-13 18:26	01f0f64	empty lines inside a structure, numbers split by a line break	epmc	pypdf	0	0	0	0	0	23393	25517	110	345	0
+2026-12-13 18:26	01f0f64	empty lines inside a structure, numbers split by a line break	epmc	pdfminer	0	0	0	0	0	20626	20976	566	812	0
+2026-12-13 18:26	01f0f64	empty lines inside a structure, numbers split by a line break	epmc	poppler	0	0	0	0	0	9527	14772	1556	1670	0
+2026-12-13 18:26	01f0f64	empty lines inside a structure, numbers split by a line break	drive	pdfium	0	0	0	0	0	33906	30545	227	478	0
+2026-12-13 18:26	01f0f64	empty lines inside a structure, numbers split by a line break	drive	pdfjs	0	0	0	0	0	33910	34291	229	481	0
+2026-12-13 18:26	01f0f64	empty lines inside a structure, numbers split by a line break	drive	poppler-layout	0	0	0	0	0	33873	34347	315	593	0
+2026-12-13 18:26	01f0f64	empty lines inside a structure, numbers split by a line break	drive	pypdf	0	0	0	0	0	33864	34089	227	476	0
+2026-12-13 18:26	01f0f64	empty lines inside a structure, numbers split by a line break	drive	pdfminer	0	0	0	0	0	34137	33152	1741	2046	0
+2026-12-13 18:26	01f0f64	empty lines inside a structure, numbers split by a line break	drive	poppler	0	0	0	0	0	18145	9059	478	781	0
