@@ -1,13 +1,13 @@
 // Coord3D: the page. Reading is in parse.js, checks in analyze.js, files in export.js; this file shows them.
 // Nothing is sent anywhere: the page makes no network requests and loads no external resource (checked by the tests).
-import { strings } from './text.js?v=20261213-13';
-import { parseCoordinates } from './parse.js?v=20261213-13';
-import { trimCif } from './formats.js?v=20261213-13';
-import { analyze, spinPossible, summarizeFixes, lineRanges, distance, angle, dihedral, mirrorImage } from './analyze.js?v=20261213-13';
-import { toXyz, toXyzAll, toGjf, toOrca, toCsv, toPdb, toMol, toSdf, toMol2, fileName, defaultName } from './export.js?v=20261213-13';
-import { perceiveBondOrders, checkInputBonds } from './bondorder.js?v=20261213-13';
-import { Z_OF, vdwRadius } from './elements.js?v=20261213-13';
-import { paletteColor, setPngDpi } from './figure.js?v=20261213-13';
+import { strings } from './text.js?v=20261213-22';
+import { parseCoordinates } from './parse.js?v=20261213-22';
+import { trimCif } from './formats.js?v=20261213-22';
+import { analyze, spinPossible, summarizeFixes, lineRanges, distance, angle, dihedral, mirrorImage, superpose } from './analyze.js?v=20261213-22';
+import { toXyz, toXyzAll, toGjf, toOrca, toCsv, toPdb, toMol, toSdf, toMol2, fileName, defaultName } from './export.js?v=20261213-22';
+import { perceiveBondOrders, checkInputBonds } from './bondorder.js?v=20261213-22';
+import { Z_OF, vdwRadius } from './elements.js?v=20261213-22';
+import { paletteColor, setPngDpi } from './figure.js?v=20261213-22';
 
 const $ = id => document.getElementById(id);
 const lang = document.documentElement.lang === 'en' ? 'en' : 'ja';
@@ -57,76 +57,147 @@ const atomTag = (s, i) => `${s.atoms[i].sym}${i + 1}`;
 const fmt = v => (Math.abs(v) < 5e-7 ? 0 : v).toFixed(6);
 
 // ---- 3D view ----
-let viewer = null, viewerFailed = false;
+let viewer = null, viewer2 = null, viewerFailed = false;
 const elementColor = sym => settings.colors[sym] || paletteColor(Z_OF[sym], settings.palette, settings.background === 'dark');
 const AO = { weak: 0.6, strong: 1.4 };
+function createViewer(el) {
+  const v = window.$3Dmol.createViewer(el, { backgroundColor: '#101418', antialias: true });
+  if (!v) throw new Error('no WebGL');
+  new ResizeObserver(() => { if (el.clientWidth) { v.resize(); v.render(); } }).observe(el);
+  return v;
+}
 function makeViewer() {
   if (viewer || viewerFailed) return viewer;
   try {
     if (!window.$3Dmol) throw new Error('3Dmol.js is not loaded');
-    viewer = window.$3Dmol.createViewer($('viewer'), { backgroundColor: '#101418', antialias: true });
-    if (!viewer) throw new Error('no WebGL');
-    new ResizeObserver(() => { viewer.resize(); viewer.render(); }).observe($('viewer'));
+    viewer = createViewer($('viewer'));
   } catch (e) { viewer = null; viewerFailed = true; $('viewerEmpty').textContent = t.viewerFailed; $('viewerEmpty').hidden = false; }
   return viewer;
 }
+// the second view of two structures side by side; each turn, zoom or move of one view is copied to the other
+let syncing = false;
+function linkViews(from, to) { from.setViewChangeCallback(view => { if (syncing || !compared() || compareMode !== 'side') return; syncing = true; try { to.setView(view); } finally { syncing = false; } }); }
+function makeViewer2() {
+  if (viewer2 || !makeViewer()) return viewer2;
+  try { viewer2 = createViewer($('viewer2')); linkViews(viewer, viewer2); linkViews(viewer2, viewer); } catch (e) { viewer2 = null; }
+  return viewer2;
+}
+// Comparing two structures: the other structure is turned and moved onto the shown one (superpose: same elements in the
+// same order), or only centered on it. Shown beside it (side) or in one view in one color (overlay).
+let compareWith = -1, compareMode = 'side';
+const compared = () => (compareWith >= 0 && compareWith !== current && result.structures[compareWith] ? compareWith : -1) >= 0;
+const OVERLAY_COLOR = { dark: '#f2a541', light: '#c26a0a' };
+function comparedAtoms() {
+  const a = structure(), b = result.structures[compareWith], fit = superpose(a, b);
+  if (fit) return { atoms: fit.atoms, fit };
+  const c = s => ['x', 'y', 'zc'].map(k => s.atoms.reduce((sum, p) => sum + p[k], 0) / s.atoms.length), ca = c(a), cb = c(b);
+  return { atoms: b.atoms.map(p => ({ ...p, x: p.x - cb[0] + ca[0], y: p.y - cb[1] + ca[1], zc: p.zc - cb[2] + ca[2] })), fit: null };
+}
 function applyBackground() {
   const box = $('viewer').parentElement; box.classList.toggle('dark', settings.background === 'dark'); box.classList.toggle('transparent', settings.background === 'transparent');
-  if (!viewer) return;
-  if (settings.background === 'dark') viewer.setBackgroundColor(0x101418, 1);
-  else viewer.setBackgroundColor(0xffffff, settings.background === 'transparent' ? 0 : 1);
+  for (const v of [viewer, viewer2]) {
+    if (!v) continue;
+    if (settings.background === 'dark') v.setBackgroundColor(0x101418, 1);
+    else v.setBackgroundColor(0xffffff, settings.background === 'transparent' ? 0 : 1);
+  }
 }
+// One structure as a model of view v: atoms (coordinates to draw), the bonds and contacts of analysis an, bond orders bo.
+// color: one color for all the atoms (the other structure of an overlay, drawn thinner).
+function addStructure(v, atoms, an, bo, color) {
+  const shown = atoms.map((a, i) => i).filter(i => settings.showH || atoms[i].z !== 1 || atoms.every(a => a.z === 1));
+  const place = new Map(shown.map((i, k) => [i, k])), bonds = shown.map(() => []), orders = shown.map(() => []);
+  const orderOf = k => (bo.ok ? bo.orders[k] : 1);
+  an.bonds.forEach(([i, j], k) => {
+    if (!place.has(i) || !place.has(j)) return;
+    bonds[place.get(i)].push(place.get(j)); bonds[place.get(j)].push(place.get(i));
+    orders[place.get(i)].push(orderOf(k)); orders[place.get(j)].push(orderOf(k));
+  });
+  const model = v.addModel();
+  model.addAtoms(shown.map((i, k) => ({ elem: atoms[i].sym, x: atoms[i].x, y: atoms[i].y, z: atoms[i].zc, serial: i + 1, bonds: bonds[k], bondOrder: orders[k] })));
+  const colorfunc = color ? () => color : a => elementColor(a.elem), lone = shown.filter((i, k) => !bonds[k].length).map(i => i + 1);
+  if (color) {
+    model.setStyle({}, settings.style === 'line' ? { line: { linewidth: 2, colorfunc } } : { stick: { radius: 0.1, colorfunc } });
+    if (lone.length) model.setStyle({ serial: lone }, { sphere: { radius: 0.2, colorfunc } });
+  } else if (settings.style === 'spacefill') {
+    for (const sym of new Set(atoms.map(a => a.sym))) model.setStyle({ elem: sym }, { sphere: { radius: vdwRadius(Z_OF[sym]), colorfunc } });
+  } else if (settings.style === 'stick') {
+    model.setStyle({}, { stick: { radius: 0.17, colorfunc } });
+    if (lone.length) model.setStyle({ serial: lone }, { sphere: { radius: 0.3, colorfunc } });
+  } else if (settings.style === 'line') {
+    model.setStyle({}, { line: { linewidth: 2, colorfunc } });
+    if (lone.length) model.setStyle({ serial: lone }, { sphere: { radius: 0.2, colorfunc } });
+  } else {
+    model.setStyle({}, { stick: { radius: 0.12, colorfunc }, sphere: { radius: 0.36, colorfunc } });
+    model.setStyle({ elem: 'H' }, { stick: { radius: 0.12, colorfunc }, sphere: { radius: 0.25, colorfunc } });
+  }
+  // contacts of a metal of groups 1 and 2 (K+ with O, a cation-pi contact) as thin dashed lines, not bonds
+  if (settings.style !== 'spacefill' || color) for (const [i, j] of an.contacts) {
+    if (place.has(i) && place.has(j)) v.addCylinder({ start: { x: atoms[i].x, y: atoms[i].y, z: atoms[i].zc }, end: { x: atoms[j].x, y: atoms[j].y, z: atoms[j].zc }, radius: 0.04, color: color || '#8a8f98', dashed: true, dashLength: 0.18, gapLength: 0.14, fromCap: 1, toCap: 1 });
+  }
+  return { shown, place, model };
+}
+// the view settings, atom numbers, picked atoms and their measurement for view v showing atoms; atoms of the models
+// in clickable are picked (those of the shown structure, or of a compared structure with the same atoms in the same order)
+function finishView(v, atoms, shown, place, clickable) {
+  const outline = settings.outline && settings.style !== 'line', ao = AO[settings.shading];
+  v.setViewStyle({ style: [outline ? 'outline' : '', ao ? 'ambientOcclusion' : ''].join(' '), color: settings.background === 'dark' ? 'white' : 'black', width: 0.04, strength: ao });
+  v.setProjection(settings.perspective ? 'perspective' : 'orthographic');
+  v.enableFog(settings.fog);
+  if (settings.showNumbers && shown.length <= 600) for (const i of shown) v.addLabel(String(i + 1), { position: { x: atoms[i].x, y: atoms[i].y, z: atoms[i].zc }, fontSize: 12, fontColor: settings.background === 'dark' ? 'white' : 'black', showBackground: true, backgroundColor: settings.background === 'dark' ? 'black' : 'white', backgroundOpacity: 0.55, alignment: 'center', inFront: true });
+  for (const model of clickable) v.setClickable({ model }, true, a => pick(a.serial - 1));
+  // atoms picked for a measurement, joined in the order they were picked
+  const at = i => ({ x: atoms[i].x, y: atoms[i].y, z: atoms[i].zc });
+  for (const i of picked) if (place.has(i)) v.addSphere({ center: at(i), radius: settings.style === 'spacefill' ? vdwRadius(atoms[i].z) + 0.15 : 0.55, color: '#06b6d4', opacity: 0.55 });
+  for (let k = 1; k < picked.length; k++) if (place.has(picked[k - 1]) && place.has(picked[k])) v.addCylinder({ start: at(picked[k - 1]), end: at(picked[k]), radius: 0.04, color: '#06b6d4', dashed: true, fromCap: 1, toCap: 1 });
+  const m = settings.showMeasure && picked.every(i => place.has(i)) && measureLabel({ atoms });
+  if (m) v.addLabel(m.text, { position: m.position, fontSize: 14, fontColor: 'black', showBackground: true, backgroundColor: '#06b6d4', backgroundOpacity: 0.85, alignment: 'center', inFront: true });
+}
+const clearView = v => { if (v) { v.removeAllModels(); v.removeAllLabels(); v.removeAllShapes(); } };
 function draw(fit) {
   const s = structure();
   $('viewerEmpty').hidden = !!s && !viewerFailed;
   $('clearPick').hidden = !s || !picked.length;
   const n = result.structures.length; $('structNav').hidden = !s || n < 2; $('structPos').textContent = `${current + 1} / ${n}`;
-  if (!s) { $('legend').hidden = true; if (viewer) { viewer.removeAllModels(); viewer.removeAllLabels(); viewer.removeAllShapes(); viewer.render(); } return; }
+  const other = s && compared() ? comparedAtoms() : null, side = !!other && compareMode === 'side' && !!makeViewer2();
+  showCompare(other, side);
+  if (!s) { $('legend').hidden = true; if (viewer) { clearView(viewer); viewer.render(); } return; }
   if (!makeViewer()) { return; }
-  viewer.removeAllModels(); viewer.removeAllLabels(); viewer.removeAllShapes();
+  clearView(viewer); clearView(viewer2);
   applyBackground();
-  const shown = s.atoms.map((a, i) => i).filter(i => settings.showH || s.atoms[i].z !== 1 || s.atoms.every(a => a.z === 1));
-  const place = new Map(shown.map((i, k) => [i, k])), bonds = shown.map(() => []), orders = shown.map(() => []);
-  const bo = perceived(current), orderOf = k => (bo.ok ? bo.orders[k] : 1);
-  analyses[current].bonds.forEach(([i, j], k) => {
-    if (!place.has(i) || !place.has(j)) return;
-    bonds[place.get(i)].push(place.get(j)); bonds[place.get(j)].push(place.get(i));
-    orders[place.get(i)].push(orderOf(k)); orders[place.get(j)].push(orderOf(k));
-  });
+  const { shown, place, model } = addStructure(viewer, s.atoms, analyses[current], perceived(current));
   renderLegend(shown);
-  const model = viewer.addModel();
-  model.addAtoms(shown.map((i, k) => ({ elem: s.atoms[i].sym, x: s.atoms[i].x, y: s.atoms[i].y, z: s.atoms[i].zc, serial: i + 1, bonds: bonds[k], bondOrder: orders[k] })));
-  const colorfunc = a => elementColor(a.elem), lone = shown.filter((i, k) => !bonds[k].length).map(i => i + 1);
-  if (settings.style === 'spacefill') {
-    for (const sym of new Set(s.atoms.map(a => a.sym))) viewer.setStyle({ elem: sym }, { sphere: { radius: vdwRadius(Z_OF[sym]), colorfunc } });
-  } else if (settings.style === 'stick') {
-    viewer.setStyle({}, { stick: { radius: 0.17, colorfunc } });
-    if (lone.length) viewer.setStyle({ serial: lone }, { sphere: { radius: 0.3, colorfunc } });
-  } else if (settings.style === 'line') {
-    viewer.setStyle({}, { line: { linewidth: 2, colorfunc } });
-    if (lone.length) viewer.setStyle({ serial: lone }, { sphere: { radius: 0.2, colorfunc } });
-  } else {
-    viewer.setStyle({}, { stick: { radius: 0.12, colorfunc }, sphere: { radius: 0.36, colorfunc } });
-    viewer.setStyle({ elem: 'H' }, { stick: { radius: 0.12, colorfunc }, sphere: { radius: 0.25, colorfunc } });
+  // the same atoms are picked and measured in both structures (only for the same elements in the same order)
+  const overlay = other && !side ? addStructure(viewer, other.atoms, analyses[compareWith], perceived(compareWith), OVERLAY_COLOR[settings.background === 'dark' ? 'dark' : 'light']) : null;
+  finishView(viewer, s.atoms, shown, place, overlay && other.fit ? [model, overlay.model] : [model]);
+  if (side) {
+    const second = addStructure(viewer2, other.atoms, analyses[compareWith], perceived(compareWith));
+    finishView(viewer2, other.atoms, second.shown, other.fit ? second.place : new Map(), other.fit ? [second.model] : []);
   }
-  // contacts of a metal of groups 1 and 2 (K+ with O, a cation-pi contact) as thin dashed lines, not bonds
-  if (settings.style !== 'spacefill') for (const [i, j] of analyses[current].contacts) {
-    if (place.has(i) && place.has(j)) viewer.addCylinder({ start: { x: s.atoms[i].x, y: s.atoms[i].y, z: s.atoms[i].zc }, end: { x: s.atoms[j].x, y: s.atoms[j].y, z: s.atoms[j].zc }, radius: 0.04, color: '#8a8f98', dashed: true, dashLength: 0.18, gapLength: 0.14, fromCap: 1, toCap: 1 });
-  }
-  const outline = settings.outline && settings.style !== 'line', ao = AO[settings.shading];
-  viewer.setViewStyle({ style: [outline ? 'outline' : '', ao ? 'ambientOcclusion' : ''].join(' '), color: settings.background === 'dark' ? 'white' : 'black', width: 0.04, strength: ao });
-  viewer.setProjection(settings.perspective ? 'perspective' : 'orthographic');
-  viewer.enableFog(settings.fog);
-  if (settings.showNumbers && shown.length <= 600) for (const i of shown) viewer.addLabel(String(i + 1), { position: { x: s.atoms[i].x, y: s.atoms[i].y, z: s.atoms[i].zc }, fontSize: 12, fontColor: settings.background === 'dark' ? 'white' : 'black', showBackground: true, backgroundColor: settings.background === 'dark' ? 'black' : 'white', backgroundOpacity: 0.55, alignment: 'center', inFront: true });
-  viewer.setClickable({}, true, a => pick(a.serial - 1));
-  // atoms picked for a measurement, joined in the order they were picked
-  const at = i => ({ x: s.atoms[i].x, y: s.atoms[i].y, z: s.atoms[i].zc });
-  for (const i of picked) if (place.has(i)) viewer.addSphere({ center: at(i), radius: settings.style === 'spacefill' ? vdwRadius(s.atoms[i].z) + 0.15 : 0.55, color: '#06b6d4', opacity: 0.55 });
-  for (let k = 1; k < picked.length; k++) viewer.addCylinder({ start: at(picked[k - 1]), end: at(picked[k]), radius: 0.04, color: '#06b6d4', dashed: true, fromCap: 1, toCap: 1 });
-  const m = settings.showMeasure && picked.every(i => place.has(i)) && measureLabel(s);
-  if (m) viewer.addLabel(m.text, { position: m.position, fontSize: 14, fontColor: 'black', showBackground: true, backgroundColor: '#06b6d4', backgroundOpacity: 0.85, alignment: 'center', inFront: true });
+  sideAtoms = side ? other.atoms : null;
   if (fit) fitView();
+  if (side) { viewer2.setView(viewer.getView()); viewer2.render(); }
   viewer.render();
+}
+// the names of the two structures on the views, the controls and the RMSD below the view
+function showCompare(other, side) {
+  const vb = box(), was = vb.classList.contains('pair'); vb.classList.toggle('pair', side); $('viewer2').hidden = !side;
+  // the views get their new size now, before the view is fitted (the observers would resize them later)
+  if (was !== side) for (const v of [viewer, viewer2]) if (v) v.resize();
+  $('tag1').hidden = $('tag2').hidden = !other;
+  const n = result.structures.length;
+  $('compareControls').hidden = n < 2; $('compareMode').disabled = !other;
+  const sel = $('compareWith'), want = ['-1', ...result.structures.map((x, i) => String(i)).filter(i => Number(i) !== current)];
+  if ([...sel.options].map(o => o.value).join() !== want.join() || [...sel.options].some((o, k) => k && o.textContent !== `${Number(o.value) + 1}: ${label(Number(o.value))}`)) {
+    sel.textContent = ''; sel.add(new Option(t.compareNone, '-1'));
+    for (const i of want.slice(1)) sel.add(new Option(`${Number(i) + 1}: ${label(Number(i))}`, i));
+  }
+  sel.value = other ? String(compareWith) : '-1';
+  if (!other) { $('compareInfo').hidden = true; return; }
+  $('tag1').textContent = `${current + 1}: ${label(current)}`; $('tag2').textContent = `${compareWith + 1}: ${label(compareWith)}`;
+  $('tag2').classList.toggle('overlay', !side); $('tag2').style.setProperty('--swatch', OVERLAY_COLOR[settings.background === 'dark' ? 'dark' : 'light']);
+  const f = other.fit;
+  $('compareInfo').textContent = f ? t.compareRmsd(f.count, f.rmsd.toFixed(3), f.hydrogens) : t.compareNoMatch;
+  $('compareInfo').hidden = false;
 }
 // colors of the elements shown, in the order of the formula; each color can be changed
 let recolor = 0;
@@ -154,7 +225,19 @@ function renderLegend(shown) {
   ul.hidden = !syms.length;
 }
 // zoomTo() fits a perspective view; the orthographic camera of 3Dmol.js shows the same fit about 0.6 times as large
-function fitView() { viewer.zoomTo(); if (!settings.perspective) viewer.zoom(1.4); }
+// zoomTo() fits the height only: a view narrower than it is high (two views side by side) is zoomed out to fit the width
+// the atoms of the second view: the view is fitted to both structures, as the second view takes the same camera
+let sideAtoms = null;
+function fitView() {
+  if (sideAtoms) {
+    // atoms without a style are not drawn but are counted by zoomTo
+    const both = viewer.addModel();
+    both.addAtoms(sideAtoms.map((a, i) => ({ elem: a.sym, x: a.x, y: a.y, z: a.zc, serial: i + 1, bonds: [] })));
+    viewer.zoomTo(); viewer.removeModel(both);
+  } else viewer.zoomTo();
+  if (!settings.perspective) viewer.zoom(1.4);
+  const el = $('viewer'), r = el.clientWidth / el.clientHeight; if (r > 0 && r < 1) viewer.zoom(r);
+}
 // Up to four atoms in a row: their distance, angle or dihedral. Clicking the last atom again takes it off;
 // a fifth atom starts again.
 function pick(i) {
@@ -212,44 +295,48 @@ function dragTurn(q, dx, dy, width, height) {
   const n = Math.hypot(...r); return r.map(e => e / n);
 }
 let dragAt = null, leftDown = false;
-function turnTo(x, y) {
-  const el = $('viewer'), view = viewer.getView();
+// the view under the pointer: the first or (two structures side by side) the second
+const viewOf = el => (el === $('viewer2') ? viewer2 : viewer);
+function turnTo(el, x, y) {
+  const v = viewOf(el), view = v.getView();
   view.splice(4, 4, ...dragTurn(view.slice(4, 8), x - dragAt.x, y - dragAt.y, el.clientWidth, el.clientHeight));
-  dragAt = { x, y }; viewer.setView(view);
+  dragAt = { x, y }; v.setView(view);
 }
 const modified = e => e.shiftKey || e.ctrlKey || e.metaKey;
 // listeners on the box run before those of 3Dmol.js on its canvas (capture)
-$('viewer').addEventListener('mousedown', e => {
-  leftDown = e.button === 0; dragAt = leftDown && !modified(e) ? { x: e.clientX, y: e.clientY } : null;
-}, true);
-$('viewer').addEventListener('mousemove', e => {
-  if (!leftDown) return;
-  if (!(e.buttons & 1) || !viewer) { leftDown = false; dragAt = null; return; }
-  if (modified(e)) {
-    // Shift or Ctrl pressed during a turn: 3Dmol.js takes over (zoom or move), starting from here and from the present view
-    if (dragAt) { dragAt = null; e.target.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, clientX: e.clientX, clientY: e.clientY, button: 0, buttons: 1, shiftKey: e.shiftKey, ctrlKey: e.ctrlKey, metaKey: e.metaKey })); }
-    return;
-  }
-  if (!dragAt) dragAt = { x: e.clientX, y: e.clientY }; // the key released: turning again from here
-  e.stopPropagation(); e.preventDefault(); turnTo(e.clientX, e.clientY);
-}, true);
-$('viewer').addEventListener('touchstart', e => { dragAt = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null; }, { capture: true, passive: true });
-$('viewer').addEventListener('touchmove', e => {
-  if (!dragAt) return;
-  if (e.touches.length !== 1 || !viewer) { dragAt = null; return; }
-  e.stopPropagation(); e.preventDefault(); turnTo(e.touches[0].clientX, e.touches[0].clientY);
-}, { capture: true, passive: false });
-$('viewer').addEventListener('keydown', e => {
-  if (!viewer || !structure()) return;
-  const k = e.key;
-  // Shift + left or right: the previous or next structure (the arrow keys alone turn the view)
-  if (e.shiftKey && (k === 'ArrowLeft' || k === 'ArrowRight')) { e.preventDefault(); step(k === 'ArrowLeft' ? -1 : 1); return; }
-  if (k === 'ArrowLeft') viewer.rotate(-15, 'y'); else if (k === 'ArrowRight') viewer.rotate(15, 'y');
-  else if (k === 'ArrowUp') viewer.rotate(-15, 'x'); else if (k === 'ArrowDown') viewer.rotate(15, 'x');
-  else if (k === '+' || k === '=' || k === ';') viewer.zoom(1.2); else if (k === '-') viewer.zoom(1 / 1.2);
-  else if (k === '0') fitView(); else return;
-  e.preventDefault(); viewer.render();
-});
+for (const el of [$('viewer'), $('viewer2')]) {
+  el.addEventListener('mousedown', e => {
+    leftDown = e.button === 0; dragAt = leftDown && !modified(e) ? { x: e.clientX, y: e.clientY } : null;
+  }, true);
+  el.addEventListener('mousemove', e => {
+    if (!leftDown) return;
+    if (!(e.buttons & 1) || !viewOf(el)) { leftDown = false; dragAt = null; return; }
+    if (modified(e)) {
+      // Shift or Ctrl pressed during a turn: 3Dmol.js takes over (zoom or move), starting from here and from the present view
+      if (dragAt) { dragAt = null; e.target.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, clientX: e.clientX, clientY: e.clientY, button: 0, buttons: 1, shiftKey: e.shiftKey, ctrlKey: e.ctrlKey, metaKey: e.metaKey })); }
+      return;
+    }
+    if (!dragAt) dragAt = { x: e.clientX, y: e.clientY }; // the key released: turning again from here
+    e.stopPropagation(); e.preventDefault(); turnTo(el, e.clientX, e.clientY);
+  }, true);
+  el.addEventListener('touchstart', e => { dragAt = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null; }, { capture: true, passive: true });
+  el.addEventListener('touchmove', e => {
+    if (!dragAt) return;
+    if (e.touches.length !== 1 || !viewOf(el)) { dragAt = null; return; }
+    e.stopPropagation(); e.preventDefault(); turnTo(el, e.touches[0].clientX, e.touches[0].clientY);
+  }, { capture: true, passive: false });
+  el.addEventListener('keydown', e => {
+    const v = viewOf(el); if (!v || !structure()) return;
+    const k = e.key;
+    // Shift + left or right: the previous or next structure (the arrow keys alone turn the view)
+    if (e.shiftKey && (k === 'ArrowLeft' || k === 'ArrowRight')) { e.preventDefault(); step(k === 'ArrowLeft' ? -1 : 1); return; }
+    if (k === 'ArrowLeft') v.rotate(-15, 'y'); else if (k === 'ArrowRight') v.rotate(15, 'y');
+    else if (k === 'ArrowUp') v.rotate(-15, 'x'); else if (k === 'ArrowDown') v.rotate(15, 'x');
+    else if (k === '+' || k === '=' || k === ';') v.zoom(1.2); else if (k === '-') v.zoom(1 / 1.2);
+    else if (k === '0') fitView(); else return;
+    e.preventDefault(); v.render(); if (k === '0') viewer.render();
+  });
+}
 // Full screen: the button in the corner of the view (shown on hover or focus) toggles it.
 // The view box fills the screen (Fullscreen API); where the browser has none (iPhone Safari), it fills the window.
 const box = () => $('viewer').parentElement;
@@ -259,7 +346,7 @@ function showFull() {
   document.documentElement.classList.toggle('view-full', box().classList.contains('full'));
   // leaving full screen (button, Esc): the focus goes back to the button unless it is already elsewhere on the page
   if (!on && (document.activeElement === document.body || box().contains(document.activeElement))) $('fullScreen').focus();
-  if (viewer) { viewer.resize(); viewer.render(); }
+  for (const v of [viewer, viewer2]) if (v) { v.resize(); v.render(); }
 }
 function toggleFull(on = !isFull()) {
   // the window-filling mode is also used when the browser refuses full screen, so it is left on its own
@@ -307,31 +394,47 @@ function download(name, data, type, el = 'saveStatus') {
   if (url.startsWith('blob:')) setTimeout(() => URL.revokeObjectURL(url), 2000);
   if (el === 'saveStatus') status(t.savedFmt(name)); else $(el).textContent = t.savedFmt(name);
 }
-$('savePng').onclick = () => { if (!viewer || !structure()) return; viewer.render(); download(fileName(label(current), defaultName(current)) + '.png', viewer.pngURI()); };
+// two structures side by side: one image of both views, placed as on the screen (side by side, or one above the other)
+const sideShown = () => !!viewer2 && !$('viewer2').hidden;
+async function joinPng(uris) {
+  const images = await Promise.all(uris.map(uri => { const bin = atob(uri.split(',')[1]); return createImageBitmap(new Blob([Uint8Array.from(bin, c => c.charCodeAt(0))], { type: 'image/png' })); }));
+  const below = $('viewer2').offsetTop > 0, canvas = document.createElement('canvas'), [a, b] = images;
+  canvas.width = below ? Math.max(a.width, b.width) : a.width + b.width; canvas.height = below ? a.height + b.height : Math.max(a.height, b.height);
+  const g = canvas.getContext('2d'); g.drawImage(a, 0, 0); g.drawImage(b, below ? 0 : a.width, below ? a.height : 0);
+  return canvas.toDataURL('image/png');
+}
+const pngName = () => fileName(label(current), defaultName(current)) + (sideShown() ? `_${fileName(label(compareWith), defaultName(compareWith))}` : '') + '.png';
+$('savePng').onclick = async () => {
+  if (!viewer || !structure()) return;
+  viewer.render(); const name = pngName();
+  if (!sideShown()) { download(name, viewer.pngURI()); return; }
+  viewer2.render(); download(name, await joinPng([viewer.pngURI(), viewer2.pngURI()]));
+};
 // The same 3D view drawn larger: 3Dmol.js sizes its canvas by window.devicePixelRatio, which is raised for one frame
 // so that the longer side has LARGE_PNG pixels (or the largest size WebGL allows). Saved at 300 dpi.
 const LARGE_PNG = 3000;
-function largePng() {
-  const el = $('viewer'), w = el.clientWidth, h = el.clientHeight, canvas = viewer.getCanvas();
+function largePng(v = viewer, el = $('viewer')) {
+  const w = el.clientWidth, h = el.clientHeight, canvas = v.getCanvas();
   const gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
   const limit = gl ? Math.min(gl.getParameter(gl.MAX_RENDERBUFFER_SIZE), ...gl.getParameter(gl.MAX_VIEWPORT_DIMS)) : LARGE_PNG;
   const k = Math.min(LARGE_PNG, limit) / Math.max(w, h), own = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio');
   let uri = null;
   try {
     Object.defineProperty(window, 'devicePixelRatio', { value: k, configurable: true });
-    viewer.resize(); viewer.render();
+    v.resize(); v.render();
     // a drawing buffer smaller than asked (memory) would stretch the image: the normal size is saved then
-    if (!gl || (gl.drawingBufferWidth === canvas.width && gl.drawingBufferHeight === canvas.height)) uri = viewer.pngURI();
+    if (!gl || (gl.drawingBufferWidth === canvas.width && gl.drawingBufferHeight === canvas.height)) uri = v.pngURI();
   } finally {
     if (own) Object.defineProperty(window, 'devicePixelRatio', own); else delete window.devicePixelRatio;
-    viewer.resize(); viewer.render();
+    v.resize(); v.render();
   }
-  return uri || viewer.pngURI();
+  return uri || v.pngURI();
 }
-$('savePngLarge').onclick = () => {
+$('savePngLarge').onclick = async () => {
   if (!viewer || !structure()) return;
-  const bin = atob(largePng().split(',')[1]), bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
-  download(fileName(label(current), defaultName(current)) + '.png', setPngDpi(bytes, 300), 'image/png');
+  const name = pngName(), uri = sideShown() ? await joinPng([largePng(), largePng(viewer2, $('viewer2'))]) : largePng();
+  const bin = atob(uri.split(',')[1]), bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
+  download(name, setPngDpi(bytes, 300), 'image/png');
 };
 const EXT = { xyz: 'xyz', gjf: 'gjf', orca: 'inp', csv: 'csv', pdb: 'pdb', mol: 'mol', sdf: 'sdf', mol2: 'mol2' };
 const WITH_ORDERS = ['mol', 'sdf', 'mol2'];
@@ -403,7 +506,7 @@ $('copyText').onclick = async () => {
     status(ok ? t.copied : t.copyFailed, !ok);
   }
 };
-$('name').oninput = () => { edited = true; names[current] = $('name').value; const b = $('structureTable').tBodies[0].rows[current]; if (b) b.querySelector('.select').textContent = label(current); const o = $('structureSelect').options[current]; if (o) o.textContent = label(current); renderHead(); status(''); renderSave(); };
+$('name').oninput = () => { edited = true; names[current] = $('name').value; if (compared()) showCompare(comparedAtoms(), sideShown()); const b = $('structureTable').tBodies[0].rows[current]; if (b) b.querySelector('.select').textContent = label(current); const o = $('structureSelect').options[current]; if (o) o.textContent = label(current); renderHead(); status(''); renderSave(); };
 $('format').onchange = () => { settings.format = $('format').value; saveSettings(); status(''); renderSave(); };
 $('charge').oninput = () => { edited = true; charges[current] = $('charge').value.trim() === '' ? NaN : Number($('charge').value); renderSave(); draw(false); };
 $('mult').oninput = () => { edited = true; mults[current] = $('mult').value.trim() === '' ? NaN : Number($('mult').value); renderSave(); draw(false); };
@@ -511,6 +614,7 @@ function renderReport() {
   $('ignored').innerHTML = result.ignored.slice(0, 500).map(x => lineItem(x.line, x.text, x.name ? `<span class="tag">${esc(t.usedAsName)}</span>` : '')).join('');
 }
 function select(i) {
+  if (i === compareWith) compareWith = current; // the structure compared becomes the one shown: the two change places
   current = i; picked = []; $('picked').textContent = t.pickHint; status('');
   [...$('structureTable').tBodies[0].rows].forEach((row, k) => row.setAttribute('aria-current', String(k === i)));
   const s = structure();
@@ -523,6 +627,8 @@ function select(i) {
 // ---- reading ----
 function read() {
   const text = $('paste').value, lost = edited; edited = false;
+  // the note on a structure of a paper applies only while its text is in the box
+  if (text !== sharedText) $('sharedNote').hidden = true;
   result = parseCoordinates(text, { unit: $('unit').value, columns: $('columns').value });
   // the choice for side-by-side tables is shown while such a table is read or a choice is set
   $('columnsField').hidden = !result.notices.some(x => x.kind === 'sideBySide') && $('columns').value === 'auto';
@@ -530,6 +636,7 @@ function read() {
   names = result.structures.map((s, i) => s.name || t.unnamed(i + 1));
   charges = result.structures.map(s => s.charge ?? 0); mults = result.structures.map(s => s.mult ?? 1);
   current = 0; picked = [];
+  if (compareWith >= result.structures.length || compareWith === 0) compareWith = -1;
   const any = result.structures.length > 0, typed = text.trim() !== '';
   $('results').hidden = !typed;
   for (const id of ['structures', 'save', 'quickSave']) $(id).hidden = !any;
@@ -541,6 +648,8 @@ function read() {
   if (lost && any) status(t.editsLost, true);
 }
 $('structureSelect').onchange = () => select(Number($('structureSelect').value));
+$('compareWith').onchange = () => { compareWith = Number($('compareWith').value); draw(true); };
+$('compareMode').onchange = () => { compareMode = $('compareMode').value; draw(true); };
 let timer = 0;
 // files are read asynchronously: typing, clearing, an example or another file makes a pending read stale
 let loading = 0;
@@ -701,6 +810,30 @@ $('exampleMenu').addEventListener('keydown', e => { if (e.key === 'Escape' && $(
 $('undoExample').onclick = () => { if (beforeExample == null) return; $('paste').value = beforeExample.text; $('unit').value = beforeExample.unit; beforeExample = null; $('exampleUndo').hidden = true; read(); $('paste').focus(); };
 $('paste').addEventListener('input', () => { beforeExample = null; $('exampleUndo').hidden = true; });
 
+// Structures from the owner's published papers, opened by a link from the publications page (?s=name). Only the names
+// listed here are loaded, from files of this site. &compare=2 (&layout=overlay) compares the first structure with another.
+const SHARED = {
+  'epicatechin-trimer': { source: 'Eur. J. Org. Chem. 2021, 777–781', load: () => import('./structures/epicatechin-trimer.js?v=20261213-22') },
+  'vescalagin-castalagin': { source: 'Org. Lett. 2015, 17, 46–49', load: () => import('./structures/vescalagin-castalagin.js?v=20261213-22') },
+  'theacitrins': { source: 'J. Nat. Prod. 2016, 79, 189–195', load: () => import('./structures/theacitrins.js?v=20261213-22') },
+  'goupiolone-b': { source: 'Angew. Chem. Int. Ed. 2017, 56, 11855–11859', load: () => import('./structures/goupiolone-b.js?v=20261213-22') },
+  'davidiin': { source: 'New J. Chem. 2025, 49, 11068–11079', load: () => import('./structures/davidiin.js?v=20261213-22') },
+  'punicafolin': { source: 'New J. Chem. 2025, 49, 11068–11079', load: () => import('./structures/punicafolin.js?v=20261213-22') },
+  'mallotusinin': { source: 'J. Nat. Prod. 2026, 89, 64–72', load: () => import('./structures/mallotusinin.js?v=20261213-22') },
+};
+let sharedText = null;
+async function openShared() {
+  const q = new URLSearchParams(location.search), key = q.get('s');
+  if (!key || !Object.hasOwn(SHARED, key) || $('paste').value.trim()) return;
+  const me = ++loading;
+  try {
+    const { default: text } = await SHARED[key].load(); if (me !== loading) return;
+    $('paste').value = sharedText = text; read(); $('sharedNote').textContent = [t.sharedLoaded(SHARED[key].source), t.sharedNotes[key]].filter(Boolean).join(lang === 'en' ? ' ' : ''); $('sharedNote').hidden = false;
+    const c = Number(q.get('compare')) - 1;
+    if (Number.isInteger(c) && c > 0 && c < result.structures.length) { compareWith = c; compareMode = q.get('layout') === 'overlay' ? 'overlay' : 'side'; $('compareMode').value = compareMode; draw(true); }
+  } catch (e) { if (me === loading) $('fileStatus').textContent = t.sharedFailed; }
+}
+
 // ---- start ----
 for (const [id, key] of [['style', 'style'], ['background', 'background'], ['format', 'format'], ['palette', 'palette'], ['shading', 'shading']]) { $(id).value = settings[key]; if ($(id).value !== settings[key]) { settings[key] = DEFAULTS[key]; $(id).value = settings[key]; } }
 // a change of projection refits the view
@@ -709,3 +842,4 @@ for (const id of ['style', 'background', 'palette', 'shading']) $(id).onchange =
 $('route').value = settings.route; $('keywords').value = settings.keywords;
 applyBackground();
 read();
+openShared();

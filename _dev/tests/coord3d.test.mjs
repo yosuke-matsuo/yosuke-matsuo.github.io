@@ -8,7 +8,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { parseCoordinates, cleanLine, elementOf, readAtom } from '../../coord3d/parse.js';
-import { analyze, formulaText, molecularWeight, findBonds, spinPossible, summarizeFixes, lineRanges, distance, angle, dihedral, mirrorImage } from '../../coord3d/analyze.js';
+import { analyze, formulaText, molecularWeight, findBonds, spinPossible, summarizeFixes, lineRanges, distance, angle, dihedral, mirrorImage, superpose } from '../../coord3d/analyze.js';
 import { toXyz, toXyzAll, toGjf, toOrca, toCsv, toPdb, toMol, toSdf, toMol2, fileName } from '../../coord3d/export.js';
 import { perceiveBondOrders, checkInputBonds } from '../../coord3d/bondorder.js';
 import { setPngDpi, crc32, paletteColor } from '../../coord3d/figure.js';
@@ -1433,4 +1433,173 @@ test('SI files saved by the owner: running foot at the end, a compound number ov
   assert.equal(cleanLine('H\t1\t1.09\t2\t109.5').text, 'H 1 1.09 2 109.5');
   assert.equal(parseCoordinates('O\nH\t1\t0.96\nH\t1\t0.96\t2\t104.5').structures.length, 0);
   same(one(WATER.map(([s, x, y, z]) => [s, x.toFixed(4), 1, y.toFixed(4), 1, z.toFixed(4), 1].join('\t')).join('\n')), WATER);
+});
+
+test('superposition: a turned and moved copy gives RMSD 0, the mirror image does not, other elements are not superposed', () => {
+  const read = text => parseCoordinates(text).structures[0];
+  const a = read('C 0.0 0.0 0.0\nC 1.53 0.0 0.0\nO 2.05 1.35 0.0\nC -0.52 -0.72 1.25\nH 2.9 1.4 0.4');
+  // turned 120 degrees about (1, 1, 1) (x -> y -> z -> x) and moved
+  const b = { atoms: a.atoms.map(p => ({ ...p, x: p.zc + 3, y: p.x - 1, zc: p.y + 2 })) };
+  const fit = superpose(a, b);
+  assert.equal(fit.count, 4); assert.ok(fit.rmsd < 1e-6);
+  fit.atoms.forEach((p, i) => assert.ok(distance(p, a.atoms[i]) < 1e-6));
+  const m = superpose(a, mirrorImage(b));
+  assert.ok(m.rmsd > 0.1, `the mirror image is not turned onto the structure (${m.rmsd})`);
+  // one atom of four moved by 0.4 A: the RMSD without a turn is 0.4 / 2; the best fit gives less, but not 0
+  const c = { atoms: a.atoms.map((p, i) => (i === 2 ? { ...p, zc: p.zc + 0.4 } : p)) };
+  const r = superpose(a, c).rmsd; assert.ok(r > 0.05 && r < 0.2, String(r));
+  assert.equal(superpose(a, { atoms: a.atoms.slice(0, 4) }), null);
+  assert.equal(superpose(a, { atoms: a.atoms.map((p, i) => (i === 2 ? { ...p, sym: 'N', z: 7 } : p)) }), null);
+  // only hydrogens: all the atoms are used
+  const h = read('H 0 0 0\nH 0.74 0 0'), hf = superpose(h, { atoms: h.atoms.map(p => ({ ...p, y: p.y + 1 })) });
+  assert.equal(hf.count, 2); assert.equal(hf.hydrogens, true);
+});
+
+test('structures of published papers: each one listed in app.js is a file of this site and is read without changes', async () => {
+  const app = fs.readFileSync(path.join(root, 'coord3d/app.js'), 'utf8');
+  const listed = [...app.matchAll(/'([a-z0-9-]+)': \{ source: '[^']+', load: \(\) => import\('\.\/structures\/([a-z0-9-]+)\.js\?v=[0-9-]+'\) \}/g)];
+  assert.ok(listed.length >= 1);
+  assert.deepEqual(listed.map(m => m[2] + '.js').sort(), fs.readdirSync(path.join(root, 'coord3d/structures')).sort());
+  for (const [, key, file] of listed) {
+    assert.equal(key, file);
+    const { default: text } = await import(`../../coord3d/structures/${file}.js`);
+    const r = parseCoordinates(text);
+    assert.ok(r.structures.length >= 1); assert.equal(r.fixes.length, 0); assert.equal(r.unread.length, 0);
+    for (const st of r.structures) { const a = analyze(st); assert.equal(a.close.length, 0); assert.equal(a.isolated.length, 0); }
+  }
+  const { default: trimer } = await import('../../coord3d/structures/epicatechin-trimer.js');
+  assert.equal(formulaText(parseCoordinates(trimer).structures[0].atoms), 'C45H36O18');
+  // mallotusinin: the 1C4 and 3S1 conformers, the same atoms in the same order (superposed in the comparison)
+  const { default: mal } = await import('../../coord3d/structures/mallotusinin.js');
+  const [c1, c2] = parseCoordinates(mal).structures;
+  assert.equal(formulaText(c1.atoms), 'C41H26O25'); assert.ok(superpose(c1, c2).rmsd > 0.5);
+});
+
+test('a table of two structures side by side copied column by column (left column, then right, on each page)', () => {
+  // chlorobenzene (left column) and fluorobenzene (right column) with the same ring: read together they overlap
+  const ring = k => [Math.cos(k * Math.PI / 3), Math.sin(k * Math.PI / 3)], f = v => v.toFixed(6);
+  const make = (x, d) => [...[0, 1, 2, 3, 4, 5].map(k => ['C', 1.39 * ring(k)[0], 1.39 * ring(k)[1], 0]),
+    [x, (1.39 + d) * ring(0)[0], (1.39 + d) * ring(0)[1], 0], ...[1, 2, 3, 4, 5].map(k => ['H', 2.47 * ring(k)[0], 2.47 * ring(k)[1], 0])];
+  const left = make('Cl', 1.74), right = make('F', 1.35), row = ([e, x, y, z]) => `${e} ${f(x)} ${f(y)} ${f(z)}`;
+  const round = a => a.map(([e, x, y, z]) => [e, +f(x), +f(y), +f(z)]);
+  // two pages: 7 rows of each column on the first page, the rest on the second page after a running head
+  const text = ['Conformer 1', 'MP2/cc-pVDZ', '1 2', ...left.slice(0, 7).map(row), ...right.slice(0, 7).map(row), 'Supplementary Information for a journal',
+    ...left.slice(7).map(row), ...right.slice(7).map(row)].join('\n');
+  const r = parseCoordinates(text);
+  assert.equal(r.structures.length, 2);
+  same(r.structures[0], round(left), 1e-6); same(r.structures[1], round(right), 1e-6);
+  // "1 2" above the table heads the columns; it is not a charge and multiplicity
+  assert.deepEqual(r.structures.map(s => [s.charge, s.mult]), [[null, null], [null, null]]);
+  assert.deepEqual(r.fixes.filter(x => x.kind === 'columnCopy').map(x => x.text), ['4–28']);
+  // the same with no line between the pages
+  const plain = parseCoordinates([...left.slice(0, 7), ...right.slice(0, 7), ...left.slice(7), ...right.slice(7)].map(row).join('\n'));
+  assert.equal(plain.structures.length, 2); same(plain.structures[0], round(left), 1e-6); same(plain.structures[1], round(right), 1e-6);
+  // one page
+  const page = parseCoordinates([...left, ...right].map(row).join('\n'));
+  assert.equal(page.structures.length, 2); same(page.structures[0], round(left), 1e-6);
+  // a structure with two overlapping molecules that do not split into two connected molecules stays as it was
+  const broken = parseCoordinates([...left.slice(0, 7), ...right.slice(0, 3)].map(row).join('\n'));
+  assert.equal(broken.structures.length, 1); assert.equal(broken.structures[0].atoms.length, 10);
+});
+
+test('thermochemistry lines of Gaussian above the atoms are not taken as the name', () => {
+  const s = one('Thermal correction to Enthalpy= 0.346960\nSum of electronic and thermal Enthalpies= -1636.524903\nSum of electronic and thermal Free Energies= -1636.607812\nE= -1636.8718634 a.u., number of negative frequencies = 0\n0 1\nO 0 0 0.1173\nH 0 0.7572 -0.4692\nH 0 -0.7572 -0.4692\n');
+  assert.equal(s.name, ''); assert.deepEqual([s.charge, s.mult], [0, 1]);
+});
+
+test('a running head that appears once and a page number between the rows of one molecule are skipped', () => {
+  // ethanol cut after the heavy atoms by "Author et al. / Journal" and the page number 13
+  const text = 'Structure no.: 1\nC -0.0076 0.5527 0.0000\nC -1.2440 -0.3196 0.0000\nO 1.1497 -0.2817 0.0000\nAuthor et al. / Some Journal\n13\nH -0.0485 1.2056 0.8823\nH -0.0485 1.2056 -0.8823\nH -1.2667 -0.9612 0.8855\nH -1.2667 -0.9612 -0.8855\nH -2.1474 0.2953 0.0000\nH 1.9290 0.2851 0.0000\n';
+  const s = one(text);
+  assert.equal(s.atoms.length, 9); assert.equal(s.name, 'Structure no.: 1');
+  assert.deepEqual(s.result.fixes.filter(x => x.kind === 'skippedInside').map(x => x.text), ['Author et al. / Some Journal', '13']);
+  // two whole molecules with a title and a number between them stay apart
+  const two = parseCoordinates('O 0 0 0.1173\nH 0 0.7572 -0.4692\nH 0 -0.7572 -0.4692\nMethane\n5\nC 0 0 0\nH 0.629 0.629 0.629\nH -0.629 -0.629 0.629\nH -0.629 0.629 -0.629\nH 0.629 -0.629 -0.629\n');
+  assert.equal(two.structures.length, 2);
+});
+
+test('atoms run on in one line after a heading, over several lines with page labels, are read in the order of the text', () => {
+  // propane: ten atoms after "Optimized geometry coordinates:", a page label, then the last atom on its own line
+  const at = ['C 0.0000 0.5863 0.0000', 'C -1.2681 -0.2626 0.0000', 'C 1.2681 -0.2626 0.0000', 'H 0.0000 1.2449 0.8760', 'H 0.0000 1.2449 -0.8760',
+    'H -2.1648 0.3605 0.0000', 'H -1.3010 -0.9087 0.8814', 'H -1.3010 -0.9087 -0.8814', 'H 2.1648 0.3605 0.0000', 'H 1.3010 -0.9087 0.8814', 'H 1.3010 -0.9087 -0.8814'];
+  const text = `Optimized geometry coordinates: ${at.slice(0, 10).join(' ')}\nS49\n${at[10]}\n`;
+  const r = parseCoordinates(text);
+  assert.equal(r.structures.length, 1);
+  assert.equal(r.structures[0].atoms.map(a => a.sym).join(''), 'CCCHHHHHHHH');
+  assert.deepEqual(r.structures[0].atoms.map(a => a.x), at.map(t => +t.split(' ')[1]));
+  assert.ok(r.fixes.some(x => x.kind === 'headingCut') && r.fixes.some(x => x.kind === 'runOn'));
+  assert.ok(!r.notices.some(n => n.kind === 'sideBySide'));
+  // six atoms on a line followed by a longer line, across a page label, are run on as well
+  const r2 = parseCoordinates(`${at.slice(0, 4).join(' ')} ${at.slice(4, 6).join(' ')}\nS50\n${at.slice(6).join(' ')} ${at.slice(0, 3).map(t => t.replace(/0\.0000$/, '9.0000')).join(' ')}\n`);
+  assert.ok(r2.fixes.some(x => x.kind === 'runOn'));
+  // a heading with a single atom after it stays a title line
+  assert.ok(!parseCoordinates('Energy: H 1.0 2.0 3.0\n').fixes.some(x => x.kind === 'headingCut'));
+});
+
+test('column headings copied one per line between the title and the atoms are not taken as the name', () => {
+  const rows = ['C 0.0000 0.0000 0.0000', 'O 0.0000 0.0000 1.2050', 'H 0.0000 0.9430 -0.5870', 'H 0.0000 -0.9430 -0.5870'];
+  const text = ['Table S3. Cartesian coordinates of formaldehyde', 'Symbol', 'X', 'Y', 'Z', ...rows.flatMap(r => r.split(' '))].join('\n');
+  const r = parseCoordinates(text);
+  assert.equal(r.structures.length, 1); assert.equal(r.structures[0].atoms.length, 4);
+  assert.equal(r.structures[0].name, 'Table S3. Cartesian coordinates of formaldehyde');
+  assert.equal(parseCoordinates(`Atom X Y Z\n${rows.join('\n')}\n`).structures[0].name, '');
+});
+
+test('a Gaussian orientation table copied one value per line, row by row, is rebuilt into atom rows', () => {
+  // water: center number, atomic number, atomic type, X, Y, Z; the column headings one per line
+  const rows = [[1, 8, 0, '0.000000', '0.000000', '0.117300'], [2, 1, 0, '0.000000', '0.757200', '-0.469200'], [3, 1, 0, '0.000000', '-0.757200', '-0.469200']];
+  const head = ['Table S8. M06-2X/6-31G(d,p) Cartesian coordinates and electronic energy (E, au) of water', 'HF=-76.4089', '-'.repeat(40), 'Center', 'Atomic', 'Atomic', 'Coordinates (Angstroms)', 'Number', 'Number', 'Type', 'X', 'Y', 'Z', '-'.repeat(40)];
+  const r = parseCoordinates([...head, ...rows.flat()].join('\n') + '\n');
+  assert.equal(r.structures.length, 1);
+  const s = r.structures[0];
+  assert.equal(s.atoms.map(a => a.sym).join(''), 'OHH');
+  assert.deepEqual(s.atoms.map(a => a.y), [0, 0.7572, -0.7572]);
+  assert.equal(s.name, head[0]);
+  assert.ok(r.fixes.some(x => x.kind === 'valueLines'));
+  // without the atomic type column (older Gaussian)
+  const five = parseCoordinates(rows.map(x => [x[0], x[1], x[3], x[4], x[5]]).flat().join('\n') + '\n');
+  assert.equal(five.structures[0].atoms.map(a => a.sym).join(''), 'OHH');
+  // numbers that do not count up from 1 are not taken as such a table
+  assert.ok(!parseCoordinates(['1', '8', '0', '0.1', '0.2', '0.3', '3', '1', '0', '0.4', '0.5', '0.6'].join('\n')).fixes.some(x => x.kind === 'valueLines'));
+});
+
+test('a name run on after the last row with a tab, and a title line of the charge and multiplicity only', () => {
+  const w = ['O 0.000000 0.000000 0.117300', 'H 0.000000 0.757200 -0.469200', 'H 0.000000 -0.757200 -0.469200'];
+  const text = ` water_A\nΔG = -76.400000 Hartree\n Charge = 0 Multiplicity = 1\n${w.join('\n')}\twater_B\nΔG = -76.300000 Hartree\n Charge = +1 Multiplicity = 2\n${w.join('\n')}\n`;
+  const r = parseCoordinates(text);
+  assert.deepEqual(r.structures.map(s => [s.name, s.atoms.length, s.charge, s.mult]), [['water_A', 3, 0, 1], ['water_B', 3, 1, 2]]);
+  assert.equal(r.unread.length, 0);
+  assert.ok(r.fixes.some(x => x.kind === 'tailCut'));
+  // cells of a spreadsheet keep their last column on the row
+  assert.ok(!parseCoordinates('O\t0.0\t0.0\t0.1173\tx\nH\t0.0\t0.7572\t-0.4692\tx\n').fixes.some(x => x.kind === 'tailCut'));
+});
+
+test('an XYZ block with a count of atoms is not regrouped into columns, even with repeated atoms', () => {
+  const w = 'O 0.000000 0.000000 0.117300\nH 0.000000 0.757200 -0.469200\nH 0.000000 -0.757200 -0.469200';
+  const r = parseCoordinates(`6\ntwo waters on top of each other\n${w}\n${w}\n`);
+  assert.equal(r.structures.length, 1);
+  assert.equal(r.structures[0].atoms.length, 6); assert.equal(r.structures[0].declared, 6);
+  assert.ok(!r.fixes.some(x => x.kind === 'columnCopy'));
+  assert.ok(analyze(r.structures[0]).close.length > 0);
+});
+
+test('a side-by-side table of six or more columns is still a table, not atoms run on in one line', () => {
+  const row = a => Array(6).fill(a).join(' ');
+  const text = `${row('O 0.000000 0.000000 0.117300')}\n${row('H 0.000000 0.757200 -0.469200')}\n${row('H 0.000000 -0.757200 -0.469200')}\n`;
+  const r = parseCoordinates(text);
+  assert.ok(r.notices.some(n => n.kind === 'sideBySide'));
+  assert.ok(!r.fixes.some(x => x.kind === 'runOn'));
+  assert.equal(parseCoordinates(text, { columns: 'split' }).structures.length, 6);
+});
+
+test('a side-by-side table whose right column ends early is still a table', () => {
+  const w = (dx, el) => el === 'He' ? `He ${dx}.000000 0.000000 0.000000` : null;
+  const cell = (k, r) => k === 5 ? (r === 0 ? `He ${k * 10}.000000 0.000000 0.000000` : null)
+    : [`O ${k * 10}.000000 0.000000 0.117300`, `H ${k * 10}.000000 0.757200 -0.469200`, `H ${k * 10}.000000 -0.757200 -0.469200`][r];
+  void w;
+  const text = [0, 1, 2].map(r => [0, 1, 2, 3, 4, 5].map(k => cell(k, r)).filter(Boolean).join(' ')).join('\n') + '\n';
+  const r = parseCoordinates(text);
+  assert.ok(r.notices.some(n => n.kind === 'sideBySide'));
+  assert.ok(!r.fixes.some(x => x.kind === 'runOn'));
+  assert.deepEqual(r.structures.map(s => s.atoms.length), [3, 3, 3, 3, 3, 1]);
 });

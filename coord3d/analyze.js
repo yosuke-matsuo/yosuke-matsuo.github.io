@@ -1,6 +1,6 @@
 // Composition, molecular weight, bonds from distances, and checks of a structure read by parse.js.
-import { SYMBOLS, covalentRadius, BOND_TOLERANCE } from './elements.js?v=20261213-13';
-import { ATOMIC_WEIGHTS } from './atomic-weights.js?v=20261213-13';
+import { SYMBOLS, covalentRadius, BOND_TOLERANCE } from './elements.js?v=20261213-22';
+import { ATOMIC_WEIGHTS } from './atomic-weights.js?v=20261213-22';
 
 export const CLOSE_LIMIT = 0.5; // angstrom: two atoms closer than this are reported
 // Metals of groups 1 and 2 (Li, Na, K, Rb, Cs; Mg, Ca, Sr, Ba) with the charge of their ion: their contacts with other
@@ -24,6 +24,48 @@ export function dihedral(a, b, c, d) {
   return w <= -180 ? 180 : w;
 }
 // the mirror image: x changes sign
+// Superposition of structure b onto structure a (Horn, J. Opt. Soc. Am. A 1987, 4, 629): the proper rotation and
+// translation that give the least root-mean-square deviation over the atoms other than hydrogen (all atoms when there are
+// only hydrogens). Only for the same elements in the same order; otherwise null.
+export function superpose(a, b) {
+  if (!a || !b || a.atoms.length !== b.atoms.length || !a.atoms.length || a.atoms.some((p, i) => p.z !== b.atoms[i].z)) return null;
+  let use = a.atoms.map((p, i) => i).filter(i => a.atoms[i].z !== 1);
+  if (!use.length) use = a.atoms.map((p, i) => i);
+  const n = use.length, P = i => [a.atoms[i].x, a.atoms[i].y, a.atoms[i].zc], Q = i => [b.atoms[i].x, b.atoms[i].y, b.atoms[i].zc];
+  const ca = [0, 0, 0], cb = [0, 0, 0];
+  for (const i of use) { const p = P(i), q = Q(i); for (let k = 0; k < 3; k++) { ca[k] += p[k] / n; cb[k] += q[k] / n; } }
+  const S = [[0, 0, 0], [0, 0, 0], [0, 0, 0]]; let ga = 0, gb = 0;
+  for (const i of use) {
+    const p = P(i).map((v, k) => v - ca[k]), q = Q(i).map((v, k) => v - cb[k]);
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) S[r][c] += q[r] * p[c];
+    ga += p[0] ** 2 + p[1] ** 2 + p[2] ** 2; gb += q[0] ** 2 + q[1] ** 2 + q[2] ** 2;
+  }
+  const [[xx, xy, xz], [yx, yy, yz], [zx, zy, zz]] = S;
+  const N = [[xx + yy + zz, yz - zy, zx - xz, xy - yx], [yz - zy, xx - yy - zz, xy + yx, zx + xz], [zx - xz, xy + yx, -xx + yy - zz, yz + zy], [xy - yx, zx + xz, yz + zy, -xx - yy + zz]];
+  const { values, vectors } = jacobi4(N);
+  let k = 0; for (let m = 1; m < 4; m++) if (values[m] > values[k]) k = m;
+  const [w, x, y, z] = vectors.map(row => row[k]);
+  const R = [[w * w + x * x - y * y - z * z, 2 * (x * y - w * z), 2 * (x * z + w * y)], [2 * (x * y + w * z), w * w - x * x + y * y - z * z, 2 * (y * z - w * x)], [2 * (x * z - w * y), 2 * (y * z + w * x), w * w - x * x - y * y + z * z]];
+  const rmsd = Math.sqrt(Math.max(0, (ga + gb - 2 * values[k]) / n));
+  const place = q => { const d = [q.x - cb[0], q.y - cb[1], q.zc - cb[2]]; return R.map((row, r) => row[0] * d[0] + row[1] * d[1] + row[2] * d[2] + ca[r]); };
+  return { rmsd, count: n, hydrogens: use.length === a.atoms.length && a.atoms.some(p => p.z === 1), atoms: b.atoms.map(q => { const [px, py, pz] = place(q); return { ...q, x: px, y: py, zc: pz }; }) };
+}
+// eigenvalues and eigenvectors (columns) of a symmetric 4 x 4 matrix (Jacobi rotations)
+function jacobi4(m) {
+  const A = m.map(r => [...r]), V = [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]];
+  for (let sweep = 0; sweep < 50; sweep++) {
+    let off = 0; for (let p = 0; p < 4; p++) for (let q = p + 1; q < 4; q++) off += A[p][q] ** 2;
+    if (off < 1e-22) break;
+    for (let p = 0; p < 4; p++) for (let q = p + 1; q < 4; q++) {
+      if (Math.abs(A[p][q]) < 1e-30) continue;
+      const th = (A[q][q] - A[p][p]) / (2 * A[p][q]), t = Math.sign(th || 1) / (Math.abs(th) + Math.sqrt(th * th + 1)), c = 1 / Math.sqrt(t * t + 1), s = t * c;
+      for (let k = 0; k < 4; k++) { const akp = A[k][p], akq = A[k][q]; A[k][p] = c * akp - s * akq; A[k][q] = s * akp + c * akq; }
+      for (let k = 0; k < 4; k++) { const apk = A[p][k], aqk = A[q][k]; A[p][k] = c * apk - s * aqk; A[q][k] = s * apk + c * aqk; }
+      for (let k = 0; k < 4; k++) { const vkp = V[k][p], vkq = V[k][q]; V[k][p] = c * vkp - s * vkq; V[k][q] = s * vkp + c * vkq; }
+    }
+  }
+  return { values: A.map((r, i) => r[i]), vectors: V };
+}
 export function mirrorImage(structure) { return { ...structure, atoms: structure.atoms.map(a => ({ ...a, x: a.x === 0 ? 0 : -a.x })) }; }
 
 // Hill order: C, H, then the other symbols in alphabetical order (all alphabetical without carbon).

@@ -43,14 +43,14 @@
  }
 }
 </script>
-<link rel="icon" href="../icon.svg?v=20261213-13" type="image/svg+xml">
-<link rel="apple-touch-icon" href="../apple-touch-icon.png?v=20261213-13">
-<link rel="stylesheet" href="../style.css?v=20261213-13">
+<link rel="icon" href="../icon.svg?v=20261213-22" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png?v=20261213-22">
+<link rel="stylesheet" href="../style.css?v=20261213-22">
 </head>
 <body>
 <a class="skip-link" href="#main" data-t="skip">Skip to content</a>
 <header class="site-header">
-<h1 class="brand"><img class="brand-icon" src="../icon.svg?v=20261213-13" alt="" width="26" height="26">Coord3D<span class="brand-sub" data-t="brandSub"> (3D Viewer and Converter for Molecular Coordinates)</span></h1>
+<h1 class="brand"><img class="brand-icon" src="../icon.svg?v=20261213-22" alt="" width="26" height="26">Coord3D<span class="brand-sub" data-t="brandSub"> (3D Viewer and Converter for Molecular Coordinates)</span></h1>
 <a class="home-link" href="../../en/tools.html" data-home="tools">← <span data-t="toolsPage">Tools</span></a>
 <div class="language-switch" role="group" aria-label="Language" data-t-label="languageLabel"><button type="button" id="langJa" lang="ja" aria-pressed="false">日本語</button><button type="button" id="langEn" lang="en" aria-pressed="true">English</button></div>
 </header>
@@ -77,7 +77,9 @@
 </div>
 <div class="pane" id="viewPane">
 <div class="view-head" id="viewHead" hidden><label class="inline-field" id="pickBox" hidden><span data-t="shownLabel">Structure</span><select id="structureSelect"></select></label><span id="viewInfo"></span><a href="#report" id="warnLink" hidden></a></div>
-<div class="viewer-box dark"><div id="viewer" tabindex="0" role="application" aria-label="3D view of the molecule. Drag to rotate, scroll to zoom. Arrow keys rotate, Shift + left and right switch structures, + and - zoom, 0 resets the view." data-t-label="viewerLabel"></div><p id="viewerEmpty" class="viewer-empty" data-t="viewerEmpty">The structure appears here.</p><button type="button" id="clearPick" class="clear-pick" data-t="clearPick" hidden>Clear selection</button><div class="struct-nav" id="structNav" hidden><button type="button" id="prevStruct" aria-label="Previous structure (←)" data-t-label="prevStruct" title="Previous structure (←)" data-t-title="prevStruct">‹</button><span id="structPos" aria-live="polite"></span><button type="button" id="nextStruct" aria-label="Next structure (→)" data-t-label="nextStruct" title="Next structure (→)" data-t-title="nextStruct">›</button></div><button type="button" id="fullScreen" class="full-toggle" data-t="fullScreen" aria-pressed="false" disabled>Full screen</button></div>
+<div class="viewer-box dark"><div id="viewer" tabindex="0" role="application" aria-label="3D view of the molecule. Drag to rotate, scroll to zoom. Arrow keys rotate, Shift + left and right switch structures, + and - zoom, 0 resets the view." data-t-label="viewerLabel"></div><div id="viewer2" tabindex="0" role="application" aria-label="3D view of the structure compared. It turns with the view on the left (above)." data-t-label="viewer2Label" hidden></div><span id="tag1" class="pane-tag" hidden></span><span id="tag2" class="pane-tag" hidden></span><p id="viewerEmpty" class="viewer-empty" data-t="viewerEmpty">The structure appears here.</p><button type="button" id="clearPick" class="clear-pick" data-t="clearPick" hidden>Clear selection</button><div class="struct-nav" id="structNav" hidden><button type="button" id="prevStruct" aria-label="Previous structure (←)" data-t-label="prevStruct" title="Previous structure (←)" data-t-title="prevStruct">‹</button><span id="structPos" aria-live="polite"></span><button type="button" id="nextStruct" aria-label="Next structure (→)" data-t-label="nextStruct" title="Next structure (→)" data-t-title="nextStruct">›</button></div><button type="button" id="fullScreen" class="full-toggle" data-t="fullScreen" aria-pressed="false" disabled>Full screen</button></div>
+<p id="sharedNote" class="shared-note" hidden></p>
+<p id="compareInfo" class="hint" role="status" hidden></p>
 <ul id="legend" class="legend" aria-label="Element colors" data-t-label="legendLabel" hidden></ul>
 <p id="picked" class="hint" role="status" data-t="pickHint">Click an atom to see its number, element and coordinates; click two to four atoms in a row to see a distance, angle or dihedral (Esc clears the selection).</p>
 <p id="readSummary" class="read-summary" hidden></p>
@@ -108,6 +110,10 @@
 <label class="check"><input type="checkbox" id="outline"><span data-t="outline">Outline</span></label>
 <label class="check"><input type="checkbox" id="perspective" checked><span data-t="perspective">Perspective</span></label>
 <label class="check"><input type="checkbox" id="fog" checked><span data-t="fog">Fade the back</span></label>
+</div>
+<div class="controls" id="compareControls" hidden>
+<label class="inline-field"><span data-t="compareLabel">Compare with</span><select id="compareWith"><option value="-1" data-t="compareNone">None (one view)</option></select></label>
+<label class="inline-field"><span data-t="compareModeLabel">Layout</span><select id="compareMode" disabled><option value="side" data-t="compareSide">Side by side</option><option value="overlay" data-t="compareOverlay">Overlay</option></select></label>
 </div>
 </details>
 <div id="save" class="save-box" hidden>
@@ -170,7 +176,7 @@
 
 <footer><p>© 2026 <a href="../../en/index.html" data-home="index">Yosuke Matsuo</a> · <a href="../../en/tools.html" data-home="tools" data-t="toolsPage">Tools</a></p><p><a href="https://github.com/yosuke-matsuo/yosuke-matsuo.github.io/tree/main/coord3d" data-t="sourceCode" target="_blank" rel="noopener noreferrer">Source code</a> · <span data-t="codeLicense">Coord3D program: </span><a href="../LICENSE.txt">MIT License</a></p></footer>
 </main>
-<script src="../vendor/3Dmol-min.js?v=20261213-13"></script>
-<script type="module" src="../app.js?v=20261213-13"></script>
+<script src="../vendor/3Dmol-min.js?v=20261213-22"></script>
+<script type="module" src="../app.js?v=20261213-22"></script>
 </body>
 </html>
