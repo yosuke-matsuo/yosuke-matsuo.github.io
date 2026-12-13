@@ -1,5 +1,5 @@
 // Sentences for papers / Supporting Information, a checker for reported HRMS values, and batch input.
-import {IONS,ELECTRON_MASS,parseFormula,formula,mass,ionCounts} from './core.js?v=20261213-5';
+import {IONS,ELECTRON_MASS,parseFormula,formula,mass,ionCounts} from './core.js?v=20261213-6';
 const MINUS='−';
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
@@ -62,9 +62,10 @@ const NORMALIZE=[
  [/([\[(]\s*\d*\s*M(?![a-z])[^\[\]()\n]{0,28}?[A-Za-z\d])\s*([+-])\s*([\])])(?!\s*\d*\s*[+-](?![\d.]))/g,m=>{const x=/^([\s\S]*?)\s*([+-])\s*([\])])$/.exec(m);return x[1]+x[3]+x[2];}]];
 // for the checker only: a bracketed formula with atoms taken away ("[C13H14N2 - H]-") is read as the ion formula
 // (C13H13N2-); it is left as written when the atoms cannot be taken away
-const KEYWORD_FOR=String.raw`\b(?:[Cc]alc(?:ulated|d\.?|['’]d|\.)?|CALC(?:ULATED|D\.?)?|[Rr]equires?)\s{0,12}(?:[Ff]or|FOR|[Aa]s)\s{0,12}:?\s{0,12}`;
+const KEYWORD_FOR=String.raw`\b(?:[Cc]alc(?:ulated|d\.?|['’]d|\.)?|CALC(?:ULATED|D\.?)?|[Rr]equires?)\s*(?:[Ff]or|FOR|[Aa]s)\s*(?::\s*)?`;
 const ION_FIRST=new RegExp(String.raw`(${KEYWORD_FOR})([\[(]\s*\d*\s*M(?![a-z])[^\])\n]{0,24}[\])])(?:\s*(\d*[+-]))?\s*(,)?\s*(\[\s*(?:[A-Z][a-z]?\d*)+\s*\]\s*(\d*[+-])|(?:[A-Z][a-z]?\d*)+(\d*[+-])?)(?![A-Za-z\d])\s*,?`);
-const SPLIT_FORMULA=/(\b(?:calc(?:ulated|d\.?|['’]d|\.)?|requires?)\s{0,12}(?:for|as)\s{0,12}:?\s{0,12}\[?\s{0,12})([A-Z][A-Za-z\d]*(?:[ \t]+(?:\d{1,3}(?:[A-Z][A-Za-z\d]*)?|[A-Z][A-Za-z\d]*)(?![\w.]|,\d|(?<=[ \t]\d{1,3})[ \t]*[+\-−–]))+)/i;
+const SPLIT_FORMULA=/(\b(?:calc(?:ulated|d\.?|['’]d|\.)?|requires?)\s*(?:for|as)\s*(?::\s*)?(?:\[\s*)?)([A-Z][A-Za-z\d]*(?:[ \t]+(?:\d{1,3}(?:[A-Z][A-Za-z\d]*)?|[A-Z][A-Za-z\d]*)(?![\w.]|,\d|(?<=[ \t]\d{1,3})[ \t]*[+\-−–]))+)/i;
+const LABEL=String.raw`(?:\d{1,3}[a-z]{0,2}'?(?:-[A-Z][A-Za-z\d]*)?|[Cc]hemical\s+[Ff]ormula\s*:)\s+`,LABEL_AFTER=new RegExp(String.raw`^(${KEYWORD_FOR})${LABEL}`);
 const READ_ONLY=[
  // an ion notation broken by a line break in a PDF copy ("[M\n+ H]+") is joined
  [/[\[(]\s*\d*\s*M(?![a-z])[^\[\]()\n]{0,20}\n[^\[\]()\n]{0,20}[\])]\s*\d*\s*[+-]/g,m=>m.replace(/\s*\n\s*/,' ')],
@@ -72,7 +73,7 @@ const READ_ONLY=[
  [/(?<=\[\s*)\(\s*((?:[A-Z][a-z]?\d*)+)\s*\)(?=\s*[+-]\s*\d*[A-Z])/g,m=>m.replace(/^\(\s*|\s*\)$/g,'')],
  // a compound number or "Chemical Formula:" between the keyword and the formula ("calcd for 3b [C66H54OOsP3]+",
  // "calculated for Chemical Formula: C27H17BrN2") is left out
- [new RegExp(String.raw`(?<=${KEYWORD_FOR})(?:\d{1,3}[a-z]{0,2}'?(?:-[A-Z][A-Za-z\d]*)?|[Cc]hemical\s+[Ff]ormula\s*:)\s+(?=[\[(]?\s*[A-Z][a-z]?\d)`,'g'),''],
+ [new RegExp(String.raw`(${KEYWORD_FOR})${LABEL}(?=[\[(]?\s*[A-Z][a-z]?\d)`,'g'),m=>LABEL_AFTER.exec(m)[1]],
  // the ion notation first and the formula after it ("calc. for [M + Na]+, [C27H18F6NaO4S2]+, 607.0443",
  // "calcd for [M+H] [C22H36IN2O3]+ 551.1613"): the formula is read first, and an ion written without its charge
  // takes the charge of the formula
