@@ -214,6 +214,19 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
     const dt = await p.evaluateHandle(() => { const d = new DataTransfer(); d.items.add(new File(['C 0 0 0\nO 0 0 1.13\n'], 'co.xyz', { type: 'text/plain' })); return d; });
     await p.dispatchEvent('#inputPane', 'drop', { dataTransfer: dt }); await p.waitForFunction(() => document.querySelector('#structureTable tbody tr td')?.textContent === 'co');
     ok((await p.textContent('#structureTable tbody tr td:nth-child(3)')) === 'CO', 'a dropped file is read');
+    // a CIF over 10 MB: its reflection data is left out, and the structure is read; other files stay limited to 10 MB
+    {
+      const cell = '_cell_length_a 5\n_cell_length_b 5\n_cell_length_c 5\n_cell_angle_alpha 90\n_cell_angle_beta 90\n_cell_angle_gamma 90\n';
+      const atoms = 'loop_\n_atom_site_label\n_atom_site_type_symbol\n_atom_site_fract_x\n_atom_site_fract_y\n_atom_site_fract_z\nO1 O 0 0 0.0235\nH1 H 0 0.1514 -0.0938\nH2 H 0 -0.1514 -0.0938\n';
+      const hkl = '   1   2   3   1234.56   12.34\n'.repeat(400000);
+      await p.setInputFiles('#file', [file('big.cif', `data_big\n${cell}${atoms}_shelx_hkl_file\n;\n${hkl};\n`)]);
+      await p.waitForFunction(() => document.querySelector('#structureTable tbody tr td')?.textContent === 'big');
+      const st = await p.textContent('#fileStatus'), box = (await p.inputValue('#paste')).length;
+      ok(st.includes('big.cif の回折データ・埋め込まれたファイルなど 400001 行は') && box < 2000 && (await p.textContent('#structureTable tbody tr td:nth-child(3)')) === 'H2O', `a 12 MB CIF is read without its reflection data (${st}; ${box} characters in the box)`);
+      await p.setInputFiles('#file', [file('big.xyz', '3\n\nO 0 0 0.1173\nH 0 0.7572 -0.4692\nH 0 -0.7572 -0.4692\n' + '\n'.repeat(11 * 1024 * 1024))]);
+      await p.waitForFunction(() => document.querySelector('#fileStatus').textContent.includes('big.xyz'));
+      ok((await p.textContent('#fileStatus')) === 'big.xyz は大きすぎます（合計 10 MB まで。CIF は 1 ファイル 50 MB まで）。', 'other files over 10 MB are refused');
+    }
     // other formats: a PDB file and a two-dimensional MOL file, each read in its own format
     await p.setInputFiles('#file', [file('hoh.pdb', 'HETATM    1  O   HOH A   1       0.000   0.000   0.117  1.00  0.00           O\nHETATM    2  H1  HOH A   1       0.000   0.757  -0.469  1.00  0.00           H\nHETATM    3  H2  HOH A   1       0.000  -0.757  -0.469  1.00  0.00           H\nEND\n'),
       file('drawn.mol', 'ethene\n  made-up\n\n  2  1  0  0  0  0  0  0  0  0999 V2000\n    0.0000    0.0000    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0\n    1.3300    0.0000    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0\n    2.0000    1.0000    0.0000 O   0  0  0  0  0  0  0  0  0  0  0  0\n  1  2  2  0\nM  END\n'.replace('  2  1  0', '  3  1  0'))]);

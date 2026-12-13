@@ -8,10 +8,10 @@
 //   ignored = other lines that are not coordinates, each { line, text }
 //   notices = things to tell the user, each { kind, ... }
 // Line numbers are 1-based. Coordinates are returned in angstrom.
-import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261213-3';
-import { readFormat } from './formats.js?v=20261213-3';
-import { findBonds } from './analyze.js?v=20261213-3';
-import { gaussianUnits } from './export.js?v=20261213-3';
+import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261213-10';
+import { readFormat } from './formats.js?v=20261213-10';
+import { findBonds } from './analyze.js?v=20261213-10';
+import { gaussianUnits } from './export.js?v=20261213-10';
 
 const DUMMY = new Set(['X', 'Xx', 'Bq', 'Tv', 'Q', 'Du', 'Lp', 'Gh']);
 const MINUS_CLASS = '−–—‐‑‒﹣˗➖';
@@ -107,6 +107,67 @@ function joinsOn(before, after, f = 1) {
     }
   }
   return bond;
+}
+
+// The atoms of a structure read so far, with their bonds (cells of 3 A, connected pieces and the number of bonds of
+// each atom), kept as rows are added so that each empty line inside a structure costs only the rows after it.
+// Coordinates times f give angstrom.
+const bondOf = (a, b, d) => { const r = covalentRadius(a.el.z) + covalentRadius(b.el.z); return d < 0.5 * r ? 'close' : d < 1.2 * r ? 'bond' : null; };
+const cellKey = c => c.join(',');
+function* near(cells, p) {
+  const c = p.map(v => Math.floor(v / 3));
+  for (let x = -2; x <= 2; x++) for (let y = -2; y <= 2; y++) for (let z = -2; z <= 2; z++) yield* cells.get(cellKey([c[0] + x, c[1] + y, c[2] + z])) || [];
+}
+function pieceGraph(f) {
+  const g = { f, atoms: [], p: [], cells: new Map(), parent: [], degree: [], count: 0 };
+  g.find = i => { while (g.parent[i] !== i) i = g.parent[i] = g.parent[g.parent[i]]; return i; };
+  g.add = list => {
+    for (const a of list) {
+      const i = g.atoms.length, q = coordsOf(a).map(v => v * f);
+      g.atoms.push(a); g.p.push(q); g.parent.push(i); g.degree.push(0); g.count++;
+      for (const j of near(g.cells, q)) {
+        const d = Math.hypot(q[0] - g.p[j][0], q[1] - g.p[j][1], q[2] - g.p[j][2]);
+        if (d > 0.5 * (covalentRadius(a.el.z) + covalentRadius(g.atoms[j].el.z)) && bondOf(a, g.atoms[j], d) === 'bond') {
+          g.degree[i]++; g.degree[j]++;
+          const x = g.find(i), y = g.find(j);
+          if (x !== y) { g.parent[x] = y; g.count--; }
+        }
+      }
+      const k = cellKey(q.map(v => Math.floor(v / 3)));
+      if (!g.cells.has(k)) g.cells.set(k, []);
+      g.cells.get(k).push(i);
+    }
+  };
+  return g;
+}
+
+// whether two parts that an empty line separates are pieces of one molecule: they are bonded to each other with no atoms
+// coinciding (as in joinsOn), together they make fewer molecules than apart, at least one part is not a whole molecule
+// by itself (a lone atom, or more than one piece), and no H or halogen gets a second bond. Two whole molecules after
+// each other stay apart. `above` is the pieceGraph of the atoms before the empty line.
+function piecesJoin(above, after) {
+  const f = above.f, below = pieceGraph(f);
+  below.add(after);
+  const cross = [];
+  for (let i = 0; i < after.length; i++) {
+    const q = below.p[i];
+    for (const j of near(above.cells, q)) {
+      const kind = bondOf(after[i], above.atoms[j], Math.hypot(q[0] - above.p[j][0], q[1] - above.p[j][1], q[2] - above.p[j][2]));
+      if (kind === 'close') return false;
+      if (kind === 'bond') cross.push([j, i]);
+    }
+  }
+  if (!cross.length) return false;
+  if (!(above.atoms.length === 1 || after.length === 1 || above.count > 1 || below.count > 1)) return false;
+  // bonds between two atoms that are not too close (an atom at exactly half the distance joins but is not bonded)
+  const real = cross.filter(([j, i]) => { const q = below.p[i], d = Math.hypot(q[0] - above.p[j][0], q[1] - above.p[j][1], q[2] - above.p[j][2]); return d > 0.5 * (covalentRadius(after[i].el.z) + covalentRadius(above.atoms[j].el.z)); });
+  const upper = new Map(), lower = new Map();
+  for (const [j, i] of real) { upper.set(j, (upper.get(j) || 0) + 1); lower.set(i, (lower.get(i) || 0) + 1); }
+  const single = z => z === 1 || z === 9 || z === 17 || z === 35 || z === 53;
+  for (const [j, n] of upper) if (single(above.atoms[j].el.z) && above.degree[j] + n > 1) return false;
+  for (const [i, n] of lower) if (single(after[i].el.z) && below.degree[i] + n > 1) return false;
+  // a bond between the parts joins two pieces that were apart
+  return real.length > 0;
 }
 
 // Columns of a side-by-side table are separate molecules when no bond or close contact joins two columns (a molecule cut into columns
@@ -219,6 +280,10 @@ const reSeparator = /^[-=_*#~.─-╿\s]{3,}$/;
 const reHeader = /standard orientation|input orientation|z-matrix orientation|center\s+atomic|number\s+number|coordinates?\s*[([]|^cartesian\s+coordinates?:?$|^(?:atom|atoms|element|symbol|label|center|no\.?|#)?\s*x\s+y\s+z\b|^(?:atom|element|symbol|label|no\.?)\b.*\bx\b.*\by\b.*\bz\b|^xyz:?$|^\$|^\*\s*xyz|^\*$|^end$|^(?:#|%)\S|^-{2,}\s*link1|^no\s+lb\s+za/i;
 const rePageJunk = /^(?:\d{1,4}|SI?\s?-?\s?\d{1,4}|(?:page|p\.)\s*S?-?\d+(?:\s*(?:\/|of)\s*\d+)?|S?\d+\s*(?:\/|of)\s*S?\d+|[-–—]\s*S?\d+\s*[-–—])$/i;
 // a heading that says the table goes on ("Ethanol (continued)", "Table S2. Cont.")
+// the line a publisher prints on every page of a downloaded PDF ("Downloaded from pubs.acs.org/... by <name> on
+// 13 December 2026", "Downloaded via <institution> on December 13, 2026 at 01:23:45 (UTC).", "Published on 1 May 2026.
+// Downloaded by <name> on 5/13/2026 9:00:00 AM."): a page break, also where it appears only once in a copy
+const reDownloaded = /^(?:Published on\b.{0,80}?\.\s*)?Downloaded (?:from|via|by)\s.{0,400}?\son\s+\[?(?:\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4}|\d{1,2}\s+[A-Z][a-z]{2,8}\.?\s+\d{4}|[A-Z][a-z]{2,8}\.?\s+\d{1,2},?\s+\d{4})\b/;
 const reContinued = /(?:^|[\s(])(?:cont(?:inued|'d|\.)|続き)\)?\s*$/i;
 // column headings: X Y Z, after a word each ("IM x y z", "Atom X Y Z Atom X Y Z")
 const reXYZHeads = /^(?:\S+\s+)?x\s+y\s+z(?:\s+\S+\s+x\s+y\s+z)*$/i;
@@ -614,11 +679,56 @@ function parseLines(rawLines, options) {
   }
 
   // 2. atom lines, with lines that were split in two put back together
+  // the number of decimals of the coordinates around line i, when the atom lines there (three or more within ten lines,
+  // other than i and i + 1) all have the same number in every coordinate; null otherwise
+  const decimals = x => { const m = /\.(\d*)$/.exec(x); return m ? m[1].length : null; };
+  const placesAround = i => {
+    let d = null, n = 0;
+    for (let k = Math.max(0, i - 10); k <= Math.min(N - 1, i + 11); k++) {
+      // rows above are already read (a row whose number was put back from the next line is left out)
+      if (k === i || k === i + 1 || !tokens[k].length || (rec[k] && !(rec[k].cls === 'atom' && rec[k + 1]?.cls !== 'cont'))) continue;
+      const a = readAtom(tokens[k]); if (!a || a.zmatrix) continue;
+      const nums = tokens[k].filter(hasDot).map(decimals);
+      for (const x of nums) { if (x === null || (d !== null && x !== d)) return null; d = x; }
+      n++;
+    }
+    return n >= 3 ? d : null;
+  };
+  // a number broken by a line break in a row that is short of coordinates ("C 0.0000 0.00 ⏎ 00 0.7650"): the digits
+  // that start the next line are put back when the number has fewer decimals than all coordinates around it and the
+  // digits make up the difference. A whole row is not changed ("C 0.0000 0.0000 0.765 ⏎ 2" may end with a page
+  // number); a whole row ending in a decimal point ("0.") before a line of digits is listed as unreadable
+  const brokenNumber = (i, t, complete) => {
+    const j = i + 1, last = t[t.length - 1];
+    if (j >= N || rec[j] || tokens[j].length < 1 || !/^\d{1,8}$/.test(tokens[j][0]) || !hasDot(last)) return null;
+    const k = decimals(last); if (k === null) return null;
+    const d = placesAround(i);
+    // digits alone on their line must be followed by another atom row, and must not be the number of the atoms that
+    // follow (the count line of the next XYZ block)
+    const atomRow = k => k < N && !rec[k] && tokens[k].length && readAtom(tokens[k]) && !readAtom(tokens[k]).zmatrix;
+    const rowsFrom = k => { let n = 0; while (atomRow(k + n)) n++; return n; };
+    const lone = tokens[j].length === 1, count = parseInt(tokens[j][0], 10);
+    const countLine = lone && (!atomRow(j + 1) || rowsFrom(j + 1) === count || rowsFrom(j + 2) === count);
+    if (!complete && d !== null && k < d && tokens[j][0].length === d - k && !countLine) return t.slice(0, -1).concat(last + tokens[j][0], tokens[j].slice(1));
+    // ("0." among numbers with decimals, the line after the digits another atom row)
+    const others = t.filter(hasDot).slice(0, -1).map(decimals);
+    return k === 0 && tokens[j].length === 1 && others.length && others.every(x => x > 0) && j + 1 < N && readAtom(tokens[j + 1]) ? 'unsure' : null;
+  };
   for (let i = 0; i < N; i++) {
     if (rec[i]) continue;
     const t = tokens[i];
     if (!t.length) { rec[i] = { cls: 'blank' }; continue; }
     let a = readAtom(t);
+    {
+      const fixed = (a && !a.zmatrix) || (!a && t.length >= 2 && elementOf(t[0]) && !isNum(t[0]) && t.slice(1).every(isNum)) ? brokenNumber(i, t, !!a) : null;
+      if (fixed === 'unsure') { rec[i] = { cls: 'text', suspect: 'splitNumber', bad: true }; continue; }
+      const b = fixed && readAtom(fixed);
+      if (b && !b.zmatrix && !b.extraColumns && !b.zOnly) {
+        rec[i] = { cls: 'atom', ...b }; rec[i + 1] = { cls: 'cont' }; noteFixes(i, cleaned[i].fixes);
+        fixes.push({ line: i + 1, kind: 'numberJoined', text: rawLines[i].trim() + ' ⏎ ' + rawLines[i + 1].trim() });
+        continue;
+      }
+    }
     if (a && !a.zmatrix) { rec[i] = { cls: 'atom', ...a }; noteFixes(i, cleaned[i].fixes); continue; }
     if (a && a.zmatrix) { rec[i] = { cls: 'text', suspect: 'zmatrix' }; continue; }
     // a comment after the coordinates ("H 0.9 0.0 -0.5 ! comment", also # and //)
@@ -720,6 +830,7 @@ function parseLines(rawLines, options) {
       const atEdge = lines.filter(i => nearPage.includes(i) || top(i) || foot(i)).length;
       if (nearPage.length >= 1 && (atEdge === lines.length || (lines.length >= 5 && atEdge >= 0.8 * lines.length))) for (const i of lines) rec[i].pageHead = true;
     }
+    for (let i = 0; i < N; i++) if (rec[i].cls === 'text' && rec[i].kind === 'other' && reDownloaded.test(cleaned[i].text)) rec[i].pageHead = rec[i].stamp = true;
   }
 
   // a Gaussian route section runs from the # line to the first empty line: Units=AU on a continuation line
@@ -793,7 +904,7 @@ function parseLines(rawLines, options) {
       }
     }
     // a page number two lines above is not a number of atoms unless the atoms agree with it
-    const members = [first]; let count = first.atoms.length, end = r;
+    const members = [first]; let count = first.atoms.length, end = r, graph = null, added = 0;
     if (declared !== null && count < declared) {
       let total = count, e = r;
       while (e + 1 < runs.length && total < declared) {
@@ -836,7 +947,7 @@ function parseLines(rawLines, options) {
         // marks the break in text from some readers); at least one page number or form feed
         const pageLine = k => rec[k].kind === 'page' || (rec[k].kind === 'count' && rec[k].page);
         const pageOnly = g.length >= 1 && g.filter(k => rec[k].cls !== 'blank').length <= 4 && g.length <= 10 && g.every(k => pageLine(k) || rec[k].pageHead || rec[k].cls === 'blank')
-          && g.some(k => pageLine(k) || /\f/.test(rawLines[k])) && (g.some(pageLine) || g.every(k => rec[k].cls === 'blank' || rec[k].pageHead)) && !nextDeclared && declared === null
+          && g.some(k => pageLine(k) || rec[k].stamp || /\f/.test(rawLines[k])) && (g.some(pageLine) || g.every(k => rec[k].cls === 'blank' || rec[k].pageHead)) && !nextDeclared && declared === null
           // over a running head (which may also be the name of a structure) only when the rows after it are bonded
           // to the atoms above it and none coincide
           && (!g.some(k => rec[k].pageHead) || joins(members.flatMap(m => m.atoms), next.atoms));
@@ -851,10 +962,18 @@ function parseLines(rawLines, options) {
           && joins(members.flatMap(m => m.atoms), next.atoms);
         // up to three unreadable atom lines (listed as such), with no empty line around them
         const unreadable = g.length >= 1 && g.length <= 3 && g.every(k => rec[k].bad) && next.from - prev.to - 1 === g.length;
+        // one or two empty lines inside a structure (the rows after them are a piece of the same molecule)
+        const pieces = g.length === 0 && next.from - prev.to - 1 <= 2 && !nextDeclared && declared === null && !midName
+          && (() => { const unit = options.unit === 'angstrom' || options.unit === 'bohr' ? options.unit : members.some(m => m.atoms.some(a => a.bohr)) ? 'bohr' : unitNow,
+              f = unit === 'bohr' ? BOHR : 1;
+            if (!graph || graph.f !== f) { graph = pieceGraph(f); added = 0; }
+            for (; added < members.length; added++) graph.add(members[added].atoms);
+            return piecesJoin(graph, next.atoms); })();
         // rows of two different side-by-side tables are not joined
         const tableOf = x => x.atoms.find(t => t.table)?.table;
         if (tableOf(prev) && tableOf(next) && tableOf(prev) !== tableOf(next)) break;
-        if (!(serial || pageOnly || goesOn || midName || unreadable)) break;
+        if (!(serial || pageOnly || goesOn || midName || unreadable || pieces)) break;
+        if (pieces && !(serial || pageOnly || goesOn || midName || unreadable)) fixes.push({ line: next.from + 1, kind: 'blankJoined', text: `${prev.to + 1}–${next.from + 1}` });
         members.push(next); end++;
       }
     }

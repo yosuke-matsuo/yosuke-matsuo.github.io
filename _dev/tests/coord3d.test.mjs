@@ -16,6 +16,7 @@ import { BOHR, SYMBOLS, covalentRadius } from '../../coord3d/elements.js';
 import { ATOMIC_WEIGHTS } from '../../coord3d/atomic-weights.js';
 import { ATOMIC_WEIGHTS as HRMS_WEIGHTS } from '../../hrms-calc/atomic-weights.js';
 import { strings } from '../../coord3d/text.js';
+import { trimCif } from '../../coord3d/formats.js';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const close = (a, b, eps = 1e-9) => Math.abs(a - b) <= eps;
@@ -312,6 +313,32 @@ N N . GLY A 3 9.000 0.000 0.000
   same(altCif.structures[0], [['C', 1, 0, 0], ['O', 5, 0, 0], ['N', 9, 0, 0]]);
   // columns lost by copying; the element is the last column
   same(one('HETATM 1 O1 UNL 1 0.000 0.000 0.117 1.00 0.00 O\nHETATM 2 H1 UNL 1 0.000 0.757 -0.469 1.00 0.00 H\n'), [['O', 0, 0, 0.117], ['H', 0, 0.757, -0.469]]);
+});
+
+test('parse: many empty lines inside one structure are joined without rebuilding the bonds each time', () => {
+  // a chain of 800 carbons with an empty line after every row but the first (each join used to rescan all atoms above)
+  const lines = [];
+  for (let i = 0; i < 800; i++) { lines.push(`C ${(1.5 * i).toFixed(4)} 0.0000 0.0000`); if (i > 0) lines.push(''); }
+  const t = Date.now(), r = parseCoordinates(lines.join('\n'));
+  assert.equal(r.structures.length, 1);
+  assert.equal(r.structures[0].atoms.length, 800);
+  assert.ok(Date.now() - t < 3000, `${Date.now() - t} ms`);
+});
+
+test('formats: a large CIF is read without its reflection data and embedded files', () => {
+  const cell = '_cell_length_a 5\n_cell_length_b 5\n_cell_length_c 5\n_cell_angle_alpha 90\n_cell_angle_beta 90\n_cell_angle_gamma 90\n';
+  const atoms = 'loop_\n_atom_site_label\n_atom_site_type_symbol\n_atom_site_fract_x\n_atom_site_fract_y\n_atom_site_fract_z\nO1 O 0 0 0.0235\nH1 H 0 0.1514 -0.0938\nH2 H 0 -0.1514 -0.0938\n';
+  const hkl = '   1   2   3   1234.56   12.34\n'.repeat(5000), refln = 'loop_\n_refln_index_h\n_refln_index_k\n_refln_index_l\n_refln_F_squared_meas\n_refln_F_squared_sigma\n' + hkl;
+  const cif = `data_w\n_chemical_formula_sum 'H2 O'\n${cell}${atoms}\n_shelx_hkl_file\n;\n${hkl};\n${refln}_shelx_res_checksum 123\nloop_\n_geom_bond_atom_site_label_1\n_geom_bond_atom_site_label_2\n_geom_bond_distance\nO1 H1 0.96\n`;
+  const { text, removed } = trimCif(cif);
+  assert.ok(removed >= 10000 && text.length < 2000, `${removed} lines left out, ${text.length} characters left`);
+  assert.ok(text.includes('_shelx_hkl_file\n?') && text.includes('_shelx_res_checksum 123') && text.includes('O1 H1 0.96'));
+  const a = parseCoordinates(cif).structures, b = parseCoordinates(text).structures;
+  assert.deepEqual(b.map(s => s.atoms.map(x => [x.sym, x.x, x.y, x.zc])), a.map(s => s.atoms.map(x => [x.sym, x.x, x.y, x.zc])));
+  assert.equal(b[0].atoms.length, 3);
+  // short text fields (a title, a method) and other loops stay as they are
+  const small = `data_s\n_publ_section_title\n;\nA short title\n;\n${cell}${atoms}`;
+  assert.deepEqual(trimCif(small), { text: small, removed: 0 });
 });
 
 test('formats: a CIF with fewer atoms than its formula is flagged as part of a molecule', () => {
@@ -1283,6 +1310,54 @@ test('SI files saved by the owner: running foot at the end, a compound number ov
   assert.deepEqual(parseCoordinates(torn).structures.filter(s => s.atoms.length > 2).map(s => s.atoms.length), [8]);
   // many repeated lines are checked in reasonable time
   const t0 = Date.now(); parseCoordinates('Supporting information\n\n'.repeat(20000) + rows(WATER)); assert.ok(Date.now() - t0 < 1000, `${Date.now() - t0} ms`);
+  // a publisher's download line that appears once (a copy of one page break; the comma of the date is read as a space), with or without the page number after it
+  for (const stamp of ['Downloaded from pubs. acs. org/ joceah/ article-supplement/ 1234567/ pdf/ jo5c00000_si_001/ by A. Researcher on 13 December 2026',
+    'Downloaded via EXAMPLE UNIV on December 13, 2026 at 01:23:45 (UTC).', 'Published on 01 May 2026. Downloaded by Example University on 5/13/2026 9:00:00 AM.'])
+    for (const page of [['S40'], []]) same(one(['TS1', ...L.slice(0, 4), stamp, ...page, ...L.slice(4)].join('\n')), ETHANE);
+  // two structures on either side of it are not joined when the rows below are not bonded to those above
+  assert.deepEqual(parseCoordinates([rows(WATER), 'Downloaded from example.org by A. Researcher on 13 December 2026', 'S41', rows(WATER)].join('\n')).structures.map(s => s.atoms.length), [3, 3]);
+  // empty lines inside a structure: the rows after them are joined when they are bonded to the rows above and one side
+  // is not a whole molecule by itself; whole molecules after each other stay apart
+  const W3 = rows(WATER).split('\n'), far = W3.map(l => l.replace(/^(\S+) (\S+)/, (m, e, x) => `${e} ${(+x + 10).toFixed(4)}`));
+  for (const t of [[...L.slice(0, 4), '', ...L.slice(4)], [...L.slice(0, 4), '', '', ...L.slice(4)], [L[0], L[1], '', L[2], L[3], L[4], '', L[5], '', '', L[6], L[7]],
+    [L[0], '', ...L.slice(1)], [...L.slice(0, 7), '', L[7]]]) {
+    const p = one(t.join('\n')); same(p, ETHANE); assert.ok(p.result.fixes.some(f => f.kind === 'blankJoined'));
+  }
+  same(one([W3[0], '', W3[1], '', W3[2]].join('\n')), WATER);
+  for (const t of [[...W3, '', ...W3], [...L, '', ...far], ['A', ...W3, '', 'B', ...W3]])
+    assert.deepEqual(parseCoordinates(t.join('\n')).structures.map(s => s.atoms.length), [t.length > 10 ? 8 : 3, 3]);
+  // a number broken by a line break in a row short of coordinates is put back when every other coordinate has the
+  // same number of decimals; a whole row is not changed (the line after it may be a page number) and the line after
+  // it is listed as skipped
+  const [e0, x0, y0, z0] = L[0].trim().split(/\s+/);
+  const split0 = one([`${e0} ${x0} ${y0.slice(0, -2)}`, `${y0.slice(-2)} ${z0}`, ...L.slice(1)].join('\n'));
+  same(split0, ETHANE); assert.ok(split0.result.fixes.some(f => f.kind === 'numberJoined'));
+  // also in the last row, where only the rows above show the number of decimals
+  const [e7, x7, y7, z7] = L[7].trim().split(/\s+/);
+  const split7 = one([...L.slice(0, 7), `${e7} ${x7} ${y7.slice(0, -2)}`, `${y7.slice(-2)} ${z7}`].join('\n'));
+  same(split7, ETHANE); assert.ok(split7.result.fixes.some(f => f.kind === 'numberJoined'));
+  for (const cut of [2, 3]) {
+    const row = L[0], end = row.length - cut, t = [row.slice(0, end), row.slice(end), ...L.slice(1)];
+    const p = parseCoordinates(t.join('\n'));
+    assert.deepEqual([p.structures.map(s => s.atoms.length), p.fixes.filter(f => f.kind === 'numberJoined').length, p.fixes.some(f => f.kind === 'skippedInside' && f.line === 2)], [[8], 0, true], t[0]);
+  }
+  assert.deepEqual(parseCoordinates([L[0].slice(0, -4), L[0].slice(-4), ...L.slice(1)].join('\n')).unread.map(u => [u.line, u.reason]), [[1, 'splitNumber']]);
+  const pageAfter = 'C 0.0000 0.0000 0.765\n2\nC 0.0000 0.0000 -0.7650\nH 0.0000 1.0200 1.1600\nH 0.0000 -1.0200 1.1600\nH 1.0200 0.0000 -1.1600\nH -1.0200 0.0000 -1.1600';
+  assert.equal(parseCoordinates(pageAfter).structures[0].atoms[0].zc, 0.765);
+  // a page number after a whole row is not taken, also when the zeros at the end are left out in the table
+  same(one([...L.slice(0, 4), '40', ...L.slice(4)].join('\n')), ETHANE);
+  same(one([...L.slice(0, 4), '40', ...L.slice(4)].map(l => l.replace(/0+(?=\s|$)/g, m => m.length > 1 ? '0' : m)).join('\n')), ETHANE);
+  // the count line of the next XYZ block (with or without a comment line) is not taken as the rest of a short number
+  for (const title of ['water2', '']) {
+    const xyz = `3\nwater\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 -0.4692\nH 0.0000 -0.7572 -0.469\n3\n${title}\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 -0.4692\nH 0.0000 -0.7572 -0.4692`;
+    assert.deepEqual(parseCoordinates(xyz).structures.map(s => [s.atoms.length, s.atoms[2].zc]), [[3, -0.469], [3, -0.4692]]);
+  }
+  // a row ending in "0." before a line of digits, with no other evidence, is listed as unreadable, not read as 0
+  const u = parseCoordinates('C 0.00 0.00 0.\n7650\nC 0.00 0.00 -0.77\nH 1.02 0.00 1.16');
+  assert.deepEqual(u.unread.map(x => [x.line, x.reason]), [[1, 'splitNumber']]);
+  // XYZ blocks written with "0." stay as they are
+  const fortran = '3\nwater\nO 0. 0. 0.1173\nH 0. 0.7572 -0.4692\nH 0. -0.7572 0.\n3\nwater2\nO 0. 0. 0.1173\nH 0. 0.7572 -0.4692\nH 0. -0.7572 -0.4692';
+  assert.deepEqual(parseCoordinates(fortran).structures.map(s => s.atoms.length), [3, 3]);
   // a lone number over the name ("1 ⏎ IM1", the label "1IM1") is not the number of atoms: the table goes on over a page number
   same(one(['1', 'IM1', ...L.slice(0, 5), '4', ...L.slice(5)].join('\n')), ETHANE);
   // a minus sign alone on its line, between the numbers of a split row ("N -1.6 ⏎ -3.3 ⏎ - ⏎ 0.07")
