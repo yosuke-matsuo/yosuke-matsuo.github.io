@@ -1519,15 +1519,19 @@ test('a running head that appears once and a page number between the rows of one
 });
 
 test('atoms run on in one line after a heading, over several lines with page labels, are read in the order of the text', () => {
-  // ethanol: six atoms after "Optimized geometry coordinates:", a page label, two atoms, a page label, then one per line
-  const at = ['C -0.0076 0.5527 0.0000', 'C -1.2440 -0.3196 0.0000', 'O 1.1497 -0.2817 0.0000', 'H -0.0485 1.2056 0.8823', 'H -0.0485 1.2056 -0.8823', 'H -1.2667 -0.9612 0.8855', 'H -1.2667 -0.9612 -0.8855', 'H -2.1474 0.2953 0.0000', 'H 1.9290 0.2851 0.0000'];
-  const text = `Optimized geometry coordinates: ${at.slice(0, 6).join(' ')}\nS49\n${at.slice(6, 8).join(' ')}\nS50\n${at[8]}\n`;
+  // propane: ten atoms after "Optimized geometry coordinates:", a page label, then the last atom on its own line
+  const at = ['C 0.0000 0.5863 0.0000', 'C -1.2681 -0.2626 0.0000', 'C 1.2681 -0.2626 0.0000', 'H 0.0000 1.2449 0.8760', 'H 0.0000 1.2449 -0.8760',
+    'H -2.1648 0.3605 0.0000', 'H -1.3010 -0.9087 0.8814', 'H -1.3010 -0.9087 -0.8814', 'H 2.1648 0.3605 0.0000', 'H 1.3010 -0.9087 0.8814', 'H 1.3010 -0.9087 -0.8814'];
+  const text = `Optimized geometry coordinates: ${at.slice(0, 10).join(' ')}\nS49\n${at[10]}\n`;
   const r = parseCoordinates(text);
   assert.equal(r.structures.length, 1);
-  assert.deepEqual(r.structures[0].atoms.map(a => a.sym).join(''), 'CCOHHHHHH');
+  assert.equal(r.structures[0].atoms.map(a => a.sym).join(''), 'CCCHHHHHHHH');
   assert.deepEqual(r.structures[0].atoms.map(a => a.x), at.map(t => +t.split(' ')[1]));
   assert.ok(r.fixes.some(x => x.kind === 'headingCut') && r.fixes.some(x => x.kind === 'runOn'));
   assert.ok(!r.notices.some(n => n.kind === 'sideBySide'));
+  // six atoms on a line followed by a longer line, across a page label, are run on as well
+  const r2 = parseCoordinates(`${at.slice(0, 4).join(' ')} ${at.slice(4, 6).join(' ')}\nS50\n${at.slice(6).join(' ')} ${at.slice(0, 3).map(t => t.replace(/0\.0000$/, '9.0000')).join(' ')}\n`);
+  assert.ok(r2.fixes.some(x => x.kind === 'runOn'));
   // a heading with a single atom after it stays a title line
   assert.ok(!parseCoordinates('Energy: H 1.0 2.0 3.0\n').fixes.some(x => x.kind === 'headingCut'));
 });
@@ -1586,4 +1590,16 @@ test('a side-by-side table of six or more columns is still a table, not atoms ru
   assert.ok(r.notices.some(n => n.kind === 'sideBySide'));
   assert.ok(!r.fixes.some(x => x.kind === 'runOn'));
   assert.equal(parseCoordinates(text, { columns: 'split' }).structures.length, 6);
+});
+
+test('a side-by-side table whose right column ends early is still a table', () => {
+  const w = (dx, el) => el === 'He' ? `He ${dx}.000000 0.000000 0.000000` : null;
+  const cell = (k, r) => k === 5 ? (r === 0 ? `He ${k * 10}.000000 0.000000 0.000000` : null)
+    : [`O ${k * 10}.000000 0.000000 0.117300`, `H ${k * 10}.000000 0.757200 -0.469200`, `H ${k * 10}.000000 -0.757200 -0.469200`][r];
+  void w;
+  const text = [0, 1, 2].map(r => [0, 1, 2, 3, 4, 5].map(k => cell(k, r)).filter(Boolean).join(' ')).join('\n') + '\n';
+  const r = parseCoordinates(text);
+  assert.ok(r.notices.some(n => n.kind === 'sideBySide'));
+  assert.ok(!r.fixes.some(x => x.kind === 'runOn'));
+  assert.deepEqual(r.structures.map(s => s.atoms.length), [3, 3, 3, 3, 3, 1]);
 });

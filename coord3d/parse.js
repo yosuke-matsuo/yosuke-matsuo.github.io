@@ -8,10 +8,10 @@
 //   ignored = other lines that are not coordinates, each { line, text }
 //   notices = things to tell the user, each { kind, ... }
 // Line numbers are 1-based. Coordinates are returned in angstrom.
-import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261213-21';
-import { readFormat } from './formats.js?v=20261213-21';
-import { findBonds } from './analyze.js?v=20261213-21';
-import { gaussianUnits } from './export.js?v=20261213-21';
+import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261213-22';
+import { readFormat } from './formats.js?v=20261213-22';
+import { findBonds } from './analyze.js?v=20261213-22';
+import { gaussianUnits } from './export.js?v=20261213-22';
 
 const DUMMY = new Set(['X', 'Xx', 'Bq', 'Tv', 'Q', 'Du', 'Lp', 'Gh']);
 const MINUS_CLASS = '−–—‐‑‒﹣˗➖';
@@ -825,9 +825,8 @@ function parseLines(rawLines, options) {
   for (let i = 0; i < N; i++) {
     if (rec[i] || !tokens[i].length) continue;
     const first = groupsOf(i); if (!first || first.length < 2) continue;
-    // atoms run on in one line ("C x y z C x y z ..." for a whole page): six or more on a line that the next line does
-    // not match in number, or a line after such a line (page lines between them), are read in the order of the text,
-    // not as columns of a table
+    // atoms run on in one line ("C x y z C x y z ..." for a whole page), or a line after such a line (page lines between
+    // them), are read in the order of the text, not as columns of a table
     const runOnBefore = () => {
       for (let k = i - 1; k >= 0 && k >= i - 4; k--) {
         if (rec[k]?.runOn) return true;
@@ -835,7 +834,8 @@ function parseLines(rawLines, options) {
       }
       return false;
     };
-    // a table of six or more columns has rows of the same number of atoms (and is split when asked)
+    // ten or more atoms on a line do not fit a page as columns; a table of six to nine columns never has more atoms in
+    // the next row (rows get shorter when the right columns end first), and is split when asked
     const nextWidth = () => {
       for (let k = i + 1; k < N && k <= i + 4; k++) {
         if (!tokens[k].length || (tokens[k].length <= 3 && rePageJunk.test(cleaned[k].text)) || rePageTail.test(cleaned[k].text)) continue;
@@ -843,7 +843,7 @@ function parseLines(rawLines, options) {
       }
       return 0;
     };
-    if (options.columns !== 'split' && ((first.length >= 6 && nextWidth() !== first.length) || runOnBefore())) {
+    if (options.columns !== 'split' && (first.length >= 10 || (first.length >= 6 && nextWidth() > first.length) || runOnBefore())) {
       rec[i] = { cls: 'columnRow', atoms: first, runOn: true };
       noteFixes(i, cleaned[i].fixes);
       fixes.push({ line: i + 1, kind: 'runOn', text: `${first.length}` });
