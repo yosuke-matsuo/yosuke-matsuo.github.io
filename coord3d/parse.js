@@ -8,10 +8,10 @@
 //   ignored = other lines that are not coordinates, each { line, text }
 //   notices = things to tell the user, each { kind, ... }
 // Line numbers are 1-based. Coordinates are returned in angstrom.
-import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261213-16';
-import { readFormat } from './formats.js?v=20261213-16';
-import { findBonds } from './analyze.js?v=20261213-16';
-import { gaussianUnits } from './export.js?v=20261213-16';
+import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261213-17';
+import { readFormat } from './formats.js?v=20261213-17';
+import { findBonds } from './analyze.js?v=20261213-17';
+import { gaussianUnits } from './export.js?v=20261213-17';
 
 const DUMMY = new Set(['X', 'Xx', 'Bq', 'Tv', 'Q', 'Du', 'Lp', 'Gh']);
 const MINUS_CLASS = '−–—‐‑‒﹣˗➖';
@@ -34,6 +34,12 @@ export function cleanLine(raw) {
     if (m && m.index > 0 && reDownloaded.test(s.slice(m.index + m[0].length)) && (s.slice(0, m.index).match(/\d\.\d/g) || []).length >= 3) {
       fixes.add('downloadCut'); s = s.slice(0, m.index);
     }
+  }
+  // a heading with the atoms run on after it on the same line ("Optimized geometry coordinates: C -3.15 0.85 0.31 C ..."):
+  // the atoms are read without the heading (at least two atoms, so that a title such as "Energy: H 1.0 2.0 3.0" is kept)
+  {
+    const m = /^([^:\d]{3,80}):\s+(?=[A-Z][a-z]?\s+[+\-−]?\d+\.\d+\s+[+\-−]?\d+\.\d+\s+[+\-−]?\d+\.\d+\s+[A-Z][a-z]?\s+[+\-−]?\d+\.\d+\s)/.exec(s);
+    if (m) { fixes.add('headingCut'); s = s.slice(m[0].length); }
   }
   s = s.replace(/[！-～]/g, c => { if (/[０-９＋－．]/.test(c)) fixes.add('fullwidth'); return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); });
   // cells copied from a spreadsheet (separated by tabs): a decimal comma in a cell ("0,1173") and a coordinate that the
@@ -454,6 +460,7 @@ const reDownloaded = /^(?:Published on\b.{0,80}?\.\s*)?Downloaded (?:from|via|by
 const reContinued = /(?:^|[\s(])(?:cont(?:inued|'d|\.)|続き)\)?\s*$/i;
 // column headings: X Y Z, after a word each ("IM x y z", "Atom X Y Z Atom X Y Z")
 const reXYZHeads = /^(?:\S+\s+)?x\s+y\s+z(?:\s+\S+\s+x\s+y\s+z)*$/i;
+const reColumnHead = /^(?:symbols?|atoms?|elements?|atom\s+(?:type|symbol)|(?:atomic\s+)?(?:number|no\.?)|[XYZxyz](?:\s*[(/\[]\s*(?:Å|A|angstroms?|bohr)\s*[)\]]?)?)$/i;
 // a running head or foot that ends with the page number ("Version December 7, 2019 submitted to Materials S7 of S31")
 const rePageTail = /(?:^|\s)(?:S\d{1,4}\s*(?:\/|of)\s*S\d{1,4}|page\s+S?\d{1,4}(?:\s*(?:\/|of)\s*S?\d{1,4})?)$/i;
 const reEnergyWord = /hartree|\ba\.u\.|kcal|kj\b|\bev\b|cm-1|cm−1|scf done|energy|energies|enthalp(?:y|ies)|gibbs|imaginary|frequenc|nimag|zpe|zpve|\bE\s*[(=:]|\bG\s*[(=:]|\bH\s*[(=:]|エネルギー|振動数/i;
@@ -771,6 +778,21 @@ function parseLines(rawLines, options) {
   for (let i = 0; i < N; i++) {
     if (rec[i] || !tokens[i].length) continue;
     const first = groupsOf(i); if (!first || first.length < 2) continue;
+    // atoms run on in one line ("C x y z C x y z ..." for a whole page): six or more on a line, or a line after such a
+    // line (page lines between them), are read in the order of the text, not as columns of a table
+    const runOnBefore = () => {
+      for (let k = i - 1; k >= 0 && k >= i - 4; k--) {
+        if (rec[k]?.runOn) return true;
+        if (tokens[k].length && !(tokens[k].length <= 3 && rePageJunk.test(cleaned[k].text)) && !rePageTail.test(cleaned[k].text)) return false;
+      }
+      return false;
+    };
+    if (first.length >= 6 || runOnBefore()) {
+      rec[i] = { cls: 'columnRow', atoms: first, runOn: true };
+      noteFixes(i, cleaned[i].fixes);
+      fixes.push({ line: i + 1, kind: 'runOn', text: `${first.length}` });
+      continue;
+    }
     const rows = [i], gaps = []; let j = i + 1, pend = [], width = first.length;
     while (j < N) {
       if (rec[j]) break;
@@ -1062,6 +1084,8 @@ function parseLines(rawLines, options) {
       if (q.kind !== 'other' || q.suspect || reNotCoordUnit.test(cleaned[k].text)) { if (q.kind !== 'separator') seen++; continue; }
       seen++;
       if (q.unit && unitOnly(cleaned[k].text)) continue;
+      // column headings copied one per line ("Symbol ⏎ X ⏎ Y ⏎ Z") or in one line ("Atom X Y Z") are not the name
+      if (reColumnHead.test(cleaned[k].text.trim()) || reXYZHeads.test(cleaned[k].text.trim())) continue;
       // charge and multiplicity in the title line are taken from the whole line, before an energy is cut off the name
       const cm = chargeMultOf(rawLines[k]);
       name = nameOf(cm ? cm.rest : rawLines[k]);

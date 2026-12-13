@@ -1517,3 +1517,26 @@ test('a running head that appears once and a page number between the rows of one
   const two = parseCoordinates('O 0 0 0.1173\nH 0 0.7572 -0.4692\nH 0 -0.7572 -0.4692\nMethane\n5\nC 0 0 0\nH 0.629 0.629 0.629\nH -0.629 -0.629 0.629\nH -0.629 0.629 -0.629\nH 0.629 -0.629 -0.629\n');
   assert.equal(two.structures.length, 2);
 });
+
+test('atoms run on in one line after a heading, over several lines with page labels, are read in the order of the text', () => {
+  // ethanol: six atoms after "Optimized geometry coordinates:", a page label, two atoms, a page label, then one per line
+  const at = ['C -0.0076 0.5527 0.0000', 'C -1.2440 -0.3196 0.0000', 'O 1.1497 -0.2817 0.0000', 'H -0.0485 1.2056 0.8823', 'H -0.0485 1.2056 -0.8823', 'H -1.2667 -0.9612 0.8855', 'H -1.2667 -0.9612 -0.8855', 'H -2.1474 0.2953 0.0000', 'H 1.9290 0.2851 0.0000'];
+  const text = `Optimized geometry coordinates: ${at.slice(0, 6).join(' ')}\nS49\n${at.slice(6, 8).join(' ')}\nS50\n${at[8]}\n`;
+  const r = parseCoordinates(text);
+  assert.equal(r.structures.length, 1);
+  assert.deepEqual(r.structures[0].atoms.map(a => a.sym).join(''), 'CCOHHHHHH');
+  assert.deepEqual(r.structures[0].atoms.map(a => a.x), at.map(t => +t.split(' ')[1]));
+  assert.ok(r.fixes.some(x => x.kind === 'headingCut') && r.fixes.some(x => x.kind === 'runOn'));
+  assert.ok(!r.notices.some(n => n.kind === 'sideBySide'));
+  // a heading with a single atom after it stays a title line
+  assert.ok(!parseCoordinates('Energy: H 1.0 2.0 3.0\n').fixes.some(x => x.kind === 'headingCut'));
+});
+
+test('column headings copied one per line between the title and the atoms are not taken as the name', () => {
+  const rows = ['C 0.0000 0.0000 0.0000', 'O 0.0000 0.0000 1.2050', 'H 0.0000 0.9430 -0.5870', 'H 0.0000 -0.9430 -0.5870'];
+  const text = ['Table S3. Cartesian coordinates of formaldehyde', 'Symbol', 'X', 'Y', 'Z', ...rows.flatMap(r => r.split(' '))].join('\n');
+  const r = parseCoordinates(text);
+  assert.equal(r.structures.length, 1); assert.equal(r.structures[0].atoms.length, 4);
+  assert.equal(r.structures[0].name, 'Table S3. Cartesian coordinates of formaldehyde');
+  assert.equal(parseCoordinates(`Atom X Y Z\n${rows.join('\n')}\n`).structures[0].name, '');
+});
