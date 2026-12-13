@@ -32,8 +32,8 @@ const fragments = atoms => {
 const triples = t => t.split('\n').reduce((n, l) => n + Math.floor((l.match(/[-−–]?\d+\.\d{3,}/g) || []).length / 3), 0);
 
 const out = {};
-const LISTS = { real: 'corpus.tsv', epmc: 'corpus_epmc.tsv' };
-for (const set of ['syn', 'real', 'epmc']) {
+const LISTS = { real: 'corpus.tsv', epmc: 'corpus_epmc.tsv', drive: 'corpus_drive.tsv' };
+for (const set of ['syn', 'real', 'epmc', 'drive']) {
   const d = path.join(corpus, set);
   if (!fs.existsSync(d)) continue;
   const truth = fs.existsSync(path.join(d, 'truth.json')) ? JSON.parse(fs.readFileSync(path.join(d, 'truth.json'), 'utf8')) : {};

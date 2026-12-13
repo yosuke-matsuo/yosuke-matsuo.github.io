@@ -19,7 +19,7 @@ const [dir, corpus, recordsOut] = process.argv.slice(2);
 const { checkText } = await import(pathToFileURL(path.resolve(dir, 'si.js')).href);
 const READERS = ['pdfium', 'pdfjs', 'poppler-layout', 'pypdf', 'pdfminer', 'poppler'];
 const out = {}, lines = [];
-for (const set of ['real', 'epmc']) {
+for (const set of ['real', 'epmc', 'drive']) {
   const d = path.join(corpus, set);
   if (!fs.existsSync(d)) continue;
   const names = fs.readdirSync(d).filter(f => f.endsWith('.pdf')).map(f => f.slice(0, -4)).sort();
