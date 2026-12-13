@@ -231,6 +231,11 @@ function regroupColumnCopies(structures, notices, fixes) {
     const found = findBonds(first.atoms), at = first.atoms;
     const short = ([p, q]) => Math.hypot(at[p].x - at[q].x, at[p].y - at[q].y, at[p].zc - at[q].zc) < 0.7 * (covalentRadius(at[p].z) + covalentRadius(at[q].z));
     if (!found.close.length && !found.bonds.some(short)) continue;
+    // most bonds of the right length: a structure read in a wrong unit (all bonds short) is not regrouped
+    const ratio = found.bonds.map(([p, q]) => Math.hypot(at[p].x - at[q].x, at[p].y - at[q].y, at[p].zc - at[q].zc) / (covalentRadius(at[p].z) + covalentRadius(at[q].z))).sort((x, y) => x - y);
+    if (!ratio.length || ratio[ratio.length >> 1] < 0.85) continue;
+    // overlapping molecules have a few such pairs; a structure read in a wrong unit has many
+    if (found.bonds.filter(short).length > 0.25 * at.length) continue;
     // the pages after it: structures with no count and no charge line whose atoms are not one molecule by themselves
     const segs = [first];
     for (let j = i + 1; j < structures.length && segs.length < 2; j++) {
@@ -1127,16 +1132,22 @@ function parseLines(rawLines, options) {
         // up to three unreadable atom lines (listed as such), with no empty line around them
         const unreadable = g.length >= 1 && g.length <= 3 && g.every(k => rec[k].bad) && next.from - prev.to - 1 === g.length;
         // one or two empty lines inside a structure (the rows after them are a piece of the same molecule)
-        const pieces = g.length === 0 && next.from - prev.to - 1 <= 2 && !nextDeclared && declared === null && !midName
-          && (() => { const unit = options.unit === 'angstrom' || options.unit === 'bohr' ? options.unit : members.some(m => m.atoms.some(a => a.bohr)) ? 'bohr' : unitNow,
-              f = unit === 'bohr' ? BOHR : 1;
-            if (!graph || graph.f !== f) { graph = pieceGraph(f); added = 0; }
-            for (; added < members.length; added++) graph.add(members[added].atoms);
-            return piecesJoin(graph, next.atoms); })();
+        const piecesOfOne = () => { const unit = options.unit === 'angstrom' || options.unit === 'bohr' ? options.unit : members.some(m => m.atoms.some(a => a.bohr)) ? 'bohr' : unitNow,
+            f = unit === 'bohr' ? BOHR : 1;
+          if (!graph || graph.f !== f) { graph = pieceGraph(f); added = 0; }
+          for (; added < members.length; added++) graph.add(members[added].atoms);
+          return piecesJoin(graph, next.atoms); };
+        const pieces = g.length === 0 && next.from - prev.to - 1 <= 2 && !nextDeclared && declared === null && !midName && piecesOfOne();
+        // a page break with a running head that appears only once and a page number ("Author et al. / Journal ⏎ 13"),
+        // when the rows after it are a piece of the same molecule
+        const textG = g.filter(k => rec[k].cls !== 'blank');
+        const onePageBreak = !pageOnly && textG.length === 2 && g.length <= 6 && declared === null && !nextDeclared && !midName
+          && textG.filter(k => rec[k].kind === 'count' || pageLine(k)).length === 1 && textG.filter(k => rec[k].kind === 'other' && !rec[k].bad && !rec[k].suspect).length === 1
+          && piecesOfOne();
         // rows of two different side-by-side tables are not joined
         const tableOf = x => x.atoms.find(t => t.table)?.table;
         if (tableOf(prev) && tableOf(next) && tableOf(prev) !== tableOf(next)) break;
-        if (!(serial || pageOnly || goesOn || midName || unreadable || pieces)) break;
+        if (!(serial || pageOnly || goesOn || midName || unreadable || pieces || onePageBreak)) break;
         if (pieces && !(serial || pageOnly || goesOn || midName || unreadable)) fixes.push({ line: next.from + 1, kind: 'blankJoined', text: `${prev.to + 1}–${next.from + 1}` });
         members.push(next); end++;
       }

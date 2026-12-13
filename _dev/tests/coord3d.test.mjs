@@ -1506,3 +1506,14 @@ test('thermochemistry lines of Gaussian above the atoms are not taken as the nam
   const s = one('Thermal correction to Enthalpy= 0.346960\nSum of electronic and thermal Enthalpies= -1636.524903\nSum of electronic and thermal Free Energies= -1636.607812\nE= -1636.8718634 a.u., number of negative frequencies = 0\n0 1\nO 0 0 0.1173\nH 0 0.7572 -0.4692\nH 0 -0.7572 -0.4692\n');
   assert.equal(s.name, ''); assert.deepEqual([s.charge, s.mult], [0, 1]);
 });
+
+test('a running head that appears once and a page number between the rows of one molecule are skipped', () => {
+  // ethanol cut after the heavy atoms by "Author et al. / Journal" and the page number 13
+  const text = 'Structure no.: 1\nC -0.0076 0.5527 0.0000\nC -1.2440 -0.3196 0.0000\nO 1.1497 -0.2817 0.0000\nAuthor et al. / Some Journal\n13\nH -0.0485 1.2056 0.8823\nH -0.0485 1.2056 -0.8823\nH -1.2667 -0.9612 0.8855\nH -1.2667 -0.9612 -0.8855\nH -2.1474 0.2953 0.0000\nH 1.9290 0.2851 0.0000\n';
+  const s = one(text);
+  assert.equal(s.atoms.length, 9); assert.equal(s.name, 'Structure no.: 1');
+  assert.deepEqual(s.result.fixes.filter(x => x.kind === 'skippedInside').map(x => x.text), ['Author et al. / Some Journal', '13']);
+  // two whole molecules with a title and a number between them stay apart
+  const two = parseCoordinates('O 0 0 0.1173\nH 0 0.7572 -0.4692\nH 0 -0.7572 -0.4692\nMethane\n5\nC 0 0 0\nH 0.629 0.629 0.629\nH -0.629 -0.629 0.629\nH -0.629 0.629 -0.629\nH 0.629 -0.629 -0.629\n');
+  assert.equal(two.structures.length, 2);
+});
