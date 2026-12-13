@@ -1272,3 +1272,24 @@ test('tables of energies, distances and page numbers in an SI are not read as at
   const lines = rows(ETHANE).split('\n');
   same(one(['Ethane', ...lines.slice(0, 4), 'SI32', ...lines.slice(4)].join('\n')), ETHANE);
 });
+
+test('SI files saved by the owner: running foot at the end, a compound number over the name, lone signs, spreadsheet cells', () => {
+  const L = rows(ETHANE).split('\n'), head = 'Downloaded from example.org on 1 January 2026';
+  // a running foot on every page, the last one at the end of the text without a page number after it
+  const pages = ['Ethane', ...L.slice(0, 4), head, 'S2', ...L.slice(4), head, 'S3', 'References', head].join('\n');
+  same(one(pages), ETHANE);
+  // the same, also when one page number of five is torn in the copy ("S ⏎ 4")
+  const torn = ['Intro', head, 'S', '4', 'Text', head, 'S5', 'Ethane', ...L.slice(0, 3), head, 'S6', ...L.slice(3, 6), head, 'S7', ...L.slice(6), head, 'S8', 'End'].join('\n');
+  assert.deepEqual(parseCoordinates(torn).structures.filter(s => s.atoms.length > 2).map(s => s.atoms.length), [8]);
+  // a lone number over the name ("1 ⏎ IM1", the label "1IM1") is not the number of atoms: the table goes on over a page number
+  same(one(['1', 'IM1', ...L.slice(0, 5), '4', ...L.slice(5)].join('\n')), ETHANE);
+  // a minus sign alone on its line, between the numbers of a split row ("N -1.6 ⏎ -3.3 ⏎ - ⏎ 0.07")
+  const split = ['Water', 'O', '0.0000', '0.0000', '0.1173', 'H 0.0000', '0.7572', '-', '0.4692', 'H 0.0000 -0.7572 -0.4692'].join('\n');
+  same(one(split), WATER);
+  // cells copied from a spreadsheet: atomic numbers with "0" for 0.000000, decimal commas, x y z before the element
+  const cells = f => WATER.map(f).join('\n');
+  same(one(cells(([s, x, y, z]) => [s === 'O' ? 8 : 1, x, y, z].join('\t'))), WATER);
+  same(one(cells(([s, x, y, z]) => [s, x, y, z].map(String).join('\t').replace(/\./g, ','))), WATER);
+  same(one(cells(([s, x, y, z]) => [x, y, z, s].join('\t'))), WATER);
+  same(one('No.\tAN\tX\tY\tZ\n' + WATER.map(([s, x, y, z], i) => [i + 1, s === 'O' ? 8 : 1, x, y, z].join('\t')).join('\n')), WATER);
+});
