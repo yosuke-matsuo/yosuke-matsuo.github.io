@@ -241,8 +241,7 @@ function columnsSeparate(atoms, partOf, named) {
 function regroupColumnCopies(structures, notices, fixes) {
   for (let i = 0; i < structures.length; i++) {
     const first = structures[i];
-    // a structure with a count of atoms keeps its rows together (overlapping or repeated atoms are reported, not split)
-    if (first.declared != null || first.atoms.length < 6 || first.atoms.length > 600) continue;
+    if (first.atoms.length < 6 || first.atoms.length > 600) continue;
     const found = findBonds(first.atoms), at = first.atoms;
     const short = ([p, q]) => Math.hypot(at[p].x - at[q].x, at[p].y - at[q].y, at[p].zc - at[q].zc) < 0.7 * (covalentRadius(at[p].z) + covalentRadius(at[q].z));
     if (!found.close.length && !found.bonds.some(short)) continue;
@@ -259,6 +258,9 @@ function regroupColumnCopies(structures, notices, fixes) {
       if (!(s.atoms.length === 1 || piecesOf(s.atoms) > 1)) break;
       segs.push(s);
     }
+    // a structure with a count of atoms keeps its rows together (overlapping or repeated atoms are reported, not split),
+    // unless rows of the table go on after it (the count was a page number above the table)
+    if (first.declared != null && segs.length < 2) continue;
     const rows = segs.flatMap(s => s.atoms); const cut = bestColumnCut(rows);
     if (!cut) continue;
     const last = segs[segs.length - 1], labels = first.charge === 1 && first.mult === 2;
