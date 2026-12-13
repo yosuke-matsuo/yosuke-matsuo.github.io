@@ -1283,6 +1283,12 @@ test('SI files saved by the owner: running foot at the end, a compound number ov
   assert.deepEqual(parseCoordinates(torn).structures.filter(s => s.atoms.length > 2).map(s => s.atoms.length), [8]);
   // many repeated lines are checked in reasonable time
   const t0 = Date.now(); parseCoordinates('Supporting information\n\n'.repeat(20000) + rows(WATER)); assert.ok(Date.now() - t0 < 1000, `${Date.now() - t0} ms`);
+  // a publisher's download line that appears once (a copy of one page break; the comma of the date is read as a space), with or without the page number after it
+  for (const stamp of ['Downloaded from pubs. acs. org/ joceah/ article-supplement/ 1234567/ pdf/ jo5c00000_si_001/ by A. Researcher on 13 December 2026',
+    'Downloaded via EXAMPLE UNIV on December 13, 2026 at 01:23:45 (UTC).', 'Published on 01 May 2026. Downloaded by Example University on 5/13/2026 9:00:00 AM.'])
+    for (const page of [['S40'], []]) same(one(['TS1', ...L.slice(0, 4), stamp, ...page, ...L.slice(4)].join('\n')), ETHANE);
+  // two structures on either side of it are not joined when the rows below are not bonded to those above
+  assert.deepEqual(parseCoordinates([rows(WATER), 'Downloaded from example.org by A. Researcher on 13 December 2026', 'S41', rows(WATER)].join('\n')).structures.map(s => s.atoms.length), [3, 3]);
   // a lone number over the name ("1 ⏎ IM1", the label "1IM1") is not the number of atoms: the table goes on over a page number
   same(one(['1', 'IM1', ...L.slice(0, 5), '4', ...L.slice(5)].join('\n')), ETHANE);
   // a minus sign alone on its line, between the numbers of a split row ("N -1.6 ⏎ -3.3 ⏎ - ⏎ 0.07")

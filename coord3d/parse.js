@@ -8,10 +8,10 @@
 //   ignored = other lines that are not coordinates, each { line, text }
 //   notices = things to tell the user, each { kind, ... }
 // Line numbers are 1-based. Coordinates are returned in angstrom.
-import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261213-3';
-import { readFormat } from './formats.js?v=20261213-3';
-import { findBonds } from './analyze.js?v=20261213-3';
-import { gaussianUnits } from './export.js?v=20261213-3';
+import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261213-4';
+import { readFormat } from './formats.js?v=20261213-4';
+import { findBonds } from './analyze.js?v=20261213-4';
+import { gaussianUnits } from './export.js?v=20261213-4';
 
 const DUMMY = new Set(['X', 'Xx', 'Bq', 'Tv', 'Q', 'Du', 'Lp', 'Gh']);
 const MINUS_CLASS = '−–—‐‑‒﹣˗➖';
@@ -219,6 +219,10 @@ const reSeparator = /^[-=_*#~.─-╿\s]{3,}$/;
 const reHeader = /standard orientation|input orientation|z-matrix orientation|center\s+atomic|number\s+number|coordinates?\s*[([]|^cartesian\s+coordinates?:?$|^(?:atom|atoms|element|symbol|label|center|no\.?|#)?\s*x\s+y\s+z\b|^(?:atom|element|symbol|label|no\.?)\b.*\bx\b.*\by\b.*\bz\b|^xyz:?$|^\$|^\*\s*xyz|^\*$|^end$|^(?:#|%)\S|^-{2,}\s*link1|^no\s+lb\s+za/i;
 const rePageJunk = /^(?:\d{1,4}|SI?\s?-?\s?\d{1,4}|(?:page|p\.)\s*S?-?\d+(?:\s*(?:\/|of)\s*\d+)?|S?\d+\s*(?:\/|of)\s*S?\d+|[-–—]\s*S?\d+\s*[-–—])$/i;
 // a heading that says the table goes on ("Ethanol (continued)", "Table S2. Cont.")
+// the line a publisher prints on every page of a downloaded PDF ("Downloaded from pubs.acs.org/... by <name> on
+// 13 December 2026", "Downloaded via <institution> on December 13, 2026 at 01:23:45 (UTC).", "Published on 1 May 2026.
+// Downloaded by <name> on 5/13/2026 9:00:00 AM."): a page break, also where it appears only once in a copy
+const reDownloaded = /^(?:Published on\b.{0,80}?\.\s*)?Downloaded (?:from|via|by)\s.{0,400}?\son\s+\[?(?:\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4}|\d{1,2}\s+[A-Z][a-z]{2,8}\.?\s+\d{4}|[A-Z][a-z]{2,8}\.?\s+\d{1,2},?\s+\d{4})\b/;
 const reContinued = /(?:^|[\s(])(?:cont(?:inued|'d|\.)|続き)\)?\s*$/i;
 // column headings: X Y Z, after a word each ("IM x y z", "Atom X Y Z Atom X Y Z")
 const reXYZHeads = /^(?:\S+\s+)?x\s+y\s+z(?:\s+\S+\s+x\s+y\s+z)*$/i;
@@ -720,6 +724,7 @@ function parseLines(rawLines, options) {
       const atEdge = lines.filter(i => nearPage.includes(i) || top(i) || foot(i)).length;
       if (nearPage.length >= 1 && (atEdge === lines.length || (lines.length >= 5 && atEdge >= 0.8 * lines.length))) for (const i of lines) rec[i].pageHead = true;
     }
+    for (let i = 0; i < N; i++) if (rec[i].cls === 'text' && rec[i].kind === 'other' && reDownloaded.test(cleaned[i].text)) rec[i].pageHead = rec[i].stamp = true;
   }
 
   // a Gaussian route section runs from the # line to the first empty line: Units=AU on a continuation line
@@ -836,7 +841,7 @@ function parseLines(rawLines, options) {
         // marks the break in text from some readers); at least one page number or form feed
         const pageLine = k => rec[k].kind === 'page' || (rec[k].kind === 'count' && rec[k].page);
         const pageOnly = g.length >= 1 && g.filter(k => rec[k].cls !== 'blank').length <= 4 && g.length <= 10 && g.every(k => pageLine(k) || rec[k].pageHead || rec[k].cls === 'blank')
-          && g.some(k => pageLine(k) || /\f/.test(rawLines[k])) && (g.some(pageLine) || g.every(k => rec[k].cls === 'blank' || rec[k].pageHead)) && !nextDeclared && declared === null
+          && g.some(k => pageLine(k) || rec[k].stamp || /\f/.test(rawLines[k])) && (g.some(pageLine) || g.every(k => rec[k].cls === 'blank' || rec[k].pageHead)) && !nextDeclared && declared === null
           // over a running head (which may also be the name of a structure) only when the rows after it are bonded
           // to the atoms above it and none coincide
           && (!g.some(k => rec[k].pageHead) || joins(members.flatMap(m => m.atoms), next.atoms));
