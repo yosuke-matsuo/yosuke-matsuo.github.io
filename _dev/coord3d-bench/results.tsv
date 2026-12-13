@@ -149,3 +149,27 @@ date_jst	commit	label	set	reader	files	files_ok	structs	structs_ok	extra	atoms	t
 2026-12-13 08:49	ed35bcb	37 epmc files (no Coord3D change)	epmc	pypdf	0	0	0	0	0	23393	25517	114	347	0
 2026-12-13 08:49	ed35bcb	37 epmc files (no Coord3D change)	epmc	pdfminer	0	0	0	0	0	20626	20976	1266	1418	0
 2026-12-13 08:49	ed35bcb	37 epmc files (no Coord3D change)	epmc	poppler	0	0	0	0	0	9526	14772	3924	3993	0
+2026-12-13 14:55	4359f3f	drive set added (47 files, no Coord3D change)	syn	pdfium	11	11	17	17	0	279	279	0	17	0
+2026-12-13 14:55	4359f3f	drive set added (47 files, no Coord3D change)	syn	pdfjs	11	11	17	17	0	279	270	0	17	0
+2026-12-13 14:55	4359f3f	drive set added (47 files, no Coord3D change)	syn	poppler-layout	11	11	17	17	0	279	279	0	17	0
+2026-12-13 14:55	4359f3f	drive set added (47 files, no Coord3D change)	syn	pypdf	11	8	17	11	6	279	126	4	17	0
+2026-12-13 14:55	4359f3f	drive set added (47 files, no Coord3D change)	syn	pdfminer	11	4	17	9	8	177	44	5	17	0
+2026-12-13 14:55	4359f3f	drive set added (47 files, no Coord3D change)	syn	poppler	11	1	17	4	11	118	0	10	15	0
+2026-12-13 14:55	4359f3f	drive set added (47 files, no Coord3D change)	real	pdfium	0	0	0	0	0	23705	25005	248	674	0
+2026-12-13 14:55	4359f3f	drive set added (47 files, no Coord3D change)	real	pdfjs	0	0	0	0	0	23828	25176	222	660	0
+2026-12-13 14:55	4359f3f	drive set added (47 files, no Coord3D change)	real	poppler-layout	0	0	0	0	0	23755	25176	272	692	0
+2026-12-13 14:55	4359f3f	drive set added (47 files, no Coord3D change)	real	pypdf	0	0	0	0	0	22404	23486	415	836	0
+2026-12-13 14:55	4359f3f	drive set added (47 files, no Coord3D change)	real	pdfminer	0	0	0	0	0	16847	16308	194	549	0
+2026-12-13 14:55	4359f3f	drive set added (47 files, no Coord3D change)	real	poppler	0	0	0	0	0	6367	2000	1301	1417	0
+2026-12-13 14:55	4359f3f	drive set added (47 files, no Coord3D change)	epmc	pdfium	0	0	0	0	0	23393	25170	112	352	0
+2026-12-13 14:55	4359f3f	drive set added (47 files, no Coord3D change)	epmc	pdfjs	0	0	0	0	0	23386	25523	113	348	0
+2026-12-13 14:55	4359f3f	drive set added (47 files, no Coord3D change)	epmc	poppler-layout	0	0	0	0	0	20937	25547	678	834	0
+2026-12-13 14:55	4359f3f	drive set added (47 files, no Coord3D change)	epmc	pypdf	0	0	0	0	0	23393	25517	114	347	0
+2026-12-13 14:55	4359f3f	drive set added (47 files, no Coord3D change)	epmc	pdfminer	0	0	0	0	0	20626	20976	1266	1418	0
+2026-12-13 14:55	4359f3f	drive set added (47 files, no Coord3D change)	epmc	poppler	0	0	0	0	0	9526	14772	3924	3993	0
+2026-12-13 14:55	4359f3f	drive set added (47 files, no Coord3D change)	drive	pdfium	0	0	0	0	0	33892	30545	391	627	0
+2026-12-13 14:55	4359f3f	drive set added (47 files, no Coord3D change)	drive	pdfjs	0	0	0	0	0	33910	34291	359	592	0
+2026-12-13 14:55	4359f3f	drive set added (47 files, no Coord3D change)	drive	poppler-layout	0	0	0	0	0	33873	34347	950	1198	0
+2026-12-13 14:55	4359f3f	drive set added (47 files, no Coord3D change)	drive	pypdf	0	0	0	0	0	33682	34089	357	582	0
+2026-12-13 14:55	4359f3f	drive set added (47 files, no Coord3D change)	drive	pdfminer	0	0	0	0	0	34135	33152	1795	2092	0
+2026-12-13 14:55	4359f3f	drive set added (47 files, no Coord3D change)	drive	poppler	0	0	0	0	0	18145	9059	5793	6043	0
