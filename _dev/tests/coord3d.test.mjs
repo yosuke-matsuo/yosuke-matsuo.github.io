@@ -1289,6 +1289,31 @@ test('SI files saved by the owner: running foot at the end, a compound number ov
     for (const page of [['S40'], []]) same(one(['TS1', ...L.slice(0, 4), stamp, ...page, ...L.slice(4)].join('\n')), ETHANE);
   // two structures on either side of it are not joined when the rows below are not bonded to those above
   assert.deepEqual(parseCoordinates([rows(WATER), 'Downloaded from example.org by A. Researcher on 13 December 2026', 'S41', rows(WATER)].join('\n')).structures.map(s => s.atoms.length), [3, 3]);
+  // empty lines inside a structure: the rows after them are joined when they are bonded to the rows above and one side
+  // is not a whole molecule by itself; whole molecules after each other stay apart
+  const W3 = rows(WATER).split('\n'), far = W3.map(l => l.replace(/^(\S+) (\S+)/, (m, e, x) => `${e} ${(+x + 10).toFixed(4)}`));
+  for (const t of [[...L.slice(0, 4), '', ...L.slice(4)], [...L.slice(0, 4), '', '', ...L.slice(4)], [L[0], L[1], '', L[2], L[3], L[4], '', L[5], '', '', L[6], L[7]],
+    [L[0], '', ...L.slice(1)], [...L.slice(0, 7), '', L[7]]]) {
+    const p = one(t.join('\n')); same(p, ETHANE); assert.ok(p.result.fixes.some(f => f.kind === 'blankJoined'));
+  }
+  same(one([W3[0], '', W3[1], '', W3[2]].join('\n')), WATER);
+  for (const t of [[...W3, '', ...W3], [...L, '', ...far], ['A', ...W3, '', 'B', ...W3]])
+    assert.deepEqual(parseCoordinates(t.join('\n')).structures.map(s => s.atoms.length), [t.length > 10 ? 8 : 3, 3]);
+  // a number broken by a line break is put back when every other coordinate has the same number of decimals
+  for (const [k, cut] of [[0, 2], [0, 3], [0, 4]]) {
+    const row = L[k], end = row.length - cut, t = [row.slice(0, end), row.slice(end), ...L.slice(1)];
+    const p = one(t.join('\n')); same(p, ETHANE); assert.ok(p.result.fixes.some(f => f.kind === 'numberJoined'), t[0]);
+  }
+  same(one([L[0].replace(/ (\S+)$/, ' 0.00'), '00 ' + L[0].split(' ')[3], ...L.slice(1)].join('\n').replace(/^(C 0\.0000) 0\.0000 0\.00\n00/, '$1 0.00\n00')), ETHANE);
+  // a page number after a whole row is not taken, also when the zeros at the end are left out in the table
+  same(one([...L.slice(0, 4), '40', ...L.slice(4)].join('\n')), ETHANE);
+  same(one([...L.slice(0, 4), '40', ...L.slice(4)].map(l => l.replace(/0+(?=\s|$)/g, m => m.length > 1 ? '0' : m)).join('\n')), ETHANE);
+  // a row ending in "0." before a line of digits, with no other evidence, is listed as unreadable, not read as 0
+  const u = parseCoordinates('C 0.00 0.00 0.\n7650\nC 0.00 0.00 -0.77\nH 1.02 0.00 1.16');
+  assert.deepEqual(u.unread.map(x => [x.line, x.reason]), [[1, 'splitNumber']]);
+  // XYZ blocks written with "0." stay as they are
+  const fortran = '3\nwater\nO 0. 0. 0.1173\nH 0. 0.7572 -0.4692\nH 0. -0.7572 0.\n3\nwater2\nO 0. 0. 0.1173\nH 0. 0.7572 -0.4692\nH 0. -0.7572 -0.4692';
+  assert.deepEqual(parseCoordinates(fortran).structures.map(s => s.atoms.length), [3, 3]);
   // a lone number over the name ("1 ⏎ IM1", the label "1IM1") is not the number of atoms: the table goes on over a page number
   same(one(['1', 'IM1', ...L.slice(0, 5), '4', ...L.slice(5)].join('\n')), ETHANE);
   // a minus sign alone on its line, between the numbers of a split row ("N -1.6 ⏎ -3.3 ⏎ - ⏎ 0.07")
