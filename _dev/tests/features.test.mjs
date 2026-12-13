@@ -539,6 +539,10 @@ test('SI checker: shapes found in real SI files (nested ion bracket, charge insi
     'HRMS m/z: Calcd for C6H12O6Na [M\n+ Na]+\n: 203.0526; found: 203.0524.'])
     assert.deepEqual(read(t), ['ok', 'C6H12O6Na', '[M+Na]+', '203.0526', '203.0524'], t);
   r = one('HRMS m/z calcd for [(C6H12O6\n) + Na]+: 203.0526; found: 203.0524.'); assert.deepEqual([r.status, r.stated, r.found], ['ok', '203.0526', '203.0524']);
+  // long copies with runs of spaces (a layout copy of a PDF) are read in reasonable time (the formula-join rule was quadratic)
+  for (const t of [('Word' + ' '.repeat(300) + '\n').repeat(300), ('Ab Cd Ef Gh Ij Kl '.repeat(40) + '\n').repeat(100), ('calcd for ' + ' '.repeat(200) + 'Ab\n').repeat(200)]) {
+    const t0 = Date.now(); checkText(t); assert.ok(Date.now() - t0 < 3000, `${Date.now() - t0} ms`);
+  }
   // a word after the ion notation is not read as the formula
   r = one('HRMS m/z calcd for [M+Na]+, Found 203.0524, 203.0526'); assert.notEqual(r.formula, 'Found');
   // a measured value directly followed by the next sentence's nucleus ("found 181.0705.1H NMR")

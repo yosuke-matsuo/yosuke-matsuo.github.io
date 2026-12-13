@@ -62,8 +62,9 @@ const NORMALIZE=[
  [/([\[(]\s*\d*\s*M(?![a-z])[^\[\]()\n]{0,28}?[A-Za-z\d])\s*([+-])\s*([\])])(?!\s*\d*\s*[+-](?![\d.]))/g,m=>{const x=/^([\s\S]*?)\s*([+-])\s*([\])])$/.exec(m);return x[1]+x[3]+x[2];}]];
 // for the checker only: a bracketed formula with atoms taken away ("[C13H14N2 - H]-") is read as the ion formula
 // (C13H13N2-); it is left as written when the atoms cannot be taken away
-const KEYWORD_FOR=String.raw`\b(?:[Cc]alc(?:ulated|d\.?|['’]d|\.)?|CALC(?:ULATED|D\.?)?|[Rr]equires?)\s*(?:[Ff]or|FOR|[Aa]s)\s*:?\s*`;
+const KEYWORD_FOR=String.raw`\b(?:[Cc]alc(?:ulated|d\.?|['’]d|\.)?|CALC(?:ULATED|D\.?)?|[Rr]equires?)\s{0,12}(?:[Ff]or|FOR|[Aa]s)\s{0,12}:?\s{0,12}`;
 const ION_FIRST=new RegExp(String.raw`(${KEYWORD_FOR})([\[(]\s*\d*\s*M(?![a-z])[^\])\n]{0,24}[\])])(?:\s*(\d*[+-]))?\s*(,)?\s*(\[\s*(?:[A-Z][a-z]?\d*)+\s*\]\s*(\d*[+-])|(?:[A-Z][a-z]?\d*)+(\d*[+-])?)(?![A-Za-z\d])\s*,?`);
+const SPLIT_FORMULA=/(\b(?:calc(?:ulated|d\.?|['’]d|\.)?|requires?)\s{0,12}(?:for|as)\s{0,12}:?\s{0,12}\[?\s{0,12})([A-Z][A-Za-z\d]*(?:[ \t]{1,3}(?:\d{1,3}(?:[A-Z][A-Za-z\d]*)?|[A-Z][A-Za-z\d]*)(?![\w.]|,\d|(?<=[ \t]\d{1,3})[ \t]{0,3}[+\-−–]))+)/i;
 const READ_ONLY=[
  // an ion notation broken by a line break in a PDF copy ("[M\n+ H]+") is joined
  [/[\[(]\s*\d*\s*M(?![a-z])[^\[\]()\n]{0,20}\n[^\[\]()\n]{0,20}[\])]\s*\d*\s*[+-]/g,m=>m.replace(/\s*\n\s*/,' ')],
@@ -85,15 +86,17 @@ const READ_ONLY=[
   return formula(a)+x[3];}catch{return m;}}],
  // a formula split by spaces in a PDF copy, right after the keyword ("calcd for C16 H15O 2", "Calcd for C 26H23 BN2 S2"):
  // the pieces are joined while the result is still a formula (a count only after an element symbol)
- [/(?<=\b(?:calc(?:ulated|d\.?|['’]d|\.)?|requires?)\s*(?:for|as)\s*:?\s*\[?\s*)[A-Z][A-Za-z\d]*(?:[ \t]+(?:\d{1,3}(?:[A-Z][A-Za-z\d]*)?|[A-Z][A-Za-z\d]*)(?![\w.]|,\d|(?<=[ \t]\d{1,3})[ \t]*[+\-−–]))+/gi,m=>{
+ // (the keyword is matched first and the spaces are bounded: a lookbehind at every position was slow on long copies)
+ [new RegExp(SPLIT_FORMULA.source,'gi'),whole=>{
+  const x=SPLIT_FORMULA.exec(whole),m=x[2];
   const parts=m.split(/([ \t]+)/);let acc=parts[0],i=2;
   const ok=f=>{try{parseFormula(f);return /^(?:[A-Z][a-z]?\d*)+$/.test(f);}catch{return false;}};
-  if(!ok(acc))return m;
+  if(!ok(acc))return whole;
   for(;i<parts.length;i+=2){const t=parts[i];if(/^\d/.test(t)&&!/[A-Za-z]$/.test(acc))break;
    // a mass number before its element ("C17H18O 35ClNO5S") is left apart, to be reported as an isotope label
-   const iso=/^(\d+)([A-Z][a-z]?)/.exec(t);if(iso&&MASS_NUMBERS.some(([e,n])=>e===iso[2]&&String(n)===iso[1]))return m;
+   const iso=/^(\d+)([A-Z][a-z]?)/.exec(t);if(iso&&MASS_NUMBERS.some(([e,n])=>e===iso[2]&&String(n)===iso[1]))return whole;
    if(!ok(acc+t))break;acc+=t;}
-  return i===2?m:acc+parts.slice(i-1).join('');}]];
+  return i===2?whole:x[1]+acc+parts.slice(i-1).join('');}]];
 export function normalize(s){return NORMALIZE.reduce((t,[re,r])=>t.replace(re,r),String(s));}
 // the same, with the position in the original text of each character (for quoting the text as written)
 function normalizeMapped(s){
