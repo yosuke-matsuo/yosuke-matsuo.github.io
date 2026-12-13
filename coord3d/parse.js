@@ -723,9 +723,13 @@ function parseLines(rawLines, options) {
     i = k - 1;
   }
 
-  // double-spaced lists: every atom line is followed by an empty line
+  // double-spaced lists: every atom line (with the lines it was joined with) is followed by an empty line
   let spaced = 0, dense = 0;
-  for (let i = 0; i + 1 < N; i++) if (rec[i].cls === 'atom') { if (rec[i + 1].cls === 'atom') dense++; else if (rec[i + 1].cls === 'blank' && i + 2 < N && rec[i + 2].cls === 'atom') spaced++; }
+  for (let i = 0; i + 1 < N; i++) if (rec[i].cls === 'atom') {
+    let e = i + 1; while (e < N && (rec[e].cls === 'cont' || (rec[e].cls === 'blank' && e + 1 < N && rec[e + 1].cls === 'cont'))) e++;
+    if (e >= N) continue;
+    if (rec[e].cls === 'atom') dense++; else if (rec[e].cls === 'blank' && e + 1 < N && rec[e + 1].cls === 'atom') spaced++;
+  }
   const doubleSpaced = spaced >= 3 && dense === 0;
 
   // 4. runs of atom lines
