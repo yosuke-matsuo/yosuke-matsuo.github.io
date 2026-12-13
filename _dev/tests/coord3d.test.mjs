@@ -315,6 +315,16 @@ N N . GLY A 3 9.000 0.000 0.000
   same(one('HETATM 1 O1 UNL 1 0.000 0.000 0.117 1.00 0.00 O\nHETATM 2 H1 UNL 1 0.000 0.757 -0.469 1.00 0.00 H\n'), [['O', 0, 0, 0.117], ['H', 0, 0.757, -0.469]]);
 });
 
+test('parse: many empty lines inside one structure are joined without rebuilding the bonds each time', () => {
+  // a chain of 800 carbons with an empty line after every row but the first (each join used to rescan all atoms above)
+  const lines = [];
+  for (let i = 0; i < 800; i++) { lines.push(`C ${(1.5 * i).toFixed(4)} 0.0000 0.0000`); if (i > 0) lines.push(''); }
+  const t = Date.now(), r = parseCoordinates(lines.join('\n'));
+  assert.equal(r.structures.length, 1);
+  assert.equal(r.structures[0].atoms.length, 800);
+  assert.ok(Date.now() - t < 3000, `${Date.now() - t} ms`);
+});
+
 test('formats: a large CIF is read without its reflection data and embedded files', () => {
   const cell = '_cell_length_a 5\n_cell_length_b 5\n_cell_length_c 5\n_cell_angle_alpha 90\n_cell_angle_beta 90\n_cell_angle_gamma 90\n';
   const atoms = 'loop_\n_atom_site_label\n_atom_site_type_symbol\n_atom_site_fract_x\n_atom_site_fract_y\n_atom_site_fract_z\nO1 O 0 0 0.0235\nH1 H 0 0.1514 -0.0938\nH2 H 0 -0.1514 -0.0938\n';

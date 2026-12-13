@@ -8,10 +8,10 @@
 //   ignored = other lines that are not coordinates, each { line, text }
 //   notices = things to tell the user, each { kind, ... }
 // Line numbers are 1-based. Coordinates are returned in angstrom.
-import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261213-8';
-import { readFormat } from './formats.js?v=20261213-8';
-import { findBonds } from './analyze.js?v=20261213-8';
-import { gaussianUnits } from './export.js?v=20261213-8';
+import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261213-9';
+import { readFormat } from './formats.js?v=20261213-9';
+import { findBonds } from './analyze.js?v=20261213-9';
+import { gaussianUnits } from './export.js?v=20261213-9';
 
 const DUMMY = new Set(['X', 'Xx', 'Bq', 'Tv', 'Q', 'Du', 'Lp', 'Gh']);
 const MINUS_CLASS = '−–—‐‑‒﹣˗➖';
@@ -109,35 +109,65 @@ function joinsOn(before, after, f = 1) {
   return bond;
 }
 
-// whether two parts that an empty line separates are pieces of one molecule: they are bonded to each other with no atoms
-// coinciding (joinsOn), together they make fewer molecules than apart, at least one part is not a whole molecule by
-// itself (a lone atom, or more than one piece), and no H or halogen gets a second bond. Two whole molecules after
-// each other stay apart.
-function piecesJoin(before, after, f = 1) {
-  if (!joinsOn(before, after, f)) return false;
-  const all = [...before, ...after], n = all.length, p = all.map(a => coordsOf(a).map(v => v * f));
-  const parent = all.map((_, i) => i), find = i => { while (parent[i] !== i) i = parent[i] = parent[parent[i]]; return i; };
-  const C = 3, key = c => c.join(','), cells = new Map(), degree = new Array(n).fill(0), cross = new Array(n).fill(0);
-  p.forEach((q, i) => { const k = key(q.map(v => Math.floor(v / C))); if (!cells.has(k)) cells.set(k, []); cells.get(k).push(i); });
-  const pieces = (from, to) => { const s = new Set(); for (let i = from; i < to; i++) s.add(find(i)); return s.size; };
-  const bonds = [];
-  for (let i = 0; i < n; i++) {
-    const c = p[i].map(v => Math.floor(v / C));
-    for (let x = -2; x <= 2; x++) for (let y = -2; y <= 2; y++) for (let z = -2; z <= 2; z++)
-      for (const j of cells.get(key([c[0] + x, c[1] + y, c[2] + z])) || []) {
-        if (j <= i) continue;
-        const d = Math.hypot(p[i][0] - p[j][0], p[i][1] - p[j][1], p[i][2] - p[j][2]), r = covalentRadius(all[i].el.z) + covalentRadius(all[j].el.z);
-        if (d > 0.5 * r && d < 1.2 * r) bonds.push([i, j]);
+// The atoms of a structure read so far, with their bonds (cells of 3 A, connected pieces and the number of bonds of
+// each atom), kept as rows are added so that each empty line inside a structure costs only the rows after it.
+// Coordinates times f give angstrom.
+const bondOf = (a, b, d) => { const r = covalentRadius(a.el.z) + covalentRadius(b.el.z); return d < 0.5 * r ? 'close' : d < 1.2 * r ? 'bond' : null; };
+const cellKey = c => c.join(',');
+function* near(cells, p) {
+  const c = p.map(v => Math.floor(v / 3));
+  for (let x = -2; x <= 2; x++) for (let y = -2; y <= 2; y++) for (let z = -2; z <= 2; z++) yield* cells.get(cellKey([c[0] + x, c[1] + y, c[2] + z])) || [];
+}
+function pieceGraph(f) {
+  const g = { f, atoms: [], p: [], cells: new Map(), parent: [], degree: [], count: 0 };
+  g.find = i => { while (g.parent[i] !== i) i = g.parent[i] = g.parent[g.parent[i]]; return i; };
+  g.add = list => {
+    for (const a of list) {
+      const i = g.atoms.length, q = coordsOf(a).map(v => v * f);
+      g.atoms.push(a); g.p.push(q); g.parent.push(i); g.degree.push(0); g.count++;
+      for (const j of near(g.cells, q)) {
+        const d = Math.hypot(q[0] - g.p[j][0], q[1] - g.p[j][1], q[2] - g.p[j][2]);
+        if (d > 0.5 * (covalentRadius(a.el.z) + covalentRadius(g.atoms[j].el.z)) && bondOf(a, g.atoms[j], d) === 'bond') {
+          g.degree[i]++; g.degree[j]++;
+          const x = g.find(i), y = g.find(j);
+          if (x !== y) { g.parent[x] = y; g.count--; }
+        }
       }
+      const k = cellKey(q.map(v => Math.floor(v / 3)));
+      if (!g.cells.has(k)) g.cells.set(k, []);
+      g.cells.get(k).push(i);
+    }
+  };
+  return g;
+}
+
+// whether two parts that an empty line separates are pieces of one molecule: they are bonded to each other with no atoms
+// coinciding (as in joinsOn), together they make fewer molecules than apart, at least one part is not a whole molecule
+// by itself (a lone atom, or more than one piece), and no H or halogen gets a second bond. Two whole molecules after
+// each other stay apart. `above` is the pieceGraph of the atoms before the empty line.
+function piecesJoin(above, after) {
+  const f = above.f, below = pieceGraph(f);
+  below.add(after);
+  const cross = [];
+  for (let i = 0; i < after.length; i++) {
+    const q = below.p[i];
+    for (const j of near(above.cells, q)) {
+      const kind = bondOf(after[i], above.atoms[j], Math.hypot(q[0] - above.p[j][0], q[1] - above.p[j][1], q[2] - above.p[j][2]));
+      if (kind === 'close') return false;
+      if (kind === 'bond') cross.push([j, i]);
+    }
   }
-  const m = before.length, inner = bonds.filter(([i, j]) => (i < m) === (j < m));
-  for (const [i, j] of inner) parent[find(i)] = find(j);
-  const apart = pieces(0, m) + pieces(m, n);
-  if (!(m === 1 || n - m === 1 || pieces(0, m) > 1 || pieces(m, n) > 1)) return false;
-  for (const [i, j] of bonds) { degree[i]++; degree[j]++; if ((i < m) !== (j < m)) { cross[i]++; cross[j]++; parent[find(i)] = find(j); } }
+  if (!cross.length) return false;
+  if (!(above.atoms.length === 1 || after.length === 1 || above.count > 1 || below.count > 1)) return false;
+  // bonds between two atoms that are not too close (an atom at exactly half the distance joins but is not bonded)
+  const real = cross.filter(([j, i]) => { const q = below.p[i], d = Math.hypot(q[0] - above.p[j][0], q[1] - above.p[j][1], q[2] - above.p[j][2]); return d > 0.5 * (covalentRadius(after[i].el.z) + covalentRadius(above.atoms[j].el.z)); });
+  const upper = new Map(), lower = new Map();
+  for (const [j, i] of real) { upper.set(j, (upper.get(j) || 0) + 1); lower.set(i, (lower.get(i) || 0) + 1); }
   const single = z => z === 1 || z === 9 || z === 17 || z === 35 || z === 53;
-  if (all.some((a, i) => cross[i] && single(a.el.z) && degree[i] > 1)) return false;
-  return pieces(0, n) < apart;
+  for (const [j, n] of upper) if (single(above.atoms[j].el.z) && above.degree[j] + n > 1) return false;
+  for (const [i, n] of lower) if (single(after[i].el.z) && below.degree[i] + n > 1) return false;
+  // a bond between the parts joins two pieces that were apart
+  return real.length > 0;
 }
 
 // Columns of a side-by-side table are separate molecules when no bond or close contact joins two columns (a molecule cut into columns
@@ -873,7 +903,7 @@ function parseLines(rawLines, options) {
       }
     }
     // a page number two lines above is not a number of atoms unless the atoms agree with it
-    const members = [first]; let count = first.atoms.length, end = r;
+    const members = [first]; let count = first.atoms.length, end = r, graph = null, added = 0;
     if (declared !== null && count < declared) {
       let total = count, e = r;
       while (e + 1 < runs.length && total < declared) {
@@ -933,8 +963,11 @@ function parseLines(rawLines, options) {
         const unreadable = g.length >= 1 && g.length <= 3 && g.every(k => rec[k].bad) && next.from - prev.to - 1 === g.length;
         // one or two empty lines inside a structure (the rows after them are a piece of the same molecule)
         const pieces = g.length === 0 && next.from - prev.to - 1 <= 2 && !nextDeclared && declared === null && !midName
-          && (() => { const above = members.flatMap(m => m.atoms), unit = options.unit === 'angstrom' || options.unit === 'bohr' ? options.unit : above.some(a => a.bohr) ? 'bohr' : unitNow;
-            return piecesJoin(above, next.atoms, unit === 'bohr' ? BOHR : 1); })();
+          && (() => { const unit = options.unit === 'angstrom' || options.unit === 'bohr' ? options.unit : members.some(m => m.atoms.some(a => a.bohr)) ? 'bohr' : unitNow,
+              f = unit === 'bohr' ? BOHR : 1;
+            if (!graph || graph.f !== f) { graph = pieceGraph(f); added = 0; }
+            for (; added < members.length; added++) graph.add(members[added].atoms);
+            return piecesJoin(graph, next.atoms); })();
         // rows of two different side-by-side tables are not joined
         const tableOf = x => x.atoms.find(t => t.table)?.table;
         if (tableOf(prev) && tableOf(next) && tableOf(prev) !== tableOf(next)) break;
