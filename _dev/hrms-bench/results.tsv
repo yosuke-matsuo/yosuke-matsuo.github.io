@@ -83,3 +83,27 @@ date_jst	commit	label	set	reader	files	records	unparsed	ok	warn	error	electron
 2026-12-13 07:36	3c519fe	charge digits kept apart (#169 review)	epmc	pypdf	17	875	84	548	150	93	18
 2026-12-13 07:36	3c519fe	charge digits kept apart (#169 review)	epmc	pdfminer	17	875	93	535	164	83	18
 2026-12-13 07:36	3c519fe	charge digits kept apart (#169 review)	epmc	poppler	17	875	84	547	152	92	18
+2026-12-13 08:50	ed35bcb	37 epmc files (no HRMS change)	real	pdfium	1	3	0	0	0	3	0
+2026-12-13 08:50	ed35bcb	37 epmc files (no HRMS change)	real	pdfjs	1	3	0	0	0	3	0
+2026-12-13 08:50	ed35bcb	37 epmc files (no HRMS change)	real	poppler-layout	1	3	0	0	0	3	0
+2026-12-13 08:50	ed35bcb	37 epmc files (no HRMS change)	real	pypdf	1	3	0	0	0	3	0
+2026-12-13 08:50	ed35bcb	37 epmc files (no HRMS change)	real	pdfminer	1	3	0	0	0	3	0
+2026-12-13 08:50	ed35bcb	37 epmc files (no HRMS change)	real	poppler	1	3	0	0	0	3	0
+2026-12-13 08:50	ed35bcb	37 epmc files (no HRMS change)	epmc	pdfium	25	1156	270	615	171	100	22
+2026-12-13 08:50	ed35bcb	37 epmc files (no HRMS change)	epmc	pdfjs	25	1156	260	615	171	110	22
+2026-12-13 08:50	ed35bcb	37 epmc files (no HRMS change)	epmc	poppler-layout	25	1156	260	614	172	110	22
+2026-12-13 08:50	ed35bcb	37 epmc files (no HRMS change)	epmc	pypdf	25	1156	260	615	170	111	22
+2026-12-13 08:50	ed35bcb	37 epmc files (no HRMS change)	epmc	pdfminer	25	1156	269	596	190	101	22
+2026-12-13 08:50	ed35bcb	37 epmc files (no HRMS change)	epmc	poppler	25	1156	260	614	172	110	22
+2026-12-13 08:57	bd30dcf	calculated for ... requires; [X]+ = [M]+	real	pdfium	1	3	0	0	0	3	0
+2026-12-13 08:57	bd30dcf	calculated for ... requires; [X]+ = [M]+	real	pdfjs	1	3	0	0	0	3	0
+2026-12-13 08:57	bd30dcf	calculated for ... requires; [X]+ = [M]+	real	poppler-layout	1	3	0	0	0	3	0
+2026-12-13 08:57	bd30dcf	calculated for ... requires; [X]+ = [M]+	real	pypdf	1	3	0	0	0	3	0
+2026-12-13 08:57	bd30dcf	calculated for ... requires; [X]+ = [M]+	real	pdfminer	1	3	0	0	0	3	0
+2026-12-13 08:57	bd30dcf	calculated for ... requires; [X]+ = [M]+	real	poppler	1	3	0	0	0	3	0
+2026-12-13 08:57	bd30dcf	calculated for ... requires; [X]+ = [M]+	epmc	pdfium	25	1151	182	628	182	159	75
+2026-12-13 08:57	bd30dcf	calculated for ... requires; [X]+ = [M]+	epmc	pdfjs	25	1151	172	628	182	169	75
+2026-12-13 08:57	bd30dcf	calculated for ... requires; [X]+ = [M]+	epmc	poppler-layout	25	1151	172	627	183	169	75
+2026-12-13 08:57	bd30dcf	calculated for ... requires; [X]+ = [M]+	epmc	pypdf	25	1151	172	628	181	170	75
+2026-12-13 08:57	bd30dcf	calculated for ... requires; [X]+ = [M]+	epmc	pdfminer	25	1151	181	609	201	160	75
+2026-12-13 08:57	bd30dcf	calculated for ... requires; [X]+ = [M]+	epmc	poppler	25	1151	172	627	183	169	75

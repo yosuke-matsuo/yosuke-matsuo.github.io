@@ -517,6 +517,16 @@ test('SI checker: shapes found in real SI files (nested ion bracket, charge insi
   // a charge written after the formula ("Na 2+") is not joined as a count
   r = one('HRMS calcd for C6H12O6Na 2+ 101.5260, found 101.5260'); assert.deepEqual([r.status, r.formula, r.z], ['ok', 'C6H12O6Na', 2]);
   assert.notEqual(one('HRMS calcd for C6H12O6Na 2 + 101.5260, found 101.5260').formula, 'C6H12O6Na2');
+  // "calculated for <formula> <ion>" followed by "requires m/z = <value>": one statement, read from "requires"
+  let rs = checkText('HRMS (ESI) calculated for C6H13O6 [M+H]+\nrequires m/z = 181.0707, found m/z \n181.0705.');
+  assert.deepEqual(rs.map(x => [x.status, x.formula, x.ion, x.stated, x.found]), [['ok', 'C6H13O6', '[M+H]+', '181.0707', '181.0705']]);
+  // the formula before the keyword, joined to the ion notation by "=": "[C6H12O6Na]+ = [M+Na]+: calcd. 203.0526"
+  for (const t of ['HRMS for [C6H12O6Na]+ = [M+Na]+: calcd. 203.0526, found 203.0524', 'HRMS for [C6H12O6Na] + = [M+Na]+: calcd. 203.0526, found 203.0524'])
+    assert.deepEqual(read(t), ['ok', 'C6H12O6Na', '[M+Na]+', '203.0526', '203.0524'], t);
+  // a bracketed formula split by a space ("[C6H12O6 Na]+"), and an ion notation with the compound number in place of M
+  assert.deepEqual(read('HRMS (ESI): m/z calculated for [C6H12O6 Na]+ ([M+Na]+ ): 203.0526, measured: 203.0524'), ['ok', 'C6H12O6Na', '[M+Na]+', '203.0526', '203.0524']);
+  assert.deepEqual(read('HRMS (ESI) m/z: calcd for C6H12O6Na+ [2a+Na]+\n 203.0526, found \n203.0524.'), ['ok', 'C6H12O6Na', '[M+Na]+', '203.0526', '203.0524']);
+  assert.deepEqual(read("HRMS m/z: [3b' - H]- calcd for C6H11O6 179.0561, found 179.0563"), ['ok', 'C6H11O6', '[M-H]-', '179.0561', '179.0563']);
   // a measured value directly followed by the next sentence's nucleus ("found 181.0705.1H NMR")
   assert.deepEqual(read('HRMS [M+H]+ calcd for C6H13O6 181.0707, found 181.0705.1H NMR (CDCl3)'), ['ok', 'C6H13O6', '[M+H]+', '181.0707', '181.0705']);
   assert.equal(one('HRMS [M+H]+ calcd for C6H13O6 181.0707, found 203.05261.2').found, null);
