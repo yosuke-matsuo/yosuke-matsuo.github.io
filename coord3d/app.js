@@ -1,13 +1,13 @@
 // Coord3D: the page. Reading is in parse.js, checks in analyze.js, files in export.js; this file shows them.
 // Nothing is sent anywhere: the page makes no network requests and loads no external resource (checked by the tests).
-import { strings } from './text.js?v=20261213-15';
-import { parseCoordinates } from './parse.js?v=20261213-15';
-import { trimCif } from './formats.js?v=20261213-15';
-import { analyze, spinPossible, summarizeFixes, lineRanges, distance, angle, dihedral, mirrorImage, superpose } from './analyze.js?v=20261213-15';
-import { toXyz, toXyzAll, toGjf, toOrca, toCsv, toPdb, toMol, toSdf, toMol2, fileName, defaultName } from './export.js?v=20261213-15';
-import { perceiveBondOrders, checkInputBonds } from './bondorder.js?v=20261213-15';
-import { Z_OF, vdwRadius } from './elements.js?v=20261213-15';
-import { paletteColor, setPngDpi } from './figure.js?v=20261213-15';
+import { strings } from './text.js?v=20261213-16';
+import { parseCoordinates } from './parse.js?v=20261213-16';
+import { trimCif } from './formats.js?v=20261213-16';
+import { analyze, spinPossible, summarizeFixes, lineRanges, distance, angle, dihedral, mirrorImage, superpose } from './analyze.js?v=20261213-16';
+import { toXyz, toXyzAll, toGjf, toOrca, toCsv, toPdb, toMol, toSdf, toMol2, fileName, defaultName } from './export.js?v=20261213-16';
+import { perceiveBondOrders, checkInputBonds } from './bondorder.js?v=20261213-16';
+import { Z_OF, vdwRadius } from './elements.js?v=20261213-16';
+import { paletteColor, setPngDpi } from './figure.js?v=20261213-16';
 
 const $ = id => document.getElementById(id);
 const lang = document.documentElement.lang === 'en' ? 'en' : 'ja';
@@ -134,16 +134,17 @@ function addStructure(v, atoms, an, bo, color) {
   if (settings.style !== 'spacefill' || color) for (const [i, j] of an.contacts) {
     if (place.has(i) && place.has(j)) v.addCylinder({ start: { x: atoms[i].x, y: atoms[i].y, z: atoms[i].zc }, end: { x: atoms[j].x, y: atoms[j].y, z: atoms[j].zc }, radius: 0.04, color: color || '#8a8f98', dashed: true, dashLength: 0.18, gapLength: 0.14, fromCap: 1, toCap: 1 });
   }
-  return { shown, place };
+  return { shown, place, model };
 }
-// the view settings, atom numbers, picked atoms and their measurement for view v showing atoms
-function finishView(v, atoms, shown, place) {
+// the view settings, atom numbers, picked atoms and their measurement for view v showing atoms; atoms of the models
+// in clickable are picked (those of the shown structure, or of a compared structure with the same atoms in the same order)
+function finishView(v, atoms, shown, place, clickable) {
   const outline = settings.outline && settings.style !== 'line', ao = AO[settings.shading];
   v.setViewStyle({ style: [outline ? 'outline' : '', ao ? 'ambientOcclusion' : ''].join(' '), color: settings.background === 'dark' ? 'white' : 'black', width: 0.04, strength: ao });
   v.setProjection(settings.perspective ? 'perspective' : 'orthographic');
   v.enableFog(settings.fog);
   if (settings.showNumbers && shown.length <= 600) for (const i of shown) v.addLabel(String(i + 1), { position: { x: atoms[i].x, y: atoms[i].y, z: atoms[i].zc }, fontSize: 12, fontColor: settings.background === 'dark' ? 'white' : 'black', showBackground: true, backgroundColor: settings.background === 'dark' ? 'black' : 'white', backgroundOpacity: 0.55, alignment: 'center', inFront: true });
-  v.setClickable({}, true, a => pick(a.serial - 1));
+  for (const model of clickable) v.setClickable({ model }, true, a => pick(a.serial - 1));
   // atoms picked for a measurement, joined in the order they were picked
   const at = i => ({ x: atoms[i].x, y: atoms[i].y, z: atoms[i].zc });
   for (const i of picked) if (place.has(i)) v.addSphere({ center: at(i), radius: settings.style === 'spacefill' ? vdwRadius(atoms[i].z) + 0.15 : 0.55, color: '#06b6d4', opacity: 0.55 });
@@ -163,15 +164,16 @@ function draw(fit) {
   if (!makeViewer()) { return; }
   clearView(viewer); clearView(viewer2);
   applyBackground();
-  const { shown, place } = addStructure(viewer, s.atoms, analyses[current], perceived(current));
+  const { shown, place, model } = addStructure(viewer, s.atoms, analyses[current], perceived(current));
   renderLegend(shown);
-  if (other && !side) addStructure(viewer, other.atoms, analyses[compareWith], perceived(compareWith), OVERLAY_COLOR[settings.background === 'dark' ? 'dark' : 'light']);
-  finishView(viewer, s.atoms, shown, place);
+  // the same atoms are picked and measured in both structures (only for the same elements in the same order)
+  const overlay = other && !side ? addStructure(viewer, other.atoms, analyses[compareWith], perceived(compareWith), OVERLAY_COLOR[settings.background === 'dark' ? 'dark' : 'light']) : null;
+  finishView(viewer, s.atoms, shown, place, overlay && other.fit ? [model, overlay.model] : [model]);
   if (side) {
     const second = addStructure(viewer2, other.atoms, analyses[compareWith], perceived(compareWith));
-    // the same atoms are picked and measured in both views (only for the same elements in the same order)
-    finishView(viewer2, other.atoms, second.shown, other.fit ? second.place : new Map());
+    finishView(viewer2, other.atoms, second.shown, other.fit ? second.place : new Map(), other.fit ? [second.model] : []);
   }
+  sideAtoms = side ? other.atoms : null;
   if (fit) fitView();
   if (side) { viewer2.setView(viewer.getView()); viewer2.render(); }
   viewer.render();
@@ -224,8 +226,16 @@ function renderLegend(shown) {
 }
 // zoomTo() fits a perspective view; the orthographic camera of 3Dmol.js shows the same fit about 0.6 times as large
 // zoomTo() fits the height only: a view narrower than it is high (two views side by side) is zoomed out to fit the width
+// the atoms of the second view: the view is fitted to both structures, as the second view takes the same camera
+let sideAtoms = null;
 function fitView() {
-  viewer.zoomTo(); if (!settings.perspective) viewer.zoom(1.4);
+  if (sideAtoms) {
+    // atoms without a style are not drawn but are counted by zoomTo
+    const both = viewer.addModel();
+    both.addAtoms(sideAtoms.map((a, i) => ({ elem: a.sym, x: a.x, y: a.y, z: a.zc, serial: i + 1, bonds: [] })));
+    viewer.zoomTo(); viewer.removeModel(both);
+  } else viewer.zoomTo();
+  if (!settings.perspective) viewer.zoom(1.4);
   const el = $('viewer'), r = el.clientWidth / el.clientHeight; if (r > 0 && r < 1) viewer.zoom(r);
 }
 // Up to four atoms in a row: their distance, angle or dihedral. Clicking the last atom again takes it off;
@@ -803,13 +813,13 @@ $('paste').addEventListener('input', () => { beforeExample = null; $('exampleUnd
 // Structures from the owner's published papers, opened by a link from the publications page (?s=name). Only the names
 // listed here are loaded, from files of this site. &compare=2 (&layout=overlay) compares the first structure with another.
 const SHARED = {
-  'epicatechin-trimer': { source: 'Eur. J. Org. Chem. 2021, 777–781', load: () => import('./structures/epicatechin-trimer.js?v=20261213-15') },
-  'vescalagin-castalagin': { source: 'Org. Lett. 2015, 17, 46–49', load: () => import('./structures/vescalagin-castalagin.js?v=20261213-15') },
-  'theacitrins': { source: 'J. Nat. Prod. 2016, 79, 189–195', load: () => import('./structures/theacitrins.js?v=20261213-15') },
-  'goupiolone-b': { source: 'Angew. Chem. Int. Ed. 2017, 56, 11855–11859', load: () => import('./structures/goupiolone-b.js?v=20261213-15') },
-  'davidiin': { source: 'New J. Chem. 2025, 49, 11068–11079', load: () => import('./structures/davidiin.js?v=20261213-15') },
-  'punicafolin': { source: 'New J. Chem. 2025, 49, 11068–11079', load: () => import('./structures/punicafolin.js?v=20261213-15') },
-  'mallotusinin': { source: 'J. Nat. Prod. 2026, 89, 64–72', load: () => import('./structures/mallotusinin.js?v=20261213-15') },
+  'epicatechin-trimer': { source: 'Eur. J. Org. Chem. 2021, 777–781', load: () => import('./structures/epicatechin-trimer.js?v=20261213-16') },
+  'vescalagin-castalagin': { source: 'Org. Lett. 2015, 17, 46–49', load: () => import('./structures/vescalagin-castalagin.js?v=20261213-16') },
+  'theacitrins': { source: 'J. Nat. Prod. 2016, 79, 189–195', load: () => import('./structures/theacitrins.js?v=20261213-16') },
+  'goupiolone-b': { source: 'Angew. Chem. Int. Ed. 2017, 56, 11855–11859', load: () => import('./structures/goupiolone-b.js?v=20261213-16') },
+  'davidiin': { source: 'New J. Chem. 2025, 49, 11068–11079', load: () => import('./structures/davidiin.js?v=20261213-16') },
+  'punicafolin': { source: 'New J. Chem. 2025, 49, 11068–11079', load: () => import('./structures/punicafolin.js?v=20261213-16') },
+  'mallotusinin': { source: 'J. Nat. Prod. 2026, 89, 64–72', load: () => import('./structures/mallotusinin.js?v=20261213-16') },
 };
 let sharedText = null;
 async function openShared() {
