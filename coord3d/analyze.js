@@ -1,8 +1,11 @@
 // Composition, molecular weight, bonds from distances, and checks of a structure read by parse.js.
-import { SYMBOLS, covalentRadius, BOND_TOLERANCE } from './elements.js?v=20261213-10';
-import { ATOMIC_WEIGHTS } from './atomic-weights.js?v=20261213-10';
+import { SYMBOLS, covalentRadius, BOND_TOLERANCE } from './elements.js?v=20261213-11';
+import { ATOMIC_WEIGHTS } from './atomic-weights.js?v=20261213-11';
 
 export const CLOSE_LIMIT = 0.5; // angstrom: two atoms closer than this are reported
+// Metals of groups 1 and 2 (Li, Na, K, Rb, Cs; Mg, Ca, Sr, Ba) with the charge of their ion: their contacts with other
+// atoms are ionic (coordination of the cation, a cation-pi contact), not covalent bonds, and are drawn dashed
+export const IONIC = new Map([[3, 1], [11, 1], [19, 1], [37, 1], [55, 1], [12, 2], [20, 2], [38, 2], [56, 2]]);
 
 // Geometry of atoms picked in the view (with distance below): angle a-b-c and dihedral a-b-c-d (degrees).
 // The dihedral is in (-180, 180], positive when, looking along b->c, a turns clockwise onto d (IUPAC).
@@ -49,10 +52,11 @@ export function molecularWeight(atoms) {
 
 export const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.zc - b.zc);
 
-// Pairs of atoms [i, j] (i < j) drawn as bonds: distance <= 1.2 x (sum of the covalent radii).
-// Pairs closer than CLOSE_LIMIT are returned separately. Uses a grid, so large structures stay fast.
+// Pairs of atoms [i, j] (i < j) drawn as bonds: distance <= 1.2 x (sum of the covalent radii). Such pairs with a metal
+// of IONIC are contacts, returned separately, as are pairs closer than CLOSE_LIMIT. Uses a grid, so large structures
+// stay fast.
 export function findBonds(atoms) {
-  const bonds = [], close = [], cell = 2 * 2.6 * BOND_TOLERANCE, grid = new Map();
+  const bonds = [], contacts = [], close = [], cell = 2 * 2.6 * BOND_TOLERANCE, grid = new Map();
   const key = (x, y, z) => `${x},${y},${z}`, at = v => Math.floor(v / cell);
   atoms.forEach((a, i) => { const k = key(at(a.x), at(a.y), at(a.zc)); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(i); });
   atoms.forEach((a, i) => {
@@ -62,21 +66,21 @@ export function findBonds(atoms) {
         if (j <= i) continue;
         const d = distance(a, atoms[j]);
         if (d < CLOSE_LIMIT) close.push([i, j, d]);
-        else if (d <= BOND_TOLERANCE * (covalentRadius(a.z) + covalentRadius(atoms[j].z))) bonds.push([i, j]);
+        else if (d <= BOND_TOLERANCE * (covalentRadius(a.z) + covalentRadius(atoms[j].z))) (IONIC.has(a.z) || IONIC.has(atoms[j].z) ? contacts : bonds).push([i, j]);
       }
     }
   });
   const order = (p, q) => p[0] - q[0] || p[1] - q[1];
-  return { bonds: bonds.sort(order), close: close.sort(order) };
+  return { bonds: bonds.sort(order), contacts: contacts.sort(order), close: close.sort(order) };
 }
 
-// Checks of one structure: { formula, weight, bonds, close, isolated, countMismatch, electrons }
+// Checks of one structure: { formula, weight, bonds, contacts, close, isolated, countMismatch, electrons }
 export function analyze(structure) {
-  const { atoms } = structure, { bonds, close } = findBonds(atoms);
-  const bonded = new Set(); for (const [i, j] of bonds) { bonded.add(i); bonded.add(j); } for (const [i, j] of close) { bonded.add(i); bonded.add(j); }
+  const { atoms } = structure, { bonds, contacts, close } = findBonds(atoms);
+  const bonded = new Set(); for (const [i, j] of [...bonds, ...contacts, ...close]) { bonded.add(i); bonded.add(j); }
   const isolated = atoms.length > 1 ? atoms.map((a, i) => i).filter(i => !bonded.has(i)) : [];
   return {
-    composition: composition(atoms), formula: formulaText(atoms), weight: molecularWeight(atoms), bonds, close, isolated,
+    composition: composition(atoms), formula: formulaText(atoms), weight: molecularWeight(atoms), bonds, contacts, close, isolated,
     countMismatch: structure.declared != null && structure.declared !== atoms.length,
     electrons: atoms.reduce((s, a) => s + a.z, 0),
   };

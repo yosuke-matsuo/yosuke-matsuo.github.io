@@ -9,10 +9,15 @@ Coord3D のメモ（_dev/ は GitHub Pages では公開されません）
   電荷は少ない順、ヘテロ原子を先に試す。ニトロ・スルホニル・リン酸などは作者のデスクトップソフトと同じ決まった書き方。
   推定した多重結合が原子の配置（sp は 150° 以上、sp2 は角の和 340° 以上）に合わないときは推定しない
   （H の欠けた構造を別の分子として書かないため）。閉殻で H, B, C, N, O, F, Si, P, S, Cl, Se, Br, I だけが対象。
+- 1族・2族の金属（Li, Na, K, Rb, Cs, Mg, Ca, Sr, Ba）と他の原子の組は、距離の基準を満たしても結合ではなく接触（analyze.js の
+  contacts）とし、3D表示では破線で描く。結合次数は、これらを陽イオン（+1・+2）として除き、その電荷を全体の電荷から
+  差し引いて推定する。MOL・SDF・MOL2 では結合のない原子として形式電荷を書く（RDKit の MetalDisconnector も
+  N・O・F と金属の結合を切って電荷を調整する：Code/GraphMol/MolStandardize/Metal.h で確認）。ファイルの結合表に
+  金属との結合がある場合は照合から除き、その両端の原子は全体の電荷だけで照合する。
 - 芳香環はケクレ構造（単結合と二重結合を交互）で書く。MOL2 の原子の型は C.ar ではなく C.2 など、結合は 1・2・3。
   MOL2 の形式電荷は Open Babel と同じ @<TRIPOS>UNITY_ATOM_ATTR の charge で書く（部分電荷の欄は 0、NO_CHARGES）。
   ホウ素の型は Tripos の表にないので、Open Babel と同じく B と書く。
-- 確認：_dev/tests/coord3d_bondorder_check.py（RDKit で作った 81 分子。推定結果と、書いた MOL・MOL2 を RDKit と
+- 確認：_dev/tests/coord3d_bondorder_check.py（RDKit で作った 81 分子と、Li・Na・K・Cs・Mg の塩 5 個。推定結果と、書いた MOL・MOL2 を RDKit と
   Open Babel 3.1 で読み直して元の分子と一致。N2O は N#[N+][O-] の形になる）。RDKit は、スルホン酸イオン・硫酸イオン・
   炭酸イオンなどの MOL2 の電荷を読めない（Open Babel が書いた MOL2 でも同じ）。
 - 多重結合の長さ：C・N・O の間の二重結合は共有結合半径の和（Cordero 2008）より短く、三重結合はその 0.85 倍より短いものだけを認める（H のないエタン C2 を C≡C にしないため）。N2O は MMFF の構造（N–N 1.46 Å、N–O 1.42 Å）が単結合ほど長く断られるので、比較では数えない。

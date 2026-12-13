@@ -8,10 +8,10 @@
 //   ignored = other lines that are not coordinates, each { line, text }
 //   notices = things to tell the user, each { kind, ... }
 // Line numbers are 1-based. Coordinates are returned in angstrom.
-import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261213-10';
-import { readFormat } from './formats.js?v=20261213-10';
-import { findBonds } from './analyze.js?v=20261213-10';
-import { gaussianUnits } from './export.js?v=20261213-10';
+import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261213-11';
+import { readFormat } from './formats.js?v=20261213-11';
+import { findBonds } from './analyze.js?v=20261213-11';
+import { gaussianUnits } from './export.js?v=20261213-11';
 
 const DUMMY = new Set(['X', 'Xx', 'Bq', 'Tv', 'Q', 'Du', 'Lp', 'Gh']);
 const MINUS_CLASS = '−–—‐‑‒﹣˗➖';
@@ -174,7 +174,7 @@ function piecesJoin(above, after) {
 // has bonds between the end of one column and the start of the next), when the columns overlap in space, or when the
 // headings give each column its own name and every column is one connected molecule. Coordinates in angstrom.
 function columnsSeparate(atoms, partOf, named) {
-  const { bonds, close } = findBonds(atoms);
+  const found = findBonds(atoms), close = found.close, bonds = [...found.bonds, ...found.contacts];
   const across = ([p, q]) => partOf(atoms[p]) !== partOf(atoms[q]);
   if (!bonds.some(across) && !close.some(across)) return true;
   // columns that overlap in space are separate (one molecule cannot overlap itself; molecules each placed at the
