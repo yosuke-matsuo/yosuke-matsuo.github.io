@@ -892,6 +892,21 @@ test('unreadable atom lines are listed and do not split the structure; comments 
   assert.deepEqual(r.unread.map(x => x.line), [4]);
 });
 
+test('a negative first coordinate joined to the element symbol is split, and an unsplit one is listed', () => {
+  // "C-2.519495 ..." in the middle of a structure: read as an atom, not a line that ends the structure
+  const rows = ['C 0.000000 0.000000 0.000000', 'C-1.530000 0.000000 0.000000', 'Cl 1.770000 0.000000 0.000000'];
+  const s = one(rows.join('\n'));
+  same(s, [['C', 0, 0, 0], ['C', -1.53, 0, 0], ['Cl', 1.77, 0, 0]]);
+  assert.deepEqual(kinds(s.result), ['symbolJoined']);
+  same(one('C 0.0 0.0 0.0\nCl-1.77-0.5 0.0'), [['C', 0, 0, 0], ['Cl', -1.77, -0.5, 0]]);
+  // not a symbol: left as it is
+  assert.equal(cleanLine('Qq-1.5 0.0 0.0').text, 'Qq-1.5 0.0 0.0');
+  assert.equal(cleanLine('C-1 0.0 0.0').text, 'C-1 0.0 0.0');
+  // a positive coordinate joined to the symbol is listed as unreadable and does not split the structure
+  const r = parseCoordinates([rows[0], 'C1.530000 0.000000 0.000000', rows[2]].join('\n'));
+  assert.deepEqual([r.structures.map(x => x.atoms.length), r.unread.map(u => [u.line, u.reason])], [[2], [[2, 'unclear']]]);
+});
+
 test('numbers joined by a minus sign are split', () => {
   const s = one('C -1.234567-2.345678 0.000000\nH -2.234567-2.345678 0.000000\nH -0.234567-2.345678 1.000000');
   same(s, [['C', -1.234567, -2.345678, 0], ['H', -2.234567, -2.345678, 0], ['H', -0.234567, -2.345678, 1]]);

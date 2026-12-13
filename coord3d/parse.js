@@ -8,10 +8,10 @@
 //   ignored = other lines that are not coordinates, each { line, text }
 //   notices = things to tell the user, each { kind, ... }
 // Line numbers are 1-based. Coordinates are returned in angstrom.
-import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261213-11';
-import { readFormat } from './formats.js?v=20261213-11';
-import { findBonds } from './analyze.js?v=20261213-11';
-import { gaussianUnits } from './export.js?v=20261213-11';
+import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261213-13';
+import { readFormat } from './formats.js?v=20261213-13';
+import { findBonds } from './analyze.js?v=20261213-13';
+import { gaussianUnits } from './export.js?v=20261213-13';
 
 const DUMMY = new Set(['X', 'Xx', 'Bq', 'Tv', 'Q', 'Du', 'Lp', 'Gh']);
 const MINUS_CLASS = '−–—‐‑‒﹣˗➖';
@@ -48,6 +48,23 @@ export function cleanLine(raw) {
   s = s.replace(/(^|[\s,;(|])([+-])\s+(?=\.?\d)/g, (m, pre, sign) => { fixes.add('signSpace'); return pre + sign; });
   // numbers joined by their minus sign ("-1.234567-2.345678"): split where a decimal number is followed by "-" and another
   s = s.replace(/(\d\.\d+)-(?=\d*\.\d)/g, (m, a) => { fixes.add('minusJoined'); return a + ' -'; });
+  // two numbers joined with no sign between them ("-7.12627012353.4880819841"): split where the first has as many decimals
+  // as the other numbers of the line (at least three; the most of them when trailing zeros are left out, as in
+  // "2.3587181.49382"), when the rest is a number with at most as many decimals
+  {
+    const parts = s.trim().split(/\s+/), places = parts.filter(p => /^[+-]?\d+\.\d+$/.test(p)).map(p => p.split('.')[1].length);
+    const d = places.length ? Math.max(...places) : 0;
+    if (d >= 3) {
+      const re = new RegExp(`^([+-]?\\d+\\.\\d{${d}})(\\d{1,3}\\.\\d{1,${d}})$`);
+      const split = parts.map(p => { const m = re.exec(p); return m ? m[1] + ' ' + m[2] : p; });
+      if (split.some((p, k) => p !== parts[k])) { fixes.add('numbersJoined'); s = split.join(' '); }
+    }
+  }
+  // a symbol joined to a negative first coordinate ("C-2.519495 1.791979 -1.000084"), in a row of three numbers
+  s = s.replace(/^(\s*)([A-Z][a-z]?)-(?=\d*\.\d+(?:\s+[+-]?\d*\.\d+){2}\s*$)/, (m, pre, e) => {
+    if (!elementOf(e)) return m;
+    fixes.add('symbolJoined'); return pre + e + ' -';
+  });
   if (!/\d\.\d/.test(s) && (s.match(/\d,\d/g) || []).length >= 3) { fixes.add('decimalComma'); s = s.replace(/(\d),(?=\d)/g, '$1.'); }
   s = s.replace(/[,;|]/g, ' ');
   s = s.replace(/(\d\.?\d*)[dD]([+-]?\d+)(?![\w.])/g, (m, a, b) => { fixes.add('dExponent'); return a + 'E' + b; });
@@ -799,6 +816,8 @@ function parseLines(rawLines, options) {
     else if (e0 && !isNum(t[0]) && t.length >= 3 && t.length <= 6 && numeric >= 2 && t.slice(1).every(x => /\d/.test(x))) { r.suspect = 'badNumber'; r.bad = true; }
     // an element with something attached ("Na+", "13C") or a line with more after the coordinates ("C 0 0 0 text")
     else if (((e0 && !isNum(t[0])) || elementLike(t[0])) && t.length >= 4 && t.slice(1, 4).every(isNum)) { r.suspect = 'unclear'; r.bad = true; }
+    // a symbol joined to the first coordinate that cleanLine could not split ("C2.519495 1.791979 -1.000084")
+    else if (/^[A-Z][a-z]?[+-]?\d*\.\d+$/.test(t[0]) && elementOf(/^[A-Z][a-z]?/.exec(t[0])[0]) && t.length >= 3 && t.length <= 4 && t.slice(1).every(isNum)) { r.suspect = 'unclear'; r.bad = true; }
     else if (t.length <= 6 && t.every(isNum) && dotted >= 3) r.near = 'noElement';
     else if (t.length >= 4 && t.length <= 6 && /^[A-Za-z]{1,3}\d*$/.test(t[0]) && !e0 && t.slice(1).every(isNum) && dotted >= 3) r.near = 'unknownElement';
   }
