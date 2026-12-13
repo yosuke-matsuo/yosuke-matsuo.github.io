@@ -802,6 +802,9 @@ $('paste').addEventListener('input', () => { beforeExample = null; $('exampleUnd
 // listed here are loaded, from files of this site. &compare=2 (&layout=overlay) compares the first structure with another.
 const SHARED = {
   'epicatechin-trimer': { source: 'Eur. J. Org. Chem. 2021, 777–781', load: () => import('./structures/epicatechin-trimer.js?v=20261213-14') },
+  'goupiolone-b': { source: 'Angew. Chem. Int. Ed. 2017, 56, 11855–11859', load: () => import('./structures/goupiolone-b.js?v=20261213-14') },
+  'davidiin': { source: 'New J. Chem. 2025, 49, 11068–11079', load: () => import('./structures/davidiin.js?v=20261213-14') },
+  'punicafolin': { source: 'New J. Chem. 2025, 49, 11068–11079', load: () => import('./structures/punicafolin.js?v=20261213-14') },
   'mallotusinin': { source: 'J. Nat. Prod. 2026, 89, 64–72', load: () => import('./structures/mallotusinin.js?v=20261213-14') },
 };
 async function openShared() {
