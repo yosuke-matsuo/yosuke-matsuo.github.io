@@ -154,3 +154,4 @@ footer{padding:1.6rem 0 2.2rem;border-top:1px solid var(--line);color:var(--mute
 /* the example menu looks like the buttons beside it */
 #inputPane .example-menu{margin:0}#inputPane .example-menu summary{padding-left:.45rem;padding-right:.45rem;color:var(--text);font-size:.86rem}
 @media(max-width:560px){.example-menu[open]{flex-basis:100%}.example-list{position:static;width:auto;margin-top:.3rem;box-shadow:none}}
+.shared-note{margin:.5rem 0 0;font-size:.9rem;max-width:45em}

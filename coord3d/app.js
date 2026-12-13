@@ -1,13 +1,13 @@
 // Coord3D: the page. Reading is in parse.js, checks in analyze.js, files in export.js; this file shows them.
 // Nothing is sent anywhere: the page makes no network requests and loads no external resource (checked by the tests).
-import { strings } from './text.js?v=20261213-14';
-import { parseCoordinates } from './parse.js?v=20261213-14';
-import { trimCif } from './formats.js?v=20261213-14';
-import { analyze, spinPossible, summarizeFixes, lineRanges, distance, angle, dihedral, mirrorImage, superpose } from './analyze.js?v=20261213-14';
-import { toXyz, toXyzAll, toGjf, toOrca, toCsv, toPdb, toMol, toSdf, toMol2, fileName, defaultName } from './export.js?v=20261213-14';
-import { perceiveBondOrders, checkInputBonds } from './bondorder.js?v=20261213-14';
-import { Z_OF, vdwRadius } from './elements.js?v=20261213-14';
-import { paletteColor, setPngDpi } from './figure.js?v=20261213-14';
+import { strings } from './text.js?v=20261213-15';
+import { parseCoordinates } from './parse.js?v=20261213-15';
+import { trimCif } from './formats.js?v=20261213-15';
+import { analyze, spinPossible, summarizeFixes, lineRanges, distance, angle, dihedral, mirrorImage, superpose } from './analyze.js?v=20261213-15';
+import { toXyz, toXyzAll, toGjf, toOrca, toCsv, toPdb, toMol, toSdf, toMol2, fileName, defaultName } from './export.js?v=20261213-15';
+import { perceiveBondOrders, checkInputBonds } from './bondorder.js?v=20261213-15';
+import { Z_OF, vdwRadius } from './elements.js?v=20261213-15';
+import { paletteColor, setPngDpi } from './figure.js?v=20261213-15';
 
 const $ = id => document.getElementById(id);
 const lang = document.documentElement.lang === 'en' ? 'en' : 'ja';
@@ -617,6 +617,8 @@ function select(i) {
 // ---- reading ----
 function read() {
   const text = $('paste').value, lost = edited; edited = false;
+  // the note on a structure of a paper applies only while its text is in the box
+  if (text !== sharedText) $('sharedNote').hidden = true;
   result = parseCoordinates(text, { unit: $('unit').value, columns: $('columns').value });
   // the choice for side-by-side tables is shown while such a table is read or a choice is set
   $('columnsField').hidden = !result.notices.some(x => x.kind === 'sideBySide') && $('columns').value === 'auto';
@@ -801,21 +803,22 @@ $('paste').addEventListener('input', () => { beforeExample = null; $('exampleUnd
 // Structures from the owner's published papers, opened by a link from the publications page (?s=name). Only the names
 // listed here are loaded, from files of this site. &compare=2 (&layout=overlay) compares the first structure with another.
 const SHARED = {
-  'epicatechin-trimer': { source: 'Eur. J. Org. Chem. 2021, 777–781', load: () => import('./structures/epicatechin-trimer.js?v=20261213-14') },
-  'vescalagin-castalagin': { source: 'Org. Lett. 2015, 17, 46–49', load: () => import('./structures/vescalagin-castalagin.js?v=20261213-14') },
-  'theacitrins': { source: 'J. Nat. Prod. 2016, 79, 189–195', load: () => import('./structures/theacitrins.js?v=20261213-14') },
-  'goupiolone-b': { source: 'Angew. Chem. Int. Ed. 2017, 56, 11855–11859', load: () => import('./structures/goupiolone-b.js?v=20261213-14') },
-  'davidiin': { source: 'New J. Chem. 2025, 49, 11068–11079', load: () => import('./structures/davidiin.js?v=20261213-14') },
-  'punicafolin': { source: 'New J. Chem. 2025, 49, 11068–11079', load: () => import('./structures/punicafolin.js?v=20261213-14') },
-  'mallotusinin': { source: 'J. Nat. Prod. 2026, 89, 64–72', load: () => import('./structures/mallotusinin.js?v=20261213-14') },
+  'epicatechin-trimer': { source: 'Eur. J. Org. Chem. 2021, 777–781', load: () => import('./structures/epicatechin-trimer.js?v=20261213-15') },
+  'vescalagin-castalagin': { source: 'Org. Lett. 2015, 17, 46–49', load: () => import('./structures/vescalagin-castalagin.js?v=20261213-15') },
+  'theacitrins': { source: 'J. Nat. Prod. 2016, 79, 189–195', load: () => import('./structures/theacitrins.js?v=20261213-15') },
+  'goupiolone-b': { source: 'Angew. Chem. Int. Ed. 2017, 56, 11855–11859', load: () => import('./structures/goupiolone-b.js?v=20261213-15') },
+  'davidiin': { source: 'New J. Chem. 2025, 49, 11068–11079', load: () => import('./structures/davidiin.js?v=20261213-15') },
+  'punicafolin': { source: 'New J. Chem. 2025, 49, 11068–11079', load: () => import('./structures/punicafolin.js?v=20261213-15') },
+  'mallotusinin': { source: 'J. Nat. Prod. 2026, 89, 64–72', load: () => import('./structures/mallotusinin.js?v=20261213-15') },
 };
+let sharedText = null;
 async function openShared() {
   const q = new URLSearchParams(location.search), key = q.get('s');
   if (!key || !Object.hasOwn(SHARED, key) || $('paste').value.trim()) return;
   const me = ++loading;
   try {
     const { default: text } = await SHARED[key].load(); if (me !== loading) return;
-    $('paste').value = text; read(); $('fileStatus').textContent = t.sharedLoaded(SHARED[key].source);
+    $('paste').value = sharedText = text; read(); $('sharedNote').textContent = [t.sharedLoaded(SHARED[key].source), t.sharedNotes[key]].filter(Boolean).join(lang === 'en' ? ' ' : ''); $('sharedNote').hidden = false;
     const c = Number(q.get('compare')) - 1;
     if (Number.isInteger(c) && c > 0 && c < result.structures.length) { compareWith = c; compareMode = q.get('layout') === 'overlay' ? 'overlay' : 'side'; $('compareMode').value = compareMode; draw(true); }
   } catch (e) { if (me === loading) $('fileStatus').textContent = t.sharedFailed; }

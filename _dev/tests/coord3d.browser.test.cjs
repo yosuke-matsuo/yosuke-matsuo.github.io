@@ -522,12 +522,16 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
   // 9. a structure of a published paper opened by a link (?s=), also in English; an unknown name opens the empty page
   {
     const p = await open('?s=epicatechin-trimer', { keepSettingsClosed: true }); await p.waitForSelector('#structureTable tbody tr', { state: 'attached' });
-    ok((await p.$eval('#paste', e => e.value)).startsWith('99\nCyclic epicatechin trimer 2, conformer 2aA') && (await p.textContent('#fileStatus')).includes('Eur. J. Org. Chem. 2021') && (await p.textContent('#structureTable tbody tr td.num')) === '99', 'the trimer of the paper is read from the link');
+    ok((await p.$eval('#paste', e => e.value)).startsWith('99\nCyclic epicatechin trimer 2, conformer 2aA') && (await p.textContent('#sharedNote')).includes('Eur. J. Org. Chem. 2021') && (await p.textContent('#sharedNote')).includes('B3LYP') && (await p.textContent('#structureTable tbody tr td.num')) === '99', 'the trimer of the paper is read from the link');
     ok(!p.errors.length && !p.other.length, `no errors and no outside requests (${p.errors} ${p.other})`); await p.close();
     const e = await open('en/?s=epicatechin-trimer', { keepSettingsClosed: true }); await e.waitForSelector('#structureTable tbody tr', { state: 'attached' });
-    ok((await e.textContent('#fileStatus')).startsWith('Coordinates from the SI'), 'the English page reads it too'); await e.close();
+    ok((await e.textContent('#sharedNote')).startsWith('Coordinates from the SI'), 'the English page reads it too'); await e.close();
     const m = await open('?s=mallotusinin&compare=2', { keepSettingsClosed: true }); await m.waitForSelector('#viewer2:not([hidden])'); await m.waitForTimeout(300);
     ok((await m.textContent('#tag1')).includes('1C4-a') && (await m.textContent('#tag2')).includes('3S1-a') && /^水素以外の原子 66 個で重ねた RMSD：\d\.\d{3} Å$/.test(await m.textContent('#compareInfo')), `the two conformers of the paper open side by side (${await m.textContent('#compareInfo')})`); await m.close();
+    const g = await open('?s=goupiolone-b', { keepSettingsClosed: true }); await g.waitForSelector('#sharedNote:not([hidden])');
+    ok((await g.textContent('#sharedNote')).includes('訂正後の構造') && (await g.textContent('#sharedNote')).includes('PCM'), 'a revised structure is marked as revised, with the conditions');
+    await g.click('#example'); await g.click('[data-example="catechin"]'); await g.waitForTimeout(200);
+    ok(await g.$eval('#sharedNote', e => e.hidden), 'the note goes away when another input is chosen'); await g.close();
     const u = await open('?s=constructor', { keepSettingsClosed: true }); await u.waitForTimeout(300);
     ok((await u.$eval('#paste', e => e.value)) === '' && !u.errors.length, 'a name not listed is not loaded'); await u.close();
   }
