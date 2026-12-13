@@ -173,3 +173,27 @@ date_jst	commit	label	set	reader	files	files_ok	structs	structs_ok	extra	atoms	t
 2026-12-13 14:55	4359f3f	drive set added (47 files, no Coord3D change)	drive	pypdf	0	0	0	0	0	33682	34089	357	582	0
 2026-12-13 14:55	4359f3f	drive set added (47 files, no Coord3D change)	drive	pdfminer	0	0	0	0	0	34135	33152	1795	2092	0
 2026-12-13 14:55	4359f3f	drive set added (47 files, no Coord3D change)	drive	poppler	0	0	0	0	0	18145	9059	5793	6043	0
+2026-12-13 15:28	930b943	running foot at the end, lone count/sign, double-spaced split atoms, spreadsheet cells (drive SI)	syn	pdfium	11	11	17	17	0	279	279	0	17	0
+2026-12-13 15:28	930b943	running foot at the end, lone count/sign, double-spaced split atoms, spreadsheet cells (drive SI)	syn	pdfjs	11	11	17	17	0	279	270	0	17	0
+2026-12-13 15:28	930b943	running foot at the end, lone count/sign, double-spaced split atoms, spreadsheet cells (drive SI)	syn	poppler-layout	11	11	17	17	0	279	279	0	17	0
+2026-12-13 15:28	930b943	running foot at the end, lone count/sign, double-spaced split atoms, spreadsheet cells (drive SI)	syn	pypdf	11	8	17	11	6	279	126	4	17	0
+2026-12-13 15:28	930b943	running foot at the end, lone count/sign, double-spaced split atoms, spreadsheet cells (drive SI)	syn	pdfminer	11	4	17	9	8	177	44	5	17	0
+2026-12-13 15:28	930b943	running foot at the end, lone count/sign, double-spaced split atoms, spreadsheet cells (drive SI)	syn	poppler	11	1	17	4	11	118	0	10	15	0
+2026-12-13 15:28	930b943	running foot at the end, lone count/sign, double-spaced split atoms, spreadsheet cells (drive SI)	real	pdfium	0	0	0	0	0	23708	25005	245	671	0
+2026-12-13 15:28	930b943	running foot at the end, lone count/sign, double-spaced split atoms, spreadsheet cells (drive SI)	real	pdfjs	0	0	0	0	0	23828	25176	222	660	0
+2026-12-13 15:28	930b943	running foot at the end, lone count/sign, double-spaced split atoms, spreadsheet cells (drive SI)	real	poppler-layout	0	0	0	0	0	23755	25176	272	692	0
+2026-12-13 15:28	930b943	running foot at the end, lone count/sign, double-spaced split atoms, spreadsheet cells (drive SI)	real	pypdf	0	0	0	0	0	23638	23486	416	847	0
+2026-12-13 15:28	930b943	running foot at the end, lone count/sign, double-spaced split atoms, spreadsheet cells (drive SI)	real	pdfminer	0	0	0	0	0	16847	16308	194	549	0
+2026-12-13 15:28	930b943	running foot at the end, lone count/sign, double-spaced split atoms, spreadsheet cells (drive SI)	real	poppler	0	0	0	0	0	6367	2000	812	949	0
+2026-12-13 15:28	930b943	running foot at the end, lone count/sign, double-spaced split atoms, spreadsheet cells (drive SI)	epmc	pdfium	0	0	0	0	0	23394	25170	111	351	0
+2026-12-13 15:28	930b943	running foot at the end, lone count/sign, double-spaced split atoms, spreadsheet cells (drive SI)	epmc	pdfjs	0	0	0	0	0	23386	25523	113	348	0
+2026-12-13 15:28	930b943	running foot at the end, lone count/sign, double-spaced split atoms, spreadsheet cells (drive SI)	epmc	poppler-layout	0	0	0	0	0	20937	25547	678	834	0
+2026-12-13 15:28	930b943	running foot at the end, lone count/sign, double-spaced split atoms, spreadsheet cells (drive SI)	epmc	pypdf	0	0	0	0	0	23393	25517	114	347	0
+2026-12-13 15:28	930b943	running foot at the end, lone count/sign, double-spaced split atoms, spreadsheet cells (drive SI)	epmc	pdfminer	0	0	0	0	0	20626	20976	1266	1418	0
+2026-12-13 15:28	930b943	running foot at the end, lone count/sign, double-spaced split atoms, spreadsheet cells (drive SI)	epmc	poppler	0	0	0	0	0	9527	14772	1556	1670	0
+2026-12-13 15:28	930b943	running foot at the end, lone count/sign, double-spaced split atoms, spreadsheet cells (drive SI)	drive	pdfium	0	0	0	0	0	33906	30545	227	478	0
+2026-12-13 15:28	930b943	running foot at the end, lone count/sign, double-spaced split atoms, spreadsheet cells (drive SI)	drive	pdfjs	0	0	0	0	0	33910	34291	229	481	0
+2026-12-13 15:28	930b943	running foot at the end, lone count/sign, double-spaced split atoms, spreadsheet cells (drive SI)	drive	poppler-layout	0	0	0	0	0	33873	34347	950	1198	0
+2026-12-13 15:28	930b943	running foot at the end, lone count/sign, double-spaced split atoms, spreadsheet cells (drive SI)	drive	pypdf	0	0	0	0	0	33864	34089	345	577	0
+2026-12-13 15:28	930b943	running foot at the end, lone count/sign, double-spaced split atoms, spreadsheet cells (drive SI)	drive	pdfminer	0	0	0	0	0	34137	33152	1797	2094	0
+2026-12-13 15:28	930b943	running foot at the end, lone count/sign, double-spaced split atoms, spreadsheet cells (drive SI)	drive	poppler	0	0	0	0	0	18145	9059	482	785	0
