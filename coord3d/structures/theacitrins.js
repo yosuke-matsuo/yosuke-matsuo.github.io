@@ -1,6 +1,6 @@
 // Matsuo, Y.; Okuda, K.; Morikawa, H.; Oowatashi, R.; Saito, Y.; Tanaka, T. J. Nat. Prod. 2016, 79, 189-195 (doi:10.1021/acs.jnatprod.5b00832), Supporting Information: the lowest-energy conformers of theacitrin C, (3a''S,3b''S,8a''S)-1A in DMSO (PCM), and theacitrin A, (3a''S,3b''S,8a''S)-4A in acetone (PCM), B3LYP/6-31G(d,p), in angstrom.
 export default `98
-Theacitrin C (1), conformer 1A (B3LYP/6-31G(d,p), PCM DMSO)
+Theacitrin C (B3LYP/6-31G(d,p), PCM DMSO)
 C     -1.114677    -0.919698     5.015041
 C     -2.215694    -1.723760     5.333303
 C     -2.898569    -2.376134     4.307451
@@ -100,7 +100,7 @@ H     -3.137287     3.876749     1.109416
 H     -5.855631     5.107494     0.357847
 H     -8.287276     3.467817    -0.803263
 83
-Theacitrin A (4), conformer 4A (B3LYP/6-31G(d,p), PCM acetone)
+Theacitrin A (B3LYP/6-31G(d,p), PCM acetone)
 C     -1.285270    -1.522203     4.879997
 C     -2.238181    -2.536767     4.728964
 C     -2.416136    -3.119147     3.471884

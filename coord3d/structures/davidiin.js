@@ -1,6 +1,6 @@
 // Matsuo, Y.; Iki, M.; Okubo, C.; Saito, Y.; Tanaka, T. New J. Chem. 2025, 49, 11068-11079 (doi:10.1039/d5nj01278c), Supplementary Information: the lowest-energy 1C4 and B(O,3) conformers of davidiin (5), 5 (1C4)-A and 5 (BO,3)-A, B3LYP/6-31G(d,p), in angstrom.
 export default `97
-Davidiin (5), 1C4-A (B3LYP/6-31G(d,p))
+Davidiin ¹C₄ (B3LYP/6-31G(d,p))
 C     -1.121306     1.459200    -0.761122
 C     -0.983570     1.020946     0.704289
 C     -0.219154    -0.304455     0.874113
@@ -99,7 +99,7 @@ H     -5.033386     0.793487     6.726558
 H     -7.818848     0.821628     5.288623
 H     -8.101486     0.989127     2.179790
 97
-Davidiin (5), BO,3-A (B3LYP/6-31G(d,p))
+Davidiin BO,3 (B3LYP/6-31G(d,p))
 C      1.260008    -0.353918    -0.410213
 C      0.188228     0.717164    -0.211032
 C     -1.117627     0.283582    -0.898756

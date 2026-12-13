@@ -1,6 +1,6 @@
 // Matsuo, Y.; Wakamatsu, H.; Omar, M.; Tanaka, T. Org. Lett. 2015, 17, 46-49 (doi:10.1021/ol503212v), Supporting Information: the lowest-energy conformers 1A of vescalagin (1) and 2A of castalagin (2), B3LYP/6-31G(d,p) in acetone (PCM), in angstrom.
 export default `93
-Vescalagin (1), conformer 1A (B3LYP/6-31G(d,p), PCM acetone)
+Vescalagin (B3LYP/6-31G(d,p), PCM acetone)
 C      2.517657    -4.155486     1.814415
 C      2.084469    -3.675183     0.573107
 C      2.941665    -2.857132    -0.170588
@@ -95,7 +95,7 @@ H     -7.747604     0.101244     1.390651
 H     -7.763287     2.660787     2.685768
 H     -6.181358     5.191785     1.605831
 93
-Castalagin (2), conformer 2A (B3LYP/6-31G(d,p), PCM acetone)
+Castalagin (B3LYP/6-31G(d,p), PCM acetone)
 C      2.578070    -4.209598     1.658188
 C      2.154676    -3.703843     0.421895
 C      3.011419    -2.853182    -0.288074

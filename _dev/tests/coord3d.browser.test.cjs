@@ -522,7 +522,7 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
   // 9. a structure of a published paper opened by a link (?s=), also in English; an unknown name opens the empty page
   {
     const p = await open('?s=epicatechin-trimer', { keepSettingsClosed: true }); await p.waitForSelector('#structureTable tbody tr', { state: 'attached' });
-    ok((await p.$eval('#paste', e => e.value)).startsWith('99\nCyclic epicatechin trimer 2, conformer 2aA') && (await p.textContent('#sharedNote')).includes('Eur. J. Org. Chem. 2021') && (await p.textContent('#sharedNote')).includes('B3LYP') && (await p.textContent('#structureTable tbody tr td.num')) === '99', 'the trimer of the paper is read from the link');
+    ok((await p.$eval('#paste', e => e.value)).startsWith('99\nCyclic epicatechin trimer (') && (await p.textContent('#sharedNote')).includes('Eur. J. Org. Chem. 2021') && (await p.textContent('#sharedNote')).includes('B3LYP') && (await p.textContent('#structureTable tbody tr td.num')) === '99', 'the trimer of the paper is read from the link');
     ok(!p.errors.length && !p.other.length, `no errors and no outside requests (${p.errors} ${p.other})`); await p.close();
     const e = await open('en/?s=epicatechin-trimer', { keepSettingsClosed: true }); await e.waitForSelector('#structureTable tbody tr', { state: 'attached' });
     ok((await e.textContent('#sharedNote')).startsWith('Coordinates from the SI'), 'the English page reads it too'); await e.close();

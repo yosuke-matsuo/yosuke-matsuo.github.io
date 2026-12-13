@@ -120,7 +120,6 @@ footer { display: flex; justify-content: space-between; align-items: center; gap
 .pub-card { margin: 0; padding: 1.3rem 0 1.5rem; border-top: 1px solid #e2e6dd; }
 .pub-year { margin: 2rem 0 0; padding-bottom: .3rem; color: var(--heading); font-size: 1.15rem; font-variant-numeric: tabular-nums; }
 .pub-year + .pub-card { border-top-color: var(--line); }
-.year-jump { display: flex; flex-wrap: wrap; gap: .3rem 1.2rem; margin: .4rem 0 0; font-variant-numeric: tabular-nums; }
 .pub-title { margin: 0 0 .15rem; color: var(--text); font-size: 1.06rem; font-weight: 700; line-height: 1.5; }
 .pub-title-ja { margin: 0 0 .3rem; color: var(--muted); font-size: .9rem; }
 .pub-authors, .pub-source { margin: 0; font-size: .92rem; line-height: 1.6; }

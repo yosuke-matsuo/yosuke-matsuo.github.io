@@ -1,6 +1,6 @@
 // Matsuo, Y.; Iki, M.; Okubo, C.; Saito, Y.; Tanaka, T. New J. Chem. 2025, 49, 11068-11079 (doi:10.1039/d5nj01278c), Supplementary Information: the lowest-energy 1C4 and 3S1 conformers of punicafolin (6), 6 (1C4)-A and 6 (3S1)-A, B3LYP/6-31G(d,p), in angstrom.
 export default `97
-Punicafolin (6), 1C4-A (B3LYP/6-31G(d,p))
+Punicafolin ¹C₄ (B3LYP/6-31G(d,p))
 C     -0.769424     0.696959    -0.652094
 C     -0.326347     0.024771    -1.960737
 O     -0.813250    -1.322877    -2.063569
@@ -99,7 +99,7 @@ H      3.979902     3.365972     3.080602
 H      7.123885    -2.916467    -1.879005
 H      5.098106    -0.827726    -0.905126
 97
-Punicafolin (6), 3S1-A (B3LYP/6-31G(d,p))
+Punicafolin ³S₁ (B3LYP/6-31G(d,p))
 C      0.980467     0.821443    -0.919517
 C      0.820307     0.013941    -2.228260
 O     -0.151398    -1.033659    -2.100616
