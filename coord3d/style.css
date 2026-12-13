@@ -139,13 +139,14 @@ footer{padding:1.6rem 0 2.2rem;border-top:1px solid var(--line);color:var(--mute
 #inputPane .controls button,#inputPane .example-menu summary{min-height:2.5rem}
 .read-summary{display:flex;flex-wrap:wrap;align-items:baseline;gap:.2rem 1.2rem;margin:.8rem 0 0;padding:.6rem 0;border-top:1px solid var(--line);font-size:.95rem;font-variant-numeric:tabular-nums}
 .read-head{color:#233f33;font-weight:600}
-.view-settings{margin-top:.8rem}
-.view-settings summary{display:inline-flex;align-items:center;min-height:2.1rem;padding:.25rem .7rem;border:1px solid #b6c0c9;border-radius:.2rem;background:var(--surface);color:var(--text);font-size:.86rem;cursor:pointer;list-style:none}
+.view-settings{margin-top:1rem;border-top:1px solid var(--line)}
+/* a heading that opens the settings, not one more button beside the actions above */
+.view-settings summary{display:inline-flex;align-items:center;gap:.4rem;min-height:2.4rem;padding:.2rem .1rem;color:#233f33;font-size:.92rem;font-weight:600;cursor:pointer;list-style:none}
 .view-settings summary::-webkit-details-marker{display:none}
-.view-settings summary::after{content:"▾";margin-left:.4rem;color:var(--muted)}
-.view-settings[open] summary::after{content:"▴"}
-.view-settings summary:hover{border-color:var(--blue)}
-.view-settings .controls:first-of-type{margin-top:.5rem}
+.view-settings summary::before{content:"▸";color:var(--muted);font-size:.85em}
+.view-settings[open] summary::before{content:"▾"}
+.view-settings summary:hover{text-decoration:underline;text-underline-offset:.2em}
+.view-settings .controls:first-of-type{margin-top:.2rem}
 /* the coordinates take a third of the width; the view and the box follow the height of the window */
 .workspace{grid-template-columns:minmax(0,1fr) minmax(0,2fr)}
 @media(min-width:821px){#paste,.viewer-box{height:clamp(26rem,65vh,44rem)}}
