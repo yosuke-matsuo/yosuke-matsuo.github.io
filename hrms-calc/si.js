@@ -1,5 +1,5 @@
 // Sentences for papers / Supporting Information, a checker for reported HRMS values, and batch input.
-import {IONS,ELECTRON_MASS,parseFormula,formula,mass,ionCounts} from './core.js?v=20261213-3';
+import {IONS,ELECTRON_MASS,parseFormula,formula,mass,ionCounts} from './core.js?v=20261213-4';
 const MINUS='−';
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
@@ -62,13 +62,16 @@ const NORMALIZE=[
  [/([\[(]\s*\d*\s*M(?![a-z])[^\[\]()\n]{0,28}?[A-Za-z\d])\s*([+-])\s*([\])])(?!\s*\d*\s*[+-](?![\d.]))/g,m=>{const x=/^([\s\S]*?)\s*([+-])\s*([\])])$/.exec(m);return x[1]+x[3]+x[2];}]];
 // for the checker only: a bracketed formula with atoms taken away ("[C13H14N2 - H]-") is read as the ion formula
 // (C13H13N2-); it is left as written when the atoms cannot be taken away
-const READ_ONLY=[[/\[\s*((?:[A-Z][a-z]?\d*)+)\s*-\s*((?:[A-Z][a-z]?\d*)+)\s*\]\s*(\d*[+-])(?![\d.])/g,m=>{
+const READ_ONLY=[
+ // an ion notation with the compound number in place of M ("[2a+Na]+", "[3b' - H]-") is read as [M+Na]+, [M-H]-
+ [/(?<=[\[(]\s*)\d{1,3}[a-z]{1,2}'?(?=\s*[+-]\s*(?:\d*[A-Z][A-Za-z\d]*|e)\s*[\])]\s*\d*[+-](?![\d.]))/g,'M'],
+ [/\[\s*((?:[A-Z][a-z]?\d*)+)\s*-\s*((?:[A-Z][a-z]?\d*)+)\s*\]\s*(\d*[+-])(?![\d.])/g,m=>{
  const x=/^\[\s*(\S+?)\s*-\s*(\S+?)\s*\]\s*(\S+)$/.exec(m);
  try{const a=parseFormula(x[1]),b=parseFormula(x[2]);for(const [e,n] of Object.entries(b)){a[e]=(a[e]||0)-n;if(a[e]<0)return m;}
   return formula(a)+x[3];}catch{return m;}}],
  // a formula split by spaces in a PDF copy, right after the keyword ("calcd for C16 H15O 2", "Calcd for C 26H23 BN2 S2"):
  // the pieces are joined while the result is still a formula (a count only after an element symbol)
- [/(?<=\b(?:calc(?:ulated|d\.?|'d|\.)?|requires?)\s*(?:for|as)\s*:?\s*)[A-Z][A-Za-z\d]*(?:[ \t]+(?:\d{1,3}(?:[A-Z][A-Za-z\d]*)?|[A-Z][A-Za-z\d]*)(?![\w.]|,\d|(?<=[ \t]\d{1,3})[ \t]*[+\-−–]))+/gi,m=>{
+ [/(?<=\b(?:calc(?:ulated|d\.?|'d|\.)?|requires?)\s*(?:for|as)\s*:?\s*\[?\s*)[A-Z][A-Za-z\d]*(?:[ \t]+(?:\d{1,3}(?:[A-Z][A-Za-z\d]*)?|[A-Z][A-Za-z\d]*)(?![\w.]|,\d|(?<=[ \t]\d{1,3})[ \t]*[+\-−–]))+/gi,m=>{
   const parts=m.split(/([ \t]+)/);let acc=parts[0],i=2;
   const ok=f=>{try{parseFormula(f);return /^(?:[A-Z][a-z]?\d*)+$/.test(f);}catch{return false;}};
   if(!ok(acc))return m;
@@ -113,8 +116,9 @@ const CALC=/(?:\bcalc(?:ulated|d\.?|'d|\.)?|\btheor(?:etical|\.)?|\brequire[sd]?
 // ion notation such as [M+Na]+, [2M-H]-, (M+H)+ (starts with M, so "[C6H12O6+Na]+" is read as a formula)
 const ION='[\\[(]\\s*\\d*\\s*M(?![a-z])[^\\]\\)\\n]{0,28}[\\])]\\s*\\d*\\s*[+-]';
 const FORMULA='((?:[A-Z][a-z]?\\d*)+)(?:\\s*\\+\\s*((?:[A-Z][a-z]?\\d*)+)(?=\\s*[+\\])\\s:,;]))?\\s*[\\])]?\\s*(\\d*[+-](?![\\d.]))?';
-// formula written just before the keyword ("C6H12O6Na requires 203.0526", "C6H12O6Na [M+Na]+ calcd 203.0526")
-const FORMULA_BEFORE=new RegExp('(?:^|[\\s(\\[,;:])\\[?\\s*'+FORMULA+'\\s*(?:\\(?\\s*('+ION+')\\s*\\)?\\s*)?[,:]?\\s*$');
+// formula written just before the keyword ("C6H12O6Na requires 203.0526", "C6H12O6Na [M+Na]+ calcd 203.0526",
+// "[C6H12O6Na]+ = [M+Na]+: calcd. 203.0526")
+const FORMULA_BEFORE=new RegExp('(?:^|[\\s(\\[,;:])\\[?\\s*'+FORMULA+'\\s*(?:=?\\s*\\(?\\s*('+ION+')\\s*\\)?\\s*)?[,:]?\\s*$');
 // formula written after the value ("calcd 203.0526 for C6H12O6Na", "calcd 203.0526 (C6H12O6Na)")
 const FORMULA_AFTER=new RegExp('\\s*,?\\s*(?:for\\s+)?\\(?\\s*\\[?\\s*'+FORMULA+'\\s*\\)?(?=[\\s,;:.)\\]]|$)','y');
 const ION_AT=new RegExp('\\s*,?\\s*\\(?\\s*('+ION+')\\s*\\)?','y');
@@ -159,7 +163,10 @@ export function checkText(text,{tolerancePpm=5,tolerance=tolerancePpm,toleranceU
  // with a closing bracket right after it when the record leaves one open ("(calcd for … 203.0526)")
  const quote=(a,e)=>{const open=t=>(t.match(/[(\[]/g)||[]).length-(t.match(/[)\]]/g)||[]).length;
   const c=/^\s*[)\]]/.exec(s.slice(e));if(c&&open(s.slice(a,e))>0)e+=c[0].length;
-  return src.slice(n.map[a],n.map[e]).replace(/\s+/g,' ').trim().slice(0,240);};const hits=[...s.matchAll(CALC)];let prevEnd=0;
+  return src.slice(n.map[a],n.map[e]).replace(/\s+/g,' ').trim().slice(0,240);};const hits=[...s.matchAll(CALC)].filter((h,i,a)=>!(
+  // "calculated for C16H17N2 [M+H]+ requires m/z = 237.1387": the record is read from "requires"
+  i+1<a.length&&/^requi/i.test(a[i+1][0])&&!/\d\.\d/.test(s.slice(h.index,a[i+1].index))&&
+  /^\s*(?:for|as)\s*:?\s*\S[^]{0,80}$/i.test(s.slice(h.index+h[0].length,a[i+1].index))));let prevEnd=0;
  hits.forEach((h,hi)=>{
   if(h.index<prevEnd)return;
   // elemental analysis ("Anal. Calcd for C19H21NO3: C, 73.29; ...") is not an accurate mass
