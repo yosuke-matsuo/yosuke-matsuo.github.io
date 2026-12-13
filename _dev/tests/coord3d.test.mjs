@@ -1281,6 +1281,8 @@ test('SI files saved by the owner: running foot at the end, a compound number ov
   // the same, also when one page number of five is torn in the copy ("S ⏎ 4")
   const torn = ['Intro', head, 'S', '4', 'Text', head, 'S5', 'Ethane', ...L.slice(0, 3), head, 'S6', ...L.slice(3, 6), head, 'S7', ...L.slice(6), head, 'S8', 'End'].join('\n');
   assert.deepEqual(parseCoordinates(torn).structures.filter(s => s.atoms.length > 2).map(s => s.atoms.length), [8]);
+  // many repeated lines are checked in reasonable time
+  const t0 = Date.now(); parseCoordinates('Supporting information\n\n'.repeat(20000) + rows(WATER)); assert.ok(Date.now() - t0 < 1000, `${Date.now() - t0} ms`);
   // a lone number over the name ("1 ⏎ IM1", the label "1IM1") is not the number of atoms: the table goes on over a page number
   same(one(['1', 'IM1', ...L.slice(0, 5), '4', ...L.slice(5)].join('\n')), ETHANE);
   // a minus sign alone on its line, between the numbers of a split row ("N -1.6 ⏎ -3.3 ⏎ - ⏎ 0.07")

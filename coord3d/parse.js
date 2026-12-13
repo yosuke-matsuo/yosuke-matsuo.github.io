@@ -703,13 +703,18 @@ function parseLines(rawLines, options) {
       if (key.length < 3 || /\d\.\d/.test(key)) continue;
       if (!seen.has(key)) seen.set(key, []); seen.get(key).push(i);
     }
+    // the first and the last line that is not empty (the top of the first page and the foot of the last)
+    let firstText = 0, lastText = N - 1;
+    while (firstText < N && rec[firstText].cls === 'blank') firstText++;
+    while (lastText >= 0 && rec[lastText].cls === 'blank') lastText--;
     for (const lines of seen.values()) {
       if (lines.length < 2) continue;
       // next to a page number, at the top of a page (the first text line, or after a form feed), or at the foot of the
       // last page (the last text line, or before a form feed)
       const nearPage = lines.filter(i => [-2, -1, 1, 2].some(d => isPage(i + d)));
-      const top = i => /\f/.test(rawLines[i]) || rec.slice(0, i).every(r => r.cls === 'blank');
-      const foot = i => (i + 1 < N && /\f/.test(rawLines[i + 1])) || rec.slice(i + 1).every(r => r.cls === 'blank');
+      if (!nearPage.length) continue;
+      const top = i => /\f/.test(rawLines[i]) || i <= firstText;
+      const foot = i => (i + 1 < N && /\f/.test(rawLines[i + 1])) || i >= lastText;
       // (a line repeated five times or more: at least four in five of them, as a page number torn in a copy, "S ⏎ 4", is
       // not read as one)
       const atEdge = lines.filter(i => nearPage.includes(i) || top(i) || foot(i)).length;
