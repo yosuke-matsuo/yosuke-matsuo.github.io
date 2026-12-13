@@ -1578,3 +1578,12 @@ test('an XYZ block with a count of atoms is not regrouped into columns, even wit
   assert.ok(!r.fixes.some(x => x.kind === 'columnCopy'));
   assert.ok(analyze(r.structures[0]).close.length > 0);
 });
+
+test('a side-by-side table of six or more columns is still a table, not atoms run on in one line', () => {
+  const row = a => Array(6).fill(a).join(' ');
+  const text = `${row('O 0.000000 0.000000 0.117300')}\n${row('H 0.000000 0.757200 -0.469200')}\n${row('H 0.000000 -0.757200 -0.469200')}\n`;
+  const r = parseCoordinates(text);
+  assert.ok(r.notices.some(n => n.kind === 'sideBySide'));
+  assert.ok(!r.fixes.some(x => x.kind === 'runOn'));
+  assert.equal(parseCoordinates(text, { columns: 'split' }).structures.length, 6);
+});
