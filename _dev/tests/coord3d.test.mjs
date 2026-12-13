@@ -16,6 +16,7 @@ import { BOHR, SYMBOLS, covalentRadius } from '../../coord3d/elements.js';
 import { ATOMIC_WEIGHTS } from '../../coord3d/atomic-weights.js';
 import { ATOMIC_WEIGHTS as HRMS_WEIGHTS } from '../../hrms-calc/atomic-weights.js';
 import { strings } from '../../coord3d/text.js';
+import { trimCif } from '../../coord3d/formats.js';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const close = (a, b, eps = 1e-9) => Math.abs(a - b) <= eps;
@@ -312,6 +313,22 @@ N N . GLY A 3 9.000 0.000 0.000
   same(altCif.structures[0], [['C', 1, 0, 0], ['O', 5, 0, 0], ['N', 9, 0, 0]]);
   // columns lost by copying; the element is the last column
   same(one('HETATM 1 O1 UNL 1 0.000 0.000 0.117 1.00 0.00 O\nHETATM 2 H1 UNL 1 0.000 0.757 -0.469 1.00 0.00 H\n'), [['O', 0, 0, 0.117], ['H', 0, 0.757, -0.469]]);
+});
+
+test('formats: a large CIF is read without its reflection data and embedded files', () => {
+  const cell = '_cell_length_a 5\n_cell_length_b 5\n_cell_length_c 5\n_cell_angle_alpha 90\n_cell_angle_beta 90\n_cell_angle_gamma 90\n';
+  const atoms = 'loop_\n_atom_site_label\n_atom_site_type_symbol\n_atom_site_fract_x\n_atom_site_fract_y\n_atom_site_fract_z\nO1 O 0 0 0.0235\nH1 H 0 0.1514 -0.0938\nH2 H 0 -0.1514 -0.0938\n';
+  const hkl = '   1   2   3   1234.56   12.34\n'.repeat(5000), refln = 'loop_\n_refln_index_h\n_refln_index_k\n_refln_index_l\n_refln_F_squared_meas\n_refln_F_squared_sigma\n' + hkl;
+  const cif = `data_w\n_chemical_formula_sum 'H2 O'\n${cell}${atoms}\n_shelx_hkl_file\n;\n${hkl};\n${refln}_shelx_res_checksum 123\nloop_\n_geom_bond_atom_site_label_1\n_geom_bond_atom_site_label_2\n_geom_bond_distance\nO1 H1 0.96\n`;
+  const { text, removed } = trimCif(cif);
+  assert.ok(removed >= 10000 && text.length < 2000, `${removed} lines left out, ${text.length} characters left`);
+  assert.ok(text.includes('_shelx_hkl_file\n?') && text.includes('_shelx_res_checksum 123') && text.includes('O1 H1 0.96'));
+  const a = parseCoordinates(cif).structures, b = parseCoordinates(text).structures;
+  assert.deepEqual(b.map(s => s.atoms.map(x => [x.sym, x.x, x.y, x.zc])), a.map(s => s.atoms.map(x => [x.sym, x.x, x.y, x.zc])));
+  assert.equal(b[0].atoms.length, 3);
+  // short text fields (a title, a method) and other loops stay as they are
+  const small = `data_s\n_publ_section_title\n;\nA short title\n;\n${cell}${atoms}`;
+  assert.deepEqual(trimCif(small), { text: small, removed: 0 });
 });
 
 test('formats: a CIF with fewer atoms than its formula is flagged as part of a molecule', () => {

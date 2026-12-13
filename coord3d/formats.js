@@ -5,7 +5,7 @@
 //
 // Result: { format, structures: [{ name, rows: [{ z, sym, x, y, zc, label, line }], unit, charge, mult, from, to }],
 //           fixes, unread, notices }. Coordinates are in the unit of the file ('angstrom' or 'bohr').
-import { SYMBOLS, Z_OF } from './elements.js?v=20261213-5';
+import { SYMBOLS, Z_OF } from './elements.js?v=20261213-6';
 
 const DUMMY = new Set(['X', 'Xx', 'Du', 'Lp', 'Q', 'A', 'L', 'R', 'Bq', 'Tv', 'Any', 'Het', 'Hev', 'Hal']);
 const cap = s => s[0].toUpperCase() + s.slice(1).toLowerCase();
@@ -264,6 +264,32 @@ function readPdb(lines) {
 }
 
 // ---- CIF / mmCIF ----
+// The parts of a CIF that are not used for the structure and can make the file large: the reflection loops
+// (_refln_, _diffrn_refln_, also mmCIF _refln.) and long text fields (an embedded hkl, fcf or res file). A text field
+// longer than 20 lines is replaced by "?" (an unknown value, so that a loop keeps its columns). Returns the text and
+// the number of lines left out.
+export function trimCif(text) {
+  const lines = text.split('\n'), out = []; let removed = 0;
+  for (let i = 0; i < lines.length; i++) {
+    const L = lines[i];
+    if (L[0] === ';') {
+      let j = i + 1; while (j < lines.length && lines[j][0] !== ';') j++;
+      if (j - i - 1 > 20) { out.push('?'); removed += j - i; i = j; continue; }
+      for (let k = i; k <= Math.min(j, lines.length - 1); k++) out.push(lines[k]);
+      i = j; continue;
+    }
+    if (/^\s*loop_\s*$/i.test(L)) {
+      let j = i + 1; while (j < lines.length && !lines[j].trim()) j++;
+      if (j < lines.length && /^\s*_(?:diffrn_)?refln[_.]/i.test(lines[j])) {
+        let k = j; while (k < lines.length && /^\s*_/.test(lines[k])) k++;
+        while (k < lines.length && !/^\s*(?:_|loop_|data_|save_|global_|stop_|;)/i.test(lines[k])) k++;
+        removed += k - i; i = k - 1; continue;
+      }
+    }
+    out.push(L);
+  }
+  return { text: out.join('\n'), removed };
+}
 function cifBlocks(lines) {
   const tokens = [], N = lines.length;
   for (let i = 0; i < N; i++) {

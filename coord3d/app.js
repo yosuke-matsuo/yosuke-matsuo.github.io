@@ -1,12 +1,13 @@
 // Coord3D: the page. Reading is in parse.js, checks in analyze.js, files in export.js; this file shows them.
 // Nothing is sent anywhere: the page makes no network requests and loads no external resource (checked by the tests).
-import { strings } from './text.js?v=20261213-5';
-import { parseCoordinates } from './parse.js?v=20261213-5';
-import { analyze, spinPossible, summarizeFixes, lineRanges, distance, angle, dihedral, mirrorImage } from './analyze.js?v=20261213-5';
-import { toXyz, toXyzAll, toGjf, toOrca, toCsv, toPdb, toMol, toSdf, toMol2, fileName, defaultName } from './export.js?v=20261213-5';
-import { perceiveBondOrders, checkInputBonds } from './bondorder.js?v=20261213-5';
-import { Z_OF, vdwRadius } from './elements.js?v=20261213-5';
-import { paletteColor, setPngDpi } from './figure.js?v=20261213-5';
+import { strings } from './text.js?v=20261213-6';
+import { parseCoordinates } from './parse.js?v=20261213-6';
+import { trimCif } from './formats.js?v=20261213-6';
+import { analyze, spinPossible, summarizeFixes, lineRanges, distance, angle, dihedral, mirrorImage } from './analyze.js?v=20261213-6';
+import { toXyz, toXyzAll, toGjf, toOrca, toCsv, toPdb, toMol, toSdf, toMol2, fileName, defaultName } from './export.js?v=20261213-6';
+import { perceiveBondOrders, checkInputBonds } from './bondorder.js?v=20261213-6';
+import { Z_OF, vdwRadius } from './elements.js?v=20261213-6';
+import { paletteColor, setPngDpi } from './figure.js?v=20261213-6';
 
 const $ = id => document.getElementById(id);
 const lang = document.documentElement.lang === 'en' ? 'en' : 'ja';
@@ -546,20 +547,27 @@ $('columns').onchange = read;
 $('clear').onclick = () => { loading++; $('paste').value = ''; $('fileStatus').textContent = ''; beforeExample = null; $('exampleUndo').hidden = true; read(); $('paste').focus(); };
 
 // Files are read in the browser and put into the paste box, so the report shows their line numbers.
-const MAX_BYTES = 10 * 1024 * 1024;
+// A CIF may be larger (up to MAX_CIF_BYTES each): its reflection data and embedded files are left out before it is
+// put into the box (trimCif), and what is left counts toward MAX_BYTES.
+const MAX_BYTES = 10 * 1024 * 1024, MAX_CIF_BYTES = 50 * 1024 * 1024;
+const isCif = f => /\.(?:mm)?cif$/i.test(f.name);
 async function openFiles(files) {
   const list = [...files]; if (!list.length) return;
   const me = ++loading;
   const out = $('fileStatus'); out.classList.remove('error');
   // a failed read leaves the input as it was; a stale one (something newer was chosen) is ignored
   const fail = text => { if (me !== loading) return; out.textContent = text; out.classList.add('error'); };
-  if (list.reduce((n, f) => n + f.size, 0) > MAX_BYTES) return fail(t.fileTooBig(list.sort((a, b) => b.size - a.size)[0].name));
-  const parts = [];
+  const big = [...list].sort((a, b) => b.size - a.size);
+  if (list.reduce((n, f) => n + (isCif(f) ? 0 : f.size), 0) > MAX_BYTES) return fail(t.fileTooBig(big.find(f => !isCif(f)).name));
+  const hugeCif = list.find(f => isCif(f) && f.size > MAX_CIF_BYTES); if (hugeCif) return fail(t.fileTooBig(hugeCif.name));
+  const parts = [], trimmed = []; let total = 0;
   for (const f of list) {
     let text;
     try { text = await f.text(); } catch (e) { return fail(t.fileNotText(f.name)); }
     if (me !== loading) return;
     if (text.slice(0, 4000).includes('\u0000')) return fail(t.fileNotText(f.name));
+    if (isCif(f)) { const c = trimCif(text.replace(/\r\n?/g, '\n')); text = c.text; if (c.removed) trimmed.push([f.name, c.removed]); }
+    total += text.length; if (total > MAX_BYTES) return fail(t.fileTooBig(f.name));
     // a line with the file name starts each file: the reader takes the files one by one, and the name
     // (without its extension) names a structure that has no name of its own
     parts.push(`=== ${f.name.replace(/[\r\n]/g, ' ')} ===\n${text.replace(/\r\n?/g, '\n').replace(/\n+$/, '')}\n`);
@@ -567,7 +575,7 @@ async function openFiles(files) {
   if (me !== loading) return;
   // the file replaces the input: an example's restore point no longer applies
   beforeExample = null; $('exampleUndo').hidden = true;
-  $('paste').value = parts.join('\n'); read(); out.textContent = t.filesLoaded(list.length);
+  $('paste').value = parts.join('\n'); read(); out.textContent = [t.filesLoaded(list.length), ...trimmed.map(([name, n]) => t.cifTrimmed(name, n))].join(' ');
 }
 $('openFile').onclick = () => $('file').click();
 $('file').onchange = () => { openFiles($('file').files); $('file').value = ''; };
