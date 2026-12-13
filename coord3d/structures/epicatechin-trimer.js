@@ -1,6 +1,6 @@
 // Kawazoe, R.; Matsuo, Y.; Saito, Y.; Tanaka, T. Eur. J. Org. Chem. 2021, 777-781 (doi:10.1002/ejoc.202001579), Supporting Information: optimized geometry of 2aA, the most stable conformer of 2a (= 2) in acetone and methanol (SMD), in angstrom.
 export default `99
-Cyclic epicatechin trimer 2, conformer 2aA (B3LYP/6-31G(d,p))
+Cyclic epicatechin trimer (B3LYP/6-31G(d,p))
 C     -3.21435500     3.41431600    -1.47170000
 C     -2.84402500     4.02752900    -2.67189300
 C     -1.49131500     4.15656200    -2.97624400

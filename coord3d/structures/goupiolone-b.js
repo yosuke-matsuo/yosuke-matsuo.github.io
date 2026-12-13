@@ -1,6 +1,6 @@
 // Matsuo, Y.; Yoshida, A.; Saito, Y.; Tanaka, T. Angew. Chem. Int. Ed. 2017, 56, 11855-11859 (doi:10.1002/anie.201706532), Supporting Information: the lowest-energy conformer 5A of goupiolone B (5), B3LYP/6-31G(d,p) in CHCl3 (PCM), in angstrom.
 export default `44
-Goupiolone B (5), conformer 5A (B3LYP/6-31G(d,p), PCM CHCl3)
+Goupiolone B (B3LYP/6-31G(d,p), PCM CHCl3)
 C      1.254278    -1.327436     0.114105
 C      0.784660    -1.024240    -1.172746
 C      1.463282    -1.490840    -2.292563

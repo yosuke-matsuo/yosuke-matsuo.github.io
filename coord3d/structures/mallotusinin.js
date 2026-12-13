@@ -1,6 +1,6 @@
 // Kikuchi, K.; Matsuo, Y.; Saito, Y.; Yamada, K.; Tanaka, T.; Yakushiji, F. J. Nat. Prod. 2026, 89, 64-72 (doi:10.1021/acs.jnatprod.5c01064), Supporting Information: the lowest-energy 1C4 and 3S1 conformers of mallotusinin (1), B3LYP/6-31G(d,p), in angstrom.
 export default `92
-Mallotusinin (1), 1C4-a (B3LYP/6-31G(d,p))
+Mallotusinin ¹C₄ (B3LYP/6-31G(d,p))
 C      0.243079    -0.483002    -2.125763
 C      0.716722    -1.229711    -0.866828
 C      0.494372    -0.402599     0.413900
@@ -94,7 +94,7 @@ H     -5.833457     5.897409    -0.044221
 H     -4.402027     7.548971    -2.305739
 H     -4.656497     3.408532     1.287524
 92
-Mallotusinin (1), 3S1-a (B3LYP/6-31G(d,p))
+Mallotusinin ³S₁ (B3LYP/6-31G(d,p))
 C     -0.670966    -0.038481    -1.977580
 C     -0.511747    -1.164506    -0.920225
 C     -0.364379    -0.544036     0.489338
