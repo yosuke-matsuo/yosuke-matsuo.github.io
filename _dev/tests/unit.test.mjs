@@ -4,10 +4,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { pathToFileURL, fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 // site root: SITE_DIR, otherwise the nearest parent folder that contains hrms-calc/
-const findSite = () => { let d = import.meta.dirname; for (let i = 0; i < 5; i++) { if (fs.existsSync(path.join(d, 'hrms-calc', 'core.js'))) return d; d = path.dirname(d); } throw Error('set SITE_DIR'); };
+const findSite = () => { let d = (import.meta.dirname ?? path.dirname(fileURLToPath(import.meta.url))); for (let i = 0; i < 5; i++) { if (fs.existsSync(path.join(d, 'hrms-calc', 'core.js'))) return d; d = path.dirname(d); } throw Error('set SITE_DIR'); };
 const SITE = process.env.SITE_DIR || findSite();
 const core = await import(pathToFileURL(path.join(SITE, 'hrms-calc', 'core.js')).href);
 const { ion, parseFormula, search, ppm, IONS, ELEMENTS, ELECTRON_MASS } = core;

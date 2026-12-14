@@ -5,10 +5,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { pathToFileURL, fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 // site root: SITE_DIR, otherwise the nearest parent folder that contains hrms-calc/
-const findSite = () => { let d = import.meta.dirname; for (let i = 0; i < 5; i++) { if (fs.existsSync(path.join(d, 'hrms-calc', 'core.js'))) return d; d = path.dirname(d); } throw Error('set SITE_DIR'); };
+const findSite = () => { let d = (import.meta.dirname ?? path.dirname(fileURLToPath(import.meta.url))); for (let i = 0; i < 5; i++) { if (fs.existsSync(path.join(d, 'hrms-calc', 'core.js'))) return d; d = path.dirname(d); } throw Error('set SITE_DIR'); };
 const SITE = process.env.SITE_DIR || findSite();
 const load = f => import(pathToFileURL(path.join(SITE, 'hrms-calc', f)).href);
 const { parseFormula, ion, ionCounts, isotopePattern, ELECTRON_MASS } = await load('core.js');
@@ -154,6 +154,24 @@ test('SI checker: verdicts', () => {
   // the recalculated value is independent of the tool's constants
   const r = checkText('[M + H]+ calcd for C6H13O6 181.0707')[0];
   close(r.recalculated, 6 * 12 + 13 * 1.00782503223 + 6 * 15.99491461957 - ME, 1e-9, 'recalculated');
+});
+
+test('SI checker: EI molecular ions without brackets and solvent or acid adducts', () => {
+  for (const [text, ion, z] of [
+    ['HRMS (EI) m/z: M+• calcd for C15H14O6, 290.0785; found, 290.0786.', 'M+', 1],
+    ['HRMS (ESI) m/z: [M + FA - H]- Calcd for C16H15O8 335.0772; Found 335.0770.', '[M+FA-H]-', -1],
+    ['HRMS (ESI) m/z: [M + AcOH - H]- Calcd for C17H17O8 349.0929; Found 349.0928.', '[M+AcOH-H]-', -1],
+    ['HRMS (ESI) m/z: [M + HOAc - H]- Calcd for C17H17O8 349.0929; Found 349.0928.', '[M+HOAc-H]-', -1],
+    ['HRMS (ESI) m/z: [M + MeCN + H]+ Calcd for C8H16NO6 222.0972; Found 222.0970.', '[M+MeCN+H]+', 1],
+  ]) {
+    const r = checkText(text);
+    assert.equal(r.length, 1, text); assert.equal(r[0].ion, ion, text); assert.equal(r[0].z, z, text);
+    assert.equal(r[0].status, 'ok', text); assert.ok(!r[0].codes.includes('chargeAssumed'), text);
+  }
+  // an adduct that does not match the composition is still caught: [M+MeCN+H]+ with the composition of [M+H]+
+  assert.ok(checkText('[M + MeCN + H]+ Calcd for C6H13O6 181.0707; Found 181.0705.')[0].codes.length > 0);
+  // "M+H" without brackets is not a molecular ion, and Mn+ is not M+
+  assert.equal(checkText('Mn+ calcd for C6H12O6 180.0628')[0].ion, '');
 });
 
 test('SI checker: reading many compounds', () => {

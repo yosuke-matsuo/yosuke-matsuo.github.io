@@ -1,5 +1,5 @@
 // Files written by Coord3D: XYZ, Gaussian input, ORCA input, CSV, PDB, MOL, SDF, MOL2. Coordinates are in angstrom.
-import { BOHR } from './elements.js?v=20261214-21';
+import { BOHR } from './elements.js?v=20261214-22';
 const num = (v, d = 8, w = 16) => (Object.is(Number(v.toFixed(d)), -0) ? 0 : v).toFixed(d).padStart(w);
 const sym = a => a.sym.padEnd(2);
 const oneLine = s => String(s || '').replace(/\s+/g, ' ').trim();
@@ -156,7 +156,39 @@ function sybylType(i, atoms, nb, charges) {
   }
 }
 
-// MOL2 (Tripos): SYBYL atom types, bond orders 1, 2, 3 (aromatic rings in one Kekulé form) and formal charges in
+// Six-membered rings of C and pyridine-type N whose bonds alternate single and double (one Kekulé form) and that are
+// planar within 0.1 Å: written as aromatic (C.ar, N.ar, bond type ar). Other rings keep their Kekulé bonds.
+function aromaticRings(atoms, nb) {
+  const n = atoms.length, rings = [], seen = new Set();
+  const okAtom = i => (atoms[i].sym === 'C' && nb[i].length <= 3) || (atoms[i].sym === 'N' && nb[i].length === 2);
+  for (let a = 0; a < n; a++) {
+    if (!okAtom(a)) continue;
+    const path = [a];
+    const walk = () => {
+      const last = path[path.length - 1];
+      for (const { j } of nb[last]) {
+        if (path.length === 6) { if (j === a) { const key = [...path].sort((x, y) => x - y).join(','); if (!seen.has(key)) { seen.add(key); rings.push([...path]); } } continue; }
+        if (j <= a || path.includes(j) || !okAtom(j)) continue;
+        path.push(j); walk(); path.pop();
+      }
+    };
+    walk();
+  }
+  const orderOf = (i, j) => nb[i].find(x => x.j === j).order;
+  const planar = ring => {
+    const p = ring.map(i => [atoms[i].x, atoms[i].y, atoms[i].zc]), c = [0, 1, 2].map(k => p.reduce((s, q) => s + q[k], 0) / 6);
+    const m = [0, 0, 0];
+    for (let k = 0; k < 6; k++) { const u = p[k], v = p[(k + 1) % 6]; m[0] += (u[1] - v[1]) * (u[2] + v[2]); m[1] += (u[2] - v[2]) * (u[0] + v[0]); m[2] += (u[0] - v[0]) * (u[1] + v[1]); }
+    const len = Math.hypot(...m); if (!len) return false;
+    return p.every(q => Math.abs(((q[0] - c[0]) * m[0] + (q[1] - c[1]) * m[1] + (q[2] - c[2]) * m[2]) / len) < 0.1);
+  };
+  return rings.filter(ring => {
+    const o = ring.map((i, k) => orderOf(i, ring[(k + 1) % 6]));
+    return o.every((x, k) => (x === 1 || x === 2) && x !== o[(k + 1) % 6]) && planar(ring);
+  });
+}
+
+// MOL2 (Tripos): SYBYL atom types, bond orders 1, 2, 3 and ar (see aromaticRings) and formal charges in
 // UNITY_ATOM_ATTR. The partial charge column is 0 (NO_CHARGES).
 export function toMol2(structure, name, bonds, { orders, charges }) {
   const atoms = structure.atoms;
@@ -166,16 +198,19 @@ export function toMol2(structure, name, bonds, { orders, charges }) {
   const nb = atoms.map(() => []);
   bonds.forEach(([i, j], k) => { nb[i].push({ j, order: orders[k] }); nb[j].push({ j: i, order: orders[k] }); });
   const count = {}, w = String(Math.max(atoms.length, bonds.length)).length + 1;
+  const arAtom = new Set(), arBond = new Set();
+  for (const ring of aromaticRings(atoms, nb)) ring.forEach((i, k) => { const j = ring[(k + 1) % 6]; arAtom.add(i); arBond.add(i < j ? `${i},${j}` : `${j},${i}`); });
+  const typeOf = i => arAtom.has(i) && !charges[i] ? (atoms[i].sym === 'C' ? 'C.ar' : 'N.ar') : sybylType(i, atoms, nb, charges);
   const title = oneLine(name).replace(/[^\x20-\x7E]/g, '?') || 'structure';
   const lines = ['@<TRIPOS>MOLECULE', title, ` ${atoms.length} ${bonds.length} 1 0 0`, 'SMALL', 'NO_CHARGES', '', '@<TRIPOS>ATOM'];
   atoms.forEach((a, i) => {
     const n = (count[a.sym] = (count[a.sym] || 0) + 1);
-    lines.push(`${String(i + 1).padStart(w)} ${(a.sym + n).padEnd(5)}${f4(a.x)}${f4(a.y)}${f4(a.zc)} ${sybylType(i, atoms, nb, charges).padEnd(5)}  1 UNL1    0.0000`);
+    lines.push(`${String(i + 1).padStart(w)} ${(a.sym + n).padEnd(5)}${f4(a.x)}${f4(a.y)}${f4(a.zc)} ${typeOf(i).padEnd(5)}  1 UNL1    0.0000`);
   });
   // formal charges in the UNITY_ATOM_ATTR section (read by Open Babel and RDKit)
   const charged = charges.map((q, i) => [i + 1, q]).filter(([, q]) => q);
   if (charged.length) { lines.push('@<TRIPOS>UNITY_ATOM_ATTR'); for (const [i, q] of charged) lines.push(`${i} 1`, `charge ${q}`); }
   lines.push('@<TRIPOS>BOND');
-  bonds.forEach(([i, j], k) => lines.push(`${String(k + 1).padStart(w)}${String(i + 1).padStart(w)}${String(j + 1).padStart(w)} ${orders[k]}`));
+  bonds.forEach(([i, j], k) => lines.push(`${String(k + 1).padStart(w)}${String(i + 1).padStart(w)}${String(j + 1).padStart(w)} ${arBond.has(i < j ? `${i},${j}` : `${j},${i}`) ? 'ar' : orders[k]}`));
   return lines.join('\n') + '\n';
 }
