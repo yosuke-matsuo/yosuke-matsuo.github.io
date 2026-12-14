@@ -23,8 +23,8 @@
 <title data-ja="遷移状態と反応経路（TS・IRC）｜Gaussian入門" data-en="Transition states and reaction paths (TS/IRC) | Gaussian guide">Transition states and reaction paths (TS/IRC) | Gaussian guide</title>
 <link rel="icon" href="../../images/icon.svg?v=20261211-3" type="image/svg+xml"/>
 <link rel="apple-touch-icon" href="../../images/apple-touch-icon.png?v=20261211-3"/>
-<link rel="stylesheet" href="../../styles.css?v=20261214-4"/>
-<script defer src="../../app.js?v=20261214-4"></script>
+<link rel="stylesheet" href="../../styles.css?v=20261214-5"/>
+<script defer src="../../app.js?v=20261214-5"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">Skip to content</a>
@@ -113,7 +113,18 @@ B 1 12 F</pre>
 <li data-en="The Freq part of the output says Stationary point found." data-ja="Freqの部分に Stationary point found がある。">The Freq part of the output says Stationary point found.</li>
 </ul>
 <p><span data-lang="en">If there are two or more imaginary frequencies, displace the structure along the extra mode and search again (see <a href="#recovery">Retrying a TS search</a>). If there is none, the search has converged to a minimum; rebuild the guess (<a href="#guess">Prepare a TS guess</a>).</span></p>
-<p><span data-lang="en">Compute the activation free energy from the <i>G</i> of the TS and the reactant, calculated under the same conditions and standard state. Here we approximate each reactant, A and B, by the lowest-free-energy conformer found in the search. If several conformers are close in free energy, consider how rapidly they interconvert relative to the reaction and which conformers can react. The default frequency calculation assumes an ideal gas at 1 atm for the thermochemistry. Converting to 1 mol/L in solution raises the <i>G</i> of each species by 1.89 kcal/mol (<i>RT</i> ln 24.47) at 298.15 K. For a bimolecular reaction in which A and B form the TS, the barrier <i>G</i>(TS) − <i>G</i>(A) − <i>G</i>(B) becomes 1.89 kcal/mol lower. For the barrier from the complex of A and B (AB), <i>G</i>(TS) − <i>G</i>(AB), the conversion cancels, so state which reference the energy diagram uses. This conversion corrects only for the standard state; it is not a solvation free energy. If the program or thermochemistry treatment already converts to 1 mol/L, do not add it again. For combining a higher-level SP with thermal corrections and for low-frequency corrections, see <a href="./conformers.html#sp-thermal">Combining SP with thermal corrections</a>.</span></p>
+<p><span data-lang="en">The activation free energy depends on which structure is taken as the reactant. Compare the <i>G</i> of the TS and the reactant under the same conditions and standard state.</span></p>
+<p data-ja="ここでは、AとBをそれぞれ配座探索で得た最低自由エネルギー配座で近似します。自由エネルギーの近い配座が複数ある場合は、反応に比べて配座間の交換が十分速いか、どの配座から反応が進むかも検討します。" data-en="Here we approximate each reactant, A and B, by the lowest-free-energy conformer found in the search. If several conformers are close in free energy, consider how rapidly they interconvert relative to the reaction and which conformers can react.">Here we approximate each reactant, A and B, by the lowest-free-energy conformer found in the search. If several conformers are close in free energy, consider how rapidly they interconvert relative to the reaction and which conformers can react.</p>
+<p><span data-lang="en">The default frequency calculation assumes an ideal gas at 1 atm for the thermochemistry. Converting to 1 mol/L in solution raises the <i>G</i> of each species by 1.89 kcal/mol (<i>RT</i> ln 24.47) at 298.15 K, and the barrier changes with the reactant reference as follows.</span></p>
+<div class="table-wrap"><table><thead><tr>
+<th data-ja="反応物の基準" data-en="Reactant reference" scope="col">Reactant reference</th>
+<th data-ja="障壁の式" data-en="Barrier" scope="col">Barrier</th>
+<th data-ja="1 atmから1 mol/Lへの換算による障壁の変化（298.15 K）" data-en="Change in the barrier from the 1 atm → 1 mol/L conversion (298.15 K)" scope="col">Change in the barrier from the 1 atm → 1 mol/L conversion (298.15 K)</th>
+</tr></thead><tbody>
+<tr><td data-ja="AとBを別々に計算" data-en="A and B calculated separately">A and B calculated separately</td><td><i>G</i>(TS) − <i>G</i>(A) − <i>G</i>(B)</td><td>−1.89 kcal/mol</td></tr>
+<tr><td data-ja="会合錯体AB" data-en="Complex AB">Complex AB</td><td><i>G</i>(TS) − <i>G</i>(AB)</td><td>0 kcal/mol</td></tr>
+</tbody></table></div>
+<p><span data-lang="en">State which reference the energy diagram uses. This conversion corrects only for the standard state; it is not a solvation free energy. If the program or thermochemistry treatment already converts to 1 mol/L, do not add it again. For combining a higher-level SP with thermal corrections and for low-frequency corrections, see <a href="./conformers.html#sp-thermal">Combining SP with thermal corrections</a>.</span></p>
 <h3 data-en="References" data-ja="参考資料">References</h3>
 <ul class="compact-list reference-list">
 <li><a href="https://gaussian.com/freq/" target="_blank" rel="noopener noreferrer" data-ja="Gaussian公式：Freq" data-en="Gaussian: Freq">Gaussian: Freq</a></li>
@@ -250,6 +261,6 @@ product
 </section>
 </div>
 </main>
-<footer><p class="copyright">© 2026 Yosuke Matsuo</p><p data-ja="最終更新：2026年12月12日" data-en="Last updated: December 12, 2026" class="copyright">Last updated: December 12, 2026</p></footer>
+<footer><p class="copyright">© 2026 Yosuke Matsuo</p><p data-ja="最終更新：2026年12月14日" data-en="Last updated: December 14, 2026" class="copyright">Last updated: December 14, 2026</p></footer>
 </body>
 </html>

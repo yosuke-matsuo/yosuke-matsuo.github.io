@@ -205,6 +205,8 @@ body.lb-open { overflow: hidden; }
 .kw-ex { display: block; margin-top: .2rem; color: var(--muted); font-size: .8rem; }
 .equation { max-width: 72ch; padding: .7rem 1rem; background: var(--surface); font-family: Georgia, "Times New Roman", serif; overflow-wrap: anywhere; }
 .table-wrap, .method-comparison { max-width: 100%; margin: .8rem 0 1rem; overflow-x: auto; }
+.scroll-hint { margin: .8rem 0 -.5rem; color: var(--muted); font-size: .8rem; }
+.pub-card:target { scroll-margin-top: 1rem; padding-left: .8rem; border-left: 3px solid var(--blue); }
 .guide table { width: 100%; border-collapse: collapse; font-size: .88rem; }
 .guide caption { padding: .4rem 0; font-weight: 600; text-align: left; }
 .guide th, .guide td { padding: .45rem .6rem; border: 1px solid var(--line); text-align: left; vertical-align: top; }

@@ -954,6 +954,40 @@ test('units: a.u. of an energy in the heading; Units=AU in a Gaussian route line
   assert.match(toGjf(h2, 'H2', { route: '# HF/STO-3G' }).split('\n')[6], / 0\.74000000$/);
 });
 
+test('units: the unit after "coordinates" wins over units of energies, dipoles and lengths on the same line', () => {
+  for (const [head, unit] of [
+    ['Cartesian coordinates (Å), E (a.u.)', 'angstrom'], ['Cartesian coordinates (Å) and energies (a.u.)', 'angstrom'],
+    ['Cartesian coordinates (Å), energy in atomic units', 'angstrom'], ['E (a.u.), Cartesian coordinates (Å)', 'angstrom'],
+    ['Coordinates (Å) E = -76.4 a.u.', 'angstrom'], ['Cartesian coordinates (a.u.) and bond lengths (Å)', 'bohr'],
+    ['Units=AU', 'bohr'], ['Coordinates (Bohr)', 'bohr'], ['Cartesian coordinates (Å)', 'angstrom'],
+    ['Cartesian coordinates, dipole moment (Debye), E (a.u.)', 'angstrom'],
+  ]) {
+    const r = parseCoordinates(`2\n${head}\nC 0 0 0\nO 1.23 0 0`);
+    assert.equal(r.structures.length, 1, head); const s = r.structures[0];
+    assert.equal(s.unit, unit, head); assert.equal(s.unitStated, head !== 'Cartesian coordinates, dipole moment (Debye), E (a.u.)', head);
+    assert.ok(close(s.atoms[1].x, 1.23 * (unit === 'bohr' ? BOHR : 1), 1e-9), head); assert.equal(s.unitProblem, undefined, head);
+  }
+});
+
+test('units: nm, pm and two units for the coordinates are reported and the structure is marked; other "nm" is not a unit', () => {
+  for (const [head, x, unit] of [['Units=nm', 0.123, 'nm'], ['Cartesian coordinates (pm)', 123, 'pm'], ['Coordinates in nm', 0.123, 'nm'], ['Cartesian coordinates (Å), coordinates (Bohr)', 1.23, 'conflict']]) {
+    const r = parseCoordinates(`2\n${head}\nC 0 0 0\nO ${x} 0 0`), s = r.structures[0];
+    assert.equal(s.unitProblem, unit, head); assert.equal(s.unitStated, false, head); assert.equal(s.atoms[1].x, x, head);
+    assert.deepEqual(r.notices.filter(n => n.kind === 'unitProblem'), [{ kind: 'unitProblem', structure: 0, unit, line: 2, text: head }]);
+  }
+  // a unit chosen on the page settles two units given; nm stays marked
+  assert.equal(parseCoordinates('2\nCartesian coordinates (Å), coordinates (Bohr)\nC 0 0 0\nO 1.23 0 0', { unit: 'angstrom' }).structures[0].unitProblem, undefined);
+  assert.equal(parseCoordinates('2\nUnits=nm\nC 0 0 0\nO 0.123 0 0', { unit: 'angstrom' }).structures[0].unitProblem, 'nm');
+  // a wavelength, a time and a name with "nm" or "pm" in it are not units of the coordinates
+  for (const head of ['irradiated at 254 nm for 3 h', 'TS-pm1', 'NMe2 complex (nm)']) {
+    const s = parseCoordinates(`2\n${head}\nC 0 0 0\nO 1.23 0 0`).structures[0];
+    assert.equal(s.unitProblem, undefined, head); assert.equal(s.unit, 'angstrom', head);
+  }
+  // each structure has its own heading
+  const two = parseCoordinates('A\nCartesian coordinates (pm)\nC 0 0 0\nO 123 0 0\n\nB\nCartesian coordinates (Å)\nC 0 0 0\nO 1.23 0 0');
+  assert.deepEqual(two.structures.map(s => [s.name, s.unitProblem ?? null, s.unitStated]), [['A', 'pm', false], ['B', null, true]]);
+});
+
 test('ghost atoms: ORCA H: in a * xyz block and Gaussian H-Bq are left out', () => {
   const o = one('* xyz 0 1\nHe 0 0 0\nH: 0 0 2\n*\n');
   same(o, [['He', 0, 0, 0]]); assert.deepEqual(kinds(o.result), ['dummy']);

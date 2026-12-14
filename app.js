@@ -2,14 +2,21 @@
 // English text that contains markup is kept in <template data-lang="en"> so the initial HTML (what search engines read) is Japanese only; put it in place first
 document.querySelectorAll('template[data-lang]').forEach(t => t.replaceWith(t.content));
 // input examples and tables that scroll sideways: reachable with the keyboard (Safari does not focus a scroll area by itself)
-const scrollText = { ja: { pre: '入力例（横にスクロール）', table: '表（横にスクロール）' }, en: { pre: 'Input example (scrolls sideways)', table: 'Table (scrolls sideways)' } };
+const scrollText = { ja: { pre: '入力例（横にスクロール）', table: '表（横にスクロール）', hint: '表は左右にスクロールできます' }, en: { pre: 'Input example (scrolls sideways)', table: 'Table (scrolls sideways)', hint: 'The table scrolls sideways' } };
 function markScrollable() {
   const t = scrollText[document.documentElement.lang === 'en' ? 'en' : 'ja'];
   document.querySelectorAll('pre.input-block.keep-lines, .table-wrap').forEach(el => {
     if (el.scrollWidth > el.clientWidth + 1) {
       el.tabIndex = 0; el.setAttribute('role', 'region'); el.setAttribute('aria-label', el.matches('pre') ? t.pre : t.table); el.dataset.scroll = '';
+      // visible hint above a wide table (screen readers already get the region label)
+      if (!el.matches('pre')) {
+        let hint = el.previousElementSibling;
+        if (!hint || !hint.matches('.scroll-hint')) { hint = document.createElement('p'); hint.className = 'scroll-hint'; hint.setAttribute('aria-hidden', 'true'); el.before(hint); }
+        hint.textContent = t.hint;
+      }
     } else if ('scroll' in el.dataset) {
       ['tabindex', 'role', 'aria-label', 'data-scroll'].forEach(a => el.removeAttribute(a));
+      if (el.previousElementSibling?.matches('.scroll-hint')) el.previousElementSibling.remove();
     }
   });
 }

@@ -8,10 +8,10 @@
 //   ignored = other lines that are not coordinates, each { line, text }
 //   notices = things to tell the user, each { kind, ... }
 // Line numbers are 1-based. Coordinates are returned in angstrom.
-import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261214-20';
-import { readFormat } from './formats.js?v=20261214-20';
-import { findBonds } from './analyze.js?v=20261214-20';
-import { gaussianUnits } from './export.js?v=20261214-20';
+import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261214-21';
+import { readFormat } from './formats.js?v=20261214-21';
+import { findBonds } from './analyze.js?v=20261214-21';
+import { gaussianUnits } from './export.js?v=20261214-21';
 
 const DUMMY = new Set(['X', 'Xx', 'Bq', 'Tv', 'Q', 'Du', 'Lp', 'Gh']);
 const MINUS_CLASS = '−–—‐‑‒﹣˗➖';
@@ -532,21 +532,36 @@ const reNotCoordUnit = /hartrees?\s*\/\s*bohr|force|gradient|勾配/i;
 // frequency calculation ("Frequencies --", "IR Inten --", "Atom  AN  X  Y  Z")
 const reOtherTable = /hartrees?\s*\/\s*bohr|\bforces?\b|gradient|displacement|velocit|勾配|frequencies\s*--|red\.\s*masses\s*--|frc\s+consts\s*--|ir\s+inten\s*--|^\s*atom\s+an\b/i;
 
+// Units written after a quantity: "coordinates (Å)", "E (a.u.)", "energy in atomic units", "Units=nm". A unit after a
+// coordinate word is the unit of the coordinates; one after an energy, dipole or length word is not, wherever it stands
+// on the line ("Cartesian coordinates (Å), E (a.u.)" is in Å; "Cartesian coordinates (a.u.) and bond lengths (Å)" in Bohr).
+const UNIT = String.raw`(?:a\.?\s?u\.?|atomic\s+units?|bohrs?|hartrees?|eh|kcal\s*/\s*mol|kj\s*/\s*mol|ev|debye|cm-1|[\u00C5\u212B]|angstr\w*|\u00C5ngstr\w*|nm|pm)`;
+const reCoordUnit = new RegExp(String.raw`(?:coordinat\w*|cartesian|geometr\w*|xyz|座標)\s*(?:\(\s*(${UNIT})\s*\)|\[\s*(${UNIT})\s*\]|(?:in|/)\s+(${UNIT})(?![\w]))`, 'gi');
+const reOtherUnit = new RegExp(String.raw`(?<![\w])(?:[ΔΔ∆]?[EGH]|energ(?:y|ies)|enthalp(?:y|ies)|dipole(?:\s+moments?)?|(?:bond\s+)?lengths?|distances?|frequenc(?:y|ies)|wavelengths?)\s*(?:\(\s*${UNIT}\s*\)|\[\s*${UNIT}\s*\]|(?:in|/)\s*${UNIT}(?![\w]))`, 'gi');
+const reUnitsIs = /\bunits?\s*[=:]\s*(nm|pm)(?![\w])/i;
+const unitKind = u => /^(?:a\.?\s?u\.?|atomic|bohr)/i.test(u) ? 'bohr' : /^(?:[\u00C5\u212B]|angstr|\u00C5ngstr)/i.test(u) ? 'angstrom' : /^nm$/i.test(u) ? 'nm' : /^pm$/i.test(u) ? 'pm' : null;
+// The unit of coordinates a line states: 'angstrom', 'bohr', null (none stated), 'nm' or 'pm' (not read: the coordinates
+// are to be converted to Å first), or 'conflict' (two units given for the coordinates)
 function unitOf(text) {
   if (reNotCoordUnit.test(text)) return null;
   if (/^\$coord/i.test(text)) return /angs/i.test(text) ? 'angstrom' : 'bohr';
   // Gaussian route line with Units=AU or Units=Ang
   if (/^#/.test(text) && gaussianUnits(text)) return gaussianUnits(text);
+  const said = new Set([...text.matchAll(reCoordUnit)].map(m => unitKind(m[1] || m[2] || m[3])).filter(Boolean));
+  const m = reUnitsIs.exec(text); if (m) said.add(m[1].toLowerCase());
+  if (said.size > 1) return 'conflict';
+  if (said.size) return [...said][0];
+  const rest = text.replace(reOtherUnit, ' ');
   // "a.u." right after a number is the unit of that value (an energy: "E = -76.40 a.u."), not of the coordinates
-  const au = text.replace(/[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?\s*(?:a\.?u\.?|hartrees?|eh)(?![\w])/gi, ' ');
+  const au = rest.replace(/[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?\s*(?:a\.?u\.?|hartrees?|eh)(?![\w])/gi, ' ');
   // "a.u." with a word about coordinates, or alone on a line (an XYZ comment line "a.u.")
-  if (reBohr.test(text) || (reAu.test(au) && (reCoordWord.test(text) || unitOnly(text)))) return 'bohr';
-  if (reAngstrom.test(text)) return 'angstrom';
+  if (reBohr.test(rest) || (reAu.test(au) && (reCoordWord.test(rest) || unitOnly(rest)))) return 'bohr';
+  if (reAngstrom.test(rest)) return 'angstrom';
   return null;
 }
 
 // "All coordinates are in Bohr.", "Cartesian coordinates (Å)": a statement of the unit, not a name.
-const unitOnly = text => !/[A-Za-z0-9\u3040-\u30FF\u4E00-\u9FFF]/.test(text.replace(/\b(?:all|are|is|in|of|the|given|reported|listed|units?|cartesian|coordinates?|optimized|geometr(?:y|ies)|xyz|bohrs?|angstroe?ms?|\u00C5ngstr\u00F6ms?|atomic|a\.?u\.?)\b/gi, '').replace(/[\u00C5\u212B]|座標|単位|ボーア|オングストローム|原子単位|直交|は|の|で|す|を|示|。/g, ''));
+const unitOnly = text => !/[A-Za-z0-9\u3040-\u30FF\u4E00-\u9FFF]/.test(text.replace(/\b(?:all|are|is|in|of|the|given|reported|listed|units?|cartesian|coordinates?|optimized|geometr(?:y|ies)|xyz|bohrs?|angstroe?ms?|nm|pm|\u00C5ngstr\u00F6ms?|atomic|a\.?u\.?)\b/gi, '').replace(/[\u00C5\u212B]|座標|単位|ボーア|オングストローム|原子単位|直交|は|の|で|す|を|示|。/g, ''));
 
 // a method and basis set ("B3LYP/6-31G(d)", "ωB97X-D/def2-TZVP (SMD, DCM)")
 const reGapFile = /\.(?:log|out|gjf|com|xyz|fchk|chk)\b/i;
@@ -735,7 +750,7 @@ export function parseCoordinates(input, options = {}) {
   const at = n => origin[n - 1] + 1;
   for (const s of r.structures) { s.from = at(s.from); s.to = at(s.to); for (const a of s.atoms) a.line = at(a.line); }
   for (const key of ['fixes', 'unread', 'ignored']) for (const x of r[key]) x.line = at(x.line);
-  for (const x of r.notices) if (x.from != null) { x.from = at(x.from); x.to = at(x.to); }
+  for (const x of r.notices) { if (x.from != null) { x.from = at(x.from); x.to = at(x.to); } if (x.line != null) x.line = at(x.line); }
   for (const x of runs) r.fixes.push({ line: x.line, kind: 'runOn', text: `${x.atoms}` });
   r.lines = src.length;
   return r;
@@ -1071,7 +1086,7 @@ function parseLines(rawLines, options) {
       // the unit: as given (option, or a line just above the table), else bohr when the nearest neighbors in the left
       // column are mostly farther apart than 1.4 times the sum of their covalent radii (about 1.0 in angstrom, 1.9 in bohr)
       let unit = options.unit === 'angstrom' || options.unit === 'bohr' ? options.unit : null;
-      for (let k = i - 1; k >= 0 && k >= i - 5 && !unit; k--) if (tokens[k].length) unit = unitOf(cleaned[k].text);
+      for (let k = i - 1; k >= 0 && k >= i - 5 && !unit; k--) if (tokens[k].length) { const u = unitOf(cleaned[k].text); if (u === 'angstrom' || u === 'bohr') unit = u; }
       const near = sample.map(a => Math.min(...left.filter(b => b !== a).map(b => dist(a, b) / (covalentRadius(a.el.z) + covalentRadius(b.el.z))))).sort((x, y) => x - y);
       const scale = unit ? (unit === 'bohr' ? BOHR : 1) : near.length > 1 && near[Math.floor(near.length / 2)] > 1.4 ? BOHR : 1;
       const bonded = (a, b) => { const r = covalentRadius(a.el.z) + covalentRadius(b.el.z), d = dist(a, b) * scale; return d > 0.5 * r && d < 1.2 * r; };
@@ -1318,8 +1333,11 @@ function parseLines(rawLines, options) {
   //    is completed exactly, when the serial numbers continue, or when only page numbers lie between.
   const gapOf = (a, b) => { const g = []; for (let k = a + 1; k < b; k++) if (rec[k].cls !== 'blank') g.push(k); return g; };
   const structures = [];
-  let unitNow = null, unitLine = -1, r = 0, prevEnd = -1;
-  const scanUnits = upTo => { for (let k = unitLine + 1; k < upTo; k++) if (rec[k].cls === 'text' && rec[k].unit) unitNow = rec[k].unit; unitLine = Math.max(unitLine, upTo - 1); };
+  let unitNow = null, unitAt = -1, unitLine = -1, r = 0, prevEnd = -1;
+  const scanUnits = upTo => { for (let k = unitLine + 1; k < upTo; k++) if (rec[k].cls === 'text' && rec[k].unit) { unitNow = rec[k].unit; unitAt = k; } unitLine = Math.max(unitLine, upTo - 1); };
+  // a unit that is not read (nm, pm) or two units for the coordinates: the coordinates are taken as they are, and the
+  // structure is marked so that it is not saved until the unit is clear
+  const unitRead = () => unitNow === 'angstrom' || unitNow === 'bohr' ? unitNow : null;
   while (r < runs.length) {
     let first = runs[r], start = first.from;
     // lines before the run: number of atoms, charge and multiplicity, name
@@ -1390,7 +1408,7 @@ function parseLines(rawLines, options) {
       // the unit the atoms are read in (as decided below), for the bonds between parts
       scanUnits(start);
       const joins = (above, below) => {
-        const unit = options.unit === 'angstrom' || options.unit === 'bohr' ? options.unit : above.some(a => a.bohr) ? 'bohr' : unitNow;
+        const unit = options.unit === 'angstrom' || options.unit === 'bohr' ? options.unit : above.some(a => a.bohr) ? 'bohr' : unitRead();
         return joinsOn(above, below, unit === 'bohr' ? BOHR : 1);
       };
       while (end + 1 < runs.length) {
@@ -1418,7 +1436,7 @@ function parseLines(rawLines, options) {
         // up to three unreadable atom lines (listed as such), with no empty line around them
         const unreadable = g.length >= 1 && g.length <= 3 && g.every(k => rec[k].bad) && next.from - prev.to - 1 === g.length;
         // one or two empty lines inside a structure (the rows after them are a piece of the same molecule)
-        const piecesOfOne = () => { const unit = options.unit === 'angstrom' || options.unit === 'bohr' ? options.unit : members.some(m => m.atoms.some(a => a.bohr)) ? 'bohr' : unitNow,
+        const piecesOfOne = () => { const unit = options.unit === 'angstrom' || options.unit === 'bohr' ? options.unit : members.some(m => m.atoms.some(a => a.bohr)) ? 'bohr' : unitRead(),
             f = unit === 'bohr' ? BOHR : 1;
           if (!graph || graph.f !== f) { graph = pieceGraph(f); added = 0; }
           for (; added < members.length; added++) graph.add(members[added].atoms);
@@ -1463,10 +1481,11 @@ function parseLines(rawLines, options) {
     for (let k = 1; k < members.length; k++) for (const line of gapOf(members[k - 1].to, members[k].from)) { if (rec[line].bad) continue; rec[line].skipped = true; fixes.push({ line: line + 1, kind: 'skippedInside', text: rawLines[line].trim() }); }
     scanUnits(start);
     const last = members[members.length - 1];
-    let unit = unitNow, stated = unit !== null;
+    let unit = unitRead(), stated = unit !== null, unitProblem = unit ? null : unitNow;
     const rows = members.flatMap(m => m.atoms);
-    if (rows.some(a => a.bohr)) { unit = 'bohr'; stated = true; }
-    if (options.unit === 'angstrom' || options.unit === 'bohr') { unit = options.unit; stated = true; }
+    if (rows.some(a => a.bohr)) { unit = 'bohr'; stated = true; unitProblem = null; }
+    // a unit chosen on the page settles two units given for the coordinates; nm and pm are converted by the user first
+    if (options.unit === 'angstrom' || options.unit === 'bohr') { unit = options.unit; stated = true; if (unitProblem === 'conflict') unitProblem = null; }
     if (!unit) unit = 'angstrom';
     const f = unit === 'bohr' ? BOHR : 1, atoms = [], partOf = new Map();
     for (const a of rows) {
@@ -1488,6 +1507,7 @@ function parseLines(rawLines, options) {
     if (serialZ) for (const a of rows) unread.push({ line: a.line, text: rawLines[a.line - 1].trim(), reason: 'serialNumber' });
     if (atoms.length && !serialZ) {
       const s = { name, atoms, unit, unitStated: stated, declared, charge, mult, from: start + 1, to: last.to + 1 };
+      if (unitProblem) { s.unitProblem = unitProblem; notices.push({ kind: 'unitProblem', structure: structures.length, unit: unitProblem, line: unitAt + 1, text: rawLines[unitAt].trim() }); }
       const pdbNames = [...new Set(rows.filter(a => a.el.ambiguous && !(orca && a.el.ghost)).map(a => a.el.ambiguous))];
       if (pdbNames.length) notices.push({ kind: 'pdbName', structure: structures.length, names: pdbNames });
       const parts = [...new Set(atoms.map(a => partOf.get(a)?.part).filter(p => p != null))];

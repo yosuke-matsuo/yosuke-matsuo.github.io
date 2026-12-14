@@ -23,8 +23,8 @@
 <title data-ja="配座と安定構造｜Gaussian入門" data-en="Conformers and stable structures | Gaussian guide">Conformers and stable structures | Gaussian guide</title>
 <link rel="icon" href="../../images/icon.svg?v=20261211-3" type="image/svg+xml"/>
 <link rel="apple-touch-icon" href="../../images/apple-touch-icon.png?v=20261211-3"/>
-<link rel="stylesheet" href="../../styles.css?v=20261214-4"/>
-<script defer src="../../app.js?v=20261214-4"></script>
+<link rel="stylesheet" href="../../styles.css?v=20261214-5"/>
+<script defer src="../../app.js?v=20261214-5"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">Skip to content</a>
@@ -95,7 +95,7 @@
 </section>
 <section class="content-section reading" id="energy">
 <h2 data-en="Removing duplicate conformers" data-ja="重複配座の整理">Removing duplicate conformers</h2>
-<p data-en="When checking for duplicates, judge identity from heavy-atom overlay and O–H orientation, not energy alone, and record the keep/exclude decision." data-ja="重複の確認では、エネルギーが一致するだけでなく、重原子の重ね合わせとO–Hの向きを見て同一かどうかを判断し、採用・除外を記録します。">When checking for duplicates, judge identity from heavy-atom overlay and O–H orientation, not energy alone, and record the keep/exclude decision.</p>
+<p data-en="When checking for duplicates, judge identity from heavy-atom overlay and O–H orientation, not energy alone, and record the keep/exclude decision. Check again after DFT optimization: structures from different starting points can converge to the same minimum, and keeping both counts that conformer twice. How often the search found a conformer is not a weight." data-ja="重複の確認では、エネルギーが一致するだけでなく、重原子の重ね合わせとO–Hの向きを見て同一かどうかを判断し、採用・除外を記録します。DFTで最適化したあとにも確認します。別の出発構造から同じ極小に収束したものを両方残すと、その配座を二重に数えることになります。探索で見つかった回数は重みにしません。">When checking for duplicates, judge identity from heavy-atom overlay and O–H orientation, not energy alone, and record the keep/exclude decision. Check again after DFT optimization: structures from different starting points can converge to the same minimum, and keeping both counts that conformer twice. How often the search found a conformer is not a weight.</p>
 <h3 data-en="Checking dihedral angles" data-ja="二面角の確認">Checking dihedral angles</h3>
 <p data-en="A table of the main dihedral angles (signed, −180 to 180°) for each conformer shows duplicates and structures that moved to another conformer during optimization." data-ja="配座を区別する主な二面角（−180°〜180°の符号付き）を配座ごとに表にしておくと、重複や、最適化で別の配座に移ったものを見つけやすくなります。">A table of the main dihedral angles (signed, −180 to 180°) for each conformer shows duplicates and structures that moved to another conformer during optimization.</p>
 </section>
@@ -105,7 +105,7 @@
 <p><span data-lang="en">Calculate Boltzmann populations <i>p</i> for the conformers left after removing duplicates, from the chosen energy and the temperature (matching the experimental conditions; usually 298.15 K). <i>X</i> below is that energy per mole. Record whether <i>X</i> is the Gibbs free energy or only the electronic energy (an approximation), and do not mix the two. Use units for <i>X</i> consistent with the gas constant <i>R</i> and temperature <i>T</i>.</span></p>
 <p class="equation"><i>p</i><sub>c</sub> = exp[−(<i>X</i><sub>c</sub> − <i>X</i><sub>min</sub>)/(<i>RT</i>)] / ∑<sub>d</sub> exp[−(<i>X</i><sub>d</sub> − <i>X</i><sub>min</sub>)/(<i>RT</i>)]</p>
 <p class="equation"><i>C</i> = ∑<sub>c ∈ <i>S</i></sub> <i>p</i><sub>c</sub>,&emsp;<i>w</i><sub>c</sub> = <i>p</i><sub>c</sub>/<i>C</i>,&emsp;∑<sub>c ∈ <i>S</i></sub> <i>w</i><sub>c</sub> = 1</p>
-<p><span data-lang="en"><i>S</i> is the conformer set chosen in advance for the property calculation, and <i>C</i> is its total population (coverage); <i>C</i> = 1 when all conformers are included. Record the selected and excluded conformers and <i>C</i>. If a calculation in <i>S</i> fails, rerun it rather than renormalizing the weights over the remaining conformers. Average only after all results for <i>S</i> are in and you have checked that atoms and conformers match across the results. To see whether the conclusion depends on the weighting, compare the result with weights from <i>E</i> and with the excluded conformers added.</span></p>
+<p><span data-lang="en"><i>S</i> is the conformer set chosen in advance for the property calculation, and <i>C</i> is its total population (coverage); <i>C</i> = 1 when all conformers are included. Record the selected and excluded conformers and <i>C</i>. Small populations add up: 40 conformers at 0.5% each make 20%. If a calculation in <i>S</i> fails, rerun it rather than renormalizing the weights over the remaining conformers. Average only after all results for <i>S</i> are in and you have checked that atoms and conformers match across the results. To see whether the conclusion depends on the weighting, compare the result with weights from <i>E</i> and with the excluded conformers added.</span></p>
 </section>
 <section class="content-section reading" id="conditions">
 <h2 data-en="Calculation settings: optimization and frequencies" data-ja="計算条件：構造最適化・振動数計算">Calculation settings: optimization and frequencies</h2><p><span data-lang="en">Use B3LYP/6-31G(d) for practice, or when an NMR or <i>J</i> protocol prescribes it for geometry optimization. When conformer energy differences matter, add a dispersion correction or run single-point calculations with a larger basis set.</span></p><p class="note"><span data-lang="en">For the rest of the input, see <a href="./start.html#input">Parts of an input file</a>; for what each keyword does, see the <a href="./keywords.html">keyword reference</a>.</span></p>
@@ -142,6 +142,6 @@
 </section>
 </div>
 </main>
-<footer><p class="copyright">© 2026 Yosuke Matsuo</p><p data-ja="最終更新：2026年12月12日" data-en="Last updated: December 12, 2026" class="copyright">Last updated: December 12, 2026</p></footer>
+<footer><p class="copyright">© 2026 Yosuke Matsuo</p><p data-ja="最終更新：2026年12月14日" data-en="Last updated: December 14, 2026" class="copyright">Last updated: December 14, 2026</p></footer>
 </body>
 </html>

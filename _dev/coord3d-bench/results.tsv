@@ -629,3 +629,27 @@ date_jst	commit	label	set	reader	files	files_ok	structs	structs_ok	extra	atoms	t
 2026-12-14 14:41	96e80c7	One-line copies, split decimals in Gaussian rows, doubled minus, minus-sign warning, azine ring contacts	drive	pypdf	0	0	0	0	0	33844	34089	202	475	0
 2026-12-14 14:41	96e80c7	One-line copies, split decimals in Gaussian rows, doubled minus, minus-sign warning, azine ring contacts	drive	pdfminer	0	0	0	0	0	33068	33152	655	936	0
 2026-12-14 14:41	96e80c7	One-line copies, split decimals in Gaussian rows, doubled minus, minus-sign warning, azine ring contacts	drive	poppler	0	0	0	0	0	17921	9059	292	591	0
+2026-12-14 17:31	33af566	unit headings: coordinate unit first, nm/pm/conflict refused	syn	pdfium	11	11	17	17	0	279	279	0	17	0
+2026-12-14 17:31	33af566	unit headings: coordinate unit first, nm/pm/conflict refused	syn	pdfjs	11	11	17	17	0	279	270	0	17	0
+2026-12-14 17:31	33af566	unit headings: coordinate unit first, nm/pm/conflict refused	syn	poppler-layout	11	11	17	17	0	279	279	0	17	0
+2026-12-14 17:31	33af566	unit headings: coordinate unit first, nm/pm/conflict refused	syn	pypdf	11	9	17	13	3	279	126	0	16	0
+2026-12-14 17:31	33af566	unit headings: coordinate unit first, nm/pm/conflict refused	syn	pdfminer	11	6	17	12	1	176	44	0	13	0
+2026-12-14 17:31	33af566	unit headings: coordinate unit first, nm/pm/conflict refused	syn	poppler	11	2	17	5	7	116	0	7	12	0
+2026-12-14 17:31	33af566	unit headings: coordinate unit first, nm/pm/conflict refused	real	pdfium	0	0	0	0	0	23693	25005	227	686	0
+2026-12-14 17:31	33af566	unit headings: coordinate unit first, nm/pm/conflict refused	real	pdfjs	0	0	0	0	0	23814	25176	206	677	0
+2026-12-14 17:31	33af566	unit headings: coordinate unit first, nm/pm/conflict refused	real	poppler-layout	0	0	0	0	0	23738	25176	264	698	0
+2026-12-14 17:31	33af566	unit headings: coordinate unit first, nm/pm/conflict refused	real	pypdf	0	0	0	0	0	23585	23486	349	810	0
+2026-12-14 17:31	33af566	unit headings: coordinate unit first, nm/pm/conflict refused	real	pdfminer	0	0	0	0	0	16819	16308	156	505	0
+2026-12-14 17:31	33af566	unit headings: coordinate unit first, nm/pm/conflict refused	real	poppler	0	0	0	0	0	6236	2000	222	404	0
+2026-12-14 17:31	33af566	unit headings: coordinate unit first, nm/pm/conflict refused	epmc	pdfium	0	0	0	0	0	23386	25170	105	342	0
+2026-12-14 17:31	33af566	unit headings: coordinate unit first, nm/pm/conflict refused	epmc	pdfjs	0	0	0	0	0	23378	25523	108	340	0
+2026-12-14 17:31	33af566	unit headings: coordinate unit first, nm/pm/conflict refused	epmc	poppler-layout	0	0	0	0	0	20995	25547	372	566	0
+2026-12-14 17:31	33af566	unit headings: coordinate unit first, nm/pm/conflict refused	epmc	pypdf	0	0	0	0	0	23386	25517	106	338	0
+2026-12-14 17:31	33af566	unit headings: coordinate unit first, nm/pm/conflict refused	epmc	pdfminer	0	0	0	0	0	20579	20976	502	747	0
+2026-12-14 17:31	33af566	unit headings: coordinate unit first, nm/pm/conflict refused	epmc	poppler	0	0	0	0	0	9481	14772	681	873	0
+2026-12-14 17:31	33af566	unit headings: coordinate unit first, nm/pm/conflict refused	drive	pdfium	0	0	0	0	0	33881	30545	193	472	0
+2026-12-14 17:31	33af566	unit headings: coordinate unit first, nm/pm/conflict refused	drive	pdfjs	0	0	0	0	0	33885	34291	197	475	0
+2026-12-14 17:31	33af566	unit headings: coordinate unit first, nm/pm/conflict refused	drive	poppler-layout	0	0	0	0	0	33814	34347	267	545	0
+2026-12-14 17:31	33af566	unit headings: coordinate unit first, nm/pm/conflict refused	drive	pypdf	0	0	0	0	0	33844	34089	202	475	0
+2026-12-14 17:31	33af566	unit headings: coordinate unit first, nm/pm/conflict refused	drive	pdfminer	0	0	0	0	0	33068	33152	655	936	0
+2026-12-14 17:31	33af566	unit headings: coordinate unit first, nm/pm/conflict refused	drive	poppler	0	0	0	0	0	17921	9059	292	591	0
