@@ -8,10 +8,10 @@
 //   ignored = other lines that are not coordinates, each { line, text }
 //   notices = things to tell the user, each { kind, ... }
 // Line numbers are 1-based. Coordinates are returned in angstrom.
-import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261214-7';
-import { readFormat } from './formats.js?v=20261214-7';
-import { findBonds } from './analyze.js?v=20261214-7';
-import { gaussianUnits } from './export.js?v=20261214-7';
+import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261214-8';
+import { readFormat } from './formats.js?v=20261214-8';
+import { findBonds } from './analyze.js?v=20261214-8';
+import { gaussianUnits } from './export.js?v=20261214-8';
 
 const DUMMY = new Set(['X', 'Xx', 'Bq', 'Tv', 'Q', 'Du', 'Lp', 'Gh']);
 const MINUS_CLASS = '−–—‐‑‒﹣˗➖';
@@ -505,6 +505,8 @@ const reEnergyNumber = new RegExp(`(?:^|[\\s=:：(,])[${MINUS_CLASS}+-]?\\d+(?:\
 function nameOf(raw) {
   const s = raw.replace(/[　 \t]/g, ' ').trim().replace(/^[•●■*\-–]\s+/, '');
   if (!s) return '';
+  // the unit of an energy carried over to a line of its own ("Gibbs free energy (G) = -1682.78 ⏎ Hartree")
+  if (/^(?:hartrees?|a\.?\s?u\.?|eh|kcal\s*\/\s*mol|kj\s*\/\s*mol|ev)$/i.test(s)) return '';
   // a line of methods and basis sets only ("B3LYP/6-311++G(d,p) MP2/aug-cc-pVTZ") is not a name
   if (/^(?:[\w()+*,'-]+\/[\w()+*,'-]+(?:\/\/[\w()+*,'-]+\/[\w()+*,'-]+)?\s*)+$/.test(s)) return '';
   // a line with an energy value; a title that only names the energy ("... and electronic energy (E, au)") is kept whole
@@ -522,6 +524,8 @@ function nameOf(raw) {
 // "電荷 0、多重度 2". Returns { charge, mult, rest } (rest: the line without them) or null.
 const reTitleCharge = /(?:\bcharge|電荷)\s*[=:：]?\s*([+\-]?\d{1,2})(?![\d.])/i;
 const reTitleMult = /(?:\b(?:spin\s+)?mult(?:iplicity)?\.?|多重度)\s*[=:：]?\s*(\d{1,2})(?![\d.])/i;
+// "Spin = 1" next to a charge: not read as the multiplicity (it can mean the spin S), only left out of the name
+const reTitleSpin = /\bspin\s*[=:：]\s*\d{1,2}(?![\d.])/i;
 const reTitleMinus = new RegExp(`[${MINUS_CLASS}]`, 'g');
 // full-width characters and the minus signs of PDFs are read as in coordinate lines ("charge −1", "多重度 ２")
 function chargeMultOf(raw) {
@@ -530,7 +534,7 @@ function chargeMultOf(raw) {
   if (!c && !m) return null;
   const mult = m ? parseInt(m[1], 10) : null;
   if (mult === 0) return null;
-  const rest = text.replace(reTitleCharge, '').replace(reTitleMult, '').replace(/\(\s*[,;、，]?\s*\)|\[\s*[,;、，]?\s*\]/g, '')
+  const rest = text.replace(reTitleCharge, '').replace(reTitleMult, '').replace(reTitleSpin, '').replace(/\(\s*[,;、，]?\s*\)|\[\s*[,;、，]?\s*\]/g, '')
     .replace(/(?:\s*[,;、，]\s*)+$/, '').replace(/^\s*[,;、，]\s*/, '').replace(/\s*[,;、，]\s*(?=[,;、，])/g, '').trim();
   return { charge: c ? parseInt(c[1], 10) : null, mult, rest };
 }

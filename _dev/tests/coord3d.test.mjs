@@ -82,6 +82,9 @@ test('5. Gaussian orientation tables with headings and separator lines', () => {
 test('6. molecule specification of Gaussian input, with freeze codes', () => {
   const s = one('%chk=water.chk\n# opt b3lyp/6-31g(d)\n\nwater anion\n\n-1 2\nO 0 0.0000 0.0000 0.1173\nH -1 0.0000 0.7572 -0.4692\nH 0.0000 -0.7572 -0.4692\n\n');
   same(s, WATER); assert.equal(s.name, 'water anion'); assert.equal(s.charge, -1); assert.equal(s.mult, 2);
+  // "Charge = 1, Spin = 1" under energies whose unit runs onto a line of its own: the name is the file name above
+  const t = one('INT1H.log\nEnergy (E) = -76.40 Hartree\nGibbs free energy (G) = -76.41\nHartree\nCharge = 1, Spin = 1\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 -0.4692\nH 0.0000 -0.7572 -0.4692\n');
+  same(t, WATER); assert.equal(t.name, 'INT1H.log'); assert.equal(t.charge, 1); assert.equal(t.mult, 1);
   assert.deepEqual(kinds(s.result), ['frozen']); assert.deepEqual(s.result.fixes.map(f => f.line), [7, 8]);
   // integer coordinates after a freeze code (review 2026-12)
   const f = one('C 0 0 0 0\nH -1 0 0 1\nH 0 1.0 0.0 0.0\n'); same(f, [['C', 0, 0, 0], ['H', 0, 0, 1], ['H', 1, 0, 0]]); assert.deepEqual(f.result.fixes.map(x => x.kind), ['frozen', 'frozen', 'frozen']);
