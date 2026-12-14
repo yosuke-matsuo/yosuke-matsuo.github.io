@@ -1550,7 +1550,7 @@ test('atoms run on in one line after a heading, over several lines with page lab
   assert.equal(r.structures.length, 1);
   assert.equal(r.structures[0].atoms.map(a => a.sym).join(''), 'CCCHHHHHHHH');
   assert.deepEqual(r.structures[0].atoms.map(a => a.x), at.map(t => +t.split(' ')[1]));
-  assert.ok(r.fixes.some(x => x.kind === 'headingCut') && r.fixes.some(x => x.kind === 'runOn'));
+  assert.ok(r.fixes.some(x => x.kind === 'runOn' && x.line === 1));
   assert.ok(!r.notices.some(n => n.kind === 'sideBySide'));
   // six atoms on a line followed by a longer line, across a page label, are run on as well
   const r2 = parseCoordinates(`${at.slice(0, 4).join(' ')} ${at.slice(4, 6).join(' ')}\nS50\n${at.slice(6).join(' ')} ${at.slice(0, 3).map(t => t.replace(/0\.0000$/, '9.0000')).join(' ')}\n`);
@@ -1644,6 +1644,28 @@ test('a page number with a space between its digits ("-S1 5-") inside a structur
   const L = rows(ETHANE).split('\n');
   const r = parseCoordinates(['EQ5', ...L.slice(0, 4), '-S1 5-', ...L.slice(4)].join('\n'));
   assert.equal(r.structures.length, 1); assert.equal(r.structures[0].name, 'EQ5'); assert.equal(r.structures[0].atoms.length, 8);
+});
+
+test('structures copied into one line without line breaks, with names and page numbers between the atoms', () => {
+  const run = (name, atoms) => `${name} ${atoms.map(([e, x, y, z]) => `${e}    ${x.toFixed(6)}  ${y.toFixed(6)}  ${z.toFixed(6)}`).join(' ')}`;
+  const moved = ETHANE.map(([e, x, y, z]) => [e, x + 5, y, z]);
+  const line = `${run('CPb-Li', [...ETHANE, ...moved.slice(0, 3)])} S11 ${moved.slice(3).map(([e, x, y, z]) => `${e} ${x.toFixed(6)} ${y.toFixed(6)} ${z.toFixed(6)}`).join(' ')} `
+    + `4-2. Direct Oxidative Addition ${run('CP1-Zn', ETHANE)}`;
+  const r = parseCoordinates(line);
+  assert.deepEqual(r.structures.map(s => [s.name, s.atoms.length]), [['CPb-Li', 16], ['CP1-Zn', 8]]);
+  assert.deepEqual(r.structures[1].atoms.map(a => [a.sym, a.x, a.y, a.zc]), ETHANE);
+  assert.ok(r.structures.every(s => s.atoms.every(a => a.line === 1)));
+  assert.equal(r.unread.length, 0); assert.ok(r.fixes.some(x => x.kind === 'runOn' && x.line === 1));
+  // a sentence with fewer atoms in it is left as it is
+  assert.equal(parseCoordinates(`See ${run('', ETHANE.slice(0, 3))} for details`).structures.length, 0);
+});
+
+test('minus signs lost in copying: no negative coordinate and atoms on top of each other', () => {
+  const st = atoms => ({ atoms: atoms.map(([sym, x, y, zc]) => ({ sym, z: sym === 'C' ? 6 : 1, x, y, zc })) });
+  assert.equal(analyze(st(ETHANE.map(([e, ...v]) => [e, ...v.map(Math.abs)]))).signsLost, true);
+  assert.equal(analyze(st(ETHANE)).signsLost, false);
+  // all coordinates positive (moved away from the origin) with no atoms on top of each other
+  assert.equal(analyze(st(ETHANE.map(([e, x, y, z]) => [e, x + 5, y + 5, z + 5]))).signsLost, false);
 });
 
 test('a decimal left from a row cut off at the top of a copy is not the name', () => {

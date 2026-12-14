@@ -1,6 +1,6 @@
 // Composition, molecular weight, bonds from distances, and checks of a structure read by parse.js.
-import { SYMBOLS, covalentRadius, BOND_TOLERANCE } from './elements.js?v=20261214-14';
-import { ATOMIC_WEIGHTS } from './atomic-weights.js?v=20261214-14';
+import { SYMBOLS, covalentRadius, BOND_TOLERANCE } from './elements.js?v=20261214-15';
+import { ATOMIC_WEIGHTS } from './atomic-weights.js?v=20261214-15';
 
 export const CLOSE_LIMIT = 0.5; // angstrom: two atoms closer than this are reported
 // Metals of groups 1 and 2 (Li, Na, K, Rb, Cs; Mg, Ca, Sr, Ba) with the charge of their ion: their contacts with other
@@ -202,6 +202,9 @@ export function analyze(structure) {
   return {
     composition: composition(atoms), formula: formulaText(atoms), weight: molecularWeight(atoms), bonds, contacts, close, isolated,
     countMismatch: structure.declared != null && structure.declared !== atoms.length,
+    // no negative coordinate at all and atoms on top of each other: minus signs lost in copying (a structure centered on
+    // the origin, as programs give it, has negative coordinates; with the signs dropped, atoms related by them coincide)
+    signsLost: atoms.length >= 4 && close.length > 0 && atoms.every(a => a.x >= 0 && a.y >= 0 && a.zc >= 0),
     electrons: atoms.reduce((s, a) => s + a.z, 0),
   };
 }

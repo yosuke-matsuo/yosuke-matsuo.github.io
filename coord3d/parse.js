@@ -8,10 +8,10 @@
 //   ignored = other lines that are not coordinates, each { line, text }
 //   notices = things to tell the user, each { kind, ... }
 // Line numbers are 1-based. Coordinates are returned in angstrom.
-import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261214-14';
-import { readFormat } from './formats.js?v=20261214-14';
-import { findBonds } from './analyze.js?v=20261214-14';
-import { gaussianUnits } from './export.js?v=20261214-14';
+import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261214-15';
+import { readFormat } from './formats.js?v=20261214-15';
+import { findBonds } from './analyze.js?v=20261214-15';
+import { gaussianUnits } from './export.js?v=20261214-15';
 
 const DUMMY = new Set(['X', 'Xx', 'Bq', 'Tv', 'Q', 'Du', 'Lp', 'Gh']);
 const MINUS_CLASS = '−–—‐‑‒﹣˗➖';
@@ -674,8 +674,50 @@ function reflowWrappedRows(rawLines, cleaned, tokens, fixes) {
   }
 }
 
+// A whole structure copied into one line ("CPb-Li C x y z C x y z ... S11 H x y z ...", as some PDF viewers copy a page
+// without line breaks): ten or more "symbol x y z" groups on a line, with only a name before them and page numbers between
+// them, are put on lines of their own before reading. The lines read are numbered as in the input.
+const reRunValue = new RegExp(`^[+\\-${MINUS_CLASS}]?\\d*\\.\\d+$`);
+function splitRunOnLines(lines) {
+  const out = [], origin = [], runs = [];
+  lines.forEach((line, i) => {
+    const t = line.trim().split(/\s+/);
+    const isGroup = k => k + 3 < t.length && !/^[+\-\d.]/.test(t[k]) && !!elementOf(t[k]) && [1, 2, 3].every(c => reRunValue.test(t[k + c]));
+    // the pieces: names (text before a group), groups, and page numbers between groups
+    const pieces = []; let head = [], groups = 0, k = 0;
+    // a long text before a group is a paragraph or a heading followed by the name: the last word goes on a line of its own
+    const flush = () => {
+      if (head.length > 3) pieces.push(head.slice(0, -1).join(' '), head[head.length - 1]);
+      else if (head.length) pieces.push(head.join(' '));
+      head = [];
+    };
+    while (k < t.length) {
+      if (isGroup(k)) { flush(); pieces.push(t.slice(k, k + 4).join(' ')); groups++; k += 4; continue; }
+      if (groups && !head.length && rePageJunk.test(t[k])) { pieces.push(t[k]); k++; continue; }
+      head.push(t[k]); k++;
+    }
+    flush();
+    if (groups < 10 || pieces.length > 2 * groups) { out.push(line); origin.push(i); return; }
+    for (const p of pieces) { out.push(p); origin.push(i); }
+    runs.push({ line: i + 1, atoms: groups });
+  });
+  return { out, origin, runs };
+}
+
 export function parseCoordinates(input, options = {}) {
-  const lines = String(input).replace(/\r\n?/g, '\n').split('\n');
+  const src = String(input).replace(/\r\n?/g, '\n').split('\n'), { out, origin, runs } = splitRunOnLines(src);
+  const r = parseText(out, options);
+  if (!runs.length) return r;
+  const at = n => origin[n - 1] + 1;
+  for (const s of r.structures) { s.from = at(s.from); s.to = at(s.to); for (const a of s.atoms) a.line = at(a.line); }
+  for (const key of ['fixes', 'unread', 'ignored']) for (const x of r[key]) x.line = at(x.line);
+  for (const x of r.notices) if (x.from != null) { x.from = at(x.from); x.to = at(x.to); }
+  for (const x of runs) r.fixes.push({ line: x.line, kind: 'runOn', text: `${x.atoms}` });
+  r.lines = src.length;
+  return r;
+}
+
+function parseText(lines, options) {
   const marks = []; lines.forEach((l, i) => { if (reFileLine.test(l)) marks.push(i); });
   if (!marks.length) return parseSegment(lines, options, '');
   const all = { structures: [], fixes: [], unread: [], ignored: [], notices: [], lines: lines.length };
