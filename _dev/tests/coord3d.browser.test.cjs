@@ -535,6 +535,11 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
     ok((await g.textContent('#sharedNote')).includes('訂正後の構造') && (await g.textContent('#sharedNote')).includes('PCM'), 'a revised structure is marked as revised, with the conditions');
     await g.click('#example'); await g.click('[data-example="catechin"]'); await g.waitForTimeout(200);
     ok(await g.$eval('#sharedNote', e => e.hidden), 'the note goes away when another input is chosen'); await g.close();
+    for (const [w, phone] of [[390, true], [1280, false]]) {
+      const ph = await open('?s=goupiolone-b', { keepSettingsClosed: true, viewport: { width: w, height: 800 } }); await ph.waitForSelector('#sharedNote:not([hidden])');
+      const top = await ph.$eval('.viewer-box', e => e.getBoundingClientRect().top), y = await ph.evaluate(() => scrollY);
+      ok(phone ? top >= 0 && top < 30 && y > 0 : y === 0, phone ? 'on a phone, a link to a paper structure scrolls to the 3D view' : 'on a wide screen, a link to a paper structure does not scroll'); await ph.close();
+    }
     const u = await open('?s=constructor', { keepSettingsClosed: true }); await u.waitForTimeout(300);
     ok((await u.$eval('#paste', e => e.value)) === '' && !u.errors.length, 'a name not listed is not loaded'); await u.close();
   }
