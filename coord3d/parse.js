@@ -8,10 +8,10 @@
 //   ignored = other lines that are not coordinates, each { line, text }
 //   notices = things to tell the user, each { kind, ... }
 // Line numbers are 1-based. Coordinates are returned in angstrom.
-import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261214-13';
-import { readFormat } from './formats.js?v=20261214-13';
-import { findBonds } from './analyze.js?v=20261214-13';
-import { gaussianUnits } from './export.js?v=20261214-13';
+import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261214-20';
+import { readFormat } from './formats.js?v=20261214-20';
+import { findBonds } from './analyze.js?v=20261214-20';
+import { gaussianUnits } from './export.js?v=20261214-20';
 
 const DUMMY = new Set(['X', 'Xx', 'Bq', 'Tv', 'Q', 'Du', 'Lp', 'Gh']);
 const MINUS_CLASS = '−–—‐‑‒﹣˗➖';
@@ -73,6 +73,21 @@ export function cleanLine(raw) {
   }
   s = s.replace(/[　  -   \t]/g, ' ');
   s = s.replace(reMinus, (m, pre) => { fixes.add('minus'); return pre + '-'; });
+  // a minus sign copied twice ("--1.572863", the sign drawn twice in some PDFs): one minus sign
+  s = s.replace(/(^|[\s,;(|])--(?=\.?\d)/g, (m, pre) => { fixes.add('minusDoubled'); return pre + '-'; });
+  // a decimal of a Gaussian table row split by a space ("3 6 0 0.092 765 2.439432 0.736018", "1.47241 0"): the two parts
+  // are joined when their digits make up as many decimals as the other coordinates of the row have
+  {
+    const m = /^(\s*\d{1,4}\s+\d{1,3}\s+-?\d\s+)(\S+(?:\s+\S+){3})\s*$/.exec(s);
+    if (m) {
+      const t = m[2].split(/\s+/), dec = x => /^-?\d+\.\d+$/.test(x), places = x => x.split('.')[1].length;
+      const k = t.findIndex((x, i) => i < 3 && dec(x) && /^\d+$/.test(t[i + 1]));
+      const others = t.filter((x, i) => i !== k && i !== k + 1);
+      if (k >= 0 && others.length === 2 && others.every(dec) && places(others[0]) === places(others[1]) && places(t[k]) + t[k + 1].length === places(others[0])) {
+        fixes.add('numberJoined'); t.splice(k, 2, t[k] + t[k + 1]); s = m[1] + t.join(' ');
+      }
+    }
+  }
   s = s.replace(/(^|[\s,;(|])([+-])\s+(?=\.?\d)/g, (m, pre, sign) => { fixes.add('signSpace'); return pre + sign; });
   // numbers joined by their minus sign ("-1.234567-2.345678"): split where a decimal number is followed by "-" and another
   s = s.replace(/(\d\.\d+)-(?=\d*\.\d)/g, (m, a) => { fixes.add('minusJoined'); return a + ' -'; });
@@ -495,7 +510,7 @@ function readAtomRow(t) {
 
 const reSeparator = /^[-=_*#~.─-╿\s]{3,}$/;
 const reHeader = /standard orientation|input orientation|z-matrix orientation|center\s+atomic|number\s+number|coordinates?\s*[([]|^cartesian\s+coordinates?:?$|^(?:atom|atoms|element|symbol|label|center|no\.?|#)?\s*x\s+y\s+z\b|^(?:atom|element|symbol|label|no\.?|number|num\.?|index|serial)\b.*\bx\b.*\by\b.*\bz\b|^xyz:?$|^\$|^\*\s*xyz|^\*$|^end$|^(?:#|%)\S|^-{2,}\s*link1|^no\s+lb\s+za/i;
-const rePageJunk = /^(?:\d{1,4}|SI?\s?-?\s?\d{1,4}|(?:page|p\.)\s*S?-?\d+(?:\s*(?:\/|of)\s*\d+)?|S?\d+\s*(?:\/|of)\s*S?\d+|[-–—]\s*S?\d+\s*[-–—])$/i;
+const rePageJunk = /^(?:\d{1,4}|SI?\s?-?\s?\d{1,4}|(?:page|p\.)\s*S?-?\d+(?:\s*(?:\/|of)\s*\d+)?|S?\d+\s*(?:\/|of)\s*S?\d+|[-–—]\s*S?\d(?:\s?\d){0,3}\s*[-–—])$/i;
 // a heading that says the table goes on ("Ethanol (continued)", "Table S2. Cont.")
 // the line a publisher prints on every page of a downloaded PDF ("Downloaded from pubs.acs.org/... by <name> on
 // 13 December 2026", "Downloaded via <institution> on December 13, 2026 at 01:23:45 (UTC).", "Published on 1 May 2026.
@@ -674,8 +689,59 @@ function reflowWrappedRows(rawLines, cleaned, tokens, fixes) {
   }
 }
 
+// A whole structure copied into one line ("CPb-Li C x y z C x y z ... S11 H x y z ...", as some PDF viewers copy a page
+// without line breaks): ten or more "symbol x y z" groups on a line, with only a name before them and page numbers between
+// them, are put on lines of their own before reading. The lines read are numbered as in the input.
+// (a coordinate may be written as "0", for an atom on an axis; other integers are taken as text, such as "3" in a
+// table of NMR shifts after the coordinates)
+const reRunValue = new RegExp(`^[+\\-${MINUS_CLASS}]?(?:\\d*\\.\\d+|0\\.?)$`);
+function splitRunOnLines(lines, options) {
+  const out = [], origin = [], runs = [];
+  // a line of atoms only after a split line goes on in the text order too (the next page of the same copy)
+  let after = false;
+  lines.forEach((line, i) => {
+    const t = line.trim().split(/\s+/);
+    const isGroup = k => k + 3 < t.length && !/^[+\-\d.]/.test(t[k]) && !!elementOf(t[k]) && [1, 2, 3].every(c => reRunValue.test(t[k + c]));
+    // the pieces: names (text before a group), groups, and page numbers between groups
+    const pieces = []; let head = [], groups = 0, k = 0;
+    // a long text before a group is a paragraph or a heading followed by the name: the last word goes on a line of its own
+    const flush = () => {
+      if (head.length > 3) pieces.push(head.slice(0, -1).join(' '), head[head.length - 1]);
+      else if (head.length) pieces.push(head.join(' '));
+      head = [];
+    };
+    while (k < t.length) {
+      if (isGroup(k)) { flush(); pieces.push(t.slice(k, k + 4).join(' ')); groups++; k += 4; continue; }
+      if (groups && !head.length && rePageJunk.test(t[k])) { pieces.push(t[k]); k++; continue; }
+      head.push(t[k]); k++;
+    }
+    flush();
+    // only a line with a name or a page number among the atoms is split (a line of atoms only is a run-on line or a row
+    // of a wide table, read as such later), and not when the columns are to be split
+    const text = pieces.length > groups, only = groups > 0 && !text;
+    if (!line.trim() || (!groups && t.length <= 3 && rePageJunk.test(line.trim()))) { out.push(line); origin.push(i); return; }
+    if (!(after && only) && (options.columns === 'split' || groups < 10 || !text || pieces.length > 2 * groups)) { after = false; out.push(line); origin.push(i); return; }
+    after = true;
+    for (const p of pieces) { out.push(p); origin.push(i); }
+    runs.push({ line: i + 1, atoms: groups });
+  });
+  return { out, origin, runs };
+}
+
 export function parseCoordinates(input, options = {}) {
-  const lines = String(input).replace(/\r\n?/g, '\n').split('\n');
+  const src = String(input).replace(/\r\n?/g, '\n').split('\n'), { out, origin, runs } = splitRunOnLines(src, options);
+  const r = parseText(out, options);
+  if (!runs.length) return r;
+  const at = n => origin[n - 1] + 1;
+  for (const s of r.structures) { s.from = at(s.from); s.to = at(s.to); for (const a of s.atoms) a.line = at(a.line); }
+  for (const key of ['fixes', 'unread', 'ignored']) for (const x of r[key]) x.line = at(x.line);
+  for (const x of r.notices) if (x.from != null) { x.from = at(x.from); x.to = at(x.to); }
+  for (const x of runs) r.fixes.push({ line: x.line, kind: 'runOn', text: `${x.atoms}` });
+  r.lines = src.length;
+  return r;
+}
+
+function parseText(lines, options) {
   const marks = []; lines.forEach((l, i) => { if (reFileLine.test(l)) marks.push(i); });
   if (!marks.length) return parseSegment(lines, options, '');
   const all = { structures: [], fixes: [], unread: [], ignored: [], notices: [], lines: lines.length };

@@ -1550,7 +1550,7 @@ test('atoms run on in one line after a heading, over several lines with page lab
   assert.equal(r.structures.length, 1);
   assert.equal(r.structures[0].atoms.map(a => a.sym).join(''), 'CCCHHHHHHHH');
   assert.deepEqual(r.structures[0].atoms.map(a => a.x), at.map(t => +t.split(' ')[1]));
-  assert.ok(r.fixes.some(x => x.kind === 'headingCut') && r.fixes.some(x => x.kind === 'runOn'));
+  assert.ok(r.fixes.some(x => x.kind === 'runOn' && x.line === 1));
   assert.ok(!r.notices.some(n => n.kind === 'sideBySide'));
   // six atoms on a line followed by a longer line, across a page label, are run on as well
   const r2 = parseCoordinates(`${at.slice(0, 4).join(' ')} ${at.slice(4, 6).join(' ')}\nS50\n${at.slice(6).join(' ')} ${at.slice(0, 3).map(t => t.replace(/0\.0000$/, '9.0000')).join(' ')}\n`);
@@ -1640,6 +1640,83 @@ test('a table copied one cell per line, row by row, with one or several structur
   assert.ok(!parseCoordinates(short.join('\n')).fixes.some(x => x.kind === 'valueLines'));
 });
 
+test('a page number with a space between its digits ("-S1 5-") inside a structure', () => {
+  const L = rows(ETHANE).split('\n');
+  const r = parseCoordinates(['EQ5', ...L.slice(0, 4), '-S1 5-', ...L.slice(4)].join('\n'));
+  assert.equal(r.structures.length, 1); assert.equal(r.structures[0].name, 'EQ5'); assert.equal(r.structures[0].atoms.length, 8);
+});
+
+test('structures copied into one line without line breaks, with names and page numbers between the atoms', () => {
+  const run = (name, atoms) => `${name} ${atoms.map(([e, x, y, z]) => `${e}    ${x.toFixed(6)}  ${y.toFixed(6)}  ${z.toFixed(6)}`).join(' ')}`;
+  const moved = ETHANE.map(([e, x, y, z]) => [e, x + 5, y, z]);
+  const line = `${run('CPb-Li', [...ETHANE, ...moved.slice(0, 3)])} S11 ${moved.slice(3).map(([e, x, y, z]) => `${e} ${x.toFixed(6)} ${y.toFixed(6)} ${z.toFixed(6)}`).join(' ')} `
+    + `4-2. Direct Oxidative Addition ${run('CP1-Zn', ETHANE)}`;
+  const r = parseCoordinates(line);
+  assert.deepEqual(r.structures.map(s => [s.name, s.atoms.length]), [['CPb-Li', 16], ['CP1-Zn', 8]]);
+  assert.deepEqual(r.structures[1].atoms.map(a => [a.sym, a.x, a.y, a.zc]), ETHANE);
+  assert.ok(r.structures.every(s => s.atoms.every(a => a.line === 1)));
+  assert.equal(r.unread.length, 0); assert.ok(r.fixes.some(x => x.kind === 'runOn' && x.line === 1));
+  // a sentence with fewer atoms in it is left as it is
+  assert.equal(parseCoordinates(`See ${run('', ETHANE.slice(0, 3))} for details`).structures.length, 0);
+});
+
+test('a run-on line and the shorter lines after it keep the text order; split columns stay split', () => {
+  const g = k => `C ${(1.4 * k).toFixed(4)} 0.0000 0.0000`, seq = (a, b) => Array.from({ length: b - a }, (_, n) => g(a + n)).join(' ');
+  const xs = Array.from({ length: 18 }, (_, k) => +(1.4 * k).toFixed(4));
+  for (const head of ['', 'Name ']) {
+    const r = parseCoordinates([head + seq(0, 10), 'S49', seq(10, 14), seq(14, 18)].join('\n'));
+    assert.equal(r.structures.length, 1); assert.deepEqual(r.structures[0].atoms.map(a => a.x), xs);
+  }
+  // ten waters side by side in three rows: one structure per column when asked
+  const col = f => Array.from({ length: 10 }, (_, k) => f(k)).join('  ');
+  const table = [k => `O ${(3 * k).toFixed(4)} 0.0000 0.0000`, k => `H ${(3 * k + 0.96).toFixed(4)} 0.0000 0.0000`, k => `H ${(3 * k - 0.24).toFixed(4)} 0.9300 0.0000`].map(col).join('\n');
+  assert.deepEqual(parseCoordinates(table, { columns: 'split' }).structures.map(s => s.atoms.length), Array(10).fill(3));
+});
+
+test('a large ionic lattice (46656 K and Cl, 136080 contacts) is analyzed without exceeding the argument limit', () => {
+  const atoms = [], n = 36;
+  for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) for (let c = 0; c < n; c++) {
+    const cl = (a + b + c) % 2; atoms.push({ z: cl ? 17 : 19, sym: cl ? 'Cl' : 'K', x: 2.8 * a, y: 2.8 * b, zc: 2.8 * c });
+  }
+  assert.equal(findBonds(atoms).contacts.length, 136080);
+});
+
+test('a one-line copy with integer coordinates ("0") keeps those atoms', () => {
+  const line = 'Name ' + Array.from({ length: 12 }, (_, k) => `C ${(1.4 * k).toFixed(4)} ${k < 2 ? '0' : '0.0000'} 0.0000`).join(' ');
+  const r = parseCoordinates(line);
+  assert.deepEqual(r.structures.map(s => [s.name, s.atoms.length]), [['Name', 12]]);
+  // other integers are text (a table of shifts after the coordinates: "C 3 79.29 0.13")
+  const more = parseCoordinates(line + ' Table S2 13C NMR C 3 79.29 0.13 C 4 74.63 0.13');
+  assert.deepEqual(more.structures.map(s => [s.name, s.atoms.length]), [['Name', 12]]);
+});
+
+test('a decimal of a Gaussian table row split by a space is joined', () => {
+  const g = ETHANE.map(([e, x, y, z], k) => `${k + 1} ${e === 'C' ? 6 : 1} 0 ${x.toFixed(6)} ${y.toFixed(6)} ${z.toFixed(6)}`);
+  const split = [...g]; split[2] = split[2].replace(/(\.\d{3})(\d{3}) /, '$1 $2 '); split[5] = split[5].replace(/(\.\d{5})(\d) /, '$1 $2 ');
+  const r = parseCoordinates(['TS', ...split].join('\n'));
+  assert.equal(r.structures.length, 1); assert.deepEqual(r.structures[0].atoms.map(a => [a.sym, a.x, a.y, a.zc]), ETHANE);
+  assert.ok(r.fixes.some(x => x.kind === 'numberJoined' && x.line === 4));
+  // parts that do not make up the decimals of the other coordinates are not joined
+  const odd = [...g]; odd[2] = odd[2].replace(/(\.\d{3})\d{3} /, '$1 12 ');
+  assert.ok(!parseCoordinates(['TS', ...odd].join('\n')).fixes.some(x => x.kind === 'numberJoined'));
+});
+
+test('a minus sign copied twice ("--1.572863") is one minus sign', () => {
+  const g = ETHANE.map(([e, x, y, z]) => `${e === 'C' ? 6 : 1} ${[x, y, z].map(v => v.toFixed(9).replace('-', '--')).join(' ')}`);
+  const r = parseCoordinates(['1aaa (gas)', ...g, 'G0 = --571.78662 hartrees, E (DLPNO--CCSD(T)/CBS) = -571.1235933 hartrees'].join('\n'));
+  assert.equal(r.structures.length, 1); assert.equal(r.structures[0].name, '1aaa (gas)');
+  assert.deepEqual(r.structures[0].atoms.map(a => [a.sym, a.x, a.y, a.zc]), ETHANE);
+  assert.ok(r.fixes.some(x => x.kind === 'minusDoubled'));
+});
+
+test('minus signs lost in copying: no negative coordinate and atoms on top of each other', () => {
+  const st = atoms => ({ atoms: atoms.map(([sym, x, y, zc]) => ({ sym, z: sym === 'C' ? 6 : 1, x, y, zc })) });
+  assert.equal(analyze(st(ETHANE.map(([e, ...v]) => [e, ...v.map(Math.abs)]))).signsLost, true);
+  assert.equal(analyze(st(ETHANE)).signsLost, false);
+  // all coordinates positive (moved away from the origin) with no atoms on top of each other
+  assert.equal(analyze(st(ETHANE.map(([e, x, y, z]) => [e, x + 5, y + 5, z + 5]))).signsLost, false);
+});
+
 test('a decimal left from a row cut off at the top of a copy is not the name', () => {
   const r = parseCoordinates(['2.578231', ...rows(ETHANE).split('\n')].join('\n'));
   assert.equal(r.structures.length, 1); assert.equal(r.structures[0].name, ''); assert.equal(r.structures[0].atoms.length, 8);
@@ -1697,6 +1774,20 @@ test('contacts of a group 1 or 2 cation: with atoms that give electrons, not wit
   assert.deepEqual(contacts, [[0, 2], [0, 4], [1, 2]]); assert.deepEqual(bonds, []);
 });
 
+test('a cation bound to atoms with lone pairs is not in contact with the atoms behind them', () => {
+  const mk = list => list.map(([sym, x, y, zc], k) => ({ sym, z: { K: 19, Na: 11, C: 6, H: 1, O: 8, P: 15 }[sym], x, y, zc, line: k + 1 }));
+  const pairs = atoms => findBonds(atoms).contacts.map(([i, j]) => atoms[i].sym + (i + 1) + '-' + atoms[j].sym + (j + 1));
+  // K+ chelated by a formate: K...O 2.51 A twice, K...C 2.80 A between them
+  const formate = mk([['C', 0, 0, 0], ['O', 0.57, 1.11, 0], ['O', 0.57, -1.11, 0], ['H', -1.1, 0, 0], ['K', 2.8, 0, 0]]);
+  assert.deepEqual(pairs(formate), ['O2-K5', 'O3-K5']);
+  // Na+ on two O of a phosphate: the P (four bonds, no lone pair) does not take the contact of an O away
+  const phosphate = mk([['P', 0, 0, 0], ['O', 0.9, 1.2, 0], ['O', 0.9, -1.2, 0], ['O', -0.9, 0, 1.2], ['O', -0.9, 0, -1.2], ['Na', 2.6, 0, 0]]);
+  assert.deepEqual(pairs(phosphate), ['O2-Na6', 'O3-Na6']);
+  // the H of a water molecule on Na+ (Na...O 2.33 A, Na...H 2.35 A, within the limit of 2.36 A) is not in contact
+  const water = mk([['O', 0, 0, 0], ['H', 0.18, 0.953, 0], ['H', -0.3, 0.92, 0], ['Na', 2.33, 0, 0]]);
+  assert.deepEqual(pairs(water), ['O1-Na4']);
+});
+
 test('a cation over an aromatic ring is in contact with all atoms of the ring', () => {
   // K+ above benzene, off the axis: five C within the contact limit (3.35 A), one at 3.41 A
   const ring = (cx, zc, r = 1.39, rh = 2.48) => [0, 1, 2, 3, 4, 5].flatMap(k => {
@@ -1709,6 +1800,13 @@ test('a cation over an aromatic ring is in contact with all atoms of the ring', 
   // fewer than four of the six atoms in contact, or the others far beyond the limit: as found from the distances
   assert.equal(ringC(mk([['K', 1.2, 0, 2.9], ...ring(0, 0)])), 3);
   assert.equal(ringC(mk([['K', 0, 0, 2.9], ...ring(0, 0, 1.39).map(a => a[0] === 'C' && Math.abs(a[1] + 1.39) < 1e-9 ? ['C', -1.39, 0, -0.6] : a)])), 5);
+  // an azine ring (N nearer than C): the ring is found from all contacts, so its C keep their contacts beside the N
+  const azine = [0, 1, 2, 3, 4, 5].flatMap(k => {
+    const t = k * Math.PI / 3, n = k % 2 === 0;
+    return n ? [['N', 1.36 * Math.cos(t), 1.36 * Math.sin(t), 0]] : [['C', 1.36 * Math.cos(t), 1.36 * Math.sin(t), 0], ['H', 2.44 * Math.cos(t), 2.44 * Math.sin(t), 0]];
+  });
+  const az = mk([['K', 0.1, 0, 2.8], ...azine].map(([e, ...v]) => [e, ...v])).map(a => a.sym === 'N' ? { ...a, z: 7 } : a);
+  assert.deepEqual(findBonds(az).contacts.map(([i, j]) => az[j].sym).sort().join(''), 'CCCNNN');
   // a ring of atoms with four bonds (cyclohexane-like) is not completed
   const chex = ring(0, 0).filter(a => a[0] === 'C').flatMap(([, x, y, zc]) => [['C', x, y, zc], ['H', x * 1.5, y * 1.5, zc + 0.9], ['H', x * 1.5, y * 1.5, zc - 0.9]]);
   assert.equal(ringC(mk([['K', 0.4, 0, 2.9], ...chex])), 5);
