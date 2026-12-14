@@ -1632,6 +1632,12 @@ test('a decimal left from a row cut off at the top of a copy is not the name', (
   assert.equal(parseCoordinates(['TS-2.5', ...rows(ETHANE).split('\n')].join('\n')).structures[0].name, 'TS-2.5');
 });
 
+test('energy lines of an SCF value and a wavenumber run on into cm-1 are not the name', () => {
+  const r = parseCoordinates(['4-M.log', 'SCF (wB97XD) = -1234.95240292', 'E(SCF)+ZPE(0 K)= -1233.332437', 'S71', 'H(298 K)= -1233.254072',
+    'G(298 K)= -1233.452687', 'Lowest Frequency = 11.5986cm-1', ...rows(ETHANE).split('\n')].join('\n'));
+  assert.equal(r.structures[0].name, '4-M.log');
+});
+
 test('a name run on after the last row with a tab, and a title line of the charge and multiplicity only', () => {
   const w = ['O 0.000000 0.000000 0.117300', 'H 0.000000 0.757200 -0.469200', 'H 0.000000 -0.757200 -0.469200'];
   const text = ` water_A\nΔG = -76.400000 Hartree\n Charge = 0 Multiplicity = 1\n${w.join('\n')}\twater_B\nΔG = -76.300000 Hartree\n Charge = +1 Multiplicity = 2\n${w.join('\n')}\n`;
