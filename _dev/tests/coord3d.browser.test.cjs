@@ -506,7 +506,7 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
         ok(await pix('viewer') === await pix('viewer2'), 'picked atoms and their distance are shown in both views');
         await p.keyboard.press('Escape');
         // unlinked, each view turns on its own; linking again or resetting the view gives the second view the first one's
-        const drag2 = async () => { await p.mouse.move(r.x + r.width / 2, r.y + r.height / 2); await p.mouse.down(); await p.mouse.move(r.x + r.width / 2 - 70, r.y + r.height / 2 + 40, { steps: 5 }); await p.mouse.up(); await p.waitForTimeout(200); };
+        const drag2 = async () => { await p.$eval('#viewer2', e => e.scrollIntoView({ block: 'center' })); const q = await p.evaluate(() => document.getElementById('viewer2').getBoundingClientRect().toJSON()); await p.mouse.move(q.x + q.width / 2, q.y + q.height / 2); await p.mouse.down(); await p.mouse.move(q.x + q.width / 2 - 70, q.y + q.height / 2 + 40, { steps: 5 }); await p.mouse.up(); await p.waitForTimeout(200); };
         ok(await p.isEnabled('#linkViews') && await p.isChecked('#linkViews'), 'the views are linked by default');
         await p.uncheck('#linkViews'); const first = await pix('viewer'), second = await pix('viewer2'); await drag2();
         ok(await pix('viewer') === first && await pix('viewer2') !== second, 'unlinked: dragging the second view turns it alone');
