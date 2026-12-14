@@ -428,6 +428,14 @@ export function readAtom(t) {
     const ref = x => /^\d+$/.test(x) && parseInt(x, 10) >= 1;
     if ((n === 3 || n === 5 || n === 7 || n === 8) && ref(t[1]) && hasDot(t[2]) && Number(t[2]) > 0 && (n === 3 || (ref(t[3]) && isNum(t[4]) && (n === 5 || (ref(t[5]) && isNum(t[6])))))) return { zmatrix: true };
     if (n === 4 && nums(1, 4)) return atom(e0, t.slice(1, 4));
+    // Gaussian ONIOM: El[-type[-charge]] [freeze code] x y z layer [link atom: El[-type[-charge]] host atom [scale
+    // factors]] ("O-OH--0.622300 -1 17.045 1.756 14.822 L", "C-CT 0 1.2 3.4 5.6 L H-HC 12"); the layer and the link atom
+    // are not used
+    {
+      const fz = n >= 6 && (t[1] === '0' || t[1] === '-1') ? 1 : 0, at = 4 + fz;
+      if (n > at && /^[HML]$/i.test(t[at]) && dots(1 + fz, at) && (n === at + 1 || (n >= at + 3 && !isNum(t[at + 1]) && elementOf(t[at + 1]) && /^\d+$/.test(t[at + 2]) && nums(at + 3, n))))
+        return atom(e0, t.slice(1 + fz, at), { layer: t[at].toUpperCase(), ...(fz ? { frozen: parseInt(t[1], 10) } : {}) });
+    }
     // GAMESS: C 6.0 x y z (nuclear charge after the symbol)
     if (n === 5 && e0.z && /^\d+\.0*$/.test(t[1]) && Number(t[1]) === e0.z && dots(2, 5)) return atom(e0, t.slice(2, 5), { extraColumns: true });
     // MOPAC: C x 1 y 1 z 1 (optimization flags after each coordinate)
@@ -1113,6 +1121,8 @@ function parseLines(rawLines, options) {
     else if (t.length === 1 && /^\d+$/.test(t[0])) { r.kind = 'count'; r.count = parseInt(t[0], 10); }
     // charge and multiplicity, also with empty cells of the other columns of a table ("0 1 - -")
     else if (t.length >= 2 && t.slice(2).every(x => /^[-–—]$/.test(x)) && isInt(t[0]) && /^\d+$/.test(t[1]) && Math.abs(parseInt(t[0], 10)) <= 9 && parseInt(t[1], 10) >= 1 && parseInt(t[1], 10) <= 12) { r.kind = 'chargeMult'; r.charge = parseInt(t[0], 10); r.mult = parseInt(t[1], 10); }
+    // ONIOM: a charge and multiplicity for each layer and level ("0 1 -1 1 -1 1"); the first pair is the whole system
+    else if ((t.length === 4 || t.length === 6) && t.every((x, k) => k % 2 ? /^\d+$/.test(x) && +x >= 1 && +x <= 12 : isInt(x) && Math.abs(+x) <= 9)) { r.kind = 'chargeMult'; r.charge = parseInt(t[0], 10); r.mult = parseInt(t[1], 10); r.oniom = true; }
     else if (reHeader.test(s)) r.kind = /center|number|atomic/i.test(s) || unitOnly(s) || !/^[^$*#%]*\S.*coordinates?\s*[([]/i.test(s) || reHeader.test(s.replace(/coordinates?\s*[([]/i, '')) ? 'header' : 'other';
     else if (rePageJunk.test(s) || rePageTail.test(s)) r.kind = 'page';
     else r.kind = 'other';

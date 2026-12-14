@@ -1638,6 +1638,20 @@ test('energy lines of an SCF value and a wavenumber run on into cm-1 are not the
   assert.equal(r.structures[0].name, '4-M.log');
 });
 
+test('a Gaussian ONIOM input: atom types and charges, freeze codes, layers and link atoms', () => {
+  const text = ['%chk=ts.chk', '#p opt oniom(b3lyp/6-31g(d):amber=hardfirst) geom=connectivity', '', 'ethane ONIOM', '', '0 1 0 1 0 1',
+    ...ETHANE.map(([e, x, y, z], k) => `${e}-${e === 'C' ? 'CT' : 'HC'}-${e === 'C' ? '-0.0180' : '0.0060'} ${k < 2 ? 0 : -1} ${x.toFixed(6)} ${y.toFixed(6)} ${z.toFixed(6)} ${k < 2 ? 'H' : 'L'}${k === 2 ? ' H-HC 1' : ''}`), ''].join('\n');
+  const r = parseCoordinates(text);
+  assert.equal(r.structures.length, 1);
+  const s = r.structures[0];
+  assert.equal(s.name, 'ethane ONIOM'); assert.equal(s.charge, 0); assert.equal(s.mult, 1);
+  assert.deepEqual(s.atoms.map(a => [a.sym, a.x, a.y, a.zc]), ETHANE);
+  assert.equal(r.unread.length, 0);
+  // a 2-layer line of charges and multiplicities gives the whole system's
+  const two = parseCoordinates(['TS', '-1 2 0 1', ...text.split('\n').slice(6)].join('\n')).structures[0];
+  assert.equal(two.charge, -1); assert.equal(two.mult, 2);
+});
+
 test('a name run on after the last row with a tab, and a title line of the charge and multiplicity only', () => {
   const w = ['O 0.000000 0.000000 0.117300', 'H 0.000000 0.757200 -0.469200', 'H 0.000000 -0.757200 -0.469200'];
   const text = ` water_A\nΔG = -76.400000 Hartree\n Charge = 0 Multiplicity = 1\n${w.join('\n')}\twater_B\nΔG = -76.300000 Hartree\n Charge = +1 Multiplicity = 2\n${w.join('\n')}\n`;
