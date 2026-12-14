@@ -1,6 +1,6 @@
 // Composition, molecular weight, bonds from distances, and checks of a structure read by parse.js.
-import { SYMBOLS, covalentRadius, BOND_TOLERANCE } from './elements.js?v=20261214-15';
-import { ATOMIC_WEIGHTS } from './atomic-weights.js?v=20261214-15';
+import { SYMBOLS, covalentRadius, BOND_TOLERANCE } from './elements.js?v=20261214-16';
+import { ATOMIC_WEIGHTS } from './atomic-weights.js?v=20261214-16';
 
 export const CLOSE_LIMIT = 0.5; // angstrom: two atoms closer than this are reported
 // Metals of groups 1 and 2 (Li, Na, K, Rb, Cs; Mg, Ca, Sr, Ba) with the charge of their ion: their contacts with other
@@ -121,9 +121,9 @@ export function findBonds(atoms) {
     }
   });
   if (contacts.length) {
-    const kept = throughDonor(atoms, bonds, contacts);
+    // rings first, from all contacts (the N of an azine ring is nearer than its C), then the contacts through donors
+    const rings = ringContacts(atoms, bonds, contacts), kept = throughDonor(atoms, bonds, contacts, rings);
     contacts.length = 0; contacts.push(...kept);
-    ringContacts(atoms, bonds, contacts);
   }
   const order = (p, q) => p[0] - q[0] || p[1] - q[1];
   return { bonds: bonds.sort(order), contacts: contacts.sort(order), close: close.sort(order) };
@@ -135,7 +135,7 @@ export function findBonds(atoms) {
 // the elements with lone pairs, with the most bonds such an atom has while it still has a lone pair (N of an amine or a
 // pyridine, not of an ammonium; P of a phosphine, not of a phosphate; S of a sulfide or a sulfoxide, not of a sulfonate)
 const LONE_PAIRS = new Map([[7, 3], [8, 2], [9, 1], [15, 3], [16, 3], [17, 1], [33, 3], [34, 3], [35, 1], [52, 3], [53, 1]]);
-function throughDonor(atoms, bonds, contacts) {
+function throughDonor(atoms, bonds, contacts, rings) {
   const adj = atoms.map(() => []);
   for (const [i, j] of bonds) { adj[i].push(j); adj[j].push(i); }
   const near = new Map();
@@ -145,6 +145,7 @@ function throughDonor(atoms, bonds, contacts) {
     near.get(c).add(a);
   }
   return contacts.filter(([i, j]) => {
+    if (rings.has(i + ',' + j)) return true;
     const [c, a] = IONIC.has(atoms[i].z) ? [i, j] : [j, i], d = distance(atoms[c], atoms[a]);
     return !adj[a].some(b => near.get(c).has(b) && adj[b].length <= (LONE_PAIRS.get(atoms[b].z) ?? -1) && distance(atoms[c], atoms[b]) < d);
   });
@@ -153,12 +154,13 @@ function throughDonor(atoms, bonds, contacts) {
 // A cation over a ring (eta5 or eta6, as with an arene or a cyclopentadienide): when it is in contact with most atoms of a 5-
 // or 6-membered ring of atoms with at most three bonds each (an aromatic or conjugated ring) and the other atoms of the ring
 // are at most RING_MARGIN x the contact limit away, it is drawn in contact with all atoms of the ring. The atoms of such a ring
-// are at nearly equal distances, and the limit would otherwise leave one or two of them out.
+// are at nearly equal distances, and the limit would otherwise leave one or two of them out. Returns the pairs of the cation
+// and the atoms of such rings ("i,j").
 const RING_MARGIN = 1.1;
 function ringContacts(atoms, bonds, contacts) {
   const adj = atoms.map(() => []);
   for (const [i, j] of bonds) { adj[i].push(j); adj[j].push(i); }
-  const near = new Map(), have = new Set(contacts.map(([i, j]) => i + ',' + j));
+  const near = new Map(), have = new Set(contacts.map(([i, j]) => i + ',' + j)), rings = new Set();
   for (const [i, j] of contacts) {
     const [c, a] = IONIC.has(atoms[i].z) ? [i, j] : [j, i];
     if (!near.has(c)) near.set(c, new Set());
@@ -178,12 +180,14 @@ function ringContacts(atoms, bonds, contacts) {
             seen.add(key);
             if (ring.some(k => adj[k].length > 3 || !DONORS.has(atoms[k].z))) continue;
             const inside = ring.filter(k => set.has(k)).length;
-            if (inside < ring.length - 2 || inside === ring.length) continue;
+            if (inside < ring.length - 2) continue;
             const limit = k => RING_MARGIN * BOND_TOLERANCE * (covalentRadius(atoms[c].z) + covalentRadius(atoms[k].z));
             if (!ring.every(k => set.has(k) || distance(atoms[c], atoms[k]) <= limit(k))) continue;
-            for (const k of ring) if (!set.has(k)) {
-              set.add(k);
+            for (const k of ring) {
               const pair = c < k ? [c, k] : [k, c];
+              rings.add(pair.join(','));
+              if (set.has(k)) continue;
+              set.add(k);
               if (!have.has(pair.join(','))) { have.add(pair.join(',')); contacts.push(pair); }
             }
           } else if (path.length < 6 && !path.includes(b)) { path.push(b); walk(); path.pop(); }
@@ -192,6 +196,7 @@ function ringContacts(atoms, bonds, contacts) {
       walk();
     }
   }
+  return rings;
 }
 
 // Checks of one structure: { formula, weight, bonds, contacts, close, isolated, countMismatch, electrons }

@@ -8,10 +8,10 @@
 //   ignored = other lines that are not coordinates, each { line, text }
 //   notices = things to tell the user, each { kind, ... }
 // Line numbers are 1-based. Coordinates are returned in angstrom.
-import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261214-15';
-import { readFormat } from './formats.js?v=20261214-15';
-import { findBonds } from './analyze.js?v=20261214-15';
-import { gaussianUnits } from './export.js?v=20261214-15';
+import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261214-16';
+import { readFormat } from './formats.js?v=20261214-16';
+import { findBonds } from './analyze.js?v=20261214-16';
+import { gaussianUnits } from './export.js?v=20261214-16';
 
 const DUMMY = new Set(['X', 'Xx', 'Bq', 'Tv', 'Q', 'Du', 'Lp', 'Gh']);
 const MINUS_CLASS = '−–—‐‑‒﹣˗➖';
@@ -73,6 +73,19 @@ export function cleanLine(raw) {
   }
   s = s.replace(/[　  -   \t]/g, ' ');
   s = s.replace(reMinus, (m, pre) => { fixes.add('minus'); return pre + '-'; });
+  // a decimal of a Gaussian table row split by a space ("3 6 0 0.092 765 2.439432 0.736018", "1.47241 0"): the two parts
+  // are joined when their digits make up as many decimals as the other coordinates of the row have
+  {
+    const m = /^(\s*\d{1,4}\s+\d{1,3}\s+-?\d\s+)(\S+(?:\s+\S+){3})\s*$/.exec(s);
+    if (m) {
+      const t = m[2].split(/\s+/), dec = x => /^-?\d+\.\d+$/.test(x), places = x => x.split('.')[1].length;
+      const k = t.findIndex((x, i) => i < 3 && dec(x) && /^\d+$/.test(t[i + 1]));
+      const others = t.filter((x, i) => i !== k && i !== k + 1);
+      if (k >= 0 && others.length === 2 && others.every(dec) && places(others[0]) === places(others[1]) && places(t[k]) + t[k + 1].length === places(others[0])) {
+        fixes.add('numberJoined'); t.splice(k, 2, t[k] + t[k + 1]); s = m[1] + t.join(' ');
+      }
+    }
+  }
   s = s.replace(/(^|[\s,;(|])([+-])\s+(?=\.?\d)/g, (m, pre, sign) => { fixes.add('signSpace'); return pre + sign; });
   // numbers joined by their minus sign ("-1.234567-2.345678"): split where a decimal number is followed by "-" and another
   s = s.replace(/(\d\.\d+)-(?=\d*\.\d)/g, (m, a) => { fixes.add('minusJoined'); return a + ' -'; });

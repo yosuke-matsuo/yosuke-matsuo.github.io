@@ -1660,6 +1660,17 @@ test('structures copied into one line without line breaks, with names and page n
   assert.equal(parseCoordinates(`See ${run('', ETHANE.slice(0, 3))} for details`).structures.length, 0);
 });
 
+test('a decimal of a Gaussian table row split by a space is joined', () => {
+  const g = ETHANE.map(([e, x, y, z], k) => `${k + 1} ${e === 'C' ? 6 : 1} 0 ${x.toFixed(6)} ${y.toFixed(6)} ${z.toFixed(6)}`);
+  const split = [...g]; split[2] = split[2].replace(/(\.\d{3})(\d{3}) /, '$1 $2 '); split[5] = split[5].replace(/(\.\d{5})(\d) /, '$1 $2 ');
+  const r = parseCoordinates(['TS', ...split].join('\n'));
+  assert.equal(r.structures.length, 1); assert.deepEqual(r.structures[0].atoms.map(a => [a.sym, a.x, a.y, a.zc]), ETHANE);
+  assert.ok(r.fixes.some(x => x.kind === 'numberJoined' && x.line === 4));
+  // parts that do not make up the decimals of the other coordinates are not joined
+  const odd = [...g]; odd[2] = odd[2].replace(/(\.\d{3})\d{3} /, '$1 12 ');
+  assert.ok(!parseCoordinates(['TS', ...odd].join('\n')).fixes.some(x => x.kind === 'numberJoined'));
+});
+
 test('minus signs lost in copying: no negative coordinate and atoms on top of each other', () => {
   const st = atoms => ({ atoms: atoms.map(([sym, x, y, zc]) => ({ sym, z: sym === 'C' ? 6 : 1, x, y, zc })) });
   assert.equal(analyze(st(ETHANE.map(([e, ...v]) => [e, ...v.map(Math.abs)]))).signsLost, true);
@@ -1751,6 +1762,13 @@ test('a cation over an aromatic ring is in contact with all atoms of the ring', 
   // fewer than four of the six atoms in contact, or the others far beyond the limit: as found from the distances
   assert.equal(ringC(mk([['K', 1.2, 0, 2.9], ...ring(0, 0)])), 3);
   assert.equal(ringC(mk([['K', 0, 0, 2.9], ...ring(0, 0, 1.39).map(a => a[0] === 'C' && Math.abs(a[1] + 1.39) < 1e-9 ? ['C', -1.39, 0, -0.6] : a)])), 5);
+  // an azine ring (N nearer than C): the ring is found from all contacts, so its C keep their contacts beside the N
+  const azine = [0, 1, 2, 3, 4, 5].flatMap(k => {
+    const t = k * Math.PI / 3, n = k % 2 === 0;
+    return n ? [['N', 1.36 * Math.cos(t), 1.36 * Math.sin(t), 0]] : [['C', 1.36 * Math.cos(t), 1.36 * Math.sin(t), 0], ['H', 2.44 * Math.cos(t), 2.44 * Math.sin(t), 0]];
+  });
+  const az = mk([['K', 0.1, 0, 2.8], ...azine].map(([e, ...v]) => [e, ...v])).map(a => a.sym === 'N' ? { ...a, z: 7 } : a);
+  assert.deepEqual(findBonds(az).contacts.map(([i, j]) => az[j].sym).sort().join(''), 'CCCNNN');
   // a ring of atoms with four bonds (cyclohexane-like) is not completed
   const chex = ring(0, 0).filter(a => a[0] === 'C').flatMap(([, x, y, zc]) => [['C', x, y, zc], ['H', x * 1.5, y * 1.5, zc + 0.9], ['H', x * 1.5, y * 1.5, zc - 0.9]]);
   assert.equal(ringC(mk([['K', 0.4, 0, 2.9], ...chex])), 5);
