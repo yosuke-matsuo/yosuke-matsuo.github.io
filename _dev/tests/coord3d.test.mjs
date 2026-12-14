@@ -1547,6 +1547,14 @@ test('column headings copied one per line between the title and the atoms are no
   assert.equal(parseCoordinates(`Atom X Y Z\n${rows.join('\n')}\n`).structures[0].name, '');
 });
 
+test('a column heading line led by Number is not taken as the name', () => {
+  const rows = ['1 C 0.0000 0.0000 0.0000', '2 O 0.0000 0.0000 1.2050', '3 H 0.0000 0.9430 -0.5870', '4 H 0.0000 -0.9430 -0.5870'];
+  const r = parseCoordinates(['Table S6 XYZ coordinate of formaldehyde.', 'Number Symbol X Y Z', ...rows].join('\n'));
+  assert.equal(r.structures.length, 1); assert.equal(r.structures[0].atoms.length, 4);
+  assert.equal(r.structures[0].name, 'Table S6 XYZ coordinate of formaldehyde.');
+  assert.equal(parseCoordinates(`Number Symbol X Y Z\n${rows.join('\n')}\n`).structures[0].name, '');
+});
+
 test('a Gaussian orientation table copied one value per line, row by row, is rebuilt into atom rows', () => {
   // water: center number, atomic number, atomic type, X, Y, Z; the column headings one per line
   const rows = [[1, 8, 0, '0.000000', '0.000000', '0.117300'], [2, 1, 0, '0.000000', '0.757200', '-0.469200'], [3, 1, 0, '0.000000', '-0.757200', '-0.469200']];

@@ -505,8 +505,17 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
         await p.click('#atomDetails summary'); await p.click('#atomTable tbody tr:nth-child(1) .pick'); await p.click('#atomTable tbody tr:nth-child(2) .pick'); await p.waitForTimeout(200);
         ok(await pix('viewer') === await pix('viewer2'), 'picked atoms and their distance are shown in both views');
         await p.keyboard.press('Escape');
+        // unlinked, each view turns on its own; linking again or resetting the view gives the second view the first one's
+        const drag2 = async () => { await p.mouse.move(r.x + r.width / 2, r.y + r.height / 2); await p.mouse.down(); await p.mouse.move(r.x + r.width / 2 - 70, r.y + r.height / 2 + 40, { steps: 5 }); await p.mouse.up(); await p.waitForTimeout(200); };
+        ok(await p.isEnabled('#linkViews') && await p.isChecked('#linkViews'), 'the views are linked by default');
+        await p.uncheck('#linkViews'); const first = await pix('viewer'), second = await pix('viewer2'); await drag2();
+        ok(await pix('viewer') === first && await pix('viewer2') !== second, 'unlinked: dragging the second view turns it alone');
+        await p.check('#linkViews'); await p.waitForTimeout(200);
+        ok(await pix('viewer') === first && await pix('viewer2') === first, 'linked again: the second view takes the first view');
+        await p.uncheck('#linkViews'); await drag2(); await p.click('#resetView'); await p.waitForTimeout(200);
+        ok(await pix('viewer') === await pix('viewer2'), 'unlinked: resetting the view resets both views'); await p.check('#linkViews');
         await p.selectOption('#compareMode', 'overlay'); await p.waitForTimeout(300);
-        ok(await p.isHidden('#viewer2') && await p.isVisible('#tag2') && (await p.getAttribute('#tag2', 'class')).includes('overlay'), 'overlay: one view, the name of the second structure with its color');
+        ok(await p.isHidden('#viewer2') && await p.isVisible('#tag2') && (await p.getAttribute('#tag2', 'class')).includes('overlay') && await p.isDisabled('#linkViews'), 'overlay: one view, the name of the second structure with its color');
         await p.selectOption('#structureSelect', '1'); await p.waitForTimeout(300);
         ok((await p.textContent('#tag1')) === '2: conf B' && (await p.textContent('#tag2')) === '1: conf A', 'choosing the structure compared as the one shown swaps the two');
         await p.selectOption('#compareWith', '2'); await p.waitForTimeout(300);
@@ -525,7 +534,7 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
     ok((await p.$eval('#paste', e => e.value)).startsWith('99\nCyclic epicatechin trimer (') && (await p.textContent('#sharedNote')).includes('Eur. J. Org. Chem. 2021') && (await p.textContent('#sharedNote')).includes('B3LYP') && (await p.textContent('#structureTable tbody tr td.num')) === '99', 'the trimer of the paper is read from the link');
     ok(!p.errors.length && !p.other.length, `no errors and no outside requests (${p.errors} ${p.other})`); await p.close();
     const e = await open('en/?s=epicatechin-trimer', { keepSettingsClosed: true }); await e.waitForSelector('#structureTable tbody tr', { state: 'attached' });
-    ok((await e.textContent('#sharedNote')).startsWith('Coordinates from the SI'), 'the English page reads it too'); await e.close();
+    ok((await e.textContent('#sharedNote')).startsWith('Eur. J. Org. Chem. 2021'), 'the English page reads it too'); await e.close();
     const m = await open('?s=mallotusinin&compare=2', { keepSettingsClosed: true }); await m.waitForSelector('#viewer2:not([hidden])'); await m.waitForTimeout(300);
     ok((await m.textContent('#tag1')).includes('Mallotusinin 1C4') && (await m.textContent('#tag2')).includes('Mallotusinin 3S1') && await m.isHidden('#compareInfo'), 'the two conformers of the paper open side by side, without the RMSD');
     ok(await m.$eval('#sharedNote a', a => a.href === 'https://doi.org/10.1021/acs.jnatprod.5c01064' && a.target === '_blank' && a.rel === 'noopener noreferrer' && a.textContent === 'J. Nat. Prod. 2026, 89, 64–72') && !(await m.textContent('#sharedNote')).includes('isomallotusinin'), 'the paper in the note is a link to its DOI');
@@ -542,7 +551,9 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
       ok(phone ? top >= 0 && top < 30 && y > 0 : y === 0, phone ? 'on a phone, a link to a paper structure scrolls to the 3D view' : 'on a wide screen, a link to a paper structure does not scroll'); await ph.close();
     }
     const vc = await open('?s=castalagin&compare=2', { keepSettingsClosed: true }); await vc.waitForSelector('#viewer2:not([hidden])'); await vc.waitForTimeout(300);
-    ok((await vc.textContent('#tag1')) === '1: Castalagin, originally proposed (B3LYP/6-31G(d,p), PCM acetone)' && (await vc.textContent('#tag2')) === '2: Castalagin, revised (B3LYP/6-31G(d,p), PCM acetone)' && (await vc.textContent('#sharedNote')).includes('訂正前と訂正後') && !vc.errors.length, 'the originally proposed and revised structures of a paper open side by side'); await vc.close();
+    ok((await vc.textContent('#tag1')) === '1: Castalagin, originally proposed (B3LYP/6-31G(d,p), PCM acetone)' && (await vc.textContent('#tag2')) === '2: Castalagin, revised (B3LYP/6-31G(d,p), PCM acetone)' && (await vc.textContent('#sharedNote')).includes('訂正前と訂正後') && !vc.errors.length, 'the originally proposed and revised structures of a paper open side by side');
+    await vc.focus('#viewer'); await vc.keyboard.press('Shift+ArrowRight'); await vc.waitForTimeout(200);
+    ok(await vc.isHidden('#structNav') && (await vc.textContent('#tag1')).includes('originally proposed') && await vc.isVisible('#viewer2'), 'two structures compared with each other: no stepping to the next one'); await vc.close();
     const u = await open('?s=constructor', { keepSettingsClosed: true }); await u.waitForTimeout(300);
     ok((await u.$eval('#paste', e => e.value)) === '' && !u.errors.length, 'a name not listed is not loaded'); await u.close();
   }
