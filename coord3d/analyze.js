@@ -1,6 +1,6 @@
 // Composition, molecular weight, bonds from distances, and checks of a structure read by parse.js.
-import { SYMBOLS, covalentRadius, BOND_TOLERANCE } from './elements.js?v=20261214-12';
-import { ATOMIC_WEIGHTS } from './atomic-weights.js?v=20261214-12';
+import { SYMBOLS, covalentRadius, BOND_TOLERANCE } from './elements.js?v=20261214-13';
+import { ATOMIC_WEIGHTS } from './atomic-weights.js?v=20261214-13';
 
 export const CLOSE_LIMIT = 0.5; // angstrom: two atoms closer than this are reported
 // Metals of groups 1 and 2 (Li, Na, K, Rb, Cs; Mg, Ca, Sr, Ba) with the charge of their ion: their contacts with other
@@ -120,8 +120,53 @@ export function findBonds(atoms) {
       }
     }
   });
+  if (contacts.length) ringContacts(atoms, bonds, contacts);
   const order = (p, q) => p[0] - q[0] || p[1] - q[1];
   return { bonds: bonds.sort(order), contacts: contacts.sort(order), close: close.sort(order) };
+}
+
+// A cation over a ring (eta5 or eta6, as with an arene or a cyclopentadienide): when it is in contact with most atoms of a 5-
+// or 6-membered ring of atoms with at most three bonds each (an aromatic or conjugated ring) and the other atoms of the ring
+// are at most RING_MARGIN x the contact limit away, it is drawn in contact with all atoms of the ring. The atoms of such a ring
+// are at nearly equal distances, and the limit would otherwise leave one or two of them out.
+const RING_MARGIN = 1.1;
+function ringContacts(atoms, bonds, contacts) {
+  const adj = atoms.map(() => []);
+  for (const [i, j] of bonds) { adj[i].push(j); adj[j].push(i); }
+  const near = new Map(), have = new Set(contacts.map(([i, j]) => i + ',' + j));
+  for (const [i, j] of contacts) {
+    const [c, a] = IONIC.has(atoms[i].z) ? [i, j] : [j, i];
+    if (!near.has(c)) near.set(c, new Set());
+    near.get(c).add(a);
+  }
+  for (const [c, set] of near) {
+    const seen = new Set();
+    for (const a of set) {
+      // the rings of 5 or 6 atoms through a, along bonds
+      const path = [a];
+      const walk = () => {
+        const last = path[path.length - 1];
+        for (const b of adj[last]) {
+          if (b === a && path.length >= 5) {
+            const ring = [...path], key = [...ring].sort((p, q) => p - q).join(',');
+            if (seen.has(key)) continue;
+            seen.add(key);
+            if (ring.some(k => adj[k].length > 3 || !DONORS.has(atoms[k].z))) continue;
+            const inside = ring.filter(k => set.has(k)).length;
+            if (inside < ring.length - 2 || inside === ring.length) continue;
+            const limit = k => RING_MARGIN * BOND_TOLERANCE * (covalentRadius(atoms[c].z) + covalentRadius(atoms[k].z));
+            if (!ring.every(k => set.has(k) || distance(atoms[c], atoms[k]) <= limit(k))) continue;
+            for (const k of ring) if (!set.has(k)) {
+              set.add(k);
+              const pair = c < k ? [c, k] : [k, c];
+              if (!have.has(pair.join(','))) { have.add(pair.join(',')); contacts.push(pair); }
+            }
+          } else if (path.length < 6 && !path.includes(b)) { path.push(b); walk(); path.pop(); }
+        }
+      };
+      walk();
+    }
+  }
 }
 
 // Checks of one structure: { formula, weight, bonds, contacts, close, isolated, countMismatch, electrons }
