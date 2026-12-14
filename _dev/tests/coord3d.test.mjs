@@ -1697,6 +1697,23 @@ test('contacts of a group 1 or 2 cation: with atoms that give electrons, not wit
   assert.deepEqual(contacts, [[0, 2], [0, 4], [1, 2]]); assert.deepEqual(bonds, []);
 });
 
+test('a cation over an aromatic ring is in contact with all atoms of the ring', () => {
+  // K+ above benzene, off the axis: five C within the contact limit (3.35 A), one at 3.41 A
+  const ring = (cx, zc, r = 1.39, rh = 2.48) => [0, 1, 2, 3, 4, 5].flatMap(k => {
+    const t = k * Math.PI / 3;
+    return [['C', cx + r * Math.cos(t), r * Math.sin(t), zc], ['H', cx + rh * Math.cos(t), rh * Math.sin(t), zc]];
+  });
+  const mk = list => list.map(([sym, x, y, zc], k) => ({ sym, z: { K: 19, C: 6, H: 1 }[sym], x, y, zc, line: k + 1 }));
+  const ringC = atoms => findBonds(atoms).contacts.filter(([i, j]) => atoms[j].sym === 'C').length;
+  assert.equal(ringC(mk([['K', 0.4, 0, 2.9], ...ring(0, 0)])), 6);
+  // fewer than four of the six atoms in contact, or the others far beyond the limit: as found from the distances
+  assert.equal(ringC(mk([['K', 1.2, 0, 2.9], ...ring(0, 0)])), 3);
+  assert.equal(ringC(mk([['K', 0, 0, 2.9], ...ring(0, 0, 1.39).map(a => a[0] === 'C' && Math.abs(a[1] + 1.39) < 1e-9 ? ['C', -1.39, 0, -0.6] : a)])), 5);
+  // a ring of atoms with four bonds (cyclohexane-like) is not completed
+  const chex = ring(0, 0).filter(a => a[0] === 'C').flatMap(([, x, y, zc]) => [['C', x, y, zc], ['H', x * 1.5, y * 1.5, zc + 0.9], ['H', x * 1.5, y * 1.5, zc - 0.9]]);
+  assert.equal(ringC(mk([['K', 0.4, 0, 2.9], ...chex])), 5);
+});
+
 test('a name run on after the last row with a tab, and a title line of the charge and multiplicity only', () => {
   const w = ['O 0.000000 0.000000 0.117300', 'H 0.000000 0.757200 -0.469200', 'H 0.000000 -0.757200 -0.469200'];
   const text = ` water_A\nΔG = -76.400000 Hartree\n Charge = 0 Multiplicity = 1\n${w.join('\n')}\twater_B\nΔG = -76.300000 Hartree\n Charge = +1 Multiplicity = 2\n${w.join('\n')}\n`;
