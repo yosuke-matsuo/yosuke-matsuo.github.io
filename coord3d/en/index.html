@@ -43,24 +43,24 @@
  }
 }
 </script>
-<link rel="icon" href="../icon.svg?v=20261214-23" type="image/svg+xml">
-<link rel="apple-touch-icon" href="../apple-touch-icon.png?v=20261214-23">
-<link rel="stylesheet" href="../style.css?v=20261214-23">
-<link rel="modulepreload" href="../app.js?v=20261214-23">
-<link rel="modulepreload" href="../text.js?v=20261214-23">
-<link rel="modulepreload" href="../parse.js?v=20261214-23">
-<link rel="modulepreload" href="../formats.js?v=20261214-23">
-<link rel="modulepreload" href="../analyze.js?v=20261214-23">
-<link rel="modulepreload" href="../export.js?v=20261214-23">
-<link rel="modulepreload" href="../bondorder.js?v=20261214-23">
-<link rel="modulepreload" href="../elements.js?v=20261214-23">
-<link rel="modulepreload" href="../figure.js?v=20261214-23">
-<link rel="modulepreload" href="../atomic-weights.js?v=20261214-23">
+<link rel="icon" href="../icon.svg?v=20261214-24" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png?v=20261214-24">
+<link rel="stylesheet" href="../style.css?v=20261214-24">
+<link rel="modulepreload" href="../app.js?v=20261214-24">
+<link rel="modulepreload" href="../text.js?v=20261214-24">
+<link rel="modulepreload" href="../parse.js?v=20261214-24">
+<link rel="modulepreload" href="../formats.js?v=20261214-24">
+<link rel="modulepreload" href="../analyze.js?v=20261214-24">
+<link rel="modulepreload" href="../export.js?v=20261214-24">
+<link rel="modulepreload" href="../bondorder.js?v=20261214-24">
+<link rel="modulepreload" href="../elements.js?v=20261214-24">
+<link rel="modulepreload" href="../figure.js?v=20261214-24">
+<link rel="modulepreload" href="../atomic-weights.js?v=20261214-24">
 </head>
 <body>
 <a class="skip-link" href="#main" data-t="skip">Skip to content</a>
 <header class="site-header">
-<h1 class="brand"><img class="brand-icon" src="../icon.svg?v=20261214-23" alt="" width="26" height="26">Coord3D<span class="brand-sub" data-t="brandSub"> (3D Viewer and Converter for Molecular Coordinates)</span></h1>
+<h1 class="brand"><img class="brand-icon" src="../icon.svg?v=20261214-24" alt="" width="26" height="26">Coord3D<span class="brand-sub" data-t="brandSub"> (3D Viewer and Converter for Molecular Coordinates)</span></h1>
 <a class="home-link" href="../../en/tools.html" data-home="tools">← <span data-t="toolsPage">Tools</span></a>
 <div class="language-switch" role="group" aria-label="Language" data-t-label="languageLabel"><button type="button" id="langJa" lang="ja" aria-pressed="false">日本語</button><button type="button" id="langEn" lang="en" aria-pressed="true">English</button></div>
 </header>
@@ -163,13 +163,12 @@
 
 <section id="method"><h2 data-t="method">How coordinates are read and checked</h2>
 <p class="method-lead" data-t="lead">Check the atom count, units and parsing notes before saving.</p>
-<ul class="features"><li data-t="feat1">Reads coordinates without an atom-count line and Gaussian orientation tables</li><li data-t="feat2">Corrects line breaks and minus signs garbled by copying from a PDF, and skips page numbers mixed in</li><li data-t="feat3">Splits a table with coordinates of several structures side by side into separate structures, inferring the boundaries from the headings and columns (the split can be changed)</li><li data-t="feat4">Saves XYZ, MOL, SDF, MOL2, PDB, Gaussian/ORCA input, and PNG files</li></ul>
 <h3 data-t="readHead">Reading</h3>
-<ul><li data-t="read1">Lines with an element symbol (or atomic number) and X, Y, Z are read, including XYZ files, Gaussian, ORCA, and other input, Gaussian orientation tables (Standard orientation), and tables with atoms in two or three columns. The name, charge, and multiplicity of a structure are read from the line just before its coordinates.</li><li data-t="read2">MOL, SDF, MOL2, PDB, CIF, CML, cube, fchk, Molden, and Chemical JSON files are recognized and read as such. For CIF, only the asymmetric unit is read; symmetry operations are not applied.</li><li data-t="read3">Minus signs, full-width digits, spaces inside numbers, and line breaks garbled by copying from a PDF are corrected. Page numbers and other lines mixed into the coordinates are skipped. Corrections and unreadable lines are listed.</li><li data-t="read4">Coordinates stated to be in Bohr or a.u., or given with Units=AU, are converted to Å (1 Bohr = 0.529177210544 Å). Otherwise they are taken as Å.</li><li data-t="read5">Internal coordinates (Z-matrix) and binary files (.chk and others) cannot be read.</li></ul>
+<ul><li data-t="read1">Lines with an element symbol (or atomic number) and X, Y, Z are read, including XYZ files, Gaussian, ORCA, and other input, Gaussian orientation tables (Standard orientation), and tables with atoms in two or three columns. The name, charge, and multiplicity of a structure are read from the line just before its coordinates.</li><li data-t="read2">MOL, SDF, MOL2, PDB, CIF, CML, cube, fchk, Molden, and Chemical JSON files are recognized and read as such. For CIF, only the asymmetric unit is read; symmetry operations are not applied.</li><li data-t="read3">Symbols and line breaks garbled by copying from a PDF are corrected, and page numbers and other lines mixed in are skipped. Corrections and unreadable lines are listed.</li><li data-t="read4">Coordinates stated to be in Bohr (a.u.), nm, or pm are converted to Å. Otherwise they are taken as Å.</li><li data-t="read5">Internal coordinates (Z-matrix) and binary files (.chk and others) cannot be read.</li></ul>
 <h3 data-t="checkHead">Checks</h3>
-<ul><li data-t="check1">Two atoms are bonded when their distance is at most 1.2 times the sum of their covalent radii. Contacts of the metals of groups 1 and 2 (Li, Na, K, Rb, Cs, Mg, Ca, Sr, Ba) are ionic, not covalent bonds, and are drawn as dashed lines. Pairs of atoms closer than 0.5 Å and atoms bonded to no other atom are reported.</li><li data-t="check2">The formula and molecular weight include only the atoms in the coordinates (omitted H atoms are not counted). The molecular weight uses the CIAAW abridged standard atomic weights.</li><li data-t="check3">Bond orders and formal charges are assigned from the charge and multiplicity as in xyz2mol (Kim and Kim, 2015). Closed-shell structures made only of H, B, C, N, O, F, Si, P, S, Cl, Se, Br, and I and the cations Li⁺, Na⁺, K⁺, Rb⁺, Cs⁺, Mg²⁺, Ca²⁺, Sr²⁺, and Ba²⁺ are covered. A cation is an atom with no bonds, and its charge is subtracted from the total charge. The result is used in the 3D view and when saving as MOL, SDF, or MOL2.</li></ul>
+<ul><li data-t="check1">Two atoms are bonded when their distance is at most 1.2 times the sum of their covalent radii. Contacts of the metals of groups 1 and 2 are drawn as dashed lines, as ionic contacts. Pairs of atoms closer than 0.5 Å and atoms bonded to no other atom are reported.</li><li data-t="check2">The formula and molecular weight are computed from the atoms in the coordinates; the molecular weight uses the CIAAW abridged standard atomic weights.</li><li data-t="check3">Bond orders and formal charges are assigned from the charge and multiplicity as in xyz2mol (Kim and Kim, 2015) and used in the 3D view and when saving as MOL, SDF, or MOL2. For structures that cannot be assigned, the reason is shown and these formats are not saved.</li></ul>
 <h3 data-t="compareHead">Comparing two structures</h3>
-<ul><li data-t="compare1">With two or more structures, choose one under "Compare" at the bottom of the 3D view to show it side by side or overlaid. Other coordinates or files can be added with "Add structure" (or by dropping files on the coordinate box with the Shift key held). Structures with the same elements in the same order are superposed in the same orientation and the RMSD is shown; others are only centered.</li></ul>
+<ul><li data-t="compare1">With two or more structures, choose one under "Compare" at the bottom of the 3D view to show it side by side or overlaid. Other coordinates or files can be added with "Add structure". Structures with the same elements in the same order are superposed in the same orientation and the RMSD is shown; others are only centered.</li></ul>
 </section>
 
 <section id="sources"><h2 data-t="sources">Sources and licenses</h2>
@@ -186,7 +185,7 @@
 <footer><p>© 2026 <a href="../../en/index.html" data-home="index">Yosuke Matsuo</a> · <a href="../../en/tools.html" data-home="tools" data-t="toolsPage">Tools</a></p><p><a href="https://github.com/yosuke-matsuo/yosuke-matsuo.github.io/tree/main/coord3d" data-t="sourceCode" target="_blank" rel="noopener noreferrer">Source code</a> · <span data-t="codeLicense">Coord3D program: </span><a href="../LICENSE.txt">MIT License</a></p></footer>
 </main>
 <dialog id="addDialog" class="add-dialog" aria-labelledby="addTitle"><h2 id="addTitle" data-t="addTitle">Add structure</h2><p class="hint" id="addHint" data-t="addHint">Paste coordinates, or choose or drop files here. They are added at the end of the input and shown side by side with the current structure.</p><textarea id="addPaste" rows="10" spellcheck="false" autocomplete="off" autocapitalize="off" aria-labelledby="addTitle" aria-describedby="addHint"></textarea><div class="controls"><button type="button" id="addDo" data-t="addDo">Add</button><button type="button" id="addOpenFile" data-t="addFile">Choose files</button><button type="button" id="addClose" data-t="addClose">Close</button><input type="file" id="addFile" multiple hidden></div><p id="addStatus" class="hint" role="status"></p></dialog>
-<script src="../vendor/3Dmol-min.js?v=20261214-23"></script>
-<script type="module" src="../app.js?v=20261214-23"></script>
+<script src="../vendor/3Dmol-min.js?v=20261214-24"></script>
+<script type="module" src="../app.js?v=20261214-24"></script>
 </body>
 </html>
