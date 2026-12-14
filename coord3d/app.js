@@ -181,7 +181,8 @@ function draw(fit) {
   }
   sideAtoms = side ? other.atoms : null;
   if (fit) fitView();
-  if (side) { viewer2.setView(viewer.getView()); viewer2.render(); }
+  // unlinked, a redraw (picking, display settings) keeps the second view's own camera
+  if (side) { if (fit || $('linkViews').checked) viewer2.setView(viewer.getView()); viewer2.render(); }
   viewer.render();
 }
 // the names of the two structures on the views, the controls and the RMSD below the view

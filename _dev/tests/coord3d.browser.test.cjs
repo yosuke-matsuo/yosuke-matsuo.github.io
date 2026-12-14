@@ -510,6 +510,8 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
         ok(await p.isEnabled('#linkViews') && await p.isChecked('#linkViews'), 'the views are linked by default');
         await p.uncheck('#linkViews'); const first = await pix('viewer'), second = await pix('viewer2'); await drag2();
         ok(await pix('viewer') === first && await pix('viewer2') !== second, 'unlinked: dragging the second view turns it alone');
+        const turned = await pix('viewer2'); await p.click('#atomTable tbody tr:nth-child(1) .pick'); await p.keyboard.press('Escape'); await p.waitForTimeout(200);
+        ok(await pix('viewer2') === turned && await pix('viewer') === first, 'unlinked: picking an atom keeps the second view as turned');
         await p.check('#linkViews'); await p.waitForTimeout(200);
         ok(await pix('viewer') === first && await pix('viewer2') === first, 'linked again: the second view takes the first view');
         await p.uncheck('#linkViews'); await drag2(); await p.click('#resetView'); await p.waitForTimeout(200);
