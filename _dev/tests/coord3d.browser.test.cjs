@@ -550,6 +550,8 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
     ok((await p.$$eval('#structureTable tbody tr', r => r.length)) === 4 && (await p.textContent('#tag2')) === '4: water D', 'a file dropped with the Shift key held is added');
     await drop(false); await p.waitForTimeout(400);
     ok((await p.$$eval('#structureTable tbody tr', r => r.length)) === 1 && await p.isHidden('#compareControls') && await p.isHidden('#viewer2'), 'a file dropped without the Shift key replaces the input');
+    await p.click('#mirror'); await p.waitForTimeout(300); await p.click('#addStructure'); await p.fill('#addPaste', xyz('water E', A)); await p.click('#addDo'); await p.waitForTimeout(400);
+    ok(await p.isHidden('#addDialog') && (await p.$$eval('#structureTable tbody tr', r => r.length)) === 2 && (await p.textContent('#tag2')) === '2: water E' && (await p.textContent('#fileStatus')).includes('追加しました'), 'a structure added after a mirror image (which reading the text again drops) is still counted and compared');
     ok(!p.errors.length && !p.other.length, `no errors and no outside requests (${p.errors} ${p.other})`); await p.close();
   }
 
