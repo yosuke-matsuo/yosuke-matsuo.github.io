@@ -1400,6 +1400,13 @@ test('SI files saved by the owner: running foot at the end, a compound number ov
   // from the rows above stay apart
   for (const t of [[...W3, ...fig, ...W3], [...L.slice(0, 3), ...fig, 'Charge = 0, Spin = 1', ...L.slice(3)], [...L.slice(0, 3), ...fig, ...L.slice(3).map(l => l.replace(/^(\S+)\s+(\S+)/, (m, e, x) => `${e} ${(+x + 10).toFixed(4)}`))]])
     assert.equal(parseCoordinates(t.join('\n')).structures.length, 2, t.join(' / '));
+  // a heading above a method caption, a name on the caption line and a file name keep the second structure and its
+  // charge and multiplicity
+  for (const h of [['TS2 (charge 1, mult 2)', 'B3LYP/6-31G(d)'], ['TS2 B3LYP/6-31G(d)'], ['TS2.log', 'B3LYP/6-31G(d)']]) {
+    const r = parseCoordinates(['TS1', ...L.slice(0, 3), ...h, ...L.slice(3)].join('\n'));
+    assert.equal(r.structures.length, 2, h.join(' / ')); assert.match(r.structures[1].name, /^TS2/, h.join(' / '));
+    if (h.length === 2 && /charge/.test(h[0])) { assert.equal(r.structures[1].charge, 1); assert.equal(r.structures[1].mult, 2); }
+  }
   // a number broken by a line break in a row short of coordinates is put back when every other coordinate has the
   // same number of decimals; a whole row is not changed (the line after it may be a page number) and the line after
   // it is listed as skipped
@@ -1585,6 +1592,44 @@ test('a Gaussian orientation table copied one value per line, row by row, is reb
   assert.equal(five.structures[0].atoms.map(a => a.sym).join(''), 'OHH');
   // numbers that do not count up from 1 are not taken as such a table
   assert.ok(!parseCoordinates(['1', '8', '0', '0.1', '0.2', '0.3', '3', '1', '0', '0.4', '0.5', '0.6'].join('\n')).fixes.some(x => x.kind === 'valueLines'));
+});
+
+test('a table copied one cell per line, row by row, with one or several structures side by side', () => {
+  // "Conformer 1 ⏎ ... ⏎ Row ⏎ Symbol ⏎ X ⏎ Y ⏎ Z ⏎ X ⏎ Y ⏎ Z ⏎ 1 ⏎ C ⏎ x ⏎ y ⏎ z ⏎ x ⏎ y ⏎ z ⏎ 2 ⏎ ...", with a publisher's
+  // line run on after the last value of a row and a page number before the next row
+  const moved = c => ETHANE.map(([e, x, y, z]) => [e, x + 10 * c, y, z]);
+  const cells = w => {
+    const out = [];
+    for (let c = 0; c < w; c++) out.push(`Conformer ${c + 9}`);
+    out.push('Row', 'Symbol'); for (let c = 0; c < w; c++) out.push('X', 'Y', 'Z');
+    ETHANE.forEach((a, r) => {
+      out.push(String(r + 1), a[0]);
+      for (let c = 0; c < w; c++) out.push(...moved(c)[r].slice(1).map(v => v.toFixed(6)));
+      if (r === 4) { out[out.length - 1] += ' Downloaded from pubs. acs. org/ doi/ suppl/ by guest on 14 December 2026'; out.push('91'); }
+    });
+    return out.join('\n');
+  };
+  for (const w of [1, 2, 4]) {
+    const r = parseCoordinates(cells(w));
+    assert.equal(r.structures.length, w, `width ${w}`);
+    r.structures.forEach((s, c) => {
+      assert.equal(s.name, `Conformer ${c + 9}`);
+      assert.deepEqual(s.atoms.map(a => [a.sym, a.x, a.y, a.zc]), moved(c));
+    });
+    assert.equal(r.unread.length, 0);
+    assert.ok(r.fixes.some(x => x.kind === 'valueLines'));
+  }
+  // row numbers that do not count up, or a coordinate missing in a row, are not read as such a table
+  const bad = cells(2).split('\n'); bad[bad.indexOf('2')] = '3';
+  assert.ok(!parseCoordinates(bad.join('\n')).fixes.some(x => x.kind === 'valueLines'));
+  const short = cells(1).split('\n'); short.splice(short.indexOf('2') - 1, 1);
+  assert.ok(!parseCoordinates(short.join('\n')).fixes.some(x => x.kind === 'valueLines'));
+});
+
+test('a decimal left from a row cut off at the top of a copy is not the name', () => {
+  const r = parseCoordinates(['2.578231', ...rows(ETHANE).split('\n')].join('\n'));
+  assert.equal(r.structures.length, 1); assert.equal(r.structures[0].name, ''); assert.equal(r.structures[0].atoms.length, 8);
+  assert.equal(parseCoordinates(['TS-2.5', ...rows(ETHANE).split('\n')].join('\n')).structures[0].name, 'TS-2.5');
 });
 
 test('a name run on after the last row with a tab, and a title line of the charge and multiplicity only', () => {
