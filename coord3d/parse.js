@@ -8,10 +8,10 @@
 //   ignored = other lines that are not coordinates, each { line, text }
 //   notices = things to tell the user, each { kind, ... }
 // Line numbers are 1-based. Coordinates are returned in angstrom.
-import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261214-8';
-import { readFormat } from './formats.js?v=20261214-8';
-import { findBonds } from './analyze.js?v=20261214-8';
-import { gaussianUnits } from './export.js?v=20261214-8';
+import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261214-9';
+import { readFormat } from './formats.js?v=20261214-9';
+import { findBonds } from './analyze.js?v=20261214-9';
+import { gaussianUnits } from './export.js?v=20261214-9';
 
 const DUMMY = new Set(['X', 'Xx', 'Bq', 'Tv', 'Q', 'Du', 'Lp', 'Gh']);
 const MINUS_CLASS = '−–—‐‑‒﹣˗➖';
@@ -500,6 +500,8 @@ function unitOf(text) {
 // "All coordinates are in Bohr.", "Cartesian coordinates (Å)": a statement of the unit, not a name.
 const unitOnly = text => !/[A-Za-z0-9\u3040-\u30FF\u4E00-\u9FFF]/.test(text.replace(/\b(?:all|are|is|in|of|the|given|reported|listed|units?|cartesian|coordinates?|optimized|geometr(?:y|ies)|xyz|bohrs?|angstroe?ms?|\u00C5ngstr\u00F6ms?|atomic|a\.?u\.?)\b/gi, '').replace(/[\u00C5\u212B]|座標|単位|ボーア|オングストローム|原子単位|直交|は|の|で|す|を|示|。/g, ''));
 
+// a method and basis set ("B3LYP/6-31G(d)", "ωB97X-D/def2-TZVP (SMD, DCM)")
+const reBasisSet = /\/\s*(?:6-31|6-311|3-21|def2-|ma-def2|(?:aug-|jun-|may-)?cc-p|sto-3g|lanl2dz|sdd\b|tzvp|svp)/i;
 const reEnergyNumber = new RegExp(`(?:^|[\\s=:：(,])[${MINUS_CLASS}+-]?\\d+(?:\\.\\d+)?(?![\\w.])`);
 // A name from a line of text: the text itself, or the part before the number of a line like "TS1: -1234.5 Hartree".
 function nameOf(raw) {
@@ -1230,10 +1232,22 @@ function parseLines(rawLines, options) {
         const onePageBreak = !pageOnly && textG.length === 2 && g.length <= 6 && declared === null && !nextDeclared && !midName
           && textG.filter(k => rec[k].kind === 'count' || pageLine(k)).length === 1 && textG.filter(k => rec[k].kind === 'other' && !rec[k].bad && !rec[k].suspect).length === 1
           && piecesOfOne();
+        // a figure (its labels and caption) and a page break inside a structure: the rows after them have no heading of
+        // their own (no charge and multiplicity, no number of atoms), and they are a piece of the same molecule, not a
+        // whole molecule (bonded to the rows above, with atoms that are bonded to nothing or more than one piece)
+        // the line right above the rows (past page numbers and running heads) is not a name: a caption that gives only
+        // the method and basis set ("ωB97X-D/6-311++G** (SMD, DCM)") is not one
+        const nameAbove = () => { for (let i = g.length - 1; i >= 0; i--) { const k = g[i];
+          if (rec[k].cls === 'blank' || pageLine(k) || rec[k].pageHead) continue;
+          return !reBasisSet.test(cleaned[k].text) && nameOf(rawLines[k]) !== ''; } return false; };
+        const figureBreak = !(pageOnly || onePageBreak) && g.length >= 1 && g.length <= 150 && declared === null && !nextDeclared && !midName
+          && g.every(k => rec[k].cls !== 'atom' && rec[k].kind !== 'chargeMult' && (rec[k].kind !== 'count' || rec[k].page) && !rec[k].bad)
+          && !nameAbove() && piecesOfOne();
         // rows of two different side-by-side tables are not joined
         const tableOf = x => x.atoms.find(t => t.table)?.table;
         if (tableOf(prev) && tableOf(next) && tableOf(prev) !== tableOf(next)) break;
-        if (!(serial || pageOnly || goesOn || midName || unreadable || pieces || onePageBreak)) break;
+        if (!(serial || pageOnly || goesOn || midName || unreadable || pieces || onePageBreak || figureBreak)) break;
+        if (figureBreak && !(serial || pageOnly || goesOn || midName || unreadable || pieces || onePageBreak)) fixes.push({ line: next.from + 1, kind: 'figureJoined', text: `${prev.to + 1}–${next.from + 1}` });
         if (pieces && !(serial || pageOnly || goesOn || midName || unreadable)) fixes.push({ line: next.from + 1, kind: 'blankJoined', text: `${prev.to + 1}–${next.from + 1}` });
         members.push(next); end++;
       }
@@ -1260,10 +1274,12 @@ function parseLines(rawLines, options) {
       atoms.push({ z: a.el.z, sym: a.el.sym, x: c[0] * f, y: c[1] * f, zc: c[2] * f, label: a.el.label || '', line: a.line });
       if (a.part != null) partOf.set(atoms[atoms.length - 1], a);
     }
-    const zOnly = rows.length >= 3 && rows.every(a => a.zOnly), z0 = rows.map(a => a.el.z);
-    if (atoms.length) {
+    // a first column that runs 1, 2, 3, … without element symbols is a serial number (a table of NMR shifts, say), not
+    // atomic numbers: such a molecule would hold He and Li. The rows are listed as unread, as their elements are unknown.
+    const serialZ = rows.length >= 3 && rows.every(a => a.zOnly) && rows.every((a, k) => a.el.z === k + 1);
+    if (serialZ) for (const a of rows) unread.push({ line: a.line, text: rawLines[a.line - 1].trim(), reason: 'serialNumber' });
+    if (atoms.length && !serialZ) {
       const s = { name, atoms, unit, unitStated: stated, declared, charge, mult, from: start + 1, to: last.to + 1 };
-      if (zOnly && z0.every((z, k) => z === k + 1)) notices.push({ kind: 'serialAsZ', structure: structures.length, from: s.from, to: s.to });
       const pdbNames = [...new Set(rows.filter(a => a.el.ambiguous && !(orca && a.el.ghost)).map(a => a.el.ambiguous))];
       if (pdbNames.length) notices.push({ kind: 'pdbName', structure: structures.length, names: pdbNames });
       const parts = [...new Set(atoms.map(a => partOf.get(a)?.part).filter(p => p != null))];

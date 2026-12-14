@@ -59,9 +59,11 @@ test('2. XYZ with count and title lines, several structures in a row', () => {
 test('3. atomic numbers in place of symbols', () => {
   const s = one('6  -0.756  0.000  0.000\n6  0.756  0.000  0.000\n1  -1.1404  0.6586  0.7845\n');
   same(s, ETHANE.slice(0, 3)); assert.deepEqual(s.result.notices, []);
-  // 1, 2, 3 in the first column: probably serial numbers
-  const serial = parseCoordinates('1 0.1 0.2 0.3\n2 1.1 0.2 0.3\n3 2.1 0.2 0.3\n');
-  assert.deepEqual(serial.notices.map(n => n.kind), ['serialAsZ']);
+  // 1, 2, 3 … in the first column: serial numbers (a table of 13C shifts), not read as a structure
+  const serial = parseCoordinates('Table S2. 13C NMR data\nC δC (natural) δC (synthetic) ΔδC\n1 53.0 52.2 0.8\n2 85.8 85.0 0.8\n3 97.1 96.4 0.7\n4 101.3 100.5 0.8\n');
+  assert.equal(serial.structures.length, 0); assert.deepEqual(serial.unread.map(u => [u.line, u.reason]), [[3, 'serialNumber'], [4, 'serialNumber'], [5, 'serialNumber'], [6, 'serialNumber']]);
+  // the same numbers out of order are atomic numbers
+  assert.equal(parseCoordinates('6 0.000 0.000 0.000\n1 0.000 0.000 1.090\n8 1.200 0.000 0.000\n').structures.length, 1);
 });
 
 test('4. numbered labels: C1, H12, C(1), 1 C', () => {
@@ -1389,6 +1391,15 @@ test('SI files saved by the owner: running foot at the end, a compound number ov
   same(one([W3[0], '', W3[1], '', W3[2]].join('\n')), WATER);
   for (const t of [[...W3, '', ...W3], [...L, '', ...far], ['A', ...W3, '', 'B', ...W3]])
     assert.deepEqual(parseCoordinates(t.join('\n')).structures.map(s => s.atoms.length), [t.length > 10 ? 8 : 3, 3]);
+  // a figure and a page break inside a structure (many lines of labels and a caption): the rows after it are joined
+  // when they have no heading of their own and are a piece of the same molecule
+  const fig = ['AcO', 'OAc', 'TS1Ac_DCM', '(4.6)', 'Friedel-Crafts reaction', 'ωB97X-D/6-311++G** (SMD, DCM)', 'S9'];
+  const ethaneFig = one(['ethane.log', 'Charge = 0, Spin = 1', ...L.slice(0, 3), ...fig, ...L.slice(3)].join('\n'));
+  same(ethaneFig, ETHANE); assert.equal(ethaneFig.name, 'ethane.log'); assert.ok(ethaneFig.result.fixes.some(f => f.kind === 'figureJoined'));
+  // whole molecules on either side of a figure, the rows after a charge and multiplicity line, and a piece that is far
+  // from the rows above stay apart
+  for (const t of [[...W3, ...fig, ...W3], [...L.slice(0, 3), ...fig, 'Charge = 0, Spin = 1', ...L.slice(3)], [...L.slice(0, 3), ...fig, ...L.slice(3).map(l => l.replace(/^(\S+)\s+(\S+)/, (m, e, x) => `${e} ${(+x + 10).toFixed(4)}`))]])
+    assert.equal(parseCoordinates(t.join('\n')).structures.length, 2, t.join(' / '));
   // a number broken by a line break in a row short of coordinates is put back when every other coordinate has the
   // same number of decimals; a whole row is not changed (the line after it may be a page number) and the line after
   // it is listed as skipped
