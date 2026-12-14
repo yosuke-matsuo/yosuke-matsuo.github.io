@@ -1,10 +1,12 @@
 // Composition, molecular weight, bonds from distances, and checks of a structure read by parse.js.
-import { SYMBOLS, covalentRadius, BOND_TOLERANCE } from './elements.js?v=20261214-10';
-import { ATOMIC_WEIGHTS } from './atomic-weights.js?v=20261214-10';
+import { SYMBOLS, covalentRadius, BOND_TOLERANCE } from './elements.js?v=20261214-11';
+import { ATOMIC_WEIGHTS } from './atomic-weights.js?v=20261214-11';
 
 export const CLOSE_LIMIT = 0.5; // angstrom: two atoms closer than this are reported
 // Metals of groups 1 and 2 (Li, Na, K, Rb, Cs; Mg, Ca, Sr, Ba) with the charge of their ion: their contacts with other
 // atoms are ionic (coordination of the cation, a cation-pi contact), not covalent bonds, and are drawn dashed
+// the atoms a cation of IONIC is drawn in contact with: H, C, N, O, F, P, S, Cl, As, Se, Br, Te, I
+const DONORS = new Set([1, 6, 7, 8, 9, 15, 16, 17, 33, 34, 35, 52, 53]);
 export const IONIC = new Map([[3, 1], [11, 1], [19, 1], [37, 1], [55, 1], [12, 2], [20, 2], [38, 2], [56, 2]]);
 
 // Geometry of atoms picked in the view (with distance below): angle a-b-c and dihedral a-b-c-d (degrees).
@@ -95,7 +97,7 @@ export function molecularWeight(atoms) {
 export const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.zc - b.zc);
 
 // Pairs of atoms [i, j] (i < j) drawn as bonds: distance <= 1.2 x (sum of the covalent radii). Such pairs with a metal
-// of IONIC are contacts, returned separately, as are pairs closer than CLOSE_LIMIT. Uses a grid, so large structures
+// of IONIC are contacts (with the atoms of DONORS only), returned separately, as are pairs closer than CLOSE_LIMIT. Uses a grid, so large structures
 // stay fast.
 export function findBonds(atoms) {
   const bonds = [], contacts = [], close = [], cell = 2 * 2.6 * BOND_TOLERANCE, grid = new Map();
@@ -108,7 +110,13 @@ export function findBonds(atoms) {
         if (j <= i) continue;
         const d = distance(a, atoms[j]);
         if (d < CLOSE_LIMIT) close.push([i, j, d]);
-        else if (d <= BOND_TOLERANCE * (covalentRadius(a.z) + covalentRadius(atoms[j].z))) (IONIC.has(a.z) || IONIC.has(atoms[j].z) ? contacts : bonds).push([i, j]);
+        else if (d <= BOND_TOLERANCE * (covalentRadius(a.z) + covalentRadius(atoms[j].z))) {
+          const ionic = IONIC.has(a.z) || IONIC.has(atoms[j].z);
+          // a cation is in contact with atoms that give electrons (N, O, halides, a pi system, a hydride), not with another
+          // cation or a silicon atom that is only near it (Sr...Sr and Sr...Si across a Sr2N2 ring)
+          if (!ionic) bonds.push([i, j]);
+          else if (DONORS.has(IONIC.has(a.z) ? atoms[j].z : a.z)) contacts.push([i, j]);
+        }
       }
     }
   });

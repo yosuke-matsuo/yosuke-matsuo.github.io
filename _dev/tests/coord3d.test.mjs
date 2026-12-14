@@ -1619,6 +1619,9 @@ test('a table copied one cell per line, row by row, with one or several structur
     assert.equal(r.unread.length, 0);
     assert.ok(r.fixes.some(x => x.kind === 'valueLines'));
   }
+  // without the names of the structures, the columns are still separate structures
+  const noNames = parseCoordinates(cells(2).split('\n').slice(2).join('\n'));
+  assert.equal(noNames.structures.length, 2); assert.deepEqual(noNames.structures.map(s => s.atoms.length), [8, 8]);
   // row numbers that do not count up, or a coordinate missing in a row, are not read as such a table
   const bad = cells(2).split('\n'); bad[bad.indexOf('2')] = '3';
   assert.ok(!parseCoordinates(bad.join('\n')).fixes.some(x => x.kind === 'valueLines'));
@@ -1650,6 +1653,37 @@ test('a Gaussian ONIOM input: atom types and charges, freeze codes, layers and l
   // a 2-layer line of charges and multiplicities gives the whole system's
   const two = parseCoordinates(['TS', '-1 2 0 1', ...text.split('\n').slice(6)].join('\n')).structures[0];
   assert.equal(two.charge, -1); assert.equal(two.mult, 2);
+});
+
+test('SI layouts found in the Drive SI files: headings run on into a row, tables of energies, labels and captions', () => {
+  // the first row of a Gaussian table run on after the column headings and the dashes, or after the dashes only
+  const g = ETHANE.map(([e, x, y, z], k) => `${k + 1} ${e === 'C' ? 6 : 1} 0 ${x.toFixed(6)} ${y.toFixed(6)} ${z.toFixed(6)}`);
+  for (const head of [['Center Atomic Atomic Coordinates (Angstroms)', `Number Number Type X Y Z ${'-'.repeat(40)} ${g[0]}`], ['Number Number Type X Y Z', `${'-'.repeat(40)} ${g[0]}`]]) {
+    const s = one(['Input orientation:', ...head, ...g.slice(1), '-'.repeat(40)].join('\n'));
+    assert.deepEqual(s.atoms.map(a => [a.sym, a.x, a.y, a.zc]), ETHANE);
+  }
+  // rows of tables of energies, wavenumbers, crystal data and corrections are not atoms ("TS", "HF" and "n-INT" are not
+  // tennessine, hafnium and nitrogen)
+  for (const t of ['INT1 -6074.36321309 0.00000000 0.00\nTS -6074.34083626 0.02237683 14.04\nn-INT -6074.38064121 -0.01742801 -10.94',
+    'Int2 -6097.562953177457 0.008855646095 5.56\nTS3 -6097.505988406580 0.065820416972 41.30',
+    'H-corr_B3LYP 0.141476 0.564320 0.276200 0.085575 0.022918', 'O(6) 1138.90 0.01 1050.5 0.00\nO(7) 1263.50 0.05 1248.2 0.24',
+    'F(000) 5368 2656 2492', 'HF -6.85 +0.85 7.70\nHF -5.36 -0.19 5.17', 'O\n10.7\n28.2\n36.5\nS\n8\n1\n3'])
+    assert.equal(parseCoordinates(t).structures.length, 0, t);
+  // the label of an energy value is not a name; a charge sign carried to the next line stays with the name above it
+  const named = one(['Activation of A with BH3', '+ (Table S1, entry 1)', 'B3LYP-D3/def2-SVP free energy: -3101.068799 (a.u.)',
+    'M06/def2-TZVP/SMD(MeOH) single point energy: -3102.68317574 (a.u.)', rows(ETHANE)].join('\n'));
+  assert.equal(named.name, 'Activation of A with BH3+ (Table S1, entry 1)');
+  // a table of energies (with a page number) set inside the rows of one structure: the rows are joined
+  const L = rows(ETHANE, v => v.toFixed(12)).split('\n');
+  const split = parseCoordinates(['TS1a', ...L.slice(0, 3), 'geometry E', '(hartree)', 'TS1a -3377.303692 0.395394 -3378.228746 -3377.833352',
+    '2a + NBnS + 2HFIP -3495.091316 0.476093 -3496.027743 -3495.551650', 'S8', ...L.slice(3)].join('\n'));
+  assert.equal(split.structures.length, 1); assert.equal(split.structures[0].name, 'TS1a'); assert.equal(split.structures[0].atoms.length, 8);
+});
+
+test('contacts of a group 1 or 2 cation: with atoms that give electrons, not with another cation or silicon', () => {
+  const atoms = [['Sr', 0, 0, 0], ['Sr', 3.85, 0, 0], ['N', 1.9, 1.8, 0], ['Si', 1.9, 0, 3.4], ['C', -3.2, 0, 0]].map(([sym, x, y, zc], k) => ({ sym, z: { Sr: 38, N: 7, Si: 14, C: 6 }[sym], x, y, zc, line: k + 1 }));
+  const { bonds, contacts } = findBonds(atoms);
+  assert.deepEqual(contacts, [[0, 2], [0, 4], [1, 2]]); assert.deepEqual(bonds, []);
 });
 
 test('a name run on after the last row with a tab, and a title line of the charge and multiplicity only', () => {
