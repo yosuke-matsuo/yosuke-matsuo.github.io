@@ -541,6 +541,8 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
       const top = await ph.$eval('.viewer-box', e => e.getBoundingClientRect().top), y = await ph.evaluate(() => scrollY);
       ok(phone ? top >= 0 && top < 30 && y > 0 : y === 0, phone ? 'on a phone, a link to a paper structure scrolls to the 3D view' : 'on a wide screen, a link to a paper structure does not scroll'); await ph.close();
     }
+    const vc = await open('?s=castalagin&compare=2', { keepSettingsClosed: true }); await vc.waitForSelector('#viewer2:not([hidden])'); await vc.waitForTimeout(300);
+    ok((await vc.textContent('#tag1')) === '1: Castalagin, originally proposed (B3LYP/6-31G(d,p), PCM acetone)' && (await vc.textContent('#tag2')) === '2: Castalagin, revised (B3LYP/6-31G(d,p), PCM acetone)' && (await vc.textContent('#sharedNote')).includes('訂正前と訂正後') && !vc.errors.length, 'the originally proposed and revised structures of a paper open side by side'); await vc.close();
     const u = await open('?s=constructor', { keepSettingsClosed: true }); await u.waitForTimeout(300);
     ok((await u.$eval('#paste', e => e.value)) === '' && !u.errors.length, 'a name not listed is not loaded'); await u.close();
   }
