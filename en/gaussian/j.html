@@ -23,8 +23,8 @@
 <title data-ja="J結合定数｜Gaussian入門" data-en="J coupling constants | Gaussian guide">J coupling constants | Gaussian guide</title>
 <link rel="icon" href="../../images/icon.svg?v=20261211-3" type="image/svg+xml"/>
 <link rel="apple-touch-icon" href="../../images/apple-touch-icon.png?v=20261211-3"/>
-<link rel="stylesheet" href="../../styles.css?v=20261214-4"/>
-<script defer src="../../app.js?v=20261214-4"></script>
+<link rel="stylesheet" href="../../styles.css?v=20261214-5"/>
+<script defer src="../../app.js?v=20261214-5"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">Skip to content</a>
@@ -39,7 +39,7 @@
 <nav aria-label="On this page" class="section-nav"><a href="#theory"><span data-lang="en">Terms of <i>J</i> and scaling factors</span></a><a href="#bally"><span data-lang="en">Calculation settings: ¹H–¹H <i>J</i> (Bally–Rablen)</span></a><a href="#j-total"><span data-lang="en">Total-<i>J</i> calculations (all four terms)</span></a><a href="#j-other" data-ja="¹H–¹³Cなどほかの核種対" data-en="Other nuclear pairs (e.g., ¹H–¹³C)">Other nuclear pairs (e.g., ¹H–¹³C)</a><a href="#literature" data-ja="文献例：¹H–¹H" data-en="Literature examples: ¹H–¹H">Literature examples: ¹H–¹H</a><a href="#literature-other" data-ja="文献例：ほかの核種対" data-en="Literature examples: other nuclear pairs">Literature examples: other nuclear pairs</a><a href="#jdp4"><i>J</i>-DP4</a><a href="#ml-j-dp4"><span data-lang="en">ML-<i>J</i>-DP4</span></a></nav>
 <section class="content-section reading" id="theory">
 <h2><span data-lang="en">Terms of <i>J</i> and scaling factors</span></h2>
-<p><span data-lang="en">The spin–spin coupling constant <i>J</i> (Hz) is the sum of four terms: Fermi contact (FC), spin–dipole (SD), paramagnetic spin–orbit (PSO) and diamagnetic spin–orbit (DSO). For ¹H–¹H couplings the FC term dominates, so computing only FC and applying a scaling factor is common. Both examples below use only the Fermi contact term, each with its own scale factor for its basis set (0.9117 and 0.9155).</span></p>
+<p><span data-lang="en">The spin–spin coupling constant <i>J</i> (Hz) is the sum of four terms: Fermi contact (FC), spin–dipole (SD), paramagnetic spin–orbit (PSO) and diamagnetic spin–orbit (DSO). For ¹H–¹H couplings in most organic molecules the FC term makes the main contribution, so computing only FC and applying a scaling factor is common. Both examples below use only the Fermi contact term, each with its own scale factor for its basis set (0.9117 and 0.9155).</span></p>
 <h3 data-en="References" data-ja="参考資料">References</h3>
 <ul class="compact-list reference-list">
 <li><a href="https://doi.org/10.1021/jo200513q" target="_blank" rel="noopener noreferrer">Bally &amp; Rablen, <i>J. Org. Chem.</i> 2011, 76, 4818</a></li>
@@ -94,7 +94,7 @@ atoms=H
 <p><span data-lang="en">If the molecule contains N, O or other elements, add three lines for each element (“N 0 / 6-31G(d,p) / ****”). Keep the H block as is.</span></p><p class="muted"><span data-en="Source: " data-ja="出典：">Source: </span><a href="https://doi.org/10.1021/jo200513q" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Bally &amp; Rablen, <i>J. Org. Chem.</i> 2011, 76, 4818</a><span data-ja="（B3LYP/6-31G(d,p)u+1s）" data-en=" (B3LYP/6-31G(d,p)u+1s)"> (B3LYP/6-31G(d,p)u+1s)</span> · <a href="http://cheshirenmr.info/Instructions.htm" target="_blank" rel="noopener noreferrer" data-ja="CHESHIRE公式：Instructions" data-en="CHESHIRE: Instructions">CHESHIRE: Instructions</a></p></article>
 <h3 data-en="Scaling and averaging" data-ja="補正と平均のしかた">Scaling and averaging</h3>
 <ul class="compact-list">
-<li data-en="Multiply the signed FC values by the factor (0.9117 or 0.9155), average them over conformers, and take absolute values last if needed. For equal amounts of conformers with +8 and −6 Hz, the average is +1 Hz, not the 7 Hz obtained by averaging absolute values." data-ja="符号付きのFC値に係数（0.9117または0.9155）を掛けて配座平均し、必要なら最後に絶対値を取ります。例えば+8 Hzと−6 Hzの配座が同量なら平均は+1 Hzで、絶対値の平均（7 Hz）にはなりません。">Multiply the signed FC values by the factor (0.9117 or 0.9155), average them over conformers, and take absolute values last if needed. For equal amounts of conformers with +8 and −6 Hz, the average is +1 Hz, not the 7 Hz obtained by averaging absolute values.</li>
+<li data-en="Multiply the signed FC values by the factor (0.9117 or 0.9155), average them over conformers, and take absolute values last if needed. For equal amounts of conformers with scaled values of +8 and −6 Hz, the average is +1 Hz, not the 7 Hz obtained by averaging absolute values." data-ja="符号付きのFC値に係数（0.9117または0.9155）を掛けて配座平均し、必要なら最後に絶対値を取ります。例えば補正後の値が+8 Hzと−6 Hzの配座が同量なら平均は+1 Hzで、絶対値の平均（7 Hz）にはなりません。">Multiply the signed FC values by the factor (0.9117 or 0.9155), average them over conformers, and take absolute values last if needed. For equal amounts of conformers with scaled values of +8 and −6 Hz, the average is +1 Hz, not the 7 Hz obtained by averaging absolute values.</li>
 <li><span data-lang="en">The factors are specific to FC-only calculations with that basis augmentation. Do not use them for ordinary-basis FC or total <i>J</i>.</span></li>
 <li><span data-lang="en">In the paper&#x27;s gas-phase test, scaled RMS errors are 0.49 Hz (IOp) and 0.51 Hz (Gen), essentially equal.</span></li>
 </ul>
@@ -196,6 +196,6 @@ atoms=H
 </section>
 </div>
 </main>
-<footer><p class="copyright">© 2026 Yosuke Matsuo</p><p data-ja="最終更新：2026年12月12日" data-en="Last updated: December 12, 2026" class="copyright">Last updated: December 12, 2026</p></footer>
+<footer><p class="copyright">© 2026 Yosuke Matsuo</p><p data-ja="最終更新：2026年12月14日" data-en="Last updated: December 14, 2026" class="copyright">Last updated: December 14, 2026</p></footer>
 </body>
 </html>

@@ -1,13 +1,13 @@
 // Coord3D: the page. Reading is in parse.js, checks in analyze.js, files in export.js; this file shows them.
 // Nothing is sent anywhere: the page makes no network requests and loads no external resource (checked by the tests).
-import { strings } from './text.js?v=20261214-20';
-import { parseCoordinates } from './parse.js?v=20261214-20';
-import { trimCif } from './formats.js?v=20261214-20';
-import { analyze, spinPossible, summarizeFixes, lineRanges, distance, angle, dihedral, mirrorImage, superpose } from './analyze.js?v=20261214-20';
-import { toXyz, toXyzAll, toGjf, toOrca, toCsv, toPdb, toMol, toSdf, toMol2, fileName, defaultName } from './export.js?v=20261214-20';
-import { perceiveBondOrders, checkInputBonds } from './bondorder.js?v=20261214-20';
-import { Z_OF, vdwRadius } from './elements.js?v=20261214-20';
-import { paletteColor, setPngDpi } from './figure.js?v=20261214-20';
+import { strings } from './text.js?v=20261214-21';
+import { parseCoordinates } from './parse.js?v=20261214-21';
+import { trimCif } from './formats.js?v=20261214-21';
+import { analyze, spinPossible, summarizeFixes, lineRanges, distance, angle, dihedral, mirrorImage, superpose } from './analyze.js?v=20261214-21';
+import { toXyz, toXyzAll, toGjf, toOrca, toCsv, toPdb, toMol, toSdf, toMol2, fileName, defaultName } from './export.js?v=20261214-21';
+import { perceiveBondOrders, checkInputBonds } from './bondorder.js?v=20261214-21';
+import { Z_OF, vdwRadius } from './elements.js?v=20261214-21';
+import { paletteColor, setPngDpi } from './figure.js?v=20261214-21';
 
 const $ = id => document.getElementById(id);
 const lang = document.documentElement.lang === 'en' ? 'en' : 'ja';
@@ -459,6 +459,8 @@ const WITH_ORDERS = ['mol', 'sdf', 'mol2'];
 // { text } or { error } for the selected structure and format
 function output() {
   const s = structure(); if (!s) return { text: '' };
+  // the unit of the coordinates is not clear (nm, pm, or two units given): nothing is written
+  if (s.unitProblem) return { error: t.unitProblemSave };
   const f = settings.format, name = label(current), bonds = analyses[current].bonds;
   const opt = { charge: charges[current], mult: mults[current], route: settings.route, keywords: settings.keywords };
   if ((f === 'gjf' || f === 'orca') && !(Number.isInteger(opt.charge) && Number.isInteger(opt.mult) && opt.mult >= 1)) return { error: t.spinInput };
@@ -490,7 +492,10 @@ function renderSave() {
   const all = $('saveAll'); all.hidden = !(n > 1 && (f === 'xyz' || f === 'csv' || f === 'sdf')); if (!all.hidden) all.textContent = f === 'xyz' ? t.saveAllXyz(n) : f === 'sdf' ? t.saveAllSdf(n) : t.saveAllCsv(n);
   // SDF of all structures: the ones that cannot be written are named before saving
   const note = $('saveAllNote'); note.hidden = true; all.disabled = false;
-  if (!all.hidden && f === 'sdf') {
+  const unclear = result.structures.map((x, i) => x.unitProblem ? i : -1).filter(i => i >= 0);
+  if (!all.hidden && f !== 'sdf' && unclear.length) {
+    all.disabled = true; note.hidden = false; note.textContent = t.unitLeftOut(unclear.map(i => label(i)).join(lang === 'ja' ? '、' : ', '));
+  } else if (!all.hidden && f === 'sdf') {
     const left = sdfItems().filter(x => !x.ok).map(x => x.index);
     if (left.length) {
       const k = n - left.length; all.disabled = !k;
@@ -501,11 +506,12 @@ function renderSave() {
 }
 // every structure with whether it can be written to SDF (bond orders found, within V2000)
 function sdfItems() {
-  return result.structures.map((s, i) => { const x = { structure: s, name: label(i), bonds: analyses[i].bonds, perceived: perceived(i), index: i }; x.ok = x.perceived.ok && toSdf([x]) != null; return x; });
+  return result.structures.map((s, i) => { const x = { structure: s, name: label(i), bonds: analyses[i].bonds, perceived: perceived(i), index: i }; x.ok = !s.unitProblem && x.perceived.ok && toSdf([x]) != null; return x; });
 }
 $('saveFile').onclick = () => { const out = output(); if (structure() && out.text != null) download(`${fileName(label(current), defaultName(current))}.${EXT[settings.format]}`, out.text, settings.format === 'csv' ? 'text/csv' : 'text/plain'); };
 $('saveAll').onclick = () => {
   const all = result.structures.map((s, i) => label(i));
+  if (result.structures.some(s => s.unitProblem) && settings.format !== 'sdf') return;
   if (settings.format === 'csv') { download('structures.csv', toCsv(result.structures, all), 'text/csv'); return; }
   if (settings.format !== 'sdf') { download('structures.xyz', toXyzAll(result.structures, all), 'text/plain'); return; }
   // SDF: the structures whose bond orders were found and that fit V2000
@@ -536,7 +542,7 @@ const formulaHtml = comp => comp.map(([s, n]) => s + (n > 1 ? `<sub>${n}</sub>` 
 const some = (list, limit = 8) => list.slice(0, limit).join(lang === 'ja' ? '、' : ', ') + (list.length > limit ? ' …' : '');
 function unitText(s) {
   if ($('unit').value !== 'auto') return t.unitForced(s.unit === 'bohr' ? 'Bohr' : 'Å');
-  return s.unit === 'bohr' ? t.unitStatedBohr : s.unitStated ? t.unitStatedA : t.unitAssumed;
+  return s.unitProblem ? t.unitUnclear : s.unit === 'bohr' ? t.unitStatedBohr : s.unitStated ? t.unitStatedA : t.unitAssumed;
 }
 function notesOf(i) {
   const s = result.structures[i], a = analyses[i], out = [];
@@ -608,6 +614,7 @@ function renderReport() {
     else if (x.kind === 'columnSuspect') strong.push(t.warnColumnSuspect(x.from, x.to));
     else if (x.kind === 'zInteger') strong.push(t.warnZInteger(x.from, x.to, x.count));
     else if (x.kind === 'pdbName') strong.push(t.warnPdbName(label(x.structure), x.names.join(', ')));
+    else if (x.kind === 'unitProblem') strong.push(t.warnUnitProblem(label(x.structure), x.unit, x.line, x.text));
     else if (x.kind === 'doubleSpaced') plain.push(t.warnDoubleSpaced);
     else if (x.kind === 'flat') strong.push(t.warnFlat(label(x.structure)));
     else if (x.kind === 'cifAsym' && !plain.includes(t.warnCifAsym)) plain.push(t.warnCifAsym);
@@ -618,7 +625,7 @@ function renderReport() {
   if (formats.length) plain.unshift(t.warnFormat(formats.join(lang === 'ja' ? '、' : ', ')));
   if ($('unit').value === 'auto') {
     if (result.structures.some(s => s.unit === 'bohr')) plain.push(t.warnBohr);
-    if (result.structures.some(s => !s.unitStated)) plain.push(t.warnUnitAssumed);
+    if (result.structures.some(s => !s.unitStated && !s.unitProblem)) plain.push(t.warnUnitAssumed);
   } else if ($('unit').value === 'bohr' && n) plain.push(t.warnBohr);
   reportNotes = strong.length + plain.length + (result.unread.length ? 1 : 0); reportStrong = strong.length > 0 || result.unread.length > 0;
   $('warnings').innerHTML = strong.map(x => `<li class="strong">${esc(x)}</li>`).join('') + plain.map(x => `<li>${esc(x)}</li>`).join('');
@@ -874,14 +881,14 @@ $('paste').addEventListener('input', () => { beforeExample = null; $('exampleUnd
 // Structures from the owner's published papers, opened by a link from the publications page (?s=name). Only the names
 // listed here are loaded, from files of this site. &compare=2 (&layout=overlay) compares the first structure with another.
 const SHARED = {
-  'epicatechin-trimer': { doi: '10.1002/ejoc.202001579', source: 'Eur. J. Org. Chem. 2021, 777–781', load: () => import('./structures/epicatechin-trimer.js?v=20261214-20') },
-  'vescalagin': { doi: '10.1021/ol503212v', source: 'Org. Lett. 2015, 17, 46–49', load: () => import('./structures/vescalagin.js?v=20261214-20') },
-  'castalagin': { doi: '10.1021/ol503212v', source: 'Org. Lett. 2015, 17, 46–49', load: () => import('./structures/castalagin.js?v=20261214-20') },
-  'theacitrins': { doi: '10.1021/acs.jnatprod.5b00832', source: 'J. Nat. Prod. 2016, 79, 189–195', load: () => import('./structures/theacitrins.js?v=20261214-20') },
-  'goupiolone-b': { doi: '10.1002/anie.201706532', source: 'Angew. Chem. Int. Ed. 2017, 56, 11855–11859', load: () => import('./structures/goupiolone-b.js?v=20261214-20') },
-  'davidiin': { doi: '10.1039/d5nj01278c', source: 'New J. Chem. 2025, 49, 11068–11079', load: () => import('./structures/davidiin.js?v=20261214-20') },
-  'punicafolin': { doi: '10.1039/d5nj01278c', source: 'New J. Chem. 2025, 49, 11068–11079', load: () => import('./structures/punicafolin.js?v=20261214-20') },
-  'mallotusinin': { doi: '10.1021/acs.jnatprod.5c01064', source: 'J. Nat. Prod. 2026, 89, 64–72', load: () => import('./structures/mallotusinin.js?v=20261214-20') },
+  'epicatechin-trimer': { doi: '10.1002/ejoc.202001579', source: 'Eur. J. Org. Chem. 2021, 777–781', load: () => import('./structures/epicatechin-trimer.js?v=20261214-21') },
+  'vescalagin': { doi: '10.1021/ol503212v', source: 'Org. Lett. 2015, 17, 46–49', load: () => import('./structures/vescalagin.js?v=20261214-21') },
+  'castalagin': { doi: '10.1021/ol503212v', source: 'Org. Lett. 2015, 17, 46–49', load: () => import('./structures/castalagin.js?v=20261214-21') },
+  'theacitrins': { doi: '10.1021/acs.jnatprod.5b00832', source: 'J. Nat. Prod. 2016, 79, 189–195', load: () => import('./structures/theacitrins.js?v=20261214-21') },
+  'goupiolone-b': { doi: '10.1002/anie.201706532', source: 'Angew. Chem. Int. Ed. 2017, 56, 11855–11859', load: () => import('./structures/goupiolone-b.js?v=20261214-21') },
+  'davidiin': { doi: '10.1039/d5nj01278c', source: 'New J. Chem. 2025, 49, 11068–11079', load: () => import('./structures/davidiin.js?v=20261214-21') },
+  'punicafolin': { doi: '10.1039/d5nj01278c', source: 'New J. Chem. 2025, 49, 11068–11079', load: () => import('./structures/punicafolin.js?v=20261214-21') },
+  'mallotusinin': { doi: '10.1021/acs.jnatprod.5c01064', source: 'J. Nat. Prod. 2026, 89, 64–72', load: () => import('./structures/mallotusinin.js?v=20261214-21') },
 };
 async function openShared() {
   const q = new URLSearchParams(location.search), key = q.get('s');
