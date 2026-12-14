@@ -1,13 +1,13 @@
 // Coord3D: the page. Reading is in parse.js, checks in analyze.js, files in export.js; this file shows them.
 // Nothing is sent anywhere: the page makes no network requests and loads no external resource (checked by the tests).
-import { strings } from './text.js?v=20261214-3';
-import { parseCoordinates } from './parse.js?v=20261214-3';
-import { trimCif } from './formats.js?v=20261214-3';
-import { analyze, spinPossible, summarizeFixes, lineRanges, distance, angle, dihedral, mirrorImage, superpose } from './analyze.js?v=20261214-3';
-import { toXyz, toXyzAll, toGjf, toOrca, toCsv, toPdb, toMol, toSdf, toMol2, fileName, defaultName } from './export.js?v=20261214-3';
-import { perceiveBondOrders, checkInputBonds } from './bondorder.js?v=20261214-3';
-import { Z_OF, vdwRadius } from './elements.js?v=20261214-3';
-import { paletteColor, setPngDpi } from './figure.js?v=20261214-3';
+import { strings } from './text.js?v=20261214-4';
+import { parseCoordinates } from './parse.js?v=20261214-4';
+import { trimCif } from './formats.js?v=20261214-4';
+import { analyze, spinPossible, summarizeFixes, lineRanges, distance, angle, dihedral, mirrorImage, superpose } from './analyze.js?v=20261214-4';
+import { toXyz, toXyzAll, toGjf, toOrca, toCsv, toPdb, toMol, toSdf, toMol2, fileName, defaultName } from './export.js?v=20261214-4';
+import { perceiveBondOrders, checkInputBonds } from './bondorder.js?v=20261214-4';
+import { Z_OF, vdwRadius } from './elements.js?v=20261214-4';
+import { paletteColor, setPngDpi } from './figure.js?v=20261214-4';
 
 const $ = id => document.getElementById(id);
 const lang = document.documentElement.lang === 'en' ? 'en' : 'ja';
@@ -80,8 +80,9 @@ function makeViewer() {
   return viewer;
 }
 // the second view of two structures side by side; each turn, zoom or move of one view is copied to the other
+// unless the views are unlinked
 let syncing = false;
-function linkViews(from, to) { from.setViewChangeCallback(view => { if (syncing || !compared() || compareMode !== 'side') return; syncing = true; try { to.setView(view); } finally { syncing = false; } }); }
+function linkViews(from, to) { from.setViewChangeCallback(view => { if (syncing || !compared() || compareMode !== 'side' || !$('linkViews').checked) return; syncing = true; try { to.setView(view); } finally { syncing = false; } }); }
 function makeViewer2() {
   if (viewer2 || !makeViewer()) return viewer2;
   try { viewer2 = createViewer($('viewer2')); linkViews(viewer, viewer2); linkViews(viewer2, viewer); } catch (e) { viewer2 = null; }
@@ -162,7 +163,7 @@ function draw(fit) {
   const s = structure();
   $('viewerEmpty').hidden = !!s && !viewerFailed;
   $('clearPick').hidden = !s || !picked.length;
-  const n = result.structures.length; $('structNav').hidden = !s || n < 2; $('structPos').textContent = `${current + 1} / ${n}`;
+  const n = result.structures.length; $('structNav').hidden = !s || !canStep(); $('structPos').textContent = `${current + 1} / ${n}`;
   const other = s && compared() ? comparedAtoms() : null, side = !!other && compareMode === 'side' && !!makeViewer2();
   showCompare(other, side);
   if (!s) { $('legend').hidden = true; if (viewer) { clearView(viewer); viewer.render(); } return; }
@@ -180,7 +181,8 @@ function draw(fit) {
   }
   sideAtoms = side ? other.atoms : null;
   if (fit) fitView();
-  if (side) { viewer2.setView(viewer.getView()); viewer2.render(); }
+  // unlinked, a redraw (picking, display settings) keeps the second view's own camera
+  if (side) { if (fit || $('linkViews').checked) viewer2.setView(viewer.getView()); viewer2.render(); }
   viewer.render();
 }
 // the names of the two structures on the views, the controls and the RMSD below the view
@@ -190,7 +192,7 @@ function showCompare(other, side) {
   if (was !== side) for (const v of [viewer, viewer2]) if (v) v.resize();
   $('tag1').hidden = $('tag2').hidden = !other;
   const n = result.structures.length;
-  $('compareControls').hidden = n < 2; $('compareMode').disabled = !other;
+  $('compareControls').hidden = n < 2; $('compareMode').disabled = !other; $('linkViews').disabled = !side;
   const sel = $('compareWith'), want = ['-1', ...result.structures.map((x, i) => String(i)).filter(i => Number(i) !== current)];
   if ([...sel.options].map(o => o.value).join() !== want.join() || [...sel.options].some((o, k) => k && o.textContent !== `${Number(o.value) + 1}: ${label(Number(o.value))}`)) {
     sel.textContent = ''; sel.add(new Option(t.compareNone, '-1'));
@@ -277,7 +279,9 @@ function measureLabel(s) {
   return null;
 }
 // the previous or next structure (from the last to the first and back)
-function step(d) { const n = result.structures.length; if (n > 1) select((current + d + n) % n); }
+// no stepping when the only two structures are compared with each other
+const canStep = () => { const n = result.structures.length; return n > 2 || (n === 2 && !compared()); };
+function step(d) { const n = result.structures.length; if (canStep()) select((current + d + n) % n); }
 function showPicked() {
   const s = structure(), p = picked.map(i => s.atoms[i]), tag = picked.map(i => atomTag(s, i)).join('–');
   let text = t.pickHint;
@@ -340,7 +344,7 @@ for (const el of [$('viewer'), $('viewer2')]) {
     else if (k === 'ArrowUp') v.rotate(-15, 'x'); else if (k === 'ArrowDown') v.rotate(15, 'x');
     else if (k === '+' || k === '=' || k === ';') v.zoom(1.2); else if (k === '-') v.zoom(1 / 1.2);
     else if (k === '0') fitView(); else return;
-    e.preventDefault(); v.render(); if (k === '0') viewer.render();
+    e.preventDefault(); v.render(); if (k === '0') { viewer.render(); matchSecond(); }
   });
 }
 // Full screen: the button in the corner of the view (shown on hover or focus) toggles it.
@@ -390,7 +394,9 @@ $('mirror').onclick = () => {
   result.structures.push(m); analyses.push(analyze(m)); names.push(t.mirrorName(label(current))); charges.push(charges[current]); mults.push(mults[current]);
   renderStructures(); select(i); status(t.mirrorDone);
 };
-$('resetView').onclick = () => { if (viewer && structure()) { fitView(); viewer.render(); } };
+// the second view takes the view of the first (after a reset, or when the views are linked again)
+function matchSecond() { if (sideShown()) { viewer2.setView(viewer.getView()); viewer2.render(); } }
+$('resetView').onclick = () => { if (viewer && structure()) { fitView(); viewer.render(); matchSecond(); } };
 
 // ---- files ----
 const status = (text, error = false) => { const el = $('saveStatus'); el.textContent = text; el.classList.toggle('error', error); };
@@ -656,6 +662,7 @@ function read() {
 $('structureSelect').onchange = () => select(Number($('structureSelect').value));
 $('compareWith').onchange = () => { compareWith = Number($('compareWith').value); draw(true); };
 $('compareMode').onchange = () => { compareMode = $('compareMode').value; draw(true); };
+$('linkViews').onchange = () => { if ($('linkViews').checked) matchSecond(); };
 let timer = 0;
 // files are read asynchronously: typing, clearing, an example or another file makes a pending read stale
 let loading = 0;
@@ -819,14 +826,14 @@ $('paste').addEventListener('input', () => { beforeExample = null; $('exampleUnd
 // Structures from the owner's published papers, opened by a link from the publications page (?s=name). Only the names
 // listed here are loaded, from files of this site. &compare=2 (&layout=overlay) compares the first structure with another.
 const SHARED = {
-  'epicatechin-trimer': { doi: '10.1002/ejoc.202001579', source: 'Eur. J. Org. Chem. 2021, 777–781', load: () => import('./structures/epicatechin-trimer.js?v=20261214-3') },
-  'vescalagin': { doi: '10.1021/ol503212v', source: 'Org. Lett. 2015, 17, 46–49', load: () => import('./structures/vescalagin.js?v=20261214-3') },
-  'castalagin': { doi: '10.1021/ol503212v', source: 'Org. Lett. 2015, 17, 46–49', load: () => import('./structures/castalagin.js?v=20261214-3') },
-  'theacitrins': { doi: '10.1021/acs.jnatprod.5b00832', source: 'J. Nat. Prod. 2016, 79, 189–195', load: () => import('./structures/theacitrins.js?v=20261214-3') },
-  'goupiolone-b': { doi: '10.1002/anie.201706532', source: 'Angew. Chem. Int. Ed. 2017, 56, 11855–11859', load: () => import('./structures/goupiolone-b.js?v=20261214-3') },
-  'davidiin': { doi: '10.1039/d5nj01278c', source: 'New J. Chem. 2025, 49, 11068–11079', load: () => import('./structures/davidiin.js?v=20261214-3') },
-  'punicafolin': { doi: '10.1039/d5nj01278c', source: 'New J. Chem. 2025, 49, 11068–11079', load: () => import('./structures/punicafolin.js?v=20261214-3') },
-  'mallotusinin': { doi: '10.1021/acs.jnatprod.5c01064', source: 'J. Nat. Prod. 2026, 89, 64–72', load: () => import('./structures/mallotusinin.js?v=20261214-3') },
+  'epicatechin-trimer': { doi: '10.1002/ejoc.202001579', source: 'Eur. J. Org. Chem. 2021, 777–781', load: () => import('./structures/epicatechin-trimer.js?v=20261214-4') },
+  'vescalagin': { doi: '10.1021/ol503212v', source: 'Org. Lett. 2015, 17, 46–49', load: () => import('./structures/vescalagin.js?v=20261214-4') },
+  'castalagin': { doi: '10.1021/ol503212v', source: 'Org. Lett. 2015, 17, 46–49', load: () => import('./structures/castalagin.js?v=20261214-4') },
+  'theacitrins': { doi: '10.1021/acs.jnatprod.5b00832', source: 'J. Nat. Prod. 2016, 79, 189–195', load: () => import('./structures/theacitrins.js?v=20261214-4') },
+  'goupiolone-b': { doi: '10.1002/anie.201706532', source: 'Angew. Chem. Int. Ed. 2017, 56, 11855–11859', load: () => import('./structures/goupiolone-b.js?v=20261214-4') },
+  'davidiin': { doi: '10.1039/d5nj01278c', source: 'New J. Chem. 2025, 49, 11068–11079', load: () => import('./structures/davidiin.js?v=20261214-4') },
+  'punicafolin': { doi: '10.1039/d5nj01278c', source: 'New J. Chem. 2025, 49, 11068–11079', load: () => import('./structures/punicafolin.js?v=20261214-4') },
+  'mallotusinin': { doi: '10.1021/acs.jnatprod.5c01064', source: 'J. Nat. Prod. 2026, 89, 64–72', load: () => import('./structures/mallotusinin.js?v=20261214-4') },
 };
 async function openShared() {
   const q = new URLSearchParams(location.search), key = q.get('s');

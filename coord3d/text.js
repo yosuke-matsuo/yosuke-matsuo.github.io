@@ -21,9 +21,9 @@ export const strings = {
   pasteLabel: '座標', taskLine: '座標を貼り付けるか、ファイルをドロップしてください。', formatsLink: '対応形式と読み取り方', pastePlaceholder: 'SI の座標を貼り付けてください。\n\n例：\nC   -0.7560   0.0000   0.0000\nC    0.7560   0.0000   0.0000\nH   -1.1404   1.0164   0.0000\n…',
   unitLabel: '単位', unitAuto: '自動（記載がなければ Å）', unitAngstrom: 'Å', unitBohr: 'Bohr',
   columnsLabel: '横に並んだ表', columnsAuto: '自動', columnsSplit: '列ごとに別の構造', columnsJoin: '続けて1つの構造',
-  example: '例を選ぶ', exampleCatechin: '(+)-カテキン', exampleEthanol: 'PDFからのコピー例（改行・ページ番号の混入）', exampleSideBySide: 'PDFからのコピー例（複数の構造が横に並んだ表）', exampleReplaced: '入力を例で置き換えました。', exampleUndo: '前の入力に戻す', viewSettings: '表示の設定', compareLabel: '比べる構造', compareNone: 'なし（1画面）', compareModeLabel: '並べ方', compareSide: '2画面に並べる', compareOverlay: '重ねる', viewer2Label: '比べる構造の3D表示。左（上）の表示と同じ向きで回転します。',
+  example: '例を選ぶ', exampleCatechin: '(+)-カテキン', exampleEthanol: 'PDFからのコピー例（改行・ページ番号の混入）', exampleSideBySide: 'PDFからのコピー例（複数の構造が横に並んだ表）', exampleReplaced: '入力を例で置き換えました。', exampleUndo: '前の入力に戻す', viewSettings: '表示の設定', compareLabel: '比べる構造', compareNone: 'なし（1画面）', compareModeLabel: '並べ方', compareSide: '2画面に並べる', compareOverlay: '重ねる', linkViews: '2画面の向きを連動', viewer2Label: '比べる構造の3D表示。「2画面の向きを連動」がオンのときは、左（上）の表示と同じ向きで回転します。',
   compareRmsd: (n, rmsd, all) => `${all ? '全原子' : '水素以外の原子'} ${n} 個で重ねた RMSD：${rmsd} Å`, compareNoMatch: '元素の並びが同じでないため、重ね合わせはせず、中心だけをそろえています。', // src: a link (HTML) to the paper
-  sharedLoaded: src => `論文の SI の座標を読み込みました（${src}）。`, sharedFailed: '論文の構造を読み込めませんでした。',
+  sharedLoaded: src => `${src}。`, sharedFailed: '論文の構造を読み込めませんでした。',
   // the structures of the owner's papers (app.js SHARED): revised structures and the conditions of the calculation
   // HTML (fixed text): conformation symbols and formulas with sub- and superscripts
   sharedNotes: {
@@ -156,8 +156,8 @@ export const strings = {
   pasteLabel: 'Coordinates', taskLine: 'Paste coordinates or drop a file.', formatsLink: 'Formats and parsing', pastePlaceholder: 'Paste coordinates from an SI here.\n\nExample:\nC   -0.7560   0.0000   0.0000\nC    0.7560   0.0000   0.0000\nH   -1.1404   1.0164   0.0000\n…',
   unitLabel: 'Unit', unitAuto: 'Auto (Å unless stated)', unitAngstrom: 'Å', unitBohr: 'Bohr',
   columnsLabel: 'Side-by-side table', columnsAuto: 'Auto', columnsSplit: 'One structure per column', columnsJoin: 'One structure',
-  example: 'Choose example', exampleCatechin: '(+)-Catechin', exampleEthanol: 'Copied from a PDF (line breaks, page numbers)', exampleSideBySide: 'Copied from a PDF (structures side by side)', exampleReplaced: 'The input was replaced with the example.', exampleUndo: 'Restore previous input', viewSettings: 'Display settings', compareLabel: 'Compare with', compareNone: 'None (one view)', compareModeLabel: 'Layout', compareSide: 'Side by side', compareOverlay: 'Overlay', viewer2Label: '3D view of the structure compared. It turns with the view on the left (above).',
-  compareRmsd: (n, rmsd, all) => `RMSD after superposition over ${all ? 'all' : 'the non-hydrogen'} atoms (${n}): ${rmsd} Å`, compareNoMatch: 'The elements are not in the same order, so the structures are only centered, not superposed.', sharedLoaded: src => `Coordinates from the SI of a paper (${src}).`, sharedFailed: 'The structure of the paper could not be loaded.',
+  example: 'Choose example', exampleCatechin: '(+)-Catechin', exampleEthanol: 'Copied from a PDF (line breaks, page numbers)', exampleSideBySide: 'Copied from a PDF (structures side by side)', exampleReplaced: 'The input was replaced with the example.', exampleUndo: 'Restore previous input', viewSettings: 'Display settings', compareLabel: 'Compare with', compareNone: 'None (one view)', compareModeLabel: 'Layout', compareSide: 'Side by side', compareOverlay: 'Overlay', linkViews: 'Link the two views', viewer2Label: '3D view of the structure compared. With "Link the two views" on, it turns with the view on the left (above).',
+  compareRmsd: (n, rmsd, all) => `RMSD after superposition over ${all ? 'all' : 'the non-hydrogen'} atoms (${n}): ${rmsd} Å`, compareNoMatch: 'The elements are not in the same order, so the structures are only centered, not superposed.', sharedLoaded: src => `${src}.`, sharedFailed: 'The structure of the paper could not be loaded.',
   // HTML (fixed text): conformation symbols and formulas with sub- and superscripts
   sharedNotes: {
     'epicatechin-trimer': 'Geometry optimized at B3LYP/6-31G(d,p); single-point energies at B3LYP/6-31+G(d,p) with SMD (acetone). The lowest-energy conformer (the same in methanol).',
