@@ -8,10 +8,10 @@
 //   ignored = other lines that are not coordinates, each { line, text }
 //   notices = things to tell the user, each { kind, ... }
 // Line numbers are 1-based. Coordinates are returned in angstrom.
-import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261214-17';
-import { readFormat } from './formats.js?v=20261214-17';
-import { findBonds } from './analyze.js?v=20261214-17';
-import { gaussianUnits } from './export.js?v=20261214-17';
+import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261214-18';
+import { readFormat } from './formats.js?v=20261214-18';
+import { findBonds } from './analyze.js?v=20261214-18';
+import { gaussianUnits } from './export.js?v=20261214-18';
 
 const DUMMY = new Set(['X', 'Xx', 'Bq', 'Tv', 'Q', 'Du', 'Lp', 'Gh']);
 const MINUS_CLASS = '−–—‐‑‒﹣˗➖';
@@ -693,8 +693,10 @@ function reflowWrappedRows(rawLines, cleaned, tokens, fixes) {
 // without line breaks): ten or more "symbol x y z" groups on a line, with only a name before them and page numbers between
 // them, are put on lines of their own before reading. The lines read are numbered as in the input.
 const reRunValue = new RegExp(`^[+\\-${MINUS_CLASS}]?\\d*\\.\\d+$`);
-function splitRunOnLines(lines) {
+function splitRunOnLines(lines, options) {
   const out = [], origin = [], runs = [];
+  // a line of atoms only after a split line goes on in the text order too (the next page of the same copy)
+  let after = false;
   lines.forEach((line, i) => {
     const t = line.trim().split(/\s+/);
     const isGroup = k => k + 3 < t.length && !/^[+\-\d.]/.test(t[k]) && !!elementOf(t[k]) && [1, 2, 3].every(c => reRunValue.test(t[k + c]));
@@ -712,7 +714,12 @@ function splitRunOnLines(lines) {
       head.push(t[k]); k++;
     }
     flush();
-    if (groups < 10 || pieces.length > 2 * groups) { out.push(line); origin.push(i); return; }
+    // only a line with a name or a page number among the atoms is split (a line of atoms only is a run-on line or a row
+    // of a wide table, read as such later), and not when the columns are to be split
+    const text = pieces.length > groups, only = groups > 0 && !text;
+    if (!line.trim() || (!groups && t.length <= 3 && rePageJunk.test(line.trim()))) { out.push(line); origin.push(i); return; }
+    if (!(after && only) && (options.columns === 'split' || groups < 10 || !text || pieces.length > 2 * groups)) { after = false; out.push(line); origin.push(i); return; }
+    after = true;
     for (const p of pieces) { out.push(p); origin.push(i); }
     runs.push({ line: i + 1, atoms: groups });
   });
@@ -720,7 +727,7 @@ function splitRunOnLines(lines) {
 }
 
 export function parseCoordinates(input, options = {}) {
-  const src = String(input).replace(/\r\n?/g, '\n').split('\n'), { out, origin, runs } = splitRunOnLines(src);
+  const src = String(input).replace(/\r\n?/g, '\n').split('\n'), { out, origin, runs } = splitRunOnLines(src, options);
   const r = parseText(out, options);
   if (!runs.length) return r;
   const at = n => origin[n - 1] + 1;

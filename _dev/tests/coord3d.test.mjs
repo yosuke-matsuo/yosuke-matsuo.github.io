@@ -1660,6 +1660,19 @@ test('structures copied into one line without line breaks, with names and page n
   assert.equal(parseCoordinates(`See ${run('', ETHANE.slice(0, 3))} for details`).structures.length, 0);
 });
 
+test('a run-on line and the shorter lines after it keep the text order; split columns stay split', () => {
+  const g = k => `C ${(1.4 * k).toFixed(4)} 0.0000 0.0000`, seq = (a, b) => Array.from({ length: b - a }, (_, n) => g(a + n)).join(' ');
+  const xs = Array.from({ length: 18 }, (_, k) => +(1.4 * k).toFixed(4));
+  for (const head of ['', 'Name ']) {
+    const r = parseCoordinates([head + seq(0, 10), 'S49', seq(10, 14), seq(14, 18)].join('\n'));
+    assert.equal(r.structures.length, 1); assert.deepEqual(r.structures[0].atoms.map(a => a.x), xs);
+  }
+  // ten waters side by side in three rows: one structure per column when asked
+  const col = f => Array.from({ length: 10 }, (_, k) => f(k)).join('  ');
+  const table = [k => `O ${(3 * k).toFixed(4)} 0.0000 0.0000`, k => `H ${(3 * k + 0.96).toFixed(4)} 0.0000 0.0000`, k => `H ${(3 * k - 0.24).toFixed(4)} 0.9300 0.0000`].map(col).join('\n');
+  assert.deepEqual(parseCoordinates(table, { columns: 'split' }).structures.map(s => s.atoms.length), Array(10).fill(3));
+});
+
 test('a decimal of a Gaussian table row split by a space is joined', () => {
   const g = ETHANE.map(([e, x, y, z], k) => `${k + 1} ${e === 'C' ? 6 : 1} 0 ${x.toFixed(6)} ${y.toFixed(6)} ${z.toFixed(6)}`);
   const split = [...g]; split[2] = split[2].replace(/(\.\d{3})(\d{3}) /, '$1 $2 '); split[5] = split[5].replace(/(\.\d{5})(\d) /, '$1 $2 ');
