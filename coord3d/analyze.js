@@ -1,6 +1,6 @@
 // Composition, molecular weight, bonds from distances, and checks of a structure read by parse.js.
-import { SYMBOLS, covalentRadius, BOND_TOLERANCE } from './elements.js?v=20261214-13';
-import { ATOMIC_WEIGHTS } from './atomic-weights.js?v=20261214-13';
+import { SYMBOLS, covalentRadius, BOND_TOLERANCE } from './elements.js?v=20261214-14';
+import { ATOMIC_WEIGHTS } from './atomic-weights.js?v=20261214-14';
 
 export const CLOSE_LIMIT = 0.5; // angstrom: two atoms closer than this are reported
 // Metals of groups 1 and 2 (Li, Na, K, Rb, Cs; Mg, Ca, Sr, Ba) with the charge of their ion: their contacts with other
@@ -120,9 +120,34 @@ export function findBonds(atoms) {
       }
     }
   });
-  if (contacts.length) ringContacts(atoms, bonds, contacts);
+  if (contacts.length) {
+    const kept = throughDonor(atoms, bonds, contacts);
+    contacts.length = 0; contacts.push(...kept);
+    ringContacts(atoms, bonds, contacts);
+  }
   const order = (p, q) => p[0] - q[0] || p[1] - q[1];
   return { bonds: bonds.sort(order), contacts: contacts.sort(order), close: close.sort(order) };
+}
+
+// A cation bound to an atom with lone pairs (O, N, S, halogen, ...) is not in contact with the atoms bonded to that atom
+// that are farther from the cation: K+ chelated by the two O of a carboxylate is in contact with the O, not with the C
+// between them (nor the N of a nitrate, the S of a sulfonate, the P of a phosphine oxide, or the H of a water molecule).
+// the elements with lone pairs, with the most bonds such an atom has while it still has a lone pair (N of an amine or a
+// pyridine, not of an ammonium; P of a phosphine, not of a phosphate; S of a sulfide or a sulfoxide, not of a sulfonate)
+const LONE_PAIRS = new Map([[7, 3], [8, 2], [9, 1], [15, 3], [16, 3], [17, 1], [33, 3], [34, 3], [35, 1], [52, 3], [53, 1]]);
+function throughDonor(atoms, bonds, contacts) {
+  const adj = atoms.map(() => []);
+  for (const [i, j] of bonds) { adj[i].push(j); adj[j].push(i); }
+  const near = new Map();
+  for (const [i, j] of contacts) {
+    const [c, a] = IONIC.has(atoms[i].z) ? [i, j] : [j, i];
+    if (!near.has(c)) near.set(c, new Set());
+    near.get(c).add(a);
+  }
+  return contacts.filter(([i, j]) => {
+    const [c, a] = IONIC.has(atoms[i].z) ? [i, j] : [j, i], d = distance(atoms[c], atoms[a]);
+    return !adj[a].some(b => near.get(c).has(b) && adj[b].length <= (LONE_PAIRS.get(atoms[b].z) ?? -1) && distance(atoms[c], atoms[b]) < d);
+  });
 }
 
 // A cation over a ring (eta5 or eta6, as with an arene or a cyclopentadienide): when it is in contact with most atoms of a 5-

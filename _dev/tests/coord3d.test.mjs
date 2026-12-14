@@ -1640,6 +1640,12 @@ test('a table copied one cell per line, row by row, with one or several structur
   assert.ok(!parseCoordinates(short.join('\n')).fixes.some(x => x.kind === 'valueLines'));
 });
 
+test('a page number with a space between its digits ("-S1 5-") inside a structure', () => {
+  const L = rows(ETHANE).split('\n');
+  const r = parseCoordinates(['EQ5', ...L.slice(0, 4), '-S1 5-', ...L.slice(4)].join('\n'));
+  assert.equal(r.structures.length, 1); assert.equal(r.structures[0].name, 'EQ5'); assert.equal(r.structures[0].atoms.length, 8);
+});
+
 test('a decimal left from a row cut off at the top of a copy is not the name', () => {
   const r = parseCoordinates(['2.578231', ...rows(ETHANE).split('\n')].join('\n'));
   assert.equal(r.structures.length, 1); assert.equal(r.structures[0].name, ''); assert.equal(r.structures[0].atoms.length, 8);
@@ -1695,6 +1701,20 @@ test('contacts of a group 1 or 2 cation: with atoms that give electrons, not wit
   const atoms = [['Sr', 0, 0, 0], ['Sr', 3.85, 0, 0], ['N', 1.9, 1.8, 0], ['Si', 1.9, 0, 3.4], ['C', -3.2, 0, 0]].map(([sym, x, y, zc], k) => ({ sym, z: { Sr: 38, N: 7, Si: 14, C: 6 }[sym], x, y, zc, line: k + 1 }));
   const { bonds, contacts } = findBonds(atoms);
   assert.deepEqual(contacts, [[0, 2], [0, 4], [1, 2]]); assert.deepEqual(bonds, []);
+});
+
+test('a cation bound to atoms with lone pairs is not in contact with the atoms behind them', () => {
+  const mk = list => list.map(([sym, x, y, zc], k) => ({ sym, z: { K: 19, Na: 11, C: 6, H: 1, O: 8, P: 15 }[sym], x, y, zc, line: k + 1 }));
+  const pairs = atoms => findBonds(atoms).contacts.map(([i, j]) => atoms[i].sym + (i + 1) + '-' + atoms[j].sym + (j + 1));
+  // K+ chelated by a formate: K...O 2.51 A twice, K...C 2.80 A between them
+  const formate = mk([['C', 0, 0, 0], ['O', 0.57, 1.11, 0], ['O', 0.57, -1.11, 0], ['H', -1.1, 0, 0], ['K', 2.8, 0, 0]]);
+  assert.deepEqual(pairs(formate), ['O2-K5', 'O3-K5']);
+  // Na+ on two O of a phosphate: the P (four bonds, no lone pair) does not take the contact of an O away
+  const phosphate = mk([['P', 0, 0, 0], ['O', 0.9, 1.2, 0], ['O', 0.9, -1.2, 0], ['O', -0.9, 0, 1.2], ['O', -0.9, 0, -1.2], ['Na', 2.6, 0, 0]]);
+  assert.deepEqual(pairs(phosphate), ['O2-Na6', 'O3-Na6']);
+  // the H of a water molecule on Na+ (Na...O 2.33 A, Na...H 2.35 A, within the limit of 2.36 A) is not in contact
+  const water = mk([['O', 0, 0, 0], ['H', 0.18, 0.953, 0], ['H', -0.3, 0.92, 0], ['Na', 2.33, 0, 0]]);
+  assert.deepEqual(pairs(water), ['O1-Na4']);
 });
 
 test('a cation over an aromatic ring is in contact with all atoms of the ring', () => {
