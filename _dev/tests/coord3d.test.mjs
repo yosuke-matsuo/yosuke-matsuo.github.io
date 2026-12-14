@@ -969,23 +969,36 @@ test('units: the unit after "coordinates" wins over units of energies, dipoles a
   }
 });
 
-test('units: nm, pm and two units for the coordinates are reported and the structure is marked; other "nm" is not a unit', () => {
-  for (const [head, x, unit] of [['Units=nm', 0.123, 'nm'], ['Cartesian coordinates (pm)', 123, 'pm'], ['Coordinates in nm', 0.123, 'nm'], ['Cartesian coordinates (Å), coordinates (Bohr)', 1.23, 'conflict']]) {
+test('units: nm and pm are converted to Å; two units for the coordinates are reported and the structure is marked; other "nm" is not a unit', () => {
+  for (const [head, x, unit] of [['Units=nm', 0.123, 'nm'], ['Cartesian coordinates (pm)', 123, 'pm'], ['Coordinates in nm', 0.123, 'nm'], ['Coordinates (in nanometers)', 0.123, 'nm']]) {
     const r = parseCoordinates(`2\n${head}\nC 0 0 0\nO ${x} 0 0`), s = r.structures[0];
-    assert.equal(s.unitProblem, unit, head); assert.equal(s.unitStated, false, head); assert.equal(s.atoms[1].x, x, head);
-    assert.deepEqual(r.notices.filter(n => n.kind === 'unitProblem'), [{ kind: 'unitProblem', structure: 0, unit, line: 2, text: head }]);
+    assert.equal(s.unit, unit, head); assert.equal(s.unitStated, true, head); assert.equal(s.unitProblem, undefined, head);
+    assert.ok(Math.abs(s.atoms[1].x - 1.23) < 1e-9, head);
   }
-  // a unit chosen on the page settles two units given; nm stays marked
-  assert.equal(parseCoordinates('2\nCartesian coordinates (Å), coordinates (Bohr)\nC 0 0 0\nO 1.23 0 0', { unit: 'angstrom' }).structures[0].unitProblem, undefined);
-  assert.equal(parseCoordinates('2\nUnits=nm\nC 0 0 0\nO 0.123 0 0', { unit: 'angstrom' }).structures[0].unitProblem, 'nm');
+  const head = 'Cartesian coordinates (Å), coordinates (Bohr)', r = parseCoordinates(`2\n${head}\nC 0 0 0\nO 1.23 0 0`), s = r.structures[0];
+  assert.equal(s.unitProblem, 'conflict'); assert.equal(s.unitStated, false); assert.equal(s.atoms[1].x, 1.23);
+  assert.deepEqual(r.notices.filter(n => n.kind === 'unitProblem'), [{ kind: 'unitProblem', structure: 0, unit: 'conflict', line: 2, text: head }]);
+  // a unit chosen on the page settles two units given
+  assert.equal(parseCoordinates(`2\n${head}\nC 0 0 0\nO 1.23 0 0`, { unit: 'angstrom' }).structures[0].unitProblem, undefined);
   // a wavelength, a time and a name with "nm" or "pm" in it are not units of the coordinates
-  for (const head of ['irradiated at 254 nm for 3 h', 'TS-pm1', 'NMe2 complex (nm)']) {
+  for (const head of ['irradiated at 254 nm for 3 h', 'TS-pm1', 'NMe2 complex (nm)', 'Conformer 1 (589.3 nm, +15 nm shift)']) {
     const s = parseCoordinates(`2\n${head}\nC 0 0 0\nO 1.23 0 0`).structures[0];
-    assert.equal(s.unitProblem, undefined, head); assert.equal(s.unit, 'angstrom', head);
+    assert.equal(s.unitProblem, undefined, head); assert.equal(s.unit, 'angstrom', head); assert.equal(s.unitStated, false, head);
   }
   // each structure has its own heading
   const two = parseCoordinates('A\nCartesian coordinates (pm)\nC 0 0 0\nO 123 0 0\n\nB\nCartesian coordinates (Å)\nC 0 0 0\nO 1.23 0 0');
-  assert.deepEqual(two.structures.map(s => [s.name, s.unitProblem ?? null, s.unitStated]), [['A', 'pm', false], ['B', null, true]]);
+  assert.deepEqual(two.structures.map(s => [s.name, s.unit, Math.round(s.atoms[1].x * 100) / 100]), [['A', 'pm', 1.23], ['B', 'angstrom', 1.23]]);
+});
+
+test('units: a unit in the title of one structure holds for that structure only; a heading holds for the structures after it', () => {
+  const xyz = '3\nWater (Bohr)\nO 0 0 0.2217\nH 0 1.4309 -0.8867\nH 0 -1.4309 -0.8867\n2\nConformer 2, E = -1.175482\nH 0 0 0\nH 0 0 0.74';
+  const r = parseCoordinates(xyz);
+  assert.deepEqual(r.structures.map(s => [s.unit, s.unitStated]), [['bohr', true], ['angstrom', false]]);
+  assert.ok(Math.abs(r.structures[1].atoms[1].zc - 0.74) < 1e-9);
+  for (const head of ['All coordinates are in Bohr.', 'Cartesian coordinates (Bohr)']) {
+    const g = parseCoordinates(`${head}\n\nConformer 1\nH 0 0 0\nH 0 0 1.4\n\nConformer 2\nH 0 0 0\nH 0 0 1.4`);
+    assert.deepEqual(g.structures.map(s => s.unit), ['bohr', 'bohr'], head);
+  }
 });
 
 test('ghost atoms: ORCA H: in a * xyz block and Gaussian H-Bq are left out', () => {
