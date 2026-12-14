@@ -581,3 +581,27 @@ date_jst	commit	label	set	reader	files	files_ok	structs	structs_ok	extra	atoms	t
 2026-12-14 13:39	809fec2	Drive SI fixes: run-on Gaussian heads, energy-table rows, names, cation contacts	drive	pypdf	0	0	0	0	0	33844	34089	202	475	0
 2026-12-14 13:39	809fec2	Drive SI fixes: run-on Gaussian heads, energy-table rows, names, cation contacts	drive	pdfminer	0	0	0	0	0	33068	33152	655	936	0
 2026-12-14 13:39	809fec2	Drive SI fixes: run-on Gaussian heads, energy-table rows, names, cation contacts	drive	poppler	0	0	0	0	0	17921	9059	292	591	0
+2026-12-14 14:20	403b28f	Page numbers with spaced digits; cation contacts through lone-pair atoms	syn	pdfium	11	11	17	17	0	279	279	0	17	0
+2026-12-14 14:20	403b28f	Page numbers with spaced digits; cation contacts through lone-pair atoms	syn	pdfjs	11	11	17	17	0	279	270	0	17	0
+2026-12-14 14:20	403b28f	Page numbers with spaced digits; cation contacts through lone-pair atoms	syn	poppler-layout	11	11	17	17	0	279	279	0	17	0
+2026-12-14 14:20	403b28f	Page numbers with spaced digits; cation contacts through lone-pair atoms	syn	pypdf	11	9	17	13	3	279	126	0	16	0
+2026-12-14 14:20	403b28f	Page numbers with spaced digits; cation contacts through lone-pair atoms	syn	pdfminer	11	6	17	12	1	176	44	0	13	0
+2026-12-14 14:20	403b28f	Page numbers with spaced digits; cation contacts through lone-pair atoms	syn	poppler	11	2	17	5	7	116	0	7	12	0
+2026-12-14 14:20	403b28f	Page numbers with spaced digits; cation contacts through lone-pair atoms	real	pdfium	0	0	0	0	0	23693	25005	226	684	0
+2026-12-14 14:20	403b28f	Page numbers with spaced digits; cation contacts through lone-pair atoms	real	pdfjs	0	0	0	0	0	23814	25176	205	675	0
+2026-12-14 14:20	403b28f	Page numbers with spaced digits; cation contacts through lone-pair atoms	real	poppler-layout	0	0	0	0	0	23738	25176	258	698	0
+2026-12-14 14:20	403b28f	Page numbers with spaced digits; cation contacts through lone-pair atoms	real	pypdf	0	0	0	0	0	23585	23486	347	809	0
+2026-12-14 14:20	403b28f	Page numbers with spaced digits; cation contacts through lone-pair atoms	real	pdfminer	0	0	0	0	0	16819	16308	152	507	0
+2026-12-14 14:20	403b28f	Page numbers with spaced digits; cation contacts through lone-pair atoms	real	poppler	0	0	0	0	0	6236	2000	222	404	0
+2026-12-14 14:20	403b28f	Page numbers with spaced digits; cation contacts through lone-pair atoms	epmc	pdfium	0	0	0	0	0	23386	25170	102	342	0
+2026-12-14 14:20	403b28f	Page numbers with spaced digits; cation contacts through lone-pair atoms	epmc	pdfjs	0	0	0	0	0	23378	25523	105	340	0
+2026-12-14 14:20	403b28f	Page numbers with spaced digits; cation contacts through lone-pair atoms	epmc	poppler-layout	0	0	0	0	0	20995	25547	372	566	0
+2026-12-14 14:20	403b28f	Page numbers with spaced digits; cation contacts through lone-pair atoms	epmc	pypdf	0	0	0	0	0	23386	25517	103	338	0
+2026-12-14 14:20	403b28f	Page numbers with spaced digits; cation contacts through lone-pair atoms	epmc	pdfminer	0	0	0	0	0	20579	20976	499	747	0
+2026-12-14 14:20	403b28f	Page numbers with spaced digits; cation contacts through lone-pair atoms	epmc	poppler	0	0	0	0	0	9481	14772	679	871	0
+2026-12-14 14:20	403b28f	Page numbers with spaced digits; cation contacts through lone-pair atoms	drive	pdfium	0	0	0	0	0	33881	30545	193	472	0
+2026-12-14 14:20	403b28f	Page numbers with spaced digits; cation contacts through lone-pair atoms	drive	pdfjs	0	0	0	0	0	33885	34291	197	475	0
+2026-12-14 14:20	403b28f	Page numbers with spaced digits; cation contacts through lone-pair atoms	drive	poppler-layout	0	0	0	0	0	33814	34347	267	545	0
+2026-12-14 14:20	403b28f	Page numbers with spaced digits; cation contacts through lone-pair atoms	drive	pypdf	0	0	0	0	0	33844	34089	202	475	0
+2026-12-14 14:20	403b28f	Page numbers with spaced digits; cation contacts through lone-pair atoms	drive	pdfminer	0	0	0	0	0	33068	33152	655	936	0
+2026-12-14 14:20	403b28f	Page numbers with spaced digits; cation contacts through lone-pair atoms	drive	poppler	0	0	0	0	0	17921	9059	292	591	0
