@@ -533,3 +533,27 @@ date_jst	commit	label	set	reader	files	files_ok	structs	structs_ok	extra	atoms	t
 2026-12-14 12:57	ef138bd	Figure-split structure joined; serial-numbered table not read as atoms	drive	pypdf	0	0	0	0	0	33864	34089	215	488	0
 2026-12-14 12:57	ef138bd	Figure-split structure joined; serial-numbered table not read as atoms	drive	pdfminer	0	0	0	0	0	34137	33152	1717	1998	0
 2026-12-14 12:57	ef138bd	Figure-split structure joined; serial-numbered table not read as atoms	drive	poppler	0	0	0	0	0	18145	9059	469	769	0
+2026-12-14 13:21	d21ac66	Cell-per-line tables, ONIOM inputs, heading above a caption, number-only and SCF lines not names	syn	pdfium	11	11	17	17	0	279	279	0	17	0
+2026-12-14 13:21	d21ac66	Cell-per-line tables, ONIOM inputs, heading above a caption, number-only and SCF lines not names	syn	pdfjs	11	11	17	17	0	279	270	0	17	0
+2026-12-14 13:21	d21ac66	Cell-per-line tables, ONIOM inputs, heading above a caption, number-only and SCF lines not names	syn	poppler-layout	11	11	17	17	0	279	279	0	17	0
+2026-12-14 13:21	d21ac66	Cell-per-line tables, ONIOM inputs, heading above a caption, number-only and SCF lines not names	syn	pypdf	11	9	17	13	3	279	126	0	16	0
+2026-12-14 13:21	d21ac66	Cell-per-line tables, ONIOM inputs, heading above a caption, number-only and SCF lines not names	syn	pdfminer	11	6	17	12	2	177	44	1	14	0
+2026-12-14 13:21	d21ac66	Cell-per-line tables, ONIOM inputs, heading above a caption, number-only and SCF lines not names	syn	poppler	11	2	17	5	9	118	0	9	14	0
+2026-12-14 13:21	d21ac66	Cell-per-line tables, ONIOM inputs, heading above a caption, number-only and SCF lines not names	real	pdfium	0	0	0	0	0	23708	25005	233	691	0
+2026-12-14 13:21	d21ac66	Cell-per-line tables, ONIOM inputs, heading above a caption, number-only and SCF lines not names	real	pdfjs	0	0	0	0	0	23828	25176	211	681	0
+2026-12-14 13:21	d21ac66	Cell-per-line tables, ONIOM inputs, heading above a caption, number-only and SCF lines not names	real	poppler-layout	0	0	0	0	0	23755	25176	267	707	0
+2026-12-14 13:21	d21ac66	Cell-per-line tables, ONIOM inputs, heading above a caption, number-only and SCF lines not names	real	pypdf	0	0	0	0	0	23638	23486	356	810	0
+2026-12-14 13:21	d21ac66	Cell-per-line tables, ONIOM inputs, heading above a caption, number-only and SCF lines not names	real	pdfminer	0	0	0	0	0	16847	16308	180	535	0
+2026-12-14 13:21	d21ac66	Cell-per-line tables, ONIOM inputs, heading above a caption, number-only and SCF lines not names	real	poppler	0	0	0	0	0	6367	2000	267	449	0
+2026-12-14 13:21	d21ac66	Cell-per-line tables, ONIOM inputs, heading above a caption, number-only and SCF lines not names	epmc	pdfium	0	0	0	0	0	23394	25170	110	350	0
+2026-12-14 13:21	d21ac66	Cell-per-line tables, ONIOM inputs, heading above a caption, number-only and SCF lines not names	epmc	pdfjs	0	0	0	0	0	23386	25523	113	348	0
+2026-12-14 13:21	d21ac66	Cell-per-line tables, ONIOM inputs, heading above a caption, number-only and SCF lines not names	epmc	poppler-layout	0	0	0	0	0	20937	25547	314	508	0
+2026-12-14 13:21	d21ac66	Cell-per-line tables, ONIOM inputs, heading above a caption, number-only and SCF lines not names	epmc	pypdf	0	0	0	0	0	23393	25517	110	345	0
+2026-12-14 13:21	d21ac66	Cell-per-line tables, ONIOM inputs, heading above a caption, number-only and SCF lines not names	epmc	pdfminer	0	0	0	0	0	20626	20976	547	795	0
+2026-12-14 13:21	d21ac66	Cell-per-line tables, ONIOM inputs, heading above a caption, number-only and SCF lines not names	epmc	poppler	0	0	0	0	0	9527	14772	793	982	0
+2026-12-14 13:21	d21ac66	Cell-per-line tables, ONIOM inputs, heading above a caption, number-only and SCF lines not names	drive	pdfium	0	0	0	0	0	33906	30545	211	490	0
+2026-12-14 13:21	d21ac66	Cell-per-line tables, ONIOM inputs, heading above a caption, number-only and SCF lines not names	drive	pdfjs	0	0	0	0	0	33910	34291	215	493	0
+2026-12-14 13:21	d21ac66	Cell-per-line tables, ONIOM inputs, heading above a caption, number-only and SCF lines not names	drive	poppler-layout	0	0	0	0	0	33873	34347	317	595	0
+2026-12-14 13:21	d21ac66	Cell-per-line tables, ONIOM inputs, heading above a caption, number-only and SCF lines not names	drive	pypdf	0	0	0	0	0	33864	34089	215	488	0
+2026-12-14 13:21	d21ac66	Cell-per-line tables, ONIOM inputs, heading above a caption, number-only and SCF lines not names	drive	pdfminer	0	0	0	0	0	34137	33152	1717	1998	0
+2026-12-14 13:21	d21ac66	Cell-per-line tables, ONIOM inputs, heading above a caption, number-only and SCF lines not names	drive	poppler	0	0	0	0	0	18145	9059	407	706	0
