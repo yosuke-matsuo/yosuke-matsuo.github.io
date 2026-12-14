@@ -8,10 +8,10 @@
 //   ignored = other lines that are not coordinates, each { line, text }
 //   notices = things to tell the user, each { kind, ... }
 // Line numbers are 1-based. Coordinates are returned in angstrom.
-import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261214-18';
-import { readFormat } from './formats.js?v=20261214-18';
-import { findBonds } from './analyze.js?v=20261214-18';
-import { gaussianUnits } from './export.js?v=20261214-18';
+import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261214-19';
+import { readFormat } from './formats.js?v=20261214-19';
+import { findBonds } from './analyze.js?v=20261214-19';
+import { gaussianUnits } from './export.js?v=20261214-19';
 
 const DUMMY = new Set(['X', 'Xx', 'Bq', 'Tv', 'Q', 'Du', 'Lp', 'Gh']);
 const MINUS_CLASS = '−–—‐‑‒﹣˗➖';
@@ -692,7 +692,9 @@ function reflowWrappedRows(rawLines, cleaned, tokens, fixes) {
 // A whole structure copied into one line ("CPb-Li C x y z C x y z ... S11 H x y z ...", as some PDF viewers copy a page
 // without line breaks): ten or more "symbol x y z" groups on a line, with only a name before them and page numbers between
 // them, are put on lines of their own before reading. The lines read are numbered as in the input.
-const reRunValue = new RegExp(`^[+\\-${MINUS_CLASS}]?\\d*\\.\\d+$`);
+// (a coordinate may be written as "0", for an atom on an axis; other integers are taken as text, such as "3" in a
+// table of NMR shifts after the coordinates)
+const reRunValue = new RegExp(`^[+\\-${MINUS_CLASS}]?(?:\\d*\\.\\d+|0\\.?)$`);
 function splitRunOnLines(lines, options) {
   const out = [], origin = [], runs = [];
   // a line of atoms only after a split line goes on in the text order too (the next page of the same copy)

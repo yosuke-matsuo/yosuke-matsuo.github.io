@@ -1673,6 +1673,15 @@ test('a run-on line and the shorter lines after it keep the text order; split co
   assert.deepEqual(parseCoordinates(table, { columns: 'split' }).structures.map(s => s.atoms.length), Array(10).fill(3));
 });
 
+test('a one-line copy with integer coordinates ("0") keeps those atoms', () => {
+  const line = 'Name ' + Array.from({ length: 12 }, (_, k) => `C ${(1.4 * k).toFixed(4)} ${k < 2 ? '0' : '0.0000'} 0.0000`).join(' ');
+  const r = parseCoordinates(line);
+  assert.deepEqual(r.structures.map(s => [s.name, s.atoms.length]), [['Name', 12]]);
+  // other integers are text (a table of shifts after the coordinates: "C 3 79.29 0.13")
+  const more = parseCoordinates(line + ' Table S2 13C NMR C 3 79.29 0.13 C 4 74.63 0.13');
+  assert.deepEqual(more.structures.map(s => [s.name, s.atoms.length]), [['Name', 12]]);
+});
+
 test('a decimal of a Gaussian table row split by a space is joined', () => {
   const g = ETHANE.map(([e, x, y, z], k) => `${k + 1} ${e === 'C' ? 6 : 1} 0 ${x.toFixed(6)} ${y.toFixed(6)} ${z.toFixed(6)}`);
   const split = [...g]; split[2] = split[2].replace(/(\.\d{3})(\d{3}) /, '$1 $2 '); split[5] = split[5].replace(/(\.\d{5})(\d) /, '$1 $2 ');
