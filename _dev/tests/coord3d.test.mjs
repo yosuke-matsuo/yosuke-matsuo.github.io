@@ -59,9 +59,11 @@ test('2. XYZ with count and title lines, several structures in a row', () => {
 test('3. atomic numbers in place of symbols', () => {
   const s = one('6  -0.756  0.000  0.000\n6  0.756  0.000  0.000\n1  -1.1404  0.6586  0.7845\n');
   same(s, ETHANE.slice(0, 3)); assert.deepEqual(s.result.notices, []);
-  // 1, 2, 3 in the first column: probably serial numbers
-  const serial = parseCoordinates('1 0.1 0.2 0.3\n2 1.1 0.2 0.3\n3 2.1 0.2 0.3\n');
-  assert.deepEqual(serial.notices.map(n => n.kind), ['serialAsZ']);
+  // 1, 2, 3 … in the first column: serial numbers (a table of 13C shifts), not read as a structure
+  const serial = parseCoordinates('Table S2. 13C NMR data\nC δC (natural) δC (synthetic) ΔδC\n1 53.0 52.2 0.8\n2 85.8 85.0 0.8\n3 97.1 96.4 0.7\n4 101.3 100.5 0.8\n');
+  assert.equal(serial.structures.length, 0); assert.deepEqual(serial.unread.map(u => [u.line, u.reason]), [[3, 'serialNumber'], [4, 'serialNumber'], [5, 'serialNumber'], [6, 'serialNumber']]);
+  // the same numbers out of order are atomic numbers
+  assert.equal(parseCoordinates('6 0.000 0.000 0.000\n1 0.000 0.000 1.090\n8 1.200 0.000 0.000\n').structures.length, 1);
 });
 
 test('4. numbered labels: C1, H12, C(1), 1 C', () => {
@@ -1389,6 +1391,22 @@ test('SI files saved by the owner: running foot at the end, a compound number ov
   same(one([W3[0], '', W3[1], '', W3[2]].join('\n')), WATER);
   for (const t of [[...W3, '', ...W3], [...L, '', ...far], ['A', ...W3, '', 'B', ...W3]])
     assert.deepEqual(parseCoordinates(t.join('\n')).structures.map(s => s.atoms.length), [t.length > 10 ? 8 : 3, 3]);
+  // a figure and a page break inside a structure (many lines of labels and a caption): the rows after it are joined
+  // when they have no heading of their own and are a piece of the same molecule
+  const fig = ['AcO', 'OAc', 'TS1Ac_DCM', '(4.6)', 'Friedel-Crafts reaction', 'ωB97X-D/6-311++G** (SMD, DCM)', 'S9'];
+  const ethaneFig = one(['ethane.log', 'Charge = 0, Spin = 1', ...L.slice(0, 3), ...fig, ...L.slice(3)].join('\n'));
+  same(ethaneFig, ETHANE); assert.equal(ethaneFig.name, 'ethane.log'); assert.ok(ethaneFig.result.fixes.some(f => f.kind === 'figureJoined'));
+  // whole molecules on either side of a figure, the rows after a charge and multiplicity line, and a piece that is far
+  // from the rows above stay apart
+  for (const t of [[...W3, ...fig, ...W3], [...L.slice(0, 3), ...fig, 'Charge = 0, Spin = 1', ...L.slice(3)], [...L.slice(0, 3), ...fig, ...L.slice(3).map(l => l.replace(/^(\S+)\s+(\S+)/, (m, e, x) => `${e} ${(+x + 10).toFixed(4)}`))]])
+    assert.equal(parseCoordinates(t.join('\n')).structures.length, 2, t.join(' / '));
+  // a heading above a method caption, a name on the caption line and a file name keep the second structure and its
+  // charge and multiplicity
+  for (const h of [['TS2 (charge 1, mult 2)', 'B3LYP/6-31G(d)'], ['TS2 B3LYP/6-31G(d)'], ['TS2.log', 'B3LYP/6-31G(d)']]) {
+    const r = parseCoordinates(['TS1', ...L.slice(0, 3), ...h, ...L.slice(3)].join('\n'));
+    assert.equal(r.structures.length, 2, h.join(' / ')); assert.match(r.structures[1].name, /^TS2/, h.join(' / '));
+    if (h.length === 2 && /charge/.test(h[0])) { assert.equal(r.structures[1].charge, 1); assert.equal(r.structures[1].mult, 2); }
+  }
   // a number broken by a line break in a row short of coordinates is put back when every other coordinate has the
   // same number of decimals; a whole row is not changed (the line after it may be a page number) and the line after
   // it is listed as skipped
@@ -1574,6 +1592,109 @@ test('a Gaussian orientation table copied one value per line, row by row, is reb
   assert.equal(five.structures[0].atoms.map(a => a.sym).join(''), 'OHH');
   // numbers that do not count up from 1 are not taken as such a table
   assert.ok(!parseCoordinates(['1', '8', '0', '0.1', '0.2', '0.3', '3', '1', '0', '0.4', '0.5', '0.6'].join('\n')).fixes.some(x => x.kind === 'valueLines'));
+});
+
+test('a table copied one cell per line, row by row, with one or several structures side by side', () => {
+  // "Conformer 1 ⏎ ... ⏎ Row ⏎ Symbol ⏎ X ⏎ Y ⏎ Z ⏎ X ⏎ Y ⏎ Z ⏎ 1 ⏎ C ⏎ x ⏎ y ⏎ z ⏎ x ⏎ y ⏎ z ⏎ 2 ⏎ ...", with a publisher's
+  // line run on after the last value of a row and a page number before the next row
+  const moved = c => ETHANE.map(([e, x, y, z]) => [e, x + 10 * c, y, z]);
+  const cells = w => {
+    const out = [];
+    for (let c = 0; c < w; c++) out.push(`Conformer ${c + 9}`);
+    out.push('Row', 'Symbol'); for (let c = 0; c < w; c++) out.push('X', 'Y', 'Z');
+    ETHANE.forEach((a, r) => {
+      out.push(String(r + 1), a[0]);
+      for (let c = 0; c < w; c++) out.push(...moved(c)[r].slice(1).map(v => v.toFixed(6)));
+      if (r === 4) { out[out.length - 1] += ' Downloaded from pubs. acs. org/ doi/ suppl/ by guest on 14 December 2026'; out.push('91'); }
+    });
+    return out.join('\n');
+  };
+  for (const w of [1, 2, 4]) {
+    const r = parseCoordinates(cells(w));
+    assert.equal(r.structures.length, w, `width ${w}`);
+    r.structures.forEach((s, c) => {
+      assert.equal(s.name, `Conformer ${c + 9}`);
+      assert.deepEqual(s.atoms.map(a => [a.sym, a.x, a.y, a.zc]), moved(c));
+    });
+    assert.equal(r.unread.length, 0);
+    assert.ok(r.fixes.some(x => x.kind === 'valueLines'));
+  }
+  // without the names of the structures, the columns are still separate structures
+  const noNames = parseCoordinates(cells(2).split('\n').slice(2).join('\n'));
+  assert.equal(noNames.structures.length, 2); assert.deepEqual(noNames.structures.map(s => s.atoms.length), [8, 8]);
+  // a page number between rows 1 and 2, before the number of structures is known
+  for (const w of [1, 2]) {
+    const pg = cells(w).split('\n'); pg.splice(pg.indexOf('2'), 0, '57');
+    assert.deepEqual(parseCoordinates(pg.join('\n')).structures.map(s => s.atoms.length), Array(w).fill(8), `page number, width ${w}`);
+  }
+  // a long table of two structures without names is read in a short time (each cell is looked at a bounded number of times)
+  const many = ['Row', 'Symbol', 'X', 'Y', 'Z', 'X', 'Y', 'Z'];
+  for (let r = 0; r < 20000; r++) many.push(String(r + 1), 'C', ...[r * 1.5, 0, 0, r * 1.5, 0, 10].map(v => v.toFixed(4)));
+  const t0 = Date.now(), big = parseCoordinates(many.join('\n'));
+  assert.deepEqual(big.structures.map(s => s.atoms.length), [20000, 20000]);
+  assert.ok(Date.now() - t0 < 6000, `took ${Date.now() - t0} ms`);
+  // row numbers that do not count up, or a coordinate missing in a row, are not read as such a table
+  const bad = cells(2).split('\n'); bad[bad.indexOf('2')] = '3';
+  assert.ok(!parseCoordinates(bad.join('\n')).fixes.some(x => x.kind === 'valueLines'));
+  const short = cells(1).split('\n'); short.splice(short.indexOf('2') - 1, 1);
+  assert.ok(!parseCoordinates(short.join('\n')).fixes.some(x => x.kind === 'valueLines'));
+});
+
+test('a decimal left from a row cut off at the top of a copy is not the name', () => {
+  const r = parseCoordinates(['2.578231', ...rows(ETHANE).split('\n')].join('\n'));
+  assert.equal(r.structures.length, 1); assert.equal(r.structures[0].name, ''); assert.equal(r.structures[0].atoms.length, 8);
+  assert.equal(parseCoordinates(['TS-2.5', ...rows(ETHANE).split('\n')].join('\n')).structures[0].name, 'TS-2.5');
+});
+
+test('energy lines of an SCF value and a wavenumber run on into cm-1 are not the name', () => {
+  const r = parseCoordinates(['4-M.log', 'SCF (wB97XD) = -1234.95240292', 'E(SCF)+ZPE(0 K)= -1233.332437', 'S71', 'H(298 K)= -1233.254072',
+    'G(298 K)= -1233.452687', 'Lowest Frequency = 11.5986cm-1', ...rows(ETHANE).split('\n')].join('\n'));
+  assert.equal(r.structures[0].name, '4-M.log');
+});
+
+test('a Gaussian ONIOM input: atom types and charges, freeze codes, layers and link atoms', () => {
+  const text = ['%chk=ts.chk', '#p opt oniom(b3lyp/6-31g(d):amber=hardfirst) geom=connectivity', '', 'ethane ONIOM', '', '0 1 0 1 0 1',
+    ...ETHANE.map(([e, x, y, z], k) => `${e}-${e === 'C' ? 'CT' : 'HC'}-${e === 'C' ? '-0.0180' : '0.0060'} ${k < 2 ? 0 : -1} ${x.toFixed(6)} ${y.toFixed(6)} ${z.toFixed(6)} ${k < 2 ? 'H' : 'L'}${k === 2 ? ' H-HC 1' : ''}`), ''].join('\n');
+  const r = parseCoordinates(text);
+  assert.equal(r.structures.length, 1);
+  const s = r.structures[0];
+  assert.equal(s.name, 'ethane ONIOM'); assert.equal(s.charge, 0); assert.equal(s.mult, 1);
+  assert.deepEqual(s.atoms.map(a => [a.sym, a.x, a.y, a.zc]), ETHANE);
+  assert.equal(r.unread.length, 0);
+  // a 2-layer line of charges and multiplicities gives the whole system's
+  const two = parseCoordinates(['TS', '-1 2 0 1', ...text.split('\n').slice(6)].join('\n')).structures[0];
+  assert.equal(two.charge, -1); assert.equal(two.mult, 2);
+});
+
+test('SI layouts found in the Drive SI files: headings run on into a row, tables of energies, labels and captions', () => {
+  // the first row of a Gaussian table run on after the column headings and the dashes, or after the dashes only
+  const g = ETHANE.map(([e, x, y, z], k) => `${k + 1} ${e === 'C' ? 6 : 1} 0 ${x.toFixed(6)} ${y.toFixed(6)} ${z.toFixed(6)}`);
+  for (const head of [['Center Atomic Atomic Coordinates (Angstroms)', `Number Number Type X Y Z ${'-'.repeat(40)} ${g[0]}`], ['Number Number Type X Y Z', `${'-'.repeat(40)} ${g[0]}`]]) {
+    const s = one(['Input orientation:', ...head, ...g.slice(1), '-'.repeat(40)].join('\n'));
+    assert.deepEqual(s.atoms.map(a => [a.sym, a.x, a.y, a.zc]), ETHANE);
+  }
+  // rows of tables of energies, wavenumbers, crystal data and corrections are not atoms ("TS", "HF" and "n-INT" are not
+  // tennessine, hafnium and nitrogen)
+  for (const t of ['INT1 -6074.36321309 0.00000000 0.00\nTS -6074.34083626 0.02237683 14.04\nn-INT -6074.38064121 -0.01742801 -10.94',
+    'Int2 -6097.562953177457 0.008855646095 5.56\nTS3 -6097.505988406580 0.065820416972 41.30',
+    'H-corr_B3LYP 0.141476 0.564320 0.276200 0.085575 0.022918', 'O(6) 1138.90 0.01 1050.5 0.00\nO(7) 1263.50 0.05 1248.2 0.24',
+    'F(000) 5368 2656 2492', 'HF -6.85 +0.85 7.70\nHF -5.36 -0.19 5.17', 'O\n10.7\n28.2\n36.5\nS\n8\n1\n3'])
+    assert.equal(parseCoordinates(t).structures.length, 0, t);
+  // the label of an energy value is not a name; a charge sign carried to the next line stays with the name above it
+  const named = one(['Activation of A with BH3', '+ (Table S1, entry 1)', 'B3LYP-D3/def2-SVP free energy: -3101.068799 (a.u.)',
+    'M06/def2-TZVP/SMD(MeOH) single point energy: -3102.68317574 (a.u.)', rows(ETHANE)].join('\n'));
+  assert.equal(named.name, 'Activation of A with BH3+ (Table S1, entry 1)');
+  // a table of energies (with a page number) set inside the rows of one structure: the rows are joined
+  const L = rows(ETHANE, v => v.toFixed(12)).split('\n');
+  const split = parseCoordinates(['TS1a', ...L.slice(0, 3), 'geometry E', '(hartree)', 'TS1a -3377.303692 0.395394 -3378.228746 -3377.833352',
+    '2a + NBnS + 2HFIP -3495.091316 0.476093 -3496.027743 -3495.551650', 'S8', ...L.slice(3)].join('\n'));
+  assert.equal(split.structures.length, 1); assert.equal(split.structures[0].name, 'TS1a'); assert.equal(split.structures[0].atoms.length, 8);
+});
+
+test('contacts of a group 1 or 2 cation: with atoms that give electrons, not with another cation or silicon', () => {
+  const atoms = [['Sr', 0, 0, 0], ['Sr', 3.85, 0, 0], ['N', 1.9, 1.8, 0], ['Si', 1.9, 0, 3.4], ['C', -3.2, 0, 0]].map(([sym, x, y, zc], k) => ({ sym, z: { Sr: 38, N: 7, Si: 14, C: 6 }[sym], x, y, zc, line: k + 1 }));
+  const { bonds, contacts } = findBonds(atoms);
+  assert.deepEqual(contacts, [[0, 2], [0, 4], [1, 2]]); assert.deepEqual(bonds, []);
 });
 
 test('a name run on after the last row with a tab, and a title line of the charge and multiplicity only', () => {
