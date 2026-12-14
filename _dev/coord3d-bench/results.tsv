@@ -653,3 +653,27 @@ date_jst	commit	label	set	reader	files	files_ok	structs	structs_ok	extra	atoms	t
 2026-12-14 17:31	33af566	unit headings: coordinate unit first, nm/pm/conflict refused	drive	pypdf	0	0	0	0	0	33844	34089	202	475	0
 2026-12-14 17:31	33af566	unit headings: coordinate unit first, nm/pm/conflict refused	drive	pdfminer	0	0	0	0	0	33068	33152	655	936	0
 2026-12-14 17:31	33af566	unit headings: coordinate unit first, nm/pm/conflict refused	drive	poppler	0	0	0	0	0	17921	9059	292	591	0
+2026-12-14 18:06	7124938	per-structure title units, nm/pm converted, PDB residue elements	syn	pdfium	11	11	17	17	0	279	279	0	17	0
+2026-12-14 18:06	7124938	per-structure title units, nm/pm converted, PDB residue elements	syn	pdfjs	11	11	17	17	0	279	270	0	17	0
+2026-12-14 18:06	7124938	per-structure title units, nm/pm converted, PDB residue elements	syn	poppler-layout	11	11	17	17	0	279	279	0	17	0
+2026-12-14 18:06	7124938	per-structure title units, nm/pm converted, PDB residue elements	syn	pypdf	11	9	17	13	3	279	126	0	16	0
+2026-12-14 18:06	7124938	per-structure title units, nm/pm converted, PDB residue elements	syn	pdfminer	11	6	17	12	1	176	44	0	13	0
+2026-12-14 18:06	7124938	per-structure title units, nm/pm converted, PDB residue elements	syn	poppler	11	2	17	5	7	116	0	7	12	0
+2026-12-14 18:06	7124938	per-structure title units, nm/pm converted, PDB residue elements	real	pdfium	0	0	0	0	0	23693	25005	227	686	0
+2026-12-14 18:06	7124938	per-structure title units, nm/pm converted, PDB residue elements	real	pdfjs	0	0	0	0	0	23814	25176	206	677	0
+2026-12-14 18:06	7124938	per-structure title units, nm/pm converted, PDB residue elements	real	poppler-layout	0	0	0	0	0	23738	25176	264	698	0
+2026-12-14 18:06	7124938	per-structure title units, nm/pm converted, PDB residue elements	real	pypdf	0	0	0	0	0	23585	23486	349	810	0
+2026-12-14 18:06	7124938	per-structure title units, nm/pm converted, PDB residue elements	real	pdfminer	0	0	0	0	0	16819	16308	156	505	0
+2026-12-14 18:06	7124938	per-structure title units, nm/pm converted, PDB residue elements	real	poppler	0	0	0	0	0	6236	2000	222	404	0
+2026-12-14 18:06	7124938	per-structure title units, nm/pm converted, PDB residue elements	epmc	pdfium	0	0	0	0	0	23386	25170	105	342	0
+2026-12-14 18:06	7124938	per-structure title units, nm/pm converted, PDB residue elements	epmc	pdfjs	0	0	0	0	0	23378	25523	108	340	0
+2026-12-14 18:06	7124938	per-structure title units, nm/pm converted, PDB residue elements	epmc	poppler-layout	0	0	0	0	0	20995	25547	372	566	0
+2026-12-14 18:06	7124938	per-structure title units, nm/pm converted, PDB residue elements	epmc	pypdf	0	0	0	0	0	23386	25517	106	338	0
+2026-12-14 18:06	7124938	per-structure title units, nm/pm converted, PDB residue elements	epmc	pdfminer	0	0	0	0	0	20579	20976	502	747	0
+2026-12-14 18:06	7124938	per-structure title units, nm/pm converted, PDB residue elements	epmc	poppler	0	0	0	0	0	9481	14772	681	873	0
+2026-12-14 18:06	7124938	per-structure title units, nm/pm converted, PDB residue elements	drive	pdfium	0	0	0	0	0	33881	30545	193	472	0
+2026-12-14 18:06	7124938	per-structure title units, nm/pm converted, PDB residue elements	drive	pdfjs	0	0	0	0	0	33885	34291	197	475	0
+2026-12-14 18:06	7124938	per-structure title units, nm/pm converted, PDB residue elements	drive	poppler-layout	0	0	0	0	0	33814	34347	267	545	0
+2026-12-14 18:06	7124938	per-structure title units, nm/pm converted, PDB residue elements	drive	pypdf	0	0	0	0	0	33844	34089	202	475	0
+2026-12-14 18:06	7124938	per-structure title units, nm/pm converted, PDB residue elements	drive	pdfminer	0	0	0	0	0	33068	33152	655	936	0
+2026-12-14 18:06	7124938	per-structure title units, nm/pm converted, PDB residue elements	drive	poppler	0	0	0	0	0	17921	9059	292	591	0
