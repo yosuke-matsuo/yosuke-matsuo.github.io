@@ -1001,6 +1001,47 @@ test('units: a unit in the title of one structure holds for that structure only;
   }
 });
 
+test('PDB without the element column: atoms of standard residues by their first letter; two-letter names elsewhere noted', () => {
+  const pdb = ['ATOM      1 CA   ALA A   1       1.000   2.000   3.000  1.00  0.00',
+    'ATOM      2 CD1  LEU A   2       4.000   2.000   3.000  1.00  0.00',
+    'ATOM      3 OG   SER A   3       5.500   2.000   3.000  1.00  0.00',
+    'ATOM      4 SD   MET A   4       7.000   2.000   3.000  1.00  0.00',
+    'ATOM      5 NE2  GLN A   5       8.500   2.000   3.000  1.00  0.00',
+    'ATOM      6 SG   CYS A   6      10.000   2.000   3.000  1.00  0.00',
+    'ATOM      7 NH1  ARG A   7      11.500   2.000   3.000  1.00  0.00',
+    'ATOM      8 SE   MSE A   8      13.000   2.000   3.000  1.00  0.00',
+    'HETATM    9 CL1  LIG A   9      14.500   2.000   3.000  1.00  0.00',
+    'HETATM   10 CA    CA A  10      16.000   2.000   3.000  1.00  0.00',
+    'HETATM   11 CA   LIG A  11      19.000   2.000   3.000  1.00  0.00', 'END'].join('\n');
+  const r = parseCoordinates(pdb);
+  assert.deepEqual(r.structures[0].atoms.map(a => a.sym), ['C', 'C', 'O', 'S', 'N', 'S', 'N', 'Se', 'Cl', 'Ca', 'Ca']);
+  // calcium as residue CA is not noted; a CA of another residue (calcium or a carbon) is
+  assert.deepEqual(r.notices.filter(n => n.kind === 'pdbName'), [{ kind: 'pdbName', structure: 0, names: ['CA'] }]);
+  // free-form rows: NH1 and HS are noted like CA and OG
+  for (const [row, name] of [['NH1 1.0 0.0 0.0', 'NH'], ['HS1 1.0 0.0 0.0', 'HS']]) {
+    const n = parseCoordinates(`${row}\nC 2.0 0.0 0.0`).notices.find(x => x.kind === 'pdbName');
+    assert.ok(n && n.names.includes(name), row);
+  }
+});
+
+test('MOL2: planar six-membered rings with alternating bonds are written as C.ar, N.ar and ar bonds; other rings keep 1 and 2', () => {
+  const mol2Of = text => { const s = parseCoordinates(text).structures[0], a = analyze(s); return toMol2(s, 'x', a.bonds, perceiveBondOrders(s.atoms, a.bonds, 0)); };
+  const ring = (els, r = 1.395) => els.map((e, k) => `${e} ${(r * Math.cos(k * Math.PI / 3)).toFixed(4)} ${(r * Math.sin(k * Math.PI / 3)).toFixed(4)} 0`);
+  const hs = (n, r = 2.48) => Array.from({ length: n }, (_, k) => `H ${(r * Math.cos(k * Math.PI / 3)).toFixed(4)} ${(r * Math.sin(k * Math.PI / 3)).toFixed(4)} 0`);
+  const benzene = mol2Of([...ring(['C', 'C', 'C', 'C', 'C', 'C']), ...hs(6)].join('\n'));
+  assert.equal((benzene.match(/ C\.ar /g) || []).length, 6);
+  assert.equal((benzene.match(/ ar$/gm) || []).length, 6);
+  assert.equal((benzene.match(/ 1$/gm) || []).length, 6);
+  // pyridine: N.ar
+  const py = mol2Of([...ring(['N', 'C', 'C', 'C', 'C', 'C'], 1.39), ...hs(6).slice(1)].join('\n'));
+  assert.equal((py.match(/ N\.ar /g) || []).length, 1);
+  assert.equal((py.match(/ C\.ar /g) || []).length, 5);
+  // a non-aromatic ring (cyclohexene) keeps C.2 and the bond orders
+  const chx = mol2Of(`C 1.335 0 0\nC 0 0 0\nC -0.76 1.28 0.2\nC -0.03 2.55 -0.2\nC 1.45 2.5 0.25\nC 2.12 1.25 -0.25
+H 1.9 -0.93 0\nH -0.56 -0.93 0\nH -1.2 1.3 1.2\nH -1.6 1.25 -0.5\nH -0.5 3.4 0.3\nH -0.1 2.7 -1.29\nH 1.6 2.5 1.33\nH 1.95 3.4 -0.1\nH 2.2 1.2 -1.34\nH 3.15 1.3 0.1`);
+  assert.ok(!/C\.ar| ar$/m.test(chx));
+});
+
 test('ghost atoms: ORCA H: in a * xyz block and Gaussian H-Bq are left out', () => {
   const o = one('* xyz 0 1\nHe 0 0 0\nH: 0 0 2\n*\n');
   same(o, [['He', 0, 0, 0]]); assert.deepEqual(kinds(o.result), ['dummy']);

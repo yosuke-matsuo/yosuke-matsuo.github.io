@@ -121,15 +121,20 @@ const BRACKET=/[\[(]\s*(\d*)\s*M\s*((?:[+-]\s*\d*\s*(?:[A-Z][a-z]?\d*)+\s*)*)[\]
 export function parseIonNotation(s){
  const m=new RegExp(BRACKET).exec(normalize(s));if(!m)return null;return bracketInfo(m);
 }
+// abbreviations of solvents and acids in adduct notations ([M+FA-H]-, [M+MeCN+H]+); read before element symbols, so
+// AcOH is not taken for actinium
+const ADDUCT_ABBR={FA:'CH2O2',AcOH:'C2H4O2',HOAc:'C2H4O2',AcO:'C2H3O2',OAc:'C2H3O2',TFA:'C2HF3O2',MeOH:'CH4O',EtOH:'C2H6O',MeCN:'C2H3N',ACN:'C2H3N',DMSO:'C2H6OS'};
+const ABBR_RE=Object.keys(ADDUCT_ABBR).sort((a,b)=>b.length-a.length).join('|');
 function bracketInfo(m){
  const mult=m[1]?Number(m[1]):1,z=(m[3]?Number(m[3]):1)*(m[4]==='+'?1:-1),delta={};
- for(const t of m[2].matchAll(/([+-])\s*(\d*)\s*((?:[A-Z][a-z]?\d*)+)/g)){
-  let c;try{c=parseFormula(t[3]);}catch{return null;}
+ for(const t of m[2].matchAll(new RegExp('([+-])\\s*(\\d*)\\s*((?:'+ABBR_RE+')(?![A-Za-z\\d])|(?:[A-Z][a-z]?\\d*)+)','g'))){
+  let c;try{c=parseFormula(ADDUCT_ABBR[t[3]]||t[3]);}catch{return null;}
   const k=(t[2]?Number(t[2]):1)*(t[1]==='+'?1:-1);for(const [e,n] of Object.entries(c))delta[e]=(delta[e]||0)+k*n;
  }
  if(!mult||!z)return null;
  return {mult,z,delta,text:m[0].replace(/\s+/g,'')};
 }
+const MOL_ION=/(?<![A-Za-z\d\[(])M(?:[+\u2212-][\u2022\u00B7.]?|[\u2022\u00B7][+\u2212-])(?![A-Za-z\d])/g;
 const CALC=/(?:\bcalc(?:ulated|d\.?|['’]d|\.)?|\btheor(?:etical|\.)?|\brequire[sd]?|計算値)(?![a-z])/gi;
 // ion notation such as [M+Na]+, [2M-H]-, (M+H)+ (starts with M, so "[C6H12O6+Na]+" is read as a formula)
 const ION='[\\[(]\\s*\\d*\\s*M(?![a-z])[^\\]\\)\\n]{0,28}[\\])]\\s*\\d*\\s*[+-]';
@@ -277,6 +282,8 @@ export function checkText(text,{tolerancePpm=5,tolerance=tolerancePpm,toleranceU
   for(const cand of [ionAfter&&ionAfter[1],ionBefore&&ionBefore[1],ionAfterValue&&ionAfterValue[1]]){if(cand){const info=parseIonNotation(cand);if(info)notes.push(info);}}
   // the last one before "calcd" is also read, so a notation that contradicts it is not missed
   {const all=[...before.matchAll(BRACKET)];for(let i=all.length-1;i>=0;i--){const info=bracketInfo(all[i]);if(info){notes.push(info);start=Math.min(start,from+all[i].index);break;}}}
+  // a molecular ion without brackets (EI: "M+•", "M•+", "M+.", "M-•") just before "calcd"
+  if(!notes.length){const mi=[...before.matchAll(MOL_ION)].pop();if(mi&&/^[\s,:;]*$/.test(before.slice(mi.index+mi[0].length))){notes.push({mult:1,z:/\+/.test(mi[0])?1:-1,delta:{},text:mi[0].replace(/\s+/g,'')});start=Math.min(start,from+mi.index);}}
   const br=notes[0]||null;
   prevEnd=end;
   const written=fm[1]+(fm[2]||'');

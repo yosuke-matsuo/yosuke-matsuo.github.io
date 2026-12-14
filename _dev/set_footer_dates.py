@@ -22,7 +22,7 @@ def main():
     stale = []
     for loc, day in re.findall(r'<loc>([^<]+)</loc><lastmod>([\d-]+)</lastmod>', sm):
         rel = loc[len(BASE):]
-        if rel.startswith(('en/', 'hrms-calc/')):
+        if rel.startswith(('en/', 'hrms-calc/', 'coord3d/')):
             continue
         f = ROOT / (rel + 'index.html' if rel == '' or rel.endswith('/') else rel)
         s = f.read_text(encoding='utf-8')

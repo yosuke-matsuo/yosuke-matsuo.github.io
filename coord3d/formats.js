@@ -223,6 +223,11 @@ function readMol2(lines) {
 
 // ---- PDB / PQR ----
 const rePdbAtom = /^(?:ATOM  |HETATM)|^(?:ATOM|HETATM)\s+\d+\s+\S+\s/;
+// residues of proteins, nucleic acids and water: their atom names start with the element (CA, CD1, OG, NE2, SG are
+// C, C, O, N, S), whichever column the name starts in; only SE of selenomethionine has two letters
+const BIO_RESIDUES = new Set(['ALA', 'ARG', 'ASN', 'ASP', 'ASH', 'CYS', 'CYX', 'CYM', 'GLN', 'GLU', 'GLH', 'GLY', 'HIS', 'HID', 'HIE', 'HIP', 'ILE', 'LEU', 'LYS', 'LYN', 'MET', 'MSE', 'PHE', 'PRO', 'SER', 'THR', 'TRP', 'TYR', 'VAL', 'ACE', 'NME', 'A', 'C', 'G', 'U', 'I', 'DA', 'DC', 'DG', 'DT', 'DU', 'HOH', 'WAT', 'TIP', 'TIP3', 'SOL']);
+// two-letter elements that are also the start of common atom names (CA: calcium or an alpha carbon)
+const PDB_AMBIGUOUS = new Set(['CA', 'CD', 'CE', 'HE', 'HG', 'HO', 'HS', 'ND', 'NE', 'NH', 'OG', 'SG', 'PA', 'PB']);
 function pdbNameEl(name4, het) {
   const lead = name4.slice(0, 2).replace(/[^A-Za-z]/g, '');
   // names of four characters that start with H are hydrogens (HG11), not mercury
@@ -233,22 +238,30 @@ function pdbNameEl(name4, het) {
 function readPdb(lines) {
   const B = builder(lines, 'PDB'), N = lines.length, dec = s => /^\s*-?\d*\.\d+\s*$/.test(s);
   // alternate locations: the first one seen in each residue is kept
-  let title = '', model = null, fresh = true, keepAlt = new Map();
+  let title = '', model = null, fresh = true, keepAlt = new Map(), ambiguous = new Set();
+  const flushAmbiguous = () => { if (ambiguous.size) B.out.notices.push({ kind: 'pdbName', structure: B.out.structures.length - 1, names: [...ambiguous] }); ambiguous = new Set(); };
   for (let i = 0; i < N; i++) {
     const L = lines[i];
     if (/^(?:COMPND|TITLE |HEADER)/.test(L) && !title) { const s = (/^HEADER/.test(L) ? L.slice(10, 50) : L.slice(10)).trim(); if (s && !/^UNNAMED$/i.test(s)) title = s; continue; }
     if (/^MODEL\b/.test(L)) { model = L.slice(5).trim(); fresh = true; continue; }
     if (/^(?:ENDMDL|END)\b/.test(L)) { fresh = true; continue; }
     if (!rePdbAtom.test(L)) continue;
-    if (fresh || !B.current) { B.open([title, model ? `MODEL ${model}` : ''].filter(Boolean).join(' '), i + 1); fresh = false; keepAlt = new Map(); }
+    if (fresh || !B.current) { flushAmbiguous(); B.open([title, model ? `MODEL ${model}` : ''].filter(Boolean).join(' '), i + 1); fresh = false; keepAlt = new Map(); }
     const het = /^HETATM/.test(L);
     let x, y, z, e, label;
     if (/^(?:ATOM  |HETATM)/.test(L) && dec(L.slice(30, 38)) && dec(L.slice(38, 46)) && dec(L.slice(46, 54))) {
       const alt = L[16];
       if (alt !== ' ') { const res = L.slice(17, 27); if (!keepAlt.has(res)) keepAlt.set(res, alt); if (alt !== keepAlt.get(res)) { B.fix(i + 1, 'altLoc'); continue; } }
       x = num(L.slice(30, 38)); y = num(L.slice(38, 46)); z = num(L.slice(46, 54));
-      const sym = L.slice(76, 78).trim(); label = L.slice(12, 16).trim();
-      e = /^[A-Za-z]{1,2}$/.test(sym) && el(sym) && !el(sym).dummy ? el(sym) : pdbNameEl(L.slice(12, 16), het);
+      const sym = L.slice(76, 78).trim(), res = L.slice(17, 20).trim().toUpperCase(); label = L.slice(12, 16).trim();
+      if (/^[A-Za-z]{1,2}$/.test(sym) && el(sym) && !el(sym).dummy) e = el(sym);
+      else if (!het && BIO_RESIDUES.has(res)) e = res === 'MSE' && /^SE/i.test(label) ? el('Se') : labelEl(label.replace(/^\d+/, '')[0] || '');
+      else {
+        e = pdbNameEl(L.slice(12, 16), het);
+        // a two-letter element read from the atom name without the element column: CA could be calcium or a carbon
+        const lead = L.slice(12, 14).toUpperCase();
+        if (e && e.sym.length === 2 && PDB_AMBIGUOUS.has(lead) && e.sym.toUpperCase() === lead && res !== lead) ambiguous.add(lead);
+      }
     } else {
       // columns lost by copying: the first three numbers with a decimal point after the atom name
       const t = L.trim().split(/\s+/); let c = -1;
@@ -260,6 +273,7 @@ function readPdb(lines) {
     }
     B.add(e, x, y, z, i + 1, label);
   }
+  flushAmbiguous();
   return B.out;
 }
 

@@ -542,7 +542,7 @@ const formulaHtml = comp => comp.map(([s, n]) => s + (n > 1 ? `<sub>${n}</sub>` 
 const some = (list, limit = 8) => list.slice(0, limit).join(lang === 'ja' ? '、' : ', ') + (list.length > limit ? ' …' : '');
 function unitText(s) {
   if ($('unit').value !== 'auto') return t.unitForced(s.unit === 'bohr' ? 'Bohr' : 'Å');
-  return s.unitProblem ? t.unitUnclear : s.unit === 'bohr' ? t.unitStatedBohr : s.unitStated ? t.unitStatedA : t.unitAssumed;
+  return s.unitProblem ? t.unitUnclear : s.unit === 'bohr' ? t.unitStatedBohr : s.unit === 'nm' || s.unit === 'pm' ? t.unitStatedNm(s.unit) : s.unitStated ? t.unitStatedA : t.unitAssumed;
 }
 function notesOf(i) {
   const s = result.structures[i], a = analyses[i], out = [];
@@ -625,6 +625,7 @@ function renderReport() {
   if (formats.length) plain.unshift(t.warnFormat(formats.join(lang === 'ja' ? '、' : ', ')));
   if ($('unit').value === 'auto') {
     if (result.structures.some(s => s.unit === 'bohr')) plain.push(t.warnBohr);
+    if (result.structures.some(s => s.unit === 'nm' || s.unit === 'pm')) plain.push(t.warnNm);
     if (result.structures.some(s => !s.unitStated && !s.unitProblem)) plain.push(t.warnUnitAssumed);
   } else if ($('unit').value === 'bohr' && n) plain.push(t.warnBohr);
   reportNotes = strong.length + plain.length + (result.unread.length ? 1 : 0); reportStrong = strong.length > 0 || result.unread.length > 0;

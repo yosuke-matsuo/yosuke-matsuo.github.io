@@ -400,7 +400,7 @@ function bestColumnCut(rows) {
 
 // Upper-case atom names of proteins that are also two-letter element symbols (CA: alpha carbon or calcium).
 // They are read as the element, and the page says that they may be atom names.
-const PDB_NAMES = new Set(['CA', 'CD', 'CE', 'HE', 'HG', 'HO', 'ND', 'NE', 'OG', 'SG', 'PA', 'PB']);
+const PDB_NAMES = new Set(['CA', 'CD', 'CE', 'HE', 'HG', 'HO', 'HS', 'ND', 'NE', 'NH', 'OG', 'SG', 'PA', 'PB']);
 
 // Element of a token such as C, c, CL, C1, H12, C(1), C_3, H1', C(Fragment=1), C-CT-0.12. null if it is not one.
 // Gaussian ghost atoms (H-Bq) are dummies; a bare symbol with a colon (H:, ORCA ghost atom) is marked ghost.
