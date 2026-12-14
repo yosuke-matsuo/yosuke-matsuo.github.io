@@ -8,10 +8,10 @@
 //   ignored = other lines that are not coordinates, each { line, text }
 //   notices = things to tell the user, each { kind, ... }
 // Line numbers are 1-based. Coordinates are returned in angstrom.
-import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261214-16';
-import { readFormat } from './formats.js?v=20261214-16';
-import { findBonds } from './analyze.js?v=20261214-16';
-import { gaussianUnits } from './export.js?v=20261214-16';
+import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261214-17';
+import { readFormat } from './formats.js?v=20261214-17';
+import { findBonds } from './analyze.js?v=20261214-17';
+import { gaussianUnits } from './export.js?v=20261214-17';
 
 const DUMMY = new Set(['X', 'Xx', 'Bq', 'Tv', 'Q', 'Du', 'Lp', 'Gh']);
 const MINUS_CLASS = '−–—‐‑‒﹣˗➖';
@@ -73,6 +73,8 @@ export function cleanLine(raw) {
   }
   s = s.replace(/[　  -   \t]/g, ' ');
   s = s.replace(reMinus, (m, pre) => { fixes.add('minus'); return pre + '-'; });
+  // a minus sign copied twice ("--1.572863", the sign drawn twice in some PDFs): one minus sign
+  s = s.replace(/(^|[\s,;(|])--(?=\.?\d)/g, (m, pre) => { fixes.add('minusDoubled'); return pre + '-'; });
   // a decimal of a Gaussian table row split by a space ("3 6 0 0.092 765 2.439432 0.736018", "1.47241 0"): the two parts
   // are joined when their digits make up as many decimals as the other coordinates of the row have
   {

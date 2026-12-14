@@ -1671,6 +1671,14 @@ test('a decimal of a Gaussian table row split by a space is joined', () => {
   assert.ok(!parseCoordinates(['TS', ...odd].join('\n')).fixes.some(x => x.kind === 'numberJoined'));
 });
 
+test('a minus sign copied twice ("--1.572863") is one minus sign', () => {
+  const g = ETHANE.map(([e, x, y, z]) => `${e === 'C' ? 6 : 1} ${[x, y, z].map(v => v.toFixed(9).replace('-', '--')).join(' ')}`);
+  const r = parseCoordinates(['1aaa (gas)', ...g, 'G0 = --571.78662 hartrees, E (DLPNO--CCSD(T)/CBS) = -571.1235933 hartrees'].join('\n'));
+  assert.equal(r.structures.length, 1); assert.equal(r.structures[0].name, '1aaa (gas)');
+  assert.deepEqual(r.structures[0].atoms.map(a => [a.sym, a.x, a.y, a.zc]), ETHANE);
+  assert.ok(r.fixes.some(x => x.kind === 'minusDoubled'));
+});
+
 test('minus signs lost in copying: no negative coordinate and atoms on top of each other', () => {
   const st = atoms => ({ atoms: atoms.map(([sym, x, y, zc]) => ({ sym, z: sym === 'C' ? 6 : 1, x, y, zc })) });
   assert.equal(analyze(st(ETHANE.map(([e, ...v]) => [e, ...v.map(Math.abs)]))).signsLost, true);
