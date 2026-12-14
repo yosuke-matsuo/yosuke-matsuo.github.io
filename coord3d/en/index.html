@@ -43,24 +43,24 @@
  }
 }
 </script>
-<link rel="icon" href="../icon.svg?v=20261214-4" type="image/svg+xml">
-<link rel="apple-touch-icon" href="../apple-touch-icon.png?v=20261214-4">
-<link rel="stylesheet" href="../style.css?v=20261214-4">
-<link rel="modulepreload" href="../app.js?v=20261214-4">
-<link rel="modulepreload" href="../text.js?v=20261214-4">
-<link rel="modulepreload" href="../parse.js?v=20261214-4">
-<link rel="modulepreload" href="../formats.js?v=20261214-4">
-<link rel="modulepreload" href="../analyze.js?v=20261214-4">
-<link rel="modulepreload" href="../export.js?v=20261214-4">
-<link rel="modulepreload" href="../bondorder.js?v=20261214-4">
-<link rel="modulepreload" href="../elements.js?v=20261214-4">
-<link rel="modulepreload" href="../figure.js?v=20261214-4">
-<link rel="modulepreload" href="../atomic-weights.js?v=20261214-4">
+<link rel="icon" href="../icon.svg?v=20261214-5" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png?v=20261214-5">
+<link rel="stylesheet" href="../style.css?v=20261214-5">
+<link rel="modulepreload" href="../app.js?v=20261214-5">
+<link rel="modulepreload" href="../text.js?v=20261214-5">
+<link rel="modulepreload" href="../parse.js?v=20261214-5">
+<link rel="modulepreload" href="../formats.js?v=20261214-5">
+<link rel="modulepreload" href="../analyze.js?v=20261214-5">
+<link rel="modulepreload" href="../export.js?v=20261214-5">
+<link rel="modulepreload" href="../bondorder.js?v=20261214-5">
+<link rel="modulepreload" href="../elements.js?v=20261214-5">
+<link rel="modulepreload" href="../figure.js?v=20261214-5">
+<link rel="modulepreload" href="../atomic-weights.js?v=20261214-5">
 </head>
 <body>
 <a class="skip-link" href="#main" data-t="skip">Skip to content</a>
 <header class="site-header">
-<h1 class="brand"><img class="brand-icon" src="../icon.svg?v=20261214-4" alt="" width="26" height="26">Coord3D<span class="brand-sub" data-t="brandSub"> (3D Viewer and Converter for Molecular Coordinates)</span></h1>
+<h1 class="brand"><img class="brand-icon" src="../icon.svg?v=20261214-5" alt="" width="26" height="26">Coord3D<span class="brand-sub" data-t="brandSub"> (3D Viewer and Converter for Molecular Coordinates)</span></h1>
 <a class="home-link" href="../../en/tools.html" data-home="tools">← <span data-t="toolsPage">Tools</span></a>
 <div class="language-switch" role="group" aria-label="Language" data-t-label="languageLabel"><button type="button" id="langJa" lang="ja" aria-pressed="false">日本語</button><button type="button" id="langEn" lang="en" aria-pressed="true">English</button></div>
 </header>
@@ -80,14 +80,15 @@
 <div class="controls">
 <label class="inline-field" id="columnsField" hidden><span data-t="columnsLabel">Side-by-side table</span><select id="columns"><option value="auto" data-t="columnsAuto">Auto</option><option value="split" data-t="columnsSplit">One structure per column</option><option value="join" data-t="columnsJoin">One structure</option></select></label>
 <button type="button" id="openFile" data-t="openFile">Open files</button><input type="file" id="file" multiple hidden>
-<details class="example-menu" id="exampleMenu"><summary id="example" data-t="example">Choose example</summary><div class="example-list"><button type="button" data-example="catechin" data-t="exampleCatechin">(+)-Catechin</button><button type="button" data-example="ethanol" data-t="exampleEthanol">Copied from a PDF (line breaks, page numbers)</button><button type="button" data-example="sideBySide" data-t="exampleSideBySide">Copied from a PDF (structures side by side)</button></div></details>
+<button type="button" id="addStructure" data-t="addStructure">Add structure</button>
+<details class="example-menu" id="exampleMenu"><summary id="example" data-t="example">Examples</summary><div class="example-list"><button type="button" data-example="catechin" data-t="exampleCatechin">(+)-Catechin</button><button type="button" data-example="ethanol" data-t="exampleEthanol">Copied from a PDF (line breaks, page numbers)</button><button type="button" data-example="sideBySide" data-t="exampleSideBySide">Copied from a PDF (structures side by side)</button></div></details>
 <button type="button" id="clear" data-t="clear">Clear</button>
 </div>
 <p id="fileStatus" class="hint" role="status"></p><p id="exampleUndo" class="hint" hidden><span data-t="exampleReplaced">The input was replaced with the example.</span> <button type="button" class="link-button" id="undoExample" data-t="exampleUndo">Restore previous input</button></p>
 </div>
 <div class="pane" id="viewPane">
 <div class="view-head" id="viewHead" hidden><label class="inline-field" id="pickBox" hidden><span data-t="shownLabel">Structure</span><select id="structureSelect"></select></label><span id="viewInfo"></span><a href="#report" id="warnLink" hidden></a></div>
-<div class="viewer-box dark"><div id="viewer" tabindex="0" role="application" aria-label="3D view of the molecule. Drag to rotate, scroll to zoom. Arrow keys rotate, Shift + left and right switch structures, + and - zoom, 0 resets the view." data-t-label="viewerLabel"></div><div id="viewer2" tabindex="0" role="application" aria-label="3D view of the structure compared. With &quot;Link the two views&quot; on, it turns with the view on the left (above)." data-t-label="viewer2Label" hidden></div><span id="tag1" class="pane-tag" hidden></span><span id="tag2" class="pane-tag" hidden></span><p id="viewerEmpty" class="viewer-empty" data-t="viewerEmpty">The structure appears here.</p><button type="button" id="clearPick" class="clear-pick" data-t="clearPick" hidden>Clear selection</button><div class="struct-nav" id="structNav" hidden><button type="button" id="prevStruct" aria-label="Previous structure (←)" data-t-label="prevStruct" title="Previous structure (←)" data-t-title="prevStruct">‹</button><span id="structPos" aria-live="polite"></span><button type="button" id="nextStruct" aria-label="Next structure (→)" data-t-label="nextStruct" title="Next structure (→)" data-t-title="nextStruct">›</button></div><button type="button" id="fullScreen" class="full-toggle" data-t="fullScreen" aria-pressed="false" disabled>Full screen</button></div>
+<div class="viewer-box dark"><div id="viewer" tabindex="0" role="application" aria-label="3D view of the molecule. Drag to rotate, scroll to zoom. Arrow keys rotate, Shift + left and right switch structures, + and - zoom, 0 resets the view." data-t-label="viewerLabel"></div><div id="viewer2" tabindex="0" role="application" aria-label="3D view of the structure compared. With &quot;Link views&quot; on, it turns with the view on the left (above)." data-t-label="viewer2Label" hidden></div><span id="tag1" class="pane-tag" hidden></span><span id="tag2" class="pane-tag" hidden></span><p id="viewerEmpty" class="viewer-empty" data-t="viewerEmpty">The structure appears here.</p><button type="button" id="clearPick" class="clear-pick" data-t="clearPick" hidden>Clear selection</button><div class="struct-nav" id="structNav" hidden><button type="button" id="prevStruct" aria-label="Previous structure (←)" data-t-label="prevStruct" title="Previous structure (←)" data-t-title="prevStruct">‹</button><span id="structPos" aria-live="polite"></span><button type="button" id="nextStruct" aria-label="Next structure (→)" data-t-label="nextStruct" title="Next structure (→)" data-t-title="nextStruct">›</button></div><div class="compare-bar" id="compareControls" hidden><label class="inline-field"><span data-t="compareLabel">Compare</span><select id="compareWith"><option value="-1" data-t="compareNone">None (one view)</option></select></label><span id="compareModeBox" hidden><select id="compareMode" aria-label="Layout" data-t-label="compareModeLabel" disabled><option value="side" data-t="compareSide">Side by side</option><option value="overlay" data-t="compareOverlay">Overlay</option></select></span><label class="check" id="linkViewsBox" hidden><input type="checkbox" id="linkViews" checked disabled><span data-t="linkViews">Link views</span></label></div><button type="button" id="fullScreen" class="full-toggle" data-t="fullScreen" aria-pressed="false" disabled>Full screen</button></div>
 <p id="sharedNote" class="shared-note" hidden></p>
 <p id="compareInfo" class="hint" role="status" hidden></p>
 <ul id="legend" class="legend" aria-label="Element colors" data-t-label="legendLabel" hidden></ul>
@@ -120,11 +121,6 @@
 <label class="check"><input type="checkbox" id="outline"><span data-t="outline">Outline</span></label>
 <label class="check"><input type="checkbox" id="perspective" checked><span data-t="perspective">Perspective</span></label>
 <label class="check"><input type="checkbox" id="fog" checked><span data-t="fog">Fade the back</span></label>
-</div>
-<div class="controls" id="compareControls" hidden>
-<label class="inline-field"><span data-t="compareLabel">Compare with</span><select id="compareWith"><option value="-1" data-t="compareNone">None (one view)</option></select></label>
-<label class="inline-field"><span data-t="compareModeLabel">Layout</span><select id="compareMode" disabled><option value="side" data-t="compareSide">Side by side</option><option value="overlay" data-t="compareOverlay">Overlay</option></select></label>
-<label class="check"><input type="checkbox" id="linkViews" checked disabled><span data-t="linkViews">Link the two views</span></label>
 </div>
 </details>
 <div id="save" class="save-box" hidden>
@@ -172,6 +168,8 @@
 <ul><li data-t="read1">Lines with an element symbol (or atomic number) and X, Y, Z are read, including XYZ files, Gaussian, ORCA, and other input, Gaussian orientation tables (Standard orientation), and tables with atoms in two or three columns. The name, charge, and multiplicity of a structure are read from the line just before its coordinates.</li><li data-t="read2">MOL, SDF, MOL2, PDB, CIF, CML, cube, fchk, Molden, and Chemical JSON files are recognized and read as such. For CIF, only the asymmetric unit is read; symmetry operations are not applied.</li><li data-t="read3">Minus signs, full-width digits, spaces inside numbers, and line breaks garbled by copying from a PDF are corrected. Page numbers and other lines mixed into the coordinates are skipped. Corrections and unreadable lines are listed.</li><li data-t="read4">Coordinates stated to be in Bohr or a.u., or given with Units=AU, are converted to Å (1 Bohr = 0.529177210544 Å). Otherwise they are taken as Å.</li><li data-t="read5">Internal coordinates (Z-matrix) and binary files (.chk and others) cannot be read.</li></ul>
 <h3 data-t="checkHead">Checks</h3>
 <ul><li data-t="check1">Two atoms are bonded when their distance is at most 1.2 times the sum of their covalent radii. Contacts of the metals of groups 1 and 2 (Li, Na, K, Rb, Cs, Mg, Ca, Sr, Ba) are ionic, not covalent bonds, and are drawn as dashed lines. Pairs of atoms closer than 0.5 Å and atoms bonded to no other atom are reported.</li><li data-t="check2">The formula and molecular weight include only the atoms in the coordinates (omitted H atoms are not counted). The molecular weight uses the CIAAW abridged standard atomic weights.</li><li data-t="check3">Bond orders and formal charges are assigned from the charge and multiplicity as in xyz2mol (Kim and Kim, 2015). Closed-shell structures made only of H, B, C, N, O, F, Si, P, S, Cl, Se, Br, and I and the cations Li⁺, Na⁺, K⁺, Rb⁺, Cs⁺, Mg²⁺, Ca²⁺, Sr²⁺, and Ba²⁺ are covered. A cation is an atom with no bonds, and its charge is subtracted from the total charge. The result is used in the 3D view and when saving as MOL, SDF, or MOL2.</li></ul>
+<h3 data-t="compareHead">Comparing two structures</h3>
+<ul><li data-t="compare1">With two or more structures, choose one under "Compare" at the bottom of the 3D view to show it side by side or overlaid. Other coordinates or files can be added with "Add structure" (or by dropping files on the coordinate box with the Shift key held). Structures with the same elements in the same order are superposed in the same orientation and the RMSD is shown; others are only centered.</li></ul>
 </section>
 
 <section id="sources"><h2 data-t="sources">Sources and licenses</h2>
@@ -187,7 +185,8 @@
 
 <footer><p>© 2026 <a href="../../en/index.html" data-home="index">Yosuke Matsuo</a> · <a href="../../en/tools.html" data-home="tools" data-t="toolsPage">Tools</a></p><p><a href="https://github.com/yosuke-matsuo/yosuke-matsuo.github.io/tree/main/coord3d" data-t="sourceCode" target="_blank" rel="noopener noreferrer">Source code</a> · <span data-t="codeLicense">Coord3D program: </span><a href="../LICENSE.txt">MIT License</a></p></footer>
 </main>
-<script src="../vendor/3Dmol-min.js?v=20261214-4"></script>
-<script type="module" src="../app.js?v=20261214-4"></script>
+<dialog id="addDialog" class="add-dialog" aria-labelledby="addTitle"><h2 id="addTitle" data-t="addTitle">Add structure</h2><p class="hint" id="addHint" data-t="addHint">Paste coordinates, or choose or drop files here. They are added at the end of the input and shown side by side with the current structure.</p><textarea id="addPaste" rows="10" spellcheck="false" autocomplete="off" autocapitalize="off" aria-labelledby="addTitle" aria-describedby="addHint"></textarea><div class="controls"><button type="button" id="addDo" data-t="addDo">Add</button><button type="button" id="addOpenFile" data-t="addFile">Choose files</button><button type="button" id="addClose" data-t="addClose">Close</button><input type="file" id="addFile" multiple hidden></div><p id="addStatus" class="hint" role="status"></p></dialog>
+<script src="../vendor/3Dmol-min.js?v=20261214-5"></script>
+<script type="module" src="../app.js?v=20261214-5"></script>
 </body>
 </html>

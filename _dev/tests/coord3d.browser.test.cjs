@@ -529,6 +529,29 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
       await p.close();
     }
   }
+  // adding structures: pasted in the dialog, chosen as a file, or dropped on the input with the Shift key held
+  {
+    const A = [['O', 0, 0, 0.1173], ['H', 0, 0.7572, -0.4692], ['H', 0, -0.7572, -0.4692]], B = [['O', 0, 0, 0.12], ['H', 0, 0.78, -0.47], ['H', 0, -0.78, -0.47]];
+    const xyz = (name, rows) => `${rows.length}\n${name}\n${rows.map(r => r.join(' ')).join('\n')}\n`;
+    const p = await open(''); await p.setViewportSize({ width: 1280, height: 900 });
+    await p.fill('#paste', xyz('water A', A)); await p.waitForTimeout(400);
+    await p.click('#addStructure'); ok(await p.isVisible('#addDialog') && await p.evaluate(() => document.activeElement.id) === 'addPaste', 'Add structure opens a box for the coordinates');
+    await p.click('#addDo'); ok((await p.textContent('#addStatus')) === '座標を貼り付けてください。', 'an empty box adds nothing');
+    await p.fill('#addPaste', 'no coordinates here'); await p.click('#addDo');
+    ok((await p.textContent('#addStatus')).startsWith('構造を読み取れなかった') && (await p.inputValue('#paste')) === xyz('water A', A), 'text without a structure is not added');
+    await p.fill('#addPaste', xyz('water B', B)); await p.click('#addDo'); await p.waitForTimeout(400);
+    const bar = await p.evaluate(() => { const r = id => document.getElementById(id).getBoundingClientRect(), b = r('compareControls'), v = document.querySelector('.viewer-box').getBoundingClientRect(); return { inBox: b.top >= v.top && b.bottom <= v.bottom + 1 && b.left >= v.left - 1, above: r('viewer').bottom <= b.top + 1 && r('viewer2').bottom <= b.top + 1 }; });
+    ok(await p.isHidden('#addDialog') && await p.isVisible('#viewer2') && (await p.textContent('#tag1')) === '1: water A' && (await p.textContent('#tag2')) === '2: water B' && (await p.inputValue('#compareWith')) === '1', 'pasted coordinates are added and shown beside the first structure');
+    ok(bar.inBox && bar.above && await p.isVisible('#linkViews') && (await p.inputValue('#paste')).includes('=== 追加した構造 ==='), `the comparison bar is at the bottom of the view, below both views (${JSON.stringify(bar)})`);
+    await p.click('#addStructure'); await p.setInputFiles('#addFile', { name: 'water C.xyz', mimeType: 'text/plain', buffer: Buffer.from(xyz('', A)) }); await p.waitForTimeout(400);
+    ok(await p.isHidden('#addDialog') && (await p.textContent('#tag2')) === '3: water C' && (await p.textContent('#fileStatus')) === '1 個のファイルを追加しました。', 'a chosen file is added and compared');
+    const drop = async shiftKey => p.evaluate(([text, shift]) => { const d = new DataTransfer(); d.items.add(new File([text], 'water D.xyz', { type: 'text/plain' })); document.getElementById('inputPane').dispatchEvent(new DragEvent('drop', { dataTransfer: d, shiftKey: shift, bubbles: true, cancelable: true })); }, [xyz('', B), shiftKey]);
+    await drop(true); await p.waitForTimeout(400);
+    ok((await p.$$eval('#structureTable tbody tr', r => r.length)) === 4 && (await p.textContent('#tag2')) === '4: water D', 'a file dropped with the Shift key held is added');
+    await drop(false); await p.waitForTimeout(400);
+    ok((await p.$$eval('#structureTable tbody tr', r => r.length)) === 1 && await p.isHidden('#compareControls') && await p.isHidden('#viewer2'), 'a file dropped without the Shift key replaces the input');
+    ok(!p.errors.length && !p.other.length, `no errors and no outside requests (${p.errors} ${p.other})`); await p.close();
+  }
 
   // 9. a structure of a published paper opened by a link (?s=), also in English; an unknown name opens the empty page
   {

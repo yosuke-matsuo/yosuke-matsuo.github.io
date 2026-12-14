@@ -1,13 +1,13 @@
 // Coord3D: the page. Reading is in parse.js, checks in analyze.js, files in export.js; this file shows them.
 // Nothing is sent anywhere: the page makes no network requests and loads no external resource (checked by the tests).
-import { strings } from './text.js?v=20261214-4';
-import { parseCoordinates } from './parse.js?v=20261214-4';
-import { trimCif } from './formats.js?v=20261214-4';
-import { analyze, spinPossible, summarizeFixes, lineRanges, distance, angle, dihedral, mirrorImage, superpose } from './analyze.js?v=20261214-4';
-import { toXyz, toXyzAll, toGjf, toOrca, toCsv, toPdb, toMol, toSdf, toMol2, fileName, defaultName } from './export.js?v=20261214-4';
-import { perceiveBondOrders, checkInputBonds } from './bondorder.js?v=20261214-4';
-import { Z_OF, vdwRadius } from './elements.js?v=20261214-4';
-import { paletteColor, setPngDpi } from './figure.js?v=20261214-4';
+import { strings } from './text.js?v=20261214-5';
+import { parseCoordinates } from './parse.js?v=20261214-5';
+import { trimCif } from './formats.js?v=20261214-5';
+import { analyze, spinPossible, summarizeFixes, lineRanges, distance, angle, dihedral, mirrorImage, superpose } from './analyze.js?v=20261214-5';
+import { toXyz, toXyzAll, toGjf, toOrca, toCsv, toPdb, toMol, toSdf, toMol2, fileName, defaultName } from './export.js?v=20261214-5';
+import { perceiveBondOrders, checkInputBonds } from './bondorder.js?v=20261214-5';
+import { Z_OF, vdwRadius } from './elements.js?v=20261214-5';
+import { paletteColor, setPngDpi } from './figure.js?v=20261214-5';
 
 const $ = id => document.getElementById(id);
 const lang = document.documentElement.lang === 'en' ? 'en' : 'ja';
@@ -185,14 +185,20 @@ function draw(fit) {
   if (side) { if (fit || $('linkViews').checked) viewer2.setView(viewer.getView()); viewer2.render(); }
   viewer.render();
 }
+// the height of the comparison bar (it wraps on narrow screens)
+function barHeight() { const h = $('compareControls').offsetHeight; if (h) box().style.setProperty('--bar-h', `${h}px`); }
+new ResizeObserver(barHeight).observe($('compareControls'));
 // the names of the two structures on the views, the controls and the RMSD below the view
 function showCompare(other, side) {
-  const vb = box(), was = vb.classList.contains('pair'); vb.classList.toggle('pair', side); $('viewer2').hidden = !side;
+  const n = result.structures.length, vb = box(), was = vb.classList.contains('pair'), hadBar = vb.classList.contains('has-bar');
+  vb.classList.toggle('pair', side); $('viewer2').hidden = !side;
+  // the bar at the bottom of the view (two or more structures): the views end above it
+  $('compareControls').hidden = n < 2; vb.classList.toggle('has-bar', n >= 2); if (n >= 2) barHeight();
+  $('compareModeBox').hidden = !other; $('linkViewsBox').hidden = !side;
+  $('compareMode').disabled = !other; $('linkViews').disabled = !side;
   // the views get their new size now, before the view is fitted (the observers would resize them later)
-  if (was !== side) for (const v of [viewer, viewer2]) if (v) v.resize();
+  if (was !== side || hadBar !== n >= 2) for (const v of [viewer, viewer2]) if (v) v.resize();
   $('tag1').hidden = $('tag2').hidden = !other;
-  const n = result.structures.length;
-  $('compareControls').hidden = n < 2; $('compareMode').disabled = !other; $('linkViews').disabled = !side;
   const sel = $('compareWith'), want = ['-1', ...result.structures.map((x, i) => String(i)).filter(i => Number(i) !== current)];
   if ([...sel.options].map(o => o.value).join() !== want.join() || [...sel.options].some((o, k) => k && o.textContent !== `${Number(o.value) + 1}: ${label(Number(o.value))}`)) {
     sel.textContent = ''; sel.add(new Option(t.compareNone, '-1'));
@@ -677,10 +683,10 @@ $('clear').onclick = () => { loading++; $('paste').value = ''; $('fileStatus').t
 // put into the box (trimCif), and what is left counts toward MAX_BYTES.
 const MAX_BYTES = 10 * 1024 * 1024, MAX_CIF_BYTES = 50 * 1024 * 1024;
 const isCif = f => /\.(?:mm)?cif$/i.test(f.name);
-async function openFiles(files) {
+async function openFiles(files, append = false) {
   const list = [...files]; if (!list.length) return;
   const me = ++loading;
-  const out = $('fileStatus'); out.classList.remove('error');
+  const out = append && $('addDialog').open ? $('addStatus') : $('fileStatus'); out.classList.remove('error'); out.textContent = '';
   // a failed read leaves the input as it was; a stale one (something newer was chosen) is ignored
   const fail = text => { if (me !== loading) return; out.textContent = text; out.classList.add('error'); };
   const big = [...list].sort((a, b) => b.size - a.size);
@@ -699,17 +705,54 @@ async function openFiles(files) {
     parts.push(`=== ${f.name.replace(/[\r\n]/g, ' ')} ===\n${text.replace(/\r\n?/g, '\n').replace(/\n+$/, '')}\n`);
   }
   if (me !== loading) return;
+  const notes = trimmed.map(([name, n]) => t.cifTrimmed(name, n));
+  if (append) {
+    if (!appendInput(parts.join('\n'))) return fail(t.addNone);
+    $('fileStatus').classList.remove('error'); $('fileStatus').textContent = [t.filesAdded(list.length), ...notes].join(' ');
+    if ($('addDialog').open) $('addDialog').close();
+    return;
+  }
   // the file replaces the input: an example's restore point no longer applies
   beforeExample = null; $('exampleUndo').hidden = true;
-  $('paste').value = parts.join('\n'); read(); out.textContent = [t.filesLoaded(list.length), ...trimmed.map(([name, n]) => t.cifTrimmed(name, n))].join(' ');
+  $('paste').value = parts.join('\n'); read(); out.textContent = [t.filesLoaded(list.length), ...notes].join(' ');
 }
+// Adding structures: the text goes at the end of the input (after a line that starts a new part, as for files), and
+// the first structure added is shown beside the one shown before. Nothing is added when no structure is read from it.
+function appendInput(block) {
+  if (!parseCoordinates(block, { unit: $('unit').value, columns: $('columns').value }).structures.length) return 0;
+  const n0 = result.structures.length, cur = current, old = $('paste').value.replace(/\s+$/, '');
+  beforeExample = null; $('exampleUndo').hidden = true;
+  $('paste').value = old ? `${old}\n\n${block}` : block; read();
+  const added = result.structures.length - n0;
+  if (n0 && added > 0) { compareWith = n0; compareMode = 'side'; $('compareMode').value = 'side'; select(cur < n0 ? cur : 0); }
+  return added;
+}
+$('addStructure').onclick = () => { $('addPaste').value = ''; $('addStatus').textContent = ''; $('addStatus').classList.remove('error'); $('addDialog').showModal(); $('addPaste').focus(); };
+$('addClose').onclick = () => $('addDialog').close();
+$('addDialog').addEventListener('close', () => $('addStructure').focus({ preventScroll: true }));
+$('addDo').onclick = () => {
+  const text = $('addPaste').value, out = $('addStatus');
+  out.classList.add('error');
+  if (!text.trim()) { out.textContent = t.addEmpty; return; }
+  loading++; $('fileStatus').textContent = '';
+  const n = appendInput(`=== ${t.addedName} ===\n${text.replace(/\r\n?/g, '\n').replace(/\n+$/, '')}\n`);
+  if (!n) { out.textContent = t.addNone; return; }
+  $('fileStatus').classList.remove('error'); $('fileStatus').textContent = t.structuresAdded(n); $('addDialog').close();
+};
+$('addOpenFile').onclick = () => $('addFile').click();
+$('addFile').onchange = () => { openFiles($('addFile').files, true); $('addFile').value = ''; };
 $('openFile').onclick = () => $('file').click();
 $('file').onchange = () => { openFiles($('file').files); $('file').value = ''; };
 {
   const pane = $('inputPane'), hasFiles = e => [...(e.dataTransfer?.types || [])].includes('Files');
   pane.addEventListener('dragover', e => { if (hasFiles(e)) { e.preventDefault(); pane.classList.add('drop'); } });
   pane.addEventListener('dragleave', () => pane.classList.remove('drop'));
-  pane.addEventListener('drop', e => { if (hasFiles(e)) { e.preventDefault(); pane.classList.remove('drop'); openFiles(e.dataTransfer.files); } });
+  // with the Shift key held, the files are added to the input instead of replacing it
+  pane.addEventListener('drop', e => { if (hasFiles(e)) { e.preventDefault(); pane.classList.remove('drop'); openFiles(e.dataTransfer.files, e.shiftKey); } });
+  const dlg = $('addDialog');
+  dlg.addEventListener('dragover', e => { if (hasFiles(e)) { e.preventDefault(); dlg.classList.add('drop'); } });
+  dlg.addEventListener('dragleave', () => dlg.classList.remove('drop'));
+  dlg.addEventListener('drop', e => { if (hasFiles(e)) { e.preventDefault(); e.stopPropagation(); dlg.classList.remove('drop'); openFiles(e.dataTransfer.files, true); } });
   // a file dropped beside the box must not replace the page
   for (const type of ['dragover', 'drop']) window.addEventListener(type, e => { if (hasFiles(e)) e.preventDefault(); });
 }
@@ -826,14 +869,14 @@ $('paste').addEventListener('input', () => { beforeExample = null; $('exampleUnd
 // Structures from the owner's published papers, opened by a link from the publications page (?s=name). Only the names
 // listed here are loaded, from files of this site. &compare=2 (&layout=overlay) compares the first structure with another.
 const SHARED = {
-  'epicatechin-trimer': { doi: '10.1002/ejoc.202001579', source: 'Eur. J. Org. Chem. 2021, 777–781', load: () => import('./structures/epicatechin-trimer.js?v=20261214-4') },
-  'vescalagin': { doi: '10.1021/ol503212v', source: 'Org. Lett. 2015, 17, 46–49', load: () => import('./structures/vescalagin.js?v=20261214-4') },
-  'castalagin': { doi: '10.1021/ol503212v', source: 'Org. Lett. 2015, 17, 46–49', load: () => import('./structures/castalagin.js?v=20261214-4') },
-  'theacitrins': { doi: '10.1021/acs.jnatprod.5b00832', source: 'J. Nat. Prod. 2016, 79, 189–195', load: () => import('./structures/theacitrins.js?v=20261214-4') },
-  'goupiolone-b': { doi: '10.1002/anie.201706532', source: 'Angew. Chem. Int. Ed. 2017, 56, 11855–11859', load: () => import('./structures/goupiolone-b.js?v=20261214-4') },
-  'davidiin': { doi: '10.1039/d5nj01278c', source: 'New J. Chem. 2025, 49, 11068–11079', load: () => import('./structures/davidiin.js?v=20261214-4') },
-  'punicafolin': { doi: '10.1039/d5nj01278c', source: 'New J. Chem. 2025, 49, 11068–11079', load: () => import('./structures/punicafolin.js?v=20261214-4') },
-  'mallotusinin': { doi: '10.1021/acs.jnatprod.5c01064', source: 'J. Nat. Prod. 2026, 89, 64–72', load: () => import('./structures/mallotusinin.js?v=20261214-4') },
+  'epicatechin-trimer': { doi: '10.1002/ejoc.202001579', source: 'Eur. J. Org. Chem. 2021, 777–781', load: () => import('./structures/epicatechin-trimer.js?v=20261214-5') },
+  'vescalagin': { doi: '10.1021/ol503212v', source: 'Org. Lett. 2015, 17, 46–49', load: () => import('./structures/vescalagin.js?v=20261214-5') },
+  'castalagin': { doi: '10.1021/ol503212v', source: 'Org. Lett. 2015, 17, 46–49', load: () => import('./structures/castalagin.js?v=20261214-5') },
+  'theacitrins': { doi: '10.1021/acs.jnatprod.5b00832', source: 'J. Nat. Prod. 2016, 79, 189–195', load: () => import('./structures/theacitrins.js?v=20261214-5') },
+  'goupiolone-b': { doi: '10.1002/anie.201706532', source: 'Angew. Chem. Int. Ed. 2017, 56, 11855–11859', load: () => import('./structures/goupiolone-b.js?v=20261214-5') },
+  'davidiin': { doi: '10.1039/d5nj01278c', source: 'New J. Chem. 2025, 49, 11068–11079', load: () => import('./structures/davidiin.js?v=20261214-5') },
+  'punicafolin': { doi: '10.1039/d5nj01278c', source: 'New J. Chem. 2025, 49, 11068–11079', load: () => import('./structures/punicafolin.js?v=20261214-5') },
+  'mallotusinin': { doi: '10.1021/acs.jnatprod.5c01064', source: 'J. Nat. Prod. 2026, 89, 64–72', load: () => import('./structures/mallotusinin.js?v=20261214-5') },
 };
 async function openShared() {
   const q = new URLSearchParams(location.search), key = q.get('s');
