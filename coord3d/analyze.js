@@ -1,6 +1,6 @@
 // Composition, molecular weight, bonds from distances, and checks of a structure read by parse.js.
-import { SYMBOLS, covalentRadius, BOND_TOLERANCE } from './elements.js?v=20261214-19';
-import { ATOMIC_WEIGHTS } from './atomic-weights.js?v=20261214-19';
+import { SYMBOLS, covalentRadius, BOND_TOLERANCE } from './elements.js?v=20261214-20';
+import { ATOMIC_WEIGHTS } from './atomic-weights.js?v=20261214-20';
 
 export const CLOSE_LIMIT = 0.5; // angstrom: two atoms closer than this are reported
 // Metals of groups 1 and 2 (Li, Na, K, Rb, Cs; Mg, Ca, Sr, Ba) with the charge of their ion: their contacts with other
@@ -120,13 +120,10 @@ export function findBonds(atoms) {
       }
     }
   });
-  if (contacts.length) {
-    // rings first, from all contacts (the N of an azine ring is nearer than its C), then the contacts through donors
-    const rings = ringContacts(atoms, bonds, contacts), kept = throughDonor(atoms, bonds, contacts, rings);
-    contacts.length = 0; contacts.push(...kept);
-  }
+  // rings first, from all contacts (the N of an azine ring is nearer than its C), then the contacts through donors
+  const kept = contacts.length ? throughDonor(atoms, bonds, contacts, ringContacts(atoms, bonds, contacts)) : contacts;
   const order = (p, q) => p[0] - q[0] || p[1] - q[1];
-  return { bonds: bonds.sort(order), contacts: contacts.sort(order), close: close.sort(order) };
+  return { bonds: bonds.sort(order), contacts: kept.sort(order), close: close.sort(order) };
 }
 
 // A cation bound to an atom with lone pairs (O, N, S, halogen, ...) is not in contact with the atoms bonded to that atom

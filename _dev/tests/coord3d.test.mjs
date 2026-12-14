@@ -1673,6 +1673,14 @@ test('a run-on line and the shorter lines after it keep the text order; split co
   assert.deepEqual(parseCoordinates(table, { columns: 'split' }).structures.map(s => s.atoms.length), Array(10).fill(3));
 });
 
+test('a large ionic lattice (46656 K and Cl, 136080 contacts) is analyzed without exceeding the argument limit', () => {
+  const atoms = [], n = 36;
+  for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) for (let c = 0; c < n; c++) {
+    const cl = (a + b + c) % 2; atoms.push({ z: cl ? 17 : 19, sym: cl ? 'Cl' : 'K', x: 2.8 * a, y: 2.8 * b, zc: 2.8 * c });
+  }
+  assert.equal(findBonds(atoms).contacts.length, 136080);
+});
+
 test('a one-line copy with integer coordinates ("0") keeps those atoms', () => {
   const line = 'Name ' + Array.from({ length: 12 }, (_, k) => `C ${(1.4 * k).toFixed(4)} ${k < 2 ? '0' : '0.0000'} 0.0000`).join(' ');
   const r = parseCoordinates(line);
