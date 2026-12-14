@@ -22,12 +22,13 @@ export const strings = {
   unitLabel: '単位', unitAuto: '自動（記載がなければ Å）', unitAngstrom: 'Å', unitBohr: 'Bohr',
   columnsLabel: '横に並んだ表', columnsAuto: '自動', columnsSplit: '列ごとに別の構造', columnsJoin: '続けて1つの構造',
   example: '例を選ぶ', exampleCatechin: '(+)-カテキン', exampleEthanol: 'PDFからのコピー例（改行・ページ番号の混入）', exampleSideBySide: 'PDFからのコピー例（複数の構造が横に並んだ表）', exampleReplaced: '入力を例で置き換えました。', exampleUndo: '前の入力に戻す', viewSettings: '表示の設定', compareLabel: '比べる構造', compareNone: 'なし（1画面）', compareModeLabel: '並べ方', compareSide: '2画面に並べる', compareOverlay: '重ねる', viewer2Label: '比べる構造の3D表示。左（上）の表示と同じ向きで回転します。',
-  compareRmsd: (n, rmsd, all) => `${all ? '全原子' : '水素以外の原子'} ${n} 個で重ねた RMSD：${rmsd} Å`, compareNoMatch: '元素の並びが同じでないため、重ね合わせはせず、中心だけをそろえています。', sharedLoaded: src => `論文の SI の座標を読み込みました（${src}）。`, sharedFailed: '論文の構造を読み込めませんでした。',
+  compareRmsd: (n, rmsd, all) => `${all ? '全原子' : '水素以外の原子'} ${n} 個で重ねた RMSD：${rmsd} Å`, compareNoMatch: '元素の並びが同じでないため、重ね合わせはせず、中心だけをそろえています。', // src: a link (HTML) to the paper
+  sharedLoaded: src => `論文の SI の座標を読み込みました（${src}）。`, sharedFailed: '論文の構造を読み込めませんでした。',
   // the structures of the owner's papers (app.js SHARED): revised structures and the conditions of the calculation
   // HTML (fixed text): conformation symbols and formulas with sub- and superscripts
   sharedNotes: {
     'epicatechin-trimer': '計算条件：B3LYP/6-31G(d,p) で構造最適化、B3LYP/6-31+G(d,p)・SMD（アセトン）で一点計算。最安定配座（メタノールでも同じ）。',
-    'mallotusinin': '訂正：isomallotusinin は mallotusinin と同一の化合物。計算条件：B3LYP/6-31G(d,p)（気相）。<sup>1</sup><i>C</i><sub>4</sub>型と<sup>3</sup><i>S</i><sub>1</sub>型の最安定配座。',
+    'mallotusinin': '計算条件：B3LYP/6-31G(d,p)（気相）。<sup>1</sup><i>C</i><sub>4</sub>型と<sup>3</sup><i>S</i><sub>1</sub>型の最安定配座。',
     'davidiin': '計算条件：B3LYP/6-31G(d,p)（気相）。<sup>1</sup><i>C</i><sub>4</sub>型と<i>B</i><sub>O,3</sub>型の最安定配座。',
     'punicafolin': '計算条件：B3LYP/6-31G(d,p)（気相）。<sup>1</sup><i>C</i><sub>4</sub>型と<sup>3</sup><i>S</i><sub>1</sub>型の最安定配座。',
     'goupiolone-b': '訂正後の構造。計算条件：B3LYP/6-31G(d,p)・PCM（CHCl<sub>3</sub>）。最安定配座。',
@@ -159,7 +160,7 @@ export const strings = {
   // HTML (fixed text): conformation symbols and formulas with sub- and superscripts
   sharedNotes: {
     'epicatechin-trimer': 'Geometry optimized at B3LYP/6-31G(d,p); single-point energies at B3LYP/6-31+G(d,p) with SMD (acetone). The lowest-energy conformer (the same in methanol).',
-    'mallotusinin': 'Revision: isomallotusinin is the same compound as mallotusinin. B3LYP/6-31G(d,p) (gas phase). The lowest-energy <sup>1</sup><i>C</i><sub>4</sub> and <sup>3</sup><i>S</i><sub>1</sub> conformers.',
+    'mallotusinin': 'B3LYP/6-31G(d,p) (gas phase). The lowest-energy <sup>1</sup><i>C</i><sub>4</sub> and <sup>3</sup><i>S</i><sub>1</sub> conformers.',
     'davidiin': 'B3LYP/6-31G(d,p) (gas phase). The lowest-energy <sup>1</sup><i>C</i><sub>4</sub> and <i>B</i><sub>O,3</sub> conformers.',
     'punicafolin': 'B3LYP/6-31G(d,p) (gas phase). The lowest-energy <sup>1</sup><i>C</i><sub>4</sub> and <sup>3</sup><i>S</i><sub>1</sub> conformers.',
     'goupiolone-b': 'Revised structure. B3LYP/6-31G(d,p) with PCM (CHCl<sub>3</sub>). The lowest-energy conformer.',

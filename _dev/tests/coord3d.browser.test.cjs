@@ -527,7 +527,8 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
     const e = await open('en/?s=epicatechin-trimer', { keepSettingsClosed: true }); await e.waitForSelector('#structureTable tbody tr', { state: 'attached' });
     ok((await e.textContent('#sharedNote')).startsWith('Coordinates from the SI'), 'the English page reads it too'); await e.close();
     const m = await open('?s=mallotusinin&compare=2', { keepSettingsClosed: true }); await m.waitForSelector('#viewer2:not([hidden])'); await m.waitForTimeout(300);
-    ok((await m.textContent('#tag1')).includes('Mallotusinin 1C4') && (await m.textContent('#tag2')).includes('Mallotusinin 3S1') && /^水素以外の原子 66 個で重ねた RMSD：\d\.\d{3} Å$/.test(await m.textContent('#compareInfo')), `the two conformers of the paper open side by side (${await m.textContent('#compareInfo')})`);
+    ok((await m.textContent('#tag1')).includes('Mallotusinin 1C4') && (await m.textContent('#tag2')).includes('Mallotusinin 3S1') && await m.isHidden('#compareInfo'), 'the two conformers of the paper open side by side, without the RMSD');
+    ok(await m.$eval('#sharedNote a', a => a.href === 'https://doi.org/10.1021/acs.jnatprod.5c01064' && a.target === '_blank' && a.rel === 'noopener noreferrer' && a.textContent === 'J. Nat. Prod. 2026, 89, 64–72') && !(await m.textContent('#sharedNote')).includes('isomallotusinin'), 'the paper in the note is a link to its DOI');
     ok((await m.innerHTML('#tag2')).includes('<sup>3</sup><i>S</i><sub>1</sub>') && (await m.$eval('#structureTable tbody tr:nth-child(1) .select', e => e.innerHTML)).includes('<sup>1</sup><i>C</i><sub>4</sub>') && (await m.inputValue('#name')).includes('¹C₄'), 'conformation symbols of the paper structures are shown with sub- and superscripts in the labels and the table, and stay plain in the name field');
     await m.fill('#paste', '3\nX ¹C₄ y\nO 0 0 0\nH 0.96 0 0\nH -0.24 0.93 0\n'); await m.waitForTimeout(400);
     ok(!(await m.$eval('#structureTable tbody tr:nth-child(1) .select', e => e.innerHTML)).includes('<sup>'), 'pasted names are shown as plain text'); await m.close();
@@ -535,6 +536,11 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
     ok((await g.textContent('#sharedNote')).includes('訂正後の構造') && (await g.textContent('#sharedNote')).includes('PCM'), 'a revised structure is marked as revised, with the conditions');
     await g.click('#example'); await g.click('[data-example="catechin"]'); await g.waitForTimeout(200);
     ok(await g.$eval('#sharedNote', e => e.hidden), 'the note goes away when another input is chosen'); await g.close();
+    for (const [w, phone] of [[390, true], [1280, false]]) {
+      const ph = await open('?s=goupiolone-b', { keepSettingsClosed: true, viewport: { width: w, height: 800 } }); await ph.waitForSelector('#sharedNote:not([hidden])');
+      const top = await ph.$eval('.viewer-box', e => e.getBoundingClientRect().top), y = await ph.evaluate(() => scrollY);
+      ok(phone ? top >= 0 && top < 30 && y > 0 : y === 0, phone ? 'on a phone, a link to a paper structure scrolls to the 3D view' : 'on a wide screen, a link to a paper structure does not scroll'); await ph.close();
+    }
     const u = await open('?s=constructor', { keepSettingsClosed: true }); await u.waitForTimeout(300);
     ok((await u.$eval('#paste', e => e.value)) === '' && !u.errors.length, 'a name not listed is not loaded'); await u.close();
   }

@@ -1457,11 +1457,13 @@ test('superposition: a turned and moved copy gives RMSD 0, the mirror image does
 
 test('structures of published papers: each one listed in app.js is a file of this site and is read without changes', async () => {
   const app = fs.readFileSync(path.join(root, 'coord3d/app.js'), 'utf8');
-  const listed = [...app.matchAll(/'([a-z0-9-]+)': \{ source: '[^']+', load: \(\) => import\('\.\/structures\/([a-z0-9-]+)\.js\?v=[0-9-]+'\) \}/g)];
+  const listed = [...app.matchAll(/'([a-z0-9-]+)': \{ doi: '(10\.[0-9]+\/[^']+)', source: '[^']+', load: \(\) => import\('\.\/structures\/([a-z0-9-]+)\.js\?v=[0-9-]+'\) \}/g)];
   assert.ok(listed.length >= 1);
-  assert.deepEqual(listed.map(m => m[2] + '.js').sort(), fs.readdirSync(path.join(root, 'coord3d/structures')).sort());
-  for (const [, key, file] of listed) {
+  assert.deepEqual(listed.map(m => m[3] + '.js').sort(), fs.readdirSync(path.join(root, 'coord3d/structures')).sort());
+  for (const [, key, doi, file] of listed) {
     assert.equal(key, file);
+    // the DOI linked in the note is the paper named in the provenance comment of the file
+    assert.ok(fs.readFileSync(path.join(root, `coord3d/structures/${file}.js`), 'utf8').split('\n')[0].includes(`doi:${doi}`), file);
     const { default: text } = await import(`../../coord3d/structures/${file}.js`);
     const r = parseCoordinates(text);
     assert.ok(r.structures.length >= 1); assert.equal(r.fixes.length, 0); assert.equal(r.unread.length, 0);
