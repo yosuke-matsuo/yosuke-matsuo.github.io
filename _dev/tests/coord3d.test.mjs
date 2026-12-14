@@ -1622,6 +1622,17 @@ test('a table copied one cell per line, row by row, with one or several structur
   // without the names of the structures, the columns are still separate structures
   const noNames = parseCoordinates(cells(2).split('\n').slice(2).join('\n'));
   assert.equal(noNames.structures.length, 2); assert.deepEqual(noNames.structures.map(s => s.atoms.length), [8, 8]);
+  // a page number between rows 1 and 2, before the number of structures is known
+  for (const w of [1, 2]) {
+    const pg = cells(w).split('\n'); pg.splice(pg.indexOf('2'), 0, '57');
+    assert.deepEqual(parseCoordinates(pg.join('\n')).structures.map(s => s.atoms.length), Array(w).fill(8), `page number, width ${w}`);
+  }
+  // a long table of two structures without names is read in a short time (each cell is looked at a bounded number of times)
+  const many = ['Row', 'Symbol', 'X', 'Y', 'Z', 'X', 'Y', 'Z'];
+  for (let r = 0; r < 20000; r++) many.push(String(r + 1), 'C', ...[r * 1.5, 0, 0, r * 1.5, 0, 10].map(v => v.toFixed(4)));
+  const t0 = Date.now(), big = parseCoordinates(many.join('\n'));
+  assert.deepEqual(big.structures.map(s => s.atoms.length), [20000, 20000]);
+  assert.ok(Date.now() - t0 < 6000, `took ${Date.now() - t0} ms`);
   // row numbers that do not count up, or a coordinate missing in a row, are not read as such a table
   const bad = cells(2).split('\n'); bad[bad.indexOf('2')] = '3';
   assert.ok(!parseCoordinates(bad.join('\n')).fixes.some(x => x.kind === 'valueLines'));

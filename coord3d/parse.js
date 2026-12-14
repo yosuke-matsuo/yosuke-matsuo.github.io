@@ -8,10 +8,10 @@
 //   ignored = other lines that are not coordinates, each { line, text }
 //   notices = things to tell the user, each { kind, ... }
 // Line numbers are 1-based. Coordinates are returned in angstrom.
-import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261214-11';
-import { readFormat } from './formats.js?v=20261214-11';
-import { findBonds } from './analyze.js?v=20261214-11';
-import { gaussianUnits } from './export.js?v=20261214-11';
+import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261214-12';
+import { readFormat } from './formats.js?v=20261214-12';
+import { findBonds } from './analyze.js?v=20261214-12';
+import { gaussianUnits } from './export.js?v=20261214-12';
 
 const DUMMY = new Set(['X', 'Xx', 'Bq', 'Tv', 'Q', 'Du', 'Lp', 'Gh']);
 const MINUS_CLASS = '−–—‐‑‒﹣˗➖';
@@ -814,9 +814,12 @@ function parseLines(rawLines, options) {
         if (single(j) && (isNum(tokens[j][0]) || isEl(j))) {
           // a lone page number: the next cell is the row number it stands in for, or a coordinate goes on after it
           const c = cells.length;
-          if (c && /^\d{1,4}$/.test(tokens[j][0]) && cells.width && (c % (2 + 3 * cells.width) !== 0 || tokens[j][0] !== String(c / (2 + 3 * cells.width) + 1))) {
+          //   (before the width is known, the next row number is "2")
+          const per = cells.width ? 2 + 3 * cells.width : 0;
+          const rowHere = per ? (c % per === 0 ? String(c / per + 1) : null) : (c >= 5 ? '2' : null);
+          if (c && /^\d{1,4}$/.test(tokens[j][0]) && tokens[j][0] !== rowHere) {
             let k = j + 1; while (k < N && !tokens[k].length) k++;
-            if (k < N && single(k) && (tokens[k][0] === String(Math.floor(c / (2 + 3 * cells.width)) + 1) || isCoord(k)) && rePageJunk.test(cleaned[j].text)) { j++; continue; }
+            if (k < N && single(k) && (tokens[k][0] === (per ? String(Math.floor(c / per) + 1) : '2') || isCoord(k)) && rePageJunk.test(cleaned[j].text)) { j++; continue; }
             break;
           }
           cells.push(j); j++;
@@ -859,7 +862,8 @@ function parseLines(rawLines, options) {
         if (names.length === w) cellNames.set(i, names);
       }
       // page lines inside the table
-      for (let k = i; k <= end; k++) if (!rec[k] && tokens[k].length && !cells.slice(0, n * per).includes(k) && !(w > 1 && cells.slice(0, n * per).filter((x, q) => q % per === 0).includes(k))) { rec[k] = { cls: 'cont', cell: w > 1 }; fixes.push({ line: k + 1, kind: 'skippedInside', text: rawLines[k].trim() }); }
+      const used = new Set(cells.slice(0, n * per));
+      for (let k = i; k <= end; k++) if (!rec[k] && tokens[k].length && !used.has(k)) { rec[k] = { cls: 'cont', cell: w > 1 }; fixes.push({ line: k + 1, kind: 'skippedInside', text: rawLines[k].trim() }); }
       fixes.push({ line: i + 1, kind: 'valueLines', text: `${i + 1}–${end + 1}` });
       i = end;
     }
