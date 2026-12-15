@@ -22,8 +22,8 @@
 <title data-ja="ECD・UV｜Gaussian入門" data-en="ECD and UV spectra | Gaussian guide">ECD・UV｜Gaussian入門</title>
 <link rel="icon" href="../images/icon.svg?v=20261211-3" type="image/svg+xml"/>
 <link rel="apple-touch-icon" href="../images/apple-touch-icon.png?v=20261211-3"/>
-<link rel="stylesheet" href="../styles.css?v=20261215-1"/>
-<script defer src="../app.js?v=20261215-1"></script>
+<link rel="stylesheet" href="../styles.css?v=20261215-2"/>
+<script defer src="../app.js?v=20261215-2"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">本文へ移動</a>
@@ -110,7 +110,7 @@
 <article class="method-entry"><h3 id="td-apfd" data-ja="APFD/6-311+G(2d,p)・PCM(MeOH)" data-en="APFD/6-311+G(2d,p), PCM(MeOH)">APFD/6-311+G(2d,p)・PCM(MeOH)</h3><p data-ja="ジフェナジン系天然物の例。CONFLEX（MMFF）で5 kcal/mol以内の配座を探索し、B3LYP/6-31G(d)で最適化したあと、3 kcal/mol以内の配座を50状態で計算しています。σ = 0.16 eV。" data-en="Diphenazine natural products. Conformers within 5 kcal/mol from CONFLEX (MMFF) were optimized at B3LYP/6-31G(d), and those within 3 kcal/mol were calculated with 50 states; σ = 0.16 eV.">ジフェナジン系天然物の例。CONFLEX（MMFF）で5 kcal/mol以内の配座を探索し、B3LYP/6-31G(d)で最適化したあと、3 kcal/mol以内の配座を50状態で計算しています。σ = 0.16 eV。</p><pre class="input-block keep-lines" translate="no" lang="en" data-copy="route">%chk=td-apfd.chk
 #p APFD/6-311+G(2d,p) TD=(NStates=50)
    SCRF=(IEFPCM,Solvent=Methanol)</pre><p><strong data-en="Used in: " data-ja="使用例：">使用例：</strong><a href="https://doi.org/10.1021/acs.jnatprod.3c00306" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Zhuang <i>et al.</i>, <i>J. Nat. Prod.</i> 2023, 86, 1801</a></p><p class="muted"><span data-ja="APFDの文献：" data-en="Reference for APFD: ">APFDの文献：</span><a href="https://doi.org/10.1021/ct300778e" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Austin <i>et al.</i>, <i>J. Chem. Theory Comput.</i> 2012, 8, 4989</a></p></article>
-<article class="method-entry"><h3 id="td-multi" data-ja="汎関数を変えて比べた例：B3LYP・BH&amp;HLYP・CAM-B3LYP・PBE0/def2-TZVP・PCM(MeOH)" data-en="Comparing functionals: B3LYP, BH&amp;HLYP, CAM-B3LYP, PBE0/def2-TZVP, PCM(MeOH)">汎関数を変えて比べた例：B3LYP・BH&amp;HLYP・CAM-B3LYP・PBE0/def2-TZVP・PCM(MeOH)</h3><p><span data-lang="ja">chelocardinの構造訂正（絶対配置）。構造を3通りの条件で最適化し、ECDをB3LYP、BH&amp;HLYP、CAM-B3LYP、PBE0で計算しています。BH&amp;HLYPはGaussianでは <code translate="no">BHandHLYP</code> と書きます。</span><template data-lang="en"><span data-lang="en" hidden>The structure revision (absolute configuration) of chelocardin. Geometries were optimized at three levels, and ECD was calculated with B3LYP, BH&amp;HLYP, CAM-B3LYP and PBE0. BH&amp;HLYP is written <code translate="no">BHandHLYP</code> in Gaussian.</span></template></p><pre class="input-block keep-lines" translate="no" lang="en" data-copy="route">%chk=td-bhh.chk
+<article class="method-entry"><h3 id="td-multi" data-ja="汎関数を変えて比べた例：B3LYP・BH&amp;HLYP・CAM-B3LYP・PBE0/def2-TZVP・PCM(MeOH)" data-en="Comparing functionals: B3LYP, BH&amp;HLYP, CAM-B3LYP, PBE0/def2-TZVP, PCM(MeOH)">汎関数を変えて比べた例：B3LYP・BH&amp;HLYP・CAM-B3LYP・PBE0/def2-TZVP・PCM(MeOH)</h3><p><span data-lang="ja">Chelocardinの構造訂正（絶対配置）。構造を3通りの条件で最適化し、ECDをB3LYP、BH&amp;HLYP、CAM-B3LYP、PBE0で計算しています。BH&amp;HLYPはGaussianでは <code translate="no">BHandHLYP</code> と書きます。</span><template data-lang="en"><span data-lang="en" hidden>The structure revision (absolute configuration) of chelocardin. Geometries were optimized at three levels, and ECD was calculated with B3LYP, BH&amp;HLYP, CAM-B3LYP and PBE0. BH&amp;HLYP is written <code translate="no">BHandHLYP</code> in Gaussian.</span></template></p><pre class="input-block keep-lines" translate="no" lang="en" data-copy="route">%chk=td-bhh.chk
 #p BHandHLYP/Def2TZVP TD=(NStates=50)
    SCRF=(IEFPCM,Solvent=Methanol)</pre><p><strong data-en="Used in: " data-ja="使用例：">使用例：</strong><a href="https://doi.org/10.1002/anie.202306437" target="_blank" rel="noopener noreferrer" lang="en" translate="no">Sikandar <i>et al.</i>, <i>Angew. Chem. Int. Ed.</i> 2023, 62, e202306437</a></p></article>
 </section>
@@ -170,6 +170,6 @@
 </section>
 </div>
 </main>
-<footer><p class="copyright">© 2026 Yosuke Matsuo</p><p data-ja="最終更新：2026年12月14日" data-en="Last updated: December 14, 2026" class="copyright">最終更新：2026年12月14日</p></footer>
+<footer><p class="copyright">© 2026 Yosuke Matsuo</p><p data-ja="最終更新：2026年12月15日" data-en="Last updated: December 15, 2026" class="copyright">最終更新：2026年12月15日</p></footer>
 </body>
 </html>
