@@ -11,7 +11,7 @@ const ABBREVIATIONS=[
  ['OBz','BzO','*-[OX2;D2]-[CX3;D3](=[OX1;D1])-'+PH],
  ['OTf','TfO','*-[OX2;D2]-[SX4;D4](=[OX1;D1])(=[OX1;D1])-[CX4;D4]([F;D1])([F;D1])[F;D1]'],
  ['Boc','Boc','[#7]-[CX3;D3](=[OX1;D1])-[OX2;D2]-'+TBU],
- ['CO2tBu','tBuO2C','[!#7]-[CX3;D3](=[OX1;D1])-[OX2;D2]-'+TBU],
+ ['CO2t-Bu','t-BuO2C','[!#7]-[CX3;D3](=[OX1;D1])-[OX2;D2]-'+TBU],
  ['OBn','BnO','*-[OX2;D2]-[CH2;D2]-'+PH],
  ['OTMS','TMSO','*-[OX2;D2]-[Si;D4]('+ME+')('+ME+')'+ME],
  ['Ts','Ts','*-[SX4;D4](=[OX1;D1])(=[OX1;D1])-'+TOL],
@@ -25,7 +25,7 @@ const ABBREVIATIONS=[
  ['Ph','Ph','*-'+PH],
  ['Ms','Ms','*-[SX4;D4](=[OX1;D1])(=[OX1;D1])-'+ME],
  ['TMS','TMS','*-[Si;D4]('+ME+')('+ME+')'+ME],
- ['tBu','tBu','*-'+TBU],
+ ['t-Bu','t-Bu','*-'+TBU],
  ['CF3','F3C','*-[CX4;D4]([F;D1])([F;D1])[F;D1]'],
  ['iPr','iPr','*-'+IPR],
  ['OMe','MeO','*-[OX2;D2]-'+ME],
@@ -173,7 +173,7 @@ function labelGroups(style){
 const REVERSED={MeO:'OMe',EtO:'OEt',PhO:'OPh',BnO:'OBn',AcO:'OAc',BzO:'OBz',PivO:'OPiv',TsO:'OTs',MsO:'OMs',TfO:'OTf',TMSO:'OTMS',
   TESO:'OTES',TBSO:'OTBS',TBDMSO:'OTBDMS',TIPSO:'OTIPS',TBDPSO:'OTBDPS',MOMO:'OMOM',PMBO:'OPMB',THPO:'OTHP',BocO:'OBoc',AcS:'SAc',
   MeS:'SMe',PhS:'SPh',HO:'OH',HS:'SH',H2N:'NH2',MeHN:'NHMe',Me2N:'NMe2',BocHN:'NHBoc',AcHN:'NHAc',TsHN:'NHTs',CbzHN:'NHCbz',
-  NC:'CN',F3C:'CF3',HO2C:'CO2H',HOOC:'CO2H',MeO2C:'CO2Me',MeOOC:'CO2Me',EtO2C:'CO2Et',EtOOC:'CO2Et',tBuO2C:'CO2tBu',BnO2C:'CO2Bn',
+  NC:'CN',F3C:'CF3',HO2C:'CO2H',HOOC:'CO2H',MeO2C:'CO2Me',MeOOC:'CO2Me',EtO2C:'CO2Et',EtOOC:'CO2Et',tBuO2C:'CO2tBu','t-BuO2C':'CO2tBu','CO2t-Bu':'CO2tBu',BnO2C:'CO2Bn',
   OHC:'CHO',F3CO:'OCF3',MeO2S:'SO2Me',FmocHN:'NHFmoc',O2N:'NO2',PhthN:'NPhth',TrS:'STr',TrtS:'STrt',EEO:'OEE',PhHN:'NHPh',
   BnHN:'NHBn',NAPO:'ONAP',pinB:'Bpin'};
 // Labels the recognizer writes as "*" with an <a>index:label</a> note. Each fragment's first atom

@@ -111,6 +111,10 @@ function drawnHydrogens(rd,smi){
     return [...out];
   }catch{return []}finally{m?.delete()}
 }
+// Label text as CDXML runs: the t of t-Bu in italics (ACS style), the rest as a formula with subscript digits.
+function labelRuns(text,size){
+  return text.split(/(?<![A-Za-z])(t)(?=-[A-Z])/).filter(x=>x).map((x,i,a)=>'<s font="3" size="'+size+'" face="'+(x==='t'&&a[i+1]?.startsWith('-')?2:96)+'">'+x+'</s>').join('');
+}
 function convert(rd,smi,seen=[]){
   const {main,hcl}=splitSalt(smi);
   let mol;
@@ -207,7 +211,7 @@ function toXML(block,info,methyl=false,groups=[],plain=[],bold=[],persp=[],labs=
       // the label as written in the drawing (NC above a bond, CN below it): the attached atom's symbol starts or ends it
       const dt=drawnOf(a)?.t,same=!!dt&&[...dt].sort().join('')===[...k.label].sort().join('')&&(dt.startsWith(a.sym)||dt.endsWith(a.sym));
       const right=same?!dt.startsWith(a.sym):left;
-      xml+=f+'</fragment><t Justification="'+(right?'Right':'Left')+'"><s font="3" size="10" face="96">'+(same?dt:left?k.rev:k.label)+'</s></t></n>\n';
+      xml+=f+'</fragment><t Justification="'+(right?'Right':'Left')+'">'+labelRuns(same?dt:left?k.rev:k.label,10)+'</t></n>\n';
       return;
     }
     if(!labelled(a)){xml+='<n id="'+id+'" p="'+pos(a)+'"/>\n';return}
