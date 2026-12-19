@@ -496,13 +496,22 @@ function mapAtomsFrom(g,G,budget,limit,start,relax=false,ghosts=0){
   rec(0,0);
   return timeout?null:result;
 }
-// An alkyne drawn in line with its neighbours (C-C#C-C) is one straight line without points at its two carbons:
-// for the mapping the neighbours are joined directly ([p, a, b, q] for p-a#b-q), and the two carbons are placed on that line
+// An alkyne drawn in line with its neighbours (C-C#C-C, or a diyne C-C#C-C#C-C) is one straight line without points
+// at its sp carbons: for the mapping the end neighbours are joined directly ([p, ...run, q]), and the sp carbons are
+// placed evenly on that line
 function linearAlkynes(g){
-  const linear=[];g.bonds.forEach(([a,b],k)=>{if((g.order?.[k]||1)!==3||g.types[a]!=='C'||g.types[b]!=='C'||g.adj[a].length!==2||g.adj[b].length!==2)return;
-    const p=g.adj[a].find(x=>x!==b),q=g.adj[b].find(x=>x!==a);if(p!==q&&!g.adj[p].includes(q))linear.push([p,a,b,q])});
-  const gm=linear.length?{...g,adj:g.adj.map(x=>x.slice()),linear:new Set(linear.flatMap(([,a,b])=>[a,b]))}:g;
-  for(const [p,a,b,q] of linear){gm.adj[p]=gm.adj[p].map(x=>x===a?q:x);gm.adj[q]=gm.adj[q].map(x=>x===b?p:x);gm.adj[a]=[];gm.adj[b]=[]}
+  const sp=new Set();g.bonds.forEach(([a,b],k)=>{if((g.order?.[k]||1)===3&&g.types[a]==='C'&&g.types[b]==='C'&&g.adj[a].length===2&&g.adj[b].length===2){sp.add(a);sp.add(b)}});
+  const linear=[],done=new Set();
+  for(const s0 of sp){if(done.has(s0))continue;
+    // the whole run of sp carbons through s0, then its two outer neighbours
+    const run=[s0];done.add(s0);
+    for(const dir of [0,1]){let prev=s0,cur=g.adj[s0][dir];while(sp.has(cur)&&!done.has(cur)){dir?run.push(cur):run.unshift(cur);done.add(cur);const nx=g.adj[cur].find(x=>x!==prev);prev=cur;cur=nx}}
+    const p=g.adj[run[0]].find(x=>!run.includes(x)),q=g.adj[run[run.length-1]].find(x=>!run.includes(x));
+    if(p===undefined||q===undefined||p===q||g.adj[p].includes(q))continue;
+    linear.push([p,...run,q])}
+  const gm=linear.length?{...g,adj:g.adj.map(x=>x.slice()),linear:new Set(linear.flatMap(q=>q.slice(1,-1)))}:g;
+  for(const q of linear){const p=q[0],e=q[q.length-1],a=q[1],b=q[q.length-2];
+    gm.adj[p]=gm.adj[p].map(x=>x===a?e:x);gm.adj[e]=gm.adj[e].map(x=>x===b?p:x);for(const x of q.slice(1,-1))gm.adj[x]=[]}
   return {linear,gm}}
 function cipMap(rd,block){let m;try{m=rd.get_mol(block);return new Map(JSON.parse(m.get_stereo_tags()).CIP_atoms)}catch{return new Map()}finally{m?.delete()}}
 function sameMol(rd,block,core){let m;try{m=rd.get_mol(block);return !!m&&m.is_valid()&&heavySmiles(rd,m)===core}catch{return false}finally{m?.delete()}}
@@ -641,7 +650,7 @@ function tracedPoseAs(r,t,sigma){
   let {f,covered,ghost}=res;const N=G.nodes;poseGhosts=ghost.size;
   if(sigma){f=new Map([...f].map(([a,i])=>[sigma.indexOf(a),i]).filter(([a])=>a>=0));covered=new Map([...covered].map(([a,v])=>[sigma.indexOf(a),v]).filter(([a])=>a>=0));ghost=new Set([...ghost].map(a=>sigma.indexOf(a)).filter(a=>a>=0));lin=lin.map(q=>q.map(a=>sigma.indexOf(a))).filter(q=>q.every(a=>a>=0))}
   // ghost atoms are left out of the drawn checks, like the atoms of a label group
-  const skipped=new Map(covered);for(const a of ghost)skipped.set(a,-1);for(const [,a,b] of lin){skipped.set(a,-1);skipped.set(b,-1)}
+  const skipped=new Map(covered);for(const a of ghost)skipped.set(a,-1);for(const q of lin)for(const x of q.slice(1,-1))skipped.set(x,-1)
   // the structure must account for every connected part of the drawing, not only a piece of it
   const usedNodes=new Set(f.values());
   // parts of the drawing that touch the structure (captions and arrows elsewhere are ignored)
@@ -672,7 +681,7 @@ function tracedPoseAs(r,t,sigma){
   const unit=G.L,toMol=p=>[p.x*1.5/unit,-p.y*1.5/unit];
   const old=g.points.map(([x,y])=>[x,-y]),pts=old.map(p=>p.slice());
   for(let a=0;a<n;a++)if(!skipped.has(a)){const p=toMol(N[f.get(a)]);pts[a]=p}
-  for(const [p,a,b,q] of lin)if(!skipped.has(p)&&!skipped.has(q))[a,b].forEach((x,i)=>{const u=(i+1)/3;pts[x]=[pts[p][0]+(pts[q][0]-pts[p][0])*u,pts[p][1]+(pts[q][1]-pts[p][1])*u]})
+  for(const run of lin){const p=run[0],q=run[run.length-1],k=run.length-1;if(!skipped.has(p)&&!skipped.has(q))run.slice(1,-1).forEach((x,i)=>{const u=(i+1)/k;pts[x]=[pts[p][0]+(pts[q][0]-pts[p][0])*u,pts[p][1]+(pts[q][1]-pts[p][1])*u]})}
   // groups drawn as labels: lay out their atoms from the template, along the bond to the label
   const heads=new Map(),drawnGroups=[];
   for(const [x] of covered){const head=[...f.keys()].find(a=>!covered.has(a)&&f.get(a)===covered.get(x));if(!heads.has(head))heads.set(head,[]);heads.get(head).push(x)}
