@@ -56,7 +56,7 @@ async function recognize(img,progress=()=>{}){
     if(id===2){
       // Common abbreviations are expanded; R groups and other notes stay unsupported.
       const smi=expandLabels(raw);
-      if(!smi||/[<>*|{}\s]/.test(smi))fail('略号・可変基などの未対応の表記があります。構造式だけを切り抜いてください。');
+      if(!smi||/[<>|{}\s]/.test(smi)||/\*/.test(smi.replace(/\[\*:\d+\]/g,'')))fail('略号・可変基などの未対応の表記があります。構造式だけを切り抜いてください。');
       return convert(rd,smi,withDrawnLabels(SEEN_LABELS,typeof lastTrace==='undefined'?null:lastTrace));
     }
     if(id<4)fail('認識できない記号が含まれます。');
@@ -124,7 +124,10 @@ function convert(rd,smi,seen=[]){
     const info=JSON.parse(mol.get_json()).molecules[0];
     // as many nitriles as NC/CN labels joined at N: all are isocyanides (with other nitriles, which one is which is not guessed)
     if(ISO_HINT&&nitriles(info).length===ISO_HINT){const iso=toIsocyanides(rd,mol,info);if(iso){const h=ISO_HINT;ISO_HINT=0;try{return convert(rd,iso+(hcl?'.Cl'.repeat(hcl):''),seen)}finally{ISO_HINT=h}}}
-    if(info.atoms.some(a=>a.isotope||a.nRad||a.z===0)||!isocyanidesOnly(info))fail('荷電種・同位体・ラジカルには未対応です。');
+    // R atoms only for the generic groups read from labels (R, X, PG), each once
+    const dummies=info.atoms.filter(a=>a.z===0).length,maps=[...main.matchAll(/\[\*:(\d+)\]/g)].map(m=>+m[1]);
+    if(dummies&&(dummies!==maps.length||dummies!==GENERIC.size||!maps.every(n=>GENERIC.has(n))))fail('略号・可変基などの未対応の表記があります。構造式だけを切り抜いてください。');
+    if(info.atoms.some(a=>a.isotope||a.nRad)||!isocyanidesOnly(info))fail('荷電種・同位体・ラジカルには未対応です。');
     const block=mol.get_molblock(), smiles=mol.get_smiles();
     const check=rd.get_mol(block);
     try{if(!check||check.get_smiles()!==smiles)fail('2D化で構造の一致を確認できませんでした。');}finally{check?.delete()}
@@ -132,14 +135,15 @@ function convert(rd,smi,seen=[]){
     return {...outputs(rd,block,mol,smiles,hcl,{groups}),block,rd,groups,methyls,drawnH:drawnHydrogens(rd,main)};
   }finally{mol?.delete()}
 }
-function toXML(block,info,methyl=false,groups=[],plain=[],bold=[],persp=[],labs=null,dbl={},wavy=[]){
+function toXML(block,info,methyl=false,groups=[],plain=[],bold=[],persp=[],labs=null,dbl={},wavy=[],behind=[]){
   const lines=block.split('\n'), field=(s,i)=>Number(s.slice(i*3,i*3+3));
   const na=field(lines[3],0), nb=field(lines[3],1);
   if(!lines[3].includes('V2000')||na!==info.atoms.length||na<2||nb<1)fail('構造を確認できませんでした。');
   const atoms=info.atoms.map((a,i)=>{
     const row=lines[4+i],sym=row.slice(31,34).trim();
-    if(!/^(C|O|N|S|F|Br|Cl|I|P|B|Si|H|Se)$/.test(sym)) fail('未対応の元素または略号が含まれています。');
-    return {x:Number(row.slice(0,10)),y:-Number(row.slice(10,20)),sym,z:a.z??6,h:a.impHs??0,chg:a.chg||0,nei:[]};
+    if(!/^(C|O|N|S|F|Br|Cl|I|P|B|Si|H|Se|R)$/.test(sym)) fail('未対応の元素または略号が含まれています。');
+    const generic=sym==='R'?GENERIC.get(+row.slice(34).trim().split(/\s+/)[9]):null;if(sym==='R'&&!generic)fail('可変基の表記を確認できませんでした。');
+    return {x:Number(row.slice(0,10)),y:-Number(row.slice(10,20)),sym,z:a.z??6,h:a.impHs??0,chg:a.chg||0,nei:[],generic};
   });
   const bonds=lines.slice(4+na,4+na+nb).map(s=>{
     const [a,b,o,d]=[0,1,2,3].map(i=>field(s,i));
@@ -220,6 +224,8 @@ function toXML(block,info,methyl=false,groups=[],plain=[],bold=[],persp=[],labs=
       xml+=f+'</fragment><t Justification="'+(right?'Right':'Left')+'">'+labelRuns(same?dt:left?k.rev:k.label,10)+'</t></n>\n';
       return;
     }
+    // a generic group (R1, X, PG): its text as drawn, on the side away from its bond
+    if(a.generic){const left=a.nei.length===1&&a.nei[0].x>a.x+.1;xml+='<n id="'+id+'" p="'+pos(a)+'" NodeType="GenericNickname" GenericNickname="'+a.generic+'"><t Justification="'+(left?'Right':'Left')+'">'+labelRuns(a.generic,10)+'</t></n>\n';return}
     if(!labelled(a)){xml+='<n id="'+id+'" p="'+pos(a)+'"/>\n';return}
     let left=a.nei.length===1 && a.nei[0].x>a.x+.1;
     const d=drawnOf(a),hs=a.h?'H'+(a.h===1?'':a.h):'';
@@ -260,7 +266,9 @@ function toXML(block,info,methyl=false,groups=[],plain=[],bold=[],persp=[],labs=
         if(path.length<14){q.push(path.concat(z));seen.add(z)}}}
     const da=A.nei.length,db=B.nei.length;if(da<2&&db<2||da>2&&db>2||da<2&&db>2||db<2&&da>2)return '';
     const s=sideOf((da===2?A.nei.find(t=>t!==B):B.nei.find(t=>t!==A)));return s>0?'Right':s<0?'Left':''};
-  bonds.forEach(({a,b,o,d},i)=>{
+  // bonds drawn behind another one come first: ChemDraw draws a later bond over an earlier one, with a white margin where they cross
+  const isBehind=({a,b})=>behind.some(([p,q])=>p===a-1&&q===b-1||p===b-1&&q===a-1)?1:0;
+  bonds.map((x,i)=>[x,i]).sort((p,q)=>isBehind(q[0])-isBehind(p[0])).forEach(([{a,b,o,d},i])=>{
     if(hidden.has(a-1)||hidden.has(b-1))return;
     xml+='<b id="'+(10+na+i)+'" B="'+(9+a)+'" E="'+(9+b)+'" Order="'+o+'"'+(d&&!plain.includes(a-1)?' Display="'+(d===1?'WedgeBegin':'WedgedHashBegin')+'"':o===1&&persp.some(([p,q])=>p===a-1&&q===b-1)?' Display="WedgeBegin"':o===1&&persp.some(([p,q])=>p===b-1&&q===a-1)?' Display="WedgeEnd"':bold.some(([p,q])=>p===a-1&&q===b-1||p===b-1&&q===a-1)?' Display="Bold"':o===1&&wavy.some(([p,q])=>p===a-1&&q===b-1||p===b-1&&q===a-1)?' Display="Wavy"':'')+(o===2&&(dbl[i]||autoDbl({a,b}))?' DoublePosition="'+(dbl[i]||autoDbl({a,b}))+'"':'')+'/>\n';
   });
