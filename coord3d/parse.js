@@ -8,10 +8,10 @@
 //   ignored = other lines that are not coordinates, each { line, text }
 //   notices = things to tell the user, each { kind, ... }
 // Line numbers are 1-based. Coordinates are returned in angstrom.
-import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261214-24';
-import { readFormat } from './formats.js?v=20261214-24';
-import { findBonds } from './analyze.js?v=20261214-24';
-import { gaussianUnits } from './export.js?v=20261214-24';
+import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261219-1';
+import { readFormat } from './formats.js?v=20261219-1';
+import { findBonds } from './analyze.js?v=20261219-1';
+import { gaussianUnits } from './export.js?v=20261219-1';
 
 const DUMMY = new Set(['X', 'Xx', 'Bq', 'Tv', 'Q', 'Du', 'Lp', 'Gh']);
 const MINUS_CLASS = '−–—‐‑‒﹣˗➖';
@@ -796,7 +796,39 @@ function parseLines(rawLines, options) {
   // rec[i]: { cls: 'atom' | 'blank' | 'cont' | 'text', ... }
   const rec = new Array(N).fill(null);
   const noteFixes = (i, set) => { for (const kind of set) fixes.push({ line: i + 1, kind, text: rawLines[i].trim() }); };
+  const single = i => tokens[i].length === 1;
+  // (in the stages below, an integer is one of up to four digits)
+  const isInt = t => /^-?\d{1,4}$/.test(t);
+  const ctx = { rawLines, options, N, cleaned, tokens, rec, fixes, unread, ignored, notices, noteFixes, single, isInt };
+  joinCarriedZeros(ctx);
+  readValueLines(ctx);
+  const cellNames = readCellTables(ctx);
+  readColumnTables(ctx);
+  // 1a. side-by-side rows wrapped over several lines. A PDF table whose cells are too narrow for "−1.801307" puts the
+  //     sign on a line of its own and the digits on the next ("C -5.570087 0.144609 0.000019 C ⏎ - ⏎ 1.801307 …"). The
+  //     lines are read as one stream of tokens, a lone sign goes to the number after it, and the stream is cut into
+  //     rows of the same number of atoms as the complete rows. A row at the foot of a page can keep only the sign of
+  //     a value whose digits come after the page number ("S 4.383369 1.125181 - S - 2.11055 -1.173859 ⏎ S - 10 ⏎
+  //     0.000063 5.108536"): the lone signs of that row take the numbers after the page number, in order. Done only
+  //     when the whole run of lines is used and every row is complete (the right columns may run out first).
+  reflowWrappedRows(rawLines, cleaned, tokens, fixes);
+  readSideBySide(ctx, cellNames);
+  markNumberRuns(ctx);
+  readAtomLines(ctx);
+  classifyText(ctx);
+  markPageHeads(ctx);
+  markRouteUnits(ctx);
+  const doubleSpaced = isDoubleSpaced(ctx);
+  const runs = atomRuns(ctx, doubleSpaced);
+  const structures = buildStructures(ctx, runs);
+  if (options.columns !== 'join') regroupColumnCopies(structures, notices, fixes);
+  listLeftovers(ctx, doubleSpaced);
+  return { structures, fixes, unread, ignored, notices, lines: N };
+}
 
+// Stage 0 of parseLines: a last digit carried to the next line by a PDF copy.
+function joinCarriedZeros(ctx) {
+  const { rawLines, options, N, cleaned, tokens, rec, fixes, unread, ignored, notices, noteFixes, single, isInt } = ctx;
   // 0. a last digit 0 that a PDF copy (PDFium) moved to the start of the next line ("C 0.756031 2.30549 ⏎ 0 ⏎
   //    -1.098623", "-0.29863 ⏎ 0 0.357691"): a number with one decimal fewer than the two numbers before it, and a
   //    lone 0 that starts the next line, are one number (a lone 0 is no atomic number and no coordinate)
@@ -842,12 +874,14 @@ function parseLines(rawLines, options) {
       if (d > 0) prev = [...prev.slice(-1), decimals(t[t.length - 1])];
     }
   }
+}
 
-  const single = i => tokens[i].length === 1;
+// Stage 0 of parseLines: a Gaussian orientation table copied one value per line.
+function readValueLines(ctx) {
+  const { rawLines, options, N, cleaned, tokens, rec, fixes, unread, ignored, notices, noteFixes, single, isInt } = ctx;
   // 0. a Gaussian orientation table copied one value per line, row by row ("1 ⏎ 6 ⏎ 0 ⏎ -1.397565 ⏎ 1.301529 ⏎
   //    0.162109 ⏎ 2 ⏎ 6 ⏎ ..."): center number, atomic number, [atomic type,] X, Y, Z. Taken only when the center
   //    numbers count up from 1 in every row of the run.
-  const isInt = t => /^-?\d{1,4}$/.test(t);
   for (let i = 0; i < N; i++) {
     if (rec[i] || !single(i) || tokens[i][0] !== '1') continue;
     const vals = []; let j = i;
@@ -876,12 +910,16 @@ function parseLines(rawLines, options) {
     fixes.push({ line: i + 1, kind: 'valueLines', text: `${i + 1}–${vals[n * width - 1] + 1}` });
     i = vals[n * width - 1];
   }
+}
+
+// Stage 0b of parseLines: a table copied one cell per line. Returns the names of side-by-side structures by first line.
+function readCellTables(ctx) {
+  const { rawLines, options, N, cleaned, tokens, rec, fixes, unread, ignored, notices, noteFixes, single, isInt } = ctx;
   // 0b. a table copied one cell per line, row by row ("1 ⏎ C ⏎ x ⏎ y ⏎ z ⏎ 2 ⏎ C ⏎ ..."): row number, symbol, then X, Y
   //     and Z of one structure or of several structures side by side ("Row ⏎ Symbol ⏎ X ⏎ Y ⏎ Z ⏎ X ⏎ Y ⏎ Z", "1 ⏎ C ⏎ six
   //     numbers ⏎ 2 ⏎ ..."). The number of structures is the number of coordinates before row 2 divided by three; the row
   //     numbers count up from 1 in every row. A page number or a publisher's line between the cells is passed over.
   //     Several structures become one row of side-by-side atoms ("C x y z C x y z"), read with such tables (1b); their
-  //     names are the lines right above the column headings, one per structure ("Conformer 9 ⏎ Conformer 10 ⏎ Row ⏎ ...").
   const cellNames = new Map();
   {
     const isEl = k => single(k) && !isNum(tokens[k][0]) && !!elementOf(tokens[k][0]);
@@ -950,6 +988,12 @@ function parseLines(rawLines, options) {
       i = end;
     }
   }
+  return cellNames;
+}
+
+// Stage 1 of parseLines: tables copied column by column.
+function readColumnTables(ctx) {
+  const { rawLines, options, N, cleaned, tokens, rec, fixes, unread, ignored, notices, noteFixes, single, isInt } = ctx;
   // 1. tables copied column by column: all symbols, then all X, all Y, all Z, one value per line
   //    (or one line per column)
   for (let i = 0; i < N; i++) {
@@ -987,14 +1031,11 @@ function parseLines(rawLines, options) {
       }
     }
   }
-  // 1a. side-by-side rows wrapped over several lines. A PDF table whose cells are too narrow for "−1.801307" puts the
-  //     sign on a line of its own and the digits on the next ("C -5.570087 0.144609 0.000019 C ⏎ - ⏎ 1.801307 …"). The
-  //     lines are read as one stream of tokens, a lone sign goes to the number after it, and the stream is cut into
-  //     rows of the same number of atoms as the complete rows. A row at the foot of a page can keep only the sign of
-  //     a value whose digits come after the page number ("S 4.383369 1.125181 - S - 2.11055 -1.173859 ⏎ S - 10 ⏎
-  //     0.000063 5.108536"): the lone signs of that row take the numbers after the page number, in order. Done only
-  //     when the whole run of lines is used and every row is complete (the right columns may run out first).
-  reflowWrappedRows(rawLines, cleaned, tokens, fixes);
+}
+
+// Stage 1b of parseLines: tables with several atoms side by side.
+function readSideBySide(ctx, cellNames) {
+  const { rawLines, options, N, cleaned, tokens, rec, fixes, unread, ignored, notices, noteFixes, single, isInt } = ctx;
   // 1b. tables with several atoms side by side (two or three columns of "C x y z" on a page). A PDF copies them
   //     row by row; the atoms are read column by column (the left column from top to bottom, then the next),
   //     the order of such tables, also across a page break (a line with only a page number between rows).
@@ -1125,6 +1166,11 @@ function parseLines(rawLines, options) {
     notices.push(notice);
     i = rows[rows.length - 1];
   }
+}
+
+// After stage 1b of parseLines: long runs of single numbers that were not put together.
+function markNumberRuns(ctx) {
+  const { rawLines, options, N, cleaned, tokens, rec, fixes, unread, ignored, notices, noteFixes, single, isInt } = ctx;
   // long runs of single numbers that were not put together
   for (let i = 0; i < N; i++) {
     if (rec[i] || !(single(i) && hasDot(tokens[i][0]))) continue;
@@ -1132,7 +1178,11 @@ function parseLines(rawLines, options) {
     if (j - i >= 6) { notices.push({ kind: 'columnSuspect', from: i + 1, to: j }); for (let k = i; k < j; k++) rec[k] = { cls: 'text', suspect: 'column' }; }
     i = j;
   }
+}
 
+// Stage 2 of parseLines: atom lines, and lines split in two put back together.
+function readAtomLines(ctx) {
+  const { rawLines, options, N, cleaned, tokens, rec, fixes, unread, ignored, notices, noteFixes, single, isInt } = ctx;
   // 2. atom lines, with lines that were split in two put back together
   // the number of decimals of the coordinates around line i, when the atom lines there (three or more within ten lines,
   // other than i and i + 1) all have the same number in every coordinate; null otherwise
@@ -1232,7 +1282,11 @@ function parseLines(rawLines, options) {
     }
     rec[i] = { cls: 'text' };
   }
+}
 
+// Stage 3 of parseLines: what the lines of text are.
+function classifyText(ctx) {
+  const { rawLines, options, N, cleaned, tokens, rec, fixes, unread, ignored, notices, noteFixes, single, isInt } = ctx;
   // 3. lines of text: what they are
   for (let i = 0; i < N; i++) {
     const r = rec[i]; if (r.cls !== 'text') continue;
@@ -1263,7 +1317,11 @@ function parseLines(rawLines, options) {
     else if (t.length <= 6 && t.every(isNum) && dotted >= 3) r.near = 'noElement';
     else if (t.length >= 4 && t.length <= 6 && /^[A-Za-z]{1,3}\d*$/.test(t[0]) && !e0 && t.slice(1).every(isNum) && dotted >= 3) r.near = 'unknownElement';
   }
+}
 
+// After stage 3 of parseLines: running heads and feet of the pages.
+function markPageHeads(ctx) {
+  const { rawLines, options, N, cleaned, tokens, rec, fixes, unread, ignored, notices, noteFixes, single, isInt } = ctx;
   // a running head or foot of the pages ("Supporting Information", a journal name): the same text line two or more times,
   // each next to a page number (within two lines). Between atoms it is skipped as a page number is.
   {
@@ -1293,7 +1351,11 @@ function parseLines(rawLines, options) {
     }
     for (let i = 0; i < N; i++) if (rec[i].cls === 'text' && rec[i].kind === 'other' && reDownloaded.test(cleaned[i].text)) rec[i].pageHead = rec[i].stamp = true;
   }
+}
 
+// After stage 3 of parseLines: the unit of a Gaussian route section.
+function markRouteUnits(ctx) {
+  const { rawLines, options, N, cleaned, tokens, rec, fixes, unread, ignored, notices, noteFixes, single, isInt } = ctx;
   // a Gaussian route section runs from the # line to the first empty line: Units=AU on a continuation line
   // (" Units=AU") is the unit of the input that follows, so it is given to the # line
   for (let i = 0; i < N; i++) {
@@ -1303,7 +1365,11 @@ function parseLines(rawLines, options) {
     const u = gaussianUnits(route); if (u) rec[i].unit = u;
     i = k - 1;
   }
+}
 
+// Before stage 4 of parseLines: whether every atom line is followed by an empty line.
+function isDoubleSpaced(ctx) {
+  const { rawLines, options, N, cleaned, tokens, rec, fixes, unread, ignored, notices, noteFixes, single, isInt } = ctx;
   // double-spaced lists: every atom line (with the lines it was joined with) is followed by an empty line
   let spaced = 0, dense = 0;
   for (let i = 0; i + 1 < N; i++) if (rec[i].cls === 'atom') {
@@ -1311,8 +1377,12 @@ function parseLines(rawLines, options) {
     if (e >= N) continue;
     if (rec[e].cls === 'atom') dense++; else if (rec[e].cls === 'blank' && e + 1 < N && rec[e + 1].cls === 'atom') spaced++;
   }
-  const doubleSpaced = spaced >= 3 && dense === 0;
+  return spaced >= 3 && dense === 0;
+}
 
+// Stage 4 of parseLines: runs of atom lines.
+function atomRuns(ctx, doubleSpaced) {
+  const { rawLines, options, N, cleaned, tokens, rec, fixes, unread, ignored, notices, noteFixes, single, isInt } = ctx;
   // 4. runs of atom lines
   const runs = [];
   for (let i = 0; i < N; i++) {
@@ -1329,7 +1399,12 @@ function parseLines(rawLines, options) {
     runs.push({ from: i, to: j - 1, lastAtom: last, atoms });
     i = j - 1;
   }
+  return runs;
+}
 
+// Stage 5 of parseLines: structures from the runs of atom lines.
+function buildStructures(ctx, runs) {
+  const { rawLines, options, N, cleaned, tokens, rec, fixes, unread, ignored, notices, noteFixes, single, isInt } = ctx;
   // 5. structures: one or more runs. A run continues the structure before it when the declared number of atoms
   //    is completed exactly, when the serial numbers continue, or when only page numbers lie between.
   const gapOf = (a, b) => { const g = []; for (let k = a + 1; k < b; k++) if (rec[k].cls !== 'blank') g.push(k); return g; };
@@ -1538,9 +1613,12 @@ function parseLines(rawLines, options) {
     }
     prevEnd = last.to; r = end + 1; localUnit = null;
   }
+  return structures;
+}
 
-  if (options.columns !== 'join') regroupColumnCopies(structures, notices, fixes);
-
+// Stage 6 of parseLines: unreadable lines and other text.
+function listLeftovers(ctx, doubleSpaced) {
+  const { rawLines, options, N, cleaned, tokens, rec, fixes, unread, ignored, notices, noteFixes, single, isInt } = ctx;
   // 6. what is left: unreadable lines and other text
   const nearAtom = i => { for (let k = Math.max(0, i - 2); k <= Math.min(N - 1, i + 2); k++) if (rec[k].cls === 'atom') return true; return false; };
   for (let i = 0; i < N; i++) {
@@ -1560,5 +1638,4 @@ function parseLines(rawLines, options) {
   // ("6 0 0 0"): not read as atoms (four integers are also page numbers, counts and table rows), but reported
   const zLines = ignored.filter(g => { const m = /^\s*(\d{1,3})(?:\s+-?\d+(?:\.\d+)?){3}\s*$/.exec(g.text); return m && +m[1] >= 1 && +m[1] <= 118; });
   if (zLines.length >= 2) notices.push({ kind: 'zInteger', from: zLines[0].line, to: zLines[zLines.length - 1].line, count: zLines.length });
-  return { structures, fixes, unread, ignored, notices, lines: N };
 }
