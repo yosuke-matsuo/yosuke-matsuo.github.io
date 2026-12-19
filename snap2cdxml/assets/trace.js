@@ -170,8 +170,14 @@ function traceImage(img){
     if(gap<.3*cap&&Math.abs(A.y+A.h/2-B.y-B.h/2)<.45*cap&&small(chars[a])===small(chars[b]))parent.set(find(chars[a]),find(chars[b]));
   }
   const groups=new Map();for(const i of chars){const r=find(i);if(!groups.has(r))groups.set(r,[]);groups.get(r).push(i)}
+  // a short upright stroke read as I or l, alone, that ends at a label beyond it in line (the end of a bond to Me cut by
+  // the white gap of a crossing bond) is a piece of that bond, not a letter
+  const stub=comp=>{if(comp.length!==1||!/^[Il]$/.test(letter[comp[0]]))return false;const s=S.stats[comp[0]];if(s.h>.8*cap||s.w>.25*cap)return false;
+    const cx=s.x+s.w/2;return chars.some(j=>{if(find(j)===find(comp[0]))return false;const o=S.stats[j];
+      return cx>o.x-.1*cap&&cx<o.x+o.w+.1*cap&&Math.max(o.y-(s.y+s.h),s.y-(o.y+o.h))<.4*cap&&Math.max(o.y-(s.y+s.h),s.y-(o.y+o.h))>=0})};
   const labels=[];
   for(const comp of groups.values()){
+    if(stub(comp))continue;
     comp.sort((a,b)=>S.stats[a].x-S.stats[b].x);
     const text=labelCase(comp.map(i=>letter[i]).join(''));
     if(!/[^l]/.test(text))continue;
@@ -679,7 +685,11 @@ function tracedPoseAs(r,t,sigma){
   // an alkyne run drawn in line: the line between its two outer neighbours
   for(const run of lin){const p=run[0],q=run[run.length-1];if(!skipped.has(p)&&!skipped.has(q))onLine(p,q)}
   if(!total||onInk/total<.85)return (poseWhy='p6',null);
-  const unit=G.L,toMol=p=>[p.x*1.5/unit,-p.y*1.5/unit];
+  // the drawn bond length; a drawing made only of in-line alkyne runs has no other bond, so each run gives its line over its bond count
+  const runLen=lin.filter(r=>!skipped.has(r[0])&&!skipped.has(r[r.length-1])).map(r=>{const P=N[f.get(r[0])],Q=N[f.get(r[r.length-1])];return Math.hypot(P.x-Q.x,P.y-Q.y)/(r.length-1)}),
+    inRun=new Set(lin.flatMap(r=>r.slice(1,-1)));
+  const plainBond=g.bonds.some(([a,b])=>!skipped.has(a)&&!skipped.has(b)&&!inRun.has(a)&&!inRun.has(b)&&!covered.has(a)&&!covered.has(b));
+  const unit=!plainBond&&runLen.length?runLen.sort((x,y)=>x-y)[runLen.length>>1]:G.L,toMol=p=>[p.x*1.5/unit,-p.y*1.5/unit];
   const old=g.points.map(([x,y])=>[x,-y]),pts=old.map(p=>p.slice());
   for(let a=0;a<n;a++)if(!skipped.has(a)){const p=toMol(N[f.get(a)]);pts[a]=p}
   for(const run of lin){const p=run[0],q=run[run.length-1],k=run.length-1;if(!skipped.has(p)&&!skipped.has(q))run.slice(1,-1).forEach((x,i)=>{const u=(i+1)/k;pts[x]=[pts[p][0]+(pts[q][0]-pts[p][0])*u,pts[p][1]+(pts[q][1]-pts[p][1])*u]})}
@@ -724,7 +734,8 @@ function tracedPoseAs(r,t,sigma){
   tidyLayout(g,pts,kind);
   // two atoms on one spot (O over O in a cage read wrongly): the drawing was not followed
   // (atoms written in a label are not drawn and are not compared)
-  for(let a=0;a<n;a++)for(let b=a+1;b<n;b++)if(!covered.has(a)&&!covered.has(b)&&Math.hypot(pts[a][0]-pts[b][0],pts[a][1]-pts[b][1])<.45)return (poseWhy='p15',null);
+  // atoms of one in-line run sit evenly on its line, however short it is drawn
+  for(let a=0;a<n;a++)for(let b=a+1;b<n;b++)if(!covered.has(a)&&!covered.has(b)&&!((inRun.has(a)||inRun.has(b))&&lin.some(r=>r.includes(a)&&r.includes(b)))&&Math.hypot(pts[a][0]-pts[b][0],pts[a][1]-pts[b][1])<.45)return (poseWhy='p15',null);
   let l=coordsToBlock(g,pts.slice(0,n).map(([x,y])=>[x,-y])).split('\n');
   if(hs.length){const na=+l[3].slice(0,3),mb=+l[3].slice(3,6),num=x=>x.toFixed(4).padStart(10);
     const atoms=hs.map((h,i)=>num(pts[n+i][0])+num(pts[n+i][1])+num(0)+' H   0  0  0  0  0  0  0  0  0  0  0  0');
