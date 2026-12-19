@@ -662,6 +662,10 @@ function tracedPoseAs(r,t,sigma){
   if(!res)return (poseWhy="p4",null);
   let {f,covered,ghost}=res;const N=G.nodes;poseGhosts=ghost.size;
   if(sigma){f=new Map([...f].map(([a,i])=>[sigma.indexOf(a),i]).filter(([a])=>a>=0));covered=new Map([...covered].map(([a,v])=>[sigma.indexOf(a),v]).filter(([a])=>a>=0));ghost=new Set([...ghost].map(a=>sigma.indexOf(a)).filter(a=>a>=0));lin=lin.map(q=>q.map(a=>sigma.indexOf(a))).filter(q=>q.every(a=>a>=0))}
+  // an in-line alkyne whose outer atom is missing from the drawing has no line to place its sp carbons on
+  if(lin.some(r=>ghost.has(r[0])||ghost.has(r[r.length-1])))return (poseWhy='p4',null);
+  // the drawn place of a run's outer atom (a label group in place of the atom: the label)
+  const endAt=a=>N[covered.has(a)?covered.get(a):f.get(a)];
   // ghost atoms are left out of the drawn checks, like the atoms of a label group
   const skipped=new Map(covered);for(const a of ghost)skipped.set(a,-1);for(const q of lin)for(const x of q.slice(1,-1))skipped.set(x,-1)
   // the structure must account for every connected part of the drawing, not only a piece of it
@@ -693,13 +697,13 @@ function tracedPoseAs(r,t,sigma){
   for(const run of lin){const p=run[0],q=run[run.length-1];if(!skipped.has(p)&&!skipped.has(q))onLine(p,q)}
   if(!total||onInk/total<.85)return (poseWhy='p6',null);
   // the drawn bond length; a drawing made only of in-line alkyne runs has no other bond, so each run gives its line over its bond count
-  const runLen=lin.filter(r=>!skipped.has(r[0])&&!skipped.has(r[r.length-1])).map(r=>{const P=N[f.get(r[0])],Q=N[f.get(r[r.length-1])];return Math.hypot(P.x-Q.x,P.y-Q.y)/(r.length-1)}),
+  const runLen=lin.map(r=>{const P=endAt(r[0]),Q=endAt(r[r.length-1]);return Math.hypot(P.x-Q.x,P.y-Q.y)/(r.length-1)}),
     inRun=new Set(lin.flatMap(r=>r.slice(1,-1)));
   const plainBond=g.bonds.some(([a,b])=>!skipped.has(a)&&!skipped.has(b)&&!inRun.has(a)&&!inRun.has(b)&&!covered.has(a)&&!covered.has(b));
   const unit=!plainBond&&runLen.length?runLen.sort((x,y)=>x-y)[runLen.length>>1]:G.L,toMol=p=>[p.x*1.5/unit,-p.y*1.5/unit];
   const old=g.points.map(([x,y])=>[x,-y]),pts=old.map(p=>p.slice());
   for(let a=0;a<n;a++)if(!skipped.has(a)){const p=toMol(N[f.get(a)]);pts[a]=p}
-  for(const run of lin){const p=run[0],q=run[run.length-1],k=run.length-1;if(!skipped.has(p)&&!skipped.has(q))run.slice(1,-1).forEach((x,i)=>{const u=(i+1)/k;pts[x]=[pts[p][0]+(pts[q][0]-pts[p][0])*u,pts[p][1]+(pts[q][1]-pts[p][1])*u]})}
+  for(const run of lin){const P=toMol(endAt(run[0])),Q=toMol(endAt(run[run.length-1])),k=run.length-1;run.slice(1,-1).forEach((x,i)=>{const u=(i+1)/k;pts[x]=[P[0]+(Q[0]-P[0])*u,P[1]+(Q[1]-P[1])*u]})}
   // groups drawn as labels: lay out their atoms from the template, along the bond to the label
   const heads=new Map(),drawnGroups=[];
   for(const [x] of covered){const head=[...f.keys()].find(a=>!covered.has(a)&&f.get(a)===covered.get(x));if(!heads.has(head))heads.set(head,[]);heads.get(head).push(x)}
