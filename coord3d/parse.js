@@ -8,10 +8,10 @@
 //   ignored = other lines that are not coordinates, each { line, text }
 //   notices = things to tell the user, each { kind, ... }
 // Line numbers are 1-based. Coordinates are returned in angstrom.
-import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261219-2';
-import { readFormat } from './formats.js?v=20261219-2';
-import { findBonds } from './analyze.js?v=20261219-2';
-import { gaussianUnits } from './export.js?v=20261219-2';
+import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261219-3';
+import { readFormat } from './formats.js?v=20261219-3';
+import { findBonds } from './analyze.js?v=20261219-3';
+import { gaussianUnits } from './export.js?v=20261219-3';
 
 const DUMMY = new Set(['X', 'Xx', 'Bq', 'Tv', 'Q', 'Du', 'Lp', 'Gh']);
 const MINUS_CLASS = '−–—‐‑‒﹣˗➖';
@@ -1147,9 +1147,9 @@ function readSideBySide(ctx, cellNames) {
     // (the left columns when the count is the same).
     const placed = Array.from({ length: cols }, () => []);
     // atom numbers 1 to n, each once, in every column: one list in the order of the numbers (the columns of a page are
-    // its parts, "1–45 | 46–90", then the next page, "91–138 | 139–186")
+    // its parts, "1–45 | 46–90", then the next page, "91–138 | 139–186"), unless a structure per column is asked for
     const numbered = grid.flat().sort((a, b) => a.index - b.index);
-    if (grid.every(g => g.indexed) && numbered.every((a, k) => a.index === k + 1)) placed[0].push(...numbered);
+    if (options.columns !== 'split' && grid.every(g => g.indexed) && numbered.every((a, k) => a.index === k + 1)) placed[0].push(...numbered);
     else if (grid.every(g => g.length === cols)) grid.forEach(g => g.forEach((a, c) => placed[c].push(a)));
     else {
       const pos = new Map(grid.flat().map(a => [a, coordsOf(a)]));
@@ -1437,7 +1437,8 @@ function atomRuns(ctx, doubleSpaced) {
     const isAtom = k => rec[k].cls === 'atom' || rec[k].cls === 'columnRow';
     if (!isAtom(i)) continue;
     let j = i, last = i;
-    while (j < N && (isAtom(j) || rec[j].cls === 'cont' || (doubleSpaced && rec[j].cls === 'blank' && j + 1 < N && (isAtom(j + 1) || rec[j + 1].cls === 'cont')))) { if (isAtom(j)) last = j; j++; }
+    // a row that starts with its heading ("Standard orientation: 8 0 x y z ...") starts a run
+    while (j < N && !(j > i && rec[j].headed) && (isAtom(j) || rec[j].cls === 'cont' || (doubleSpaced && rec[j].cls === 'blank' && j + 1 < N && (isAtom(j + 1) || rec[j + 1].cls === 'cont')))) { if (isAtom(j)) last = j; j++; }
     const atoms = [];
     for (let k = i; k < j; k++) { if (rec[k].cls === 'atom') atoms.push({ ...rec[k], line: k + 1 }); else if (rec[k].cls === 'columnRow') for (const a of rec[k].atoms) atoms.push({ ...a, line: k + 1 }); }
     // a table under a short heading of forces or gradients (Gaussian: "Forces (Hartrees/Bohr)") is not a structure

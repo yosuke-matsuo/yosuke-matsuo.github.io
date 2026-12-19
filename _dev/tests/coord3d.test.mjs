@@ -1961,6 +1961,20 @@ test('footnote letters, numbered side-by-side columns, Gaussian rows run on in a
     `Standard orientation ${W[0]}`, 'S3', `${W[1]} ${W[2]}`, 'Water 3', `Standard orientation ${W[0]}`, ` ${W[1]}`, ` ${W[2]}`].join('\n'));
   assert.equal(g.structures.length, 3);
   for (const s of g.structures) same(s, WATER);
+  // two geometries one after the other, each first row starting with its heading, with no text between
+  const W5 = WATER.map(([s, x, y, z]) => `${s === 'O' ? 8 : 1} 0 ${(x + 5).toFixed(6)} ${y.toFixed(6)} ${z.toFixed(6)}`);
+  const h = parseCoordinates(`Standard orientation ${W.join(' ')}\nStandard orientation ${W5.join(' ')}\n`);
+  assert.equal(h.structures.length, 2);
+  same(h.structures[0], WATER);
+  // numbered columns 1–3 | 4–6: one structure, or one per column when a structure per column is asked for
+  const L = WATER.map(([s, x, y, z]) => `${s} ${x.toFixed(4)} ${y.toFixed(4)} ${z.toFixed(4)}`);
+  const R = WATER.map(([s, x, y, z]) => `${s} ${(x + 5).toFixed(4)} ${y.toFixed(4)} ${z.toFixed(4)}`);
+  const cols = L.map((l, k) => `${k + 1} ${l} ${k + 4} ${R[k]}`).join('\n');
+  assert.equal(parseCoordinates(cols).structures.length, 1);
+  assert.equal(parseCoordinates(cols).structures[0].atoms.length, 6);
+  const sp = parseCoordinates(cols, { columns: 'split' });
+  assert.equal(sp.structures.length, 2);
+  same(sp.structures[0], WATER);
   // an atom line between rows of the same shape labelled with no element is a row of a table of values
   const v = parseCoordinates('A -0.06 -0.06 -0.31 -0.24 -0.48\nI 0.5 0.5 0.19 -0.72 0.35\nχ -0.89 -0.89 -0.75 0.86 -0.21\n');
   assert.equal(v.structures.length, 0);
