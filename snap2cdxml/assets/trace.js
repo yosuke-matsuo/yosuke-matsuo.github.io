@@ -170,8 +170,14 @@ function traceImage(img){
     if(gap<.3*cap&&Math.abs(A.y+A.h/2-B.y-B.h/2)<.45*cap&&small(chars[a])===small(chars[b]))parent.set(find(chars[a]),find(chars[b]));
   }
   const groups=new Map();for(const i of chars){const r=find(i);if(!groups.has(r))groups.set(r,[]);groups.get(r).push(i)}
+  // a short upright stroke read as I or l, alone, that ends at a label beyond it in line (the end of a bond to Me cut by
+  // the white gap of a crossing bond) is a piece of that bond, not a letter
+  const stub=comp=>{if(comp.length!==1||!/^[Il]$/.test(letter[comp[0]]))return false;const s=S.stats[comp[0]];if(s.h>.8*cap||s.w>.25*cap)return false;
+    const cx=s.x+s.w/2;return chars.some(j=>{if(find(j)===find(comp[0]))return false;const o=S.stats[j];
+      return cx>o.x-.1*cap&&cx<o.x+o.w+.1*cap&&Math.max(o.y-(s.y+s.h),s.y-(o.y+o.h))<.4*cap&&Math.max(o.y-(s.y+s.h),s.y-(o.y+o.h))>=0})};
   const labels=[];
   for(const comp of groups.values()){
+    if(stub(comp))continue;
     comp.sort((a,b)=>S.stats[a].x-S.stats[b].x);
     const text=labelCase(comp.map(i=>letter[i]).join(''));
     if(!/[^l]/.test(text))continue;
@@ -355,13 +361,15 @@ function cleanGraph(t){
 const TRACE_GROUPS={Me:'C',Et:'CC',Pr:'CCC',iPr:'CCC',Bu:'CCCC',tBu:'CCCC',Ph:'CCCCCC',Bn:'CCCCCCC',Ac:'CCO',Bz:'CCCCCCCO',
   Boc:'CCCCCOO',Ts:'CCCCCCCSOO',Ms:'CSOO',Tf:'CFFFSOO',TBS:'Si'+'C'.repeat(6),TBDMS:'Si'+'C'.repeat(6),TMS:'SiCCC',TES:'Si'+'C'.repeat(6),
   TIPS:'Si'+'C'.repeat(9),TBDPS:'Si'+'C'.repeat(16),Cbz:'C'.repeat(8)+'OO',PMB:'C'.repeat(8)+'O',MOM:'CCO',Piv:'CCCCCO',Cy:'CCCCCC',
-  nPr:'CCC',nBu:'CCCC',sBu:'CCCC',iBu:'CCCC',Phth:'C'.repeat(8)+'OO'};
+  nPr:'CCC',nBu:'CCCC',sBu:'CCCC',iBu:'CCCC',Phth:'C'.repeat(8)+'OO',Bpin:'BOO'+'C'.repeat(6)};
 // A capital C, O or S read as lower case at the start of a label (oMe, cOOH), and Cl read with a lower-case c or a capital I.
 function labelCase(text){return text.replace(/^[cos](?=[A-Z]|$)/,x=>x.toUpperCase()).replace(/^[cC][lI]$/,'Cl')}
 // Letters the reader confuses in labels (o for O, Z for 2 or z, a hyphen in t-Bu): the first reading that makes a known
 // formula (NO2 read as No2, BnO as Bno, H2N as HZN, OBz as OBZ). A label that already reads as a formula is kept.
 function labelFix(text){
   if(!text)return text;
+  // tBu read as IBu (an iodine is never written before a butyl group in a label)
+  text=text.replace(/(^|[^A-Za-z])I(Bu|Pr)(?![a-z])/g,(m,p,g)=>p+(g==='Bu'?'t':'i')+g);
   // group names in any case (OTBs, CbZ, BOC, TS, IBu), longest first
   const keys=Object.keys(TRACE_GROUPS).filter(k=>k.length>1).sort((x,y)=>y.length-x.length);
   const cased=t=>{let out='';for(let i=0;i<t.length;){const k=keys.find(k=>t.slice(i,i+k.length).toLowerCase()===k.toLowerCase());if(k){out+=k;i+=k.length}else out+=t[i++]}return out};
@@ -370,6 +378,13 @@ function labelFix(text){
   if(plain){const c=cased(text);return plain.some(e=>!'C H N O S P F Cl Br I Si'.split(' ').includes(e))&&c!==text&&labelFormula(c)?c:text}
   const tries=[t=>t.replace(/^([tnis])-/,'$1'),t=>t.replace(/o/g,'O'),t=>t.replace(/BZ/g,'Bz'),t=>t.replace(/Z/g,'2'),cased];
   for(let m=1;m<1<<tries.length;m++){let t=text;tries.forEach((f,k)=>{if(m>>k&1)t=f(t)});if(t!==text&&labelFormula(t))return t}
+  // letters that look alike in small print (TtO for TfO, Pb for Ph, IBu for tBu, BFIn for Bpin): one or two of them
+  // replaced, when the result reads with a group name
+  const alike={t:'f',f:'t',b:'h',h:'b',I:'ti',l:'t',F:'p'};
+  const groupy=t=>{const c=cased(t);return labelFormula(c)&&keys.some(k=>k.length>1&&c.includes(k))?c:null};
+  const at=(t,i)=>[...(alike[t[i]]||'')].map(ch=>t.slice(0,i)+ch+t.slice(i+1));
+  for(let i=0;i<text.length;i++)for(const t of at(text,i)){const c=groupy(t);if(c)return c}
+  for(let i=0;i<text.length;i++)for(const t of at(text,i))for(let j=i+1;j<text.length;j++)for(const u of at(t,j)){const c=groupy(u);if(c)return c}
   return text}
 // A label read with letters that look alike (PC for PG, BOc for Boc, Ho for HO) becomes the label the recognizer wrote,
 // alone or with an O before or after it. Only those labels are tried, and only letter by letter within each class.
@@ -422,6 +437,7 @@ function mapAtomsFrom(g,G,budget,limit,start,relax=false,ghosts=0){
   const {types,adj}=g,n=types.length,het=types.map(t=>t!=='C'),deg=adj.map(a=>a.length),{nodes}=G;
   const order=[start],seen=new Set([start]);
   for(let k=0;k<order.length;k++)for(const b of [...adj[order[k]]].sort((x,y)=>deg[y]-deg[x]))if(!seen.has(b)){seen.add(b);order.push(b)}
+  for(const a of g.linear||[])if(!seen.has(a)){seen.add(a);order.push(a)}
   if(order.length!==n)return null;
   const parent={};order.forEach((a,k)=>{const p=order.slice(0,k).find(b=>adj[a].includes(b));if(p!==undefined)parent[a]=p});
   const live=nodes.map((_,i)=>i).filter(i=>G.alive[i]),f=new Map(),used=new Set(),covered=new Map(),L=G.L,t0=performance.now();
@@ -461,7 +477,7 @@ function mapAtomsFrom(g,G,budget,limit,start,relax=false,ghosts=0){
           const c=free.filter(i=>!taken.has(i)&&tdist(nodes[i],nodes[pi])<1.8*L&&fit(i)).sort((x,y)=>fit(y)-fit(x)||tdist(nodes[x],nodes[pi])-tdist(nodes[y],nodes[pi]))[0];
           if(c!==undefined){F.set(a,c);taken.add(c);gh.delete(a)}}}
       result={f:F,covered:new Map(covered),ghost:gh,miss};return true}
-    const a=order[k];if(covered.has(a)||ghost.has(a))return rec(k+1,miss);
+    const a=order[k];if(covered.has(a)||ghost.has(a)||g.linear?.has(a))return rec(k+1,miss);
     let cands;
     if(a in parent){const pi=f.get(parent[a]);cands=[...G.adj[pi]].filter(i=>!used.has(i));
       if(miss<budget)cands=cands.concat(live.filter(i=>!used.has(i)&&!G.adj[pi].has(i)&&tdist(nodes[i],nodes[pi])<1.6*L))}
@@ -486,6 +502,23 @@ function mapAtomsFrom(g,G,budget,limit,start,relax=false,ghosts=0){
   rec(0,0);
   return timeout?null:result;
 }
+// An alkyne drawn in line with its neighbours (C-C#C-C, or a diyne C-C#C-C#C-C) is one straight line without points
+// at its sp carbons: for the mapping the end neighbours are joined directly ([p, ...run, q]), and the sp carbons are
+// placed evenly on that line
+function linearAlkynes(g){
+  const sp=new Set();g.bonds.forEach(([a,b],k)=>{if((g.order?.[k]||1)===3&&g.types[a]==='C'&&g.types[b]==='C'&&g.adj[a].length===2&&g.adj[b].length===2){sp.add(a);sp.add(b)}});
+  const linear=[],done=new Set();
+  for(const s0 of sp){if(done.has(s0))continue;
+    // the whole run of sp carbons through s0, then its two outer neighbours
+    const run=[s0];done.add(s0);
+    for(const dir of [0,1]){let prev=s0,cur=g.adj[s0][dir];while(sp.has(cur)&&!done.has(cur)){dir?run.push(cur):run.unshift(cur);done.add(cur);const nx=g.adj[cur].find(x=>x!==prev);prev=cur;cur=nx}}
+    const p=g.adj[run[0]].find(x=>!run.includes(x)),q=g.adj[run[run.length-1]].find(x=>!run.includes(x));
+    if(p===undefined||q===undefined||p===q||g.adj[p].includes(q))continue;
+    linear.push([p,...run,q])}
+  const gm=linear.length?{...g,adj:g.adj.map(x=>x.slice()),linear:new Set(linear.flatMap(q=>q.slice(1,-1)))}:g;
+  for(const q of linear){const p=q[0],e=q[q.length-1],a=q[1],b=q[q.length-2];
+    gm.adj[p]=gm.adj[p].map(x=>x===a?e:x);gm.adj[e]=gm.adj[e].map(x=>x===b?p:x);for(const x of q.slice(1,-1))gm.adj[x]=[]}
+  return {linear,gm}}
 function cipMap(rd,block){let m;try{m=rd.get_mol(block);return new Map(JSON.parse(m.get_stereo_tags()).CIP_atoms)}catch{return new Map()}finally{m?.delete()}}
 function sameMol(rd,block,core){let m;try{m=rd.get_mol(block);return !!m&&m.is_valid()&&heavySmiles(rd,m)===core}catch{return false}finally{m?.delete()}}
 // Builds the pose: atoms at traced positions, label groups laid out from the 2D template, wedges re-chosen.
@@ -601,18 +634,40 @@ function tracedPoseAs(r,t,sigma){
     G.nodes.forEach((nd,i)=>{if(!G.alive[i]||nd.kind!=='label'||!nd.lab||!/^[NOS]$/.test(nd.text||''))return;const bb=nd.lab.boxes[0];
       const h=t.labels.find(l=>!nodeLabs.has(l)&&/^H[23]?$/.test(l.text)&&Math.abs(l.boxes[0].x+l.boxes[0].w/2-bb.x-bb.w/2)<.4*t.cap&&Math.max(l.boxes[0].y-(bb.y+bb.h),bb.y-(l.boxes[0].y+l.boxes[0].h))<.5*t.cap);
       if(h){nd.text+=h.text;nd.hpos=h.boxes[0].y<bb.y?'above':'below';nodeLabs.add(h)}})}
-  poseGhosts=0;let res=null;for(let b=0;b<=3&&!res;b++)res=mapAtoms(g,G,b,1500);
+  // a group written above or below an N without a line to it (Ac over the N of an indoline) is its substituent
+  // (the connection has no line, so it is not checked against ink)
+  const stackEdge=new Set();
+  {const taken=new Set();G.nodes.forEach((nd,i)=>{if(G.alive[i]&&nd.lab)taken.add(nd.lab)});const cap=t.cap;
+    const box=l=>{const x0=Math.min(...l.boxes.map(b=>b.x)),x1=Math.max(...l.boxes.map(b=>b.x+b.w)),y0=Math.min(...l.boxes.map(b=>b.y)),y1=Math.max(...l.boxes.map(b=>b.y+b.h));return {x0,x1,y0,y1}};
+    G.nodes.forEach((nd,i)=>{if(!G.alive[i]||nd.kind!=='label'||nd.text!=='N'||!nd.lab||G.adj[i].size<2)return;const n=box(nd.lab),cx=(n.x0+n.x1)/2;
+      const o=t.labels.find(l=>{if(taken.has(l)||!TRACE_GROUPS[labelFix(l.text)])return false;const b=box(l);
+        return Math.abs((b.x0+b.x1)/2-cx)<.6*cap&&Math.max(b.y0-n.y1,n.y0-b.y1)<.5*cap&&Math.max(b.y0-n.y1,n.y0-b.y1)>-.2*cap});
+      if(!o)return;const b=box(o),k=G.nodes.push({x:(b.x0+b.x1)/2,y:(b.y0+b.y1)/2,kind:'label',text:labelFix(o.text),lab:o})-1;
+      G.adj.push(new Set([i]));G.alive.push(true);G.adj[i].add(k);taken.add(o);stackEdge.add(ekey(i,k))})}
+  const {linear,gm}=linearAlkynes(g);
+  // (tried as drawn first: an alkyne drawn with its own bends keeps its points)
+  const exact=gg=>{let res=null;for(let b=0;b<=3&&!res;b++)res=mapAtoms(gg,G,b,1500);return res};
+  const looser=gg=>{let res=null;
   // a few terminal atoms missing from the drawing (a label not read): the rest keeps its drawn place;
   // tried before the relaxed H count, so that OH and =O of an acid are not exchanged to cover a missing label
-  for(let b=1;b<=3&&!res;b++)res=mapAtoms(g,G,b,1000,false,2);
+  for(let b=1;b<=3&&!res;b++)res=mapAtoms(gg,G,b,1000,false,2);
   // the H written in a label may be lost in reading (OH read as O): the element alone
-  for(let b=0;b<=2&&!res;b++)res=mapAtoms(g,G,b,1000,true);
-  for(let b=1;b<=3&&!res;b++)res=mapAtoms(g,G,b,1000,true,2);
+  for(let b=0;b<=2&&!res;b++)res=mapAtoms(gg,G,b,1000,true);
+  for(let b=1;b<=3&&!res;b++)res=mapAtoms(gg,G,b,1000,true,2);return res};
+  // an in-line alkyne matched exactly comes before a reading with missing atoms (its sp carbons are not missing)
+  poseGhosts=0;let res=exact(g),lin=[];
+  if(!res&&linear.length){res=exact(gm);if(res)lin=linear}
+  if(!res)res=looser(g);
+  if(!res&&linear.length){res=looser(gm);if(res)lin=linear}
   if(!res)return (poseWhy="p4",null);
   let {f,covered,ghost}=res;const N=G.nodes;poseGhosts=ghost.size;
-  if(sigma){f=new Map([...f].map(([a,i])=>[sigma.indexOf(a),i]).filter(([a])=>a>=0));covered=new Map([...covered].map(([a,v])=>[sigma.indexOf(a),v]).filter(([a])=>a>=0));ghost=new Set([...ghost].map(a=>sigma.indexOf(a)).filter(a=>a>=0))}
+  if(sigma){f=new Map([...f].map(([a,i])=>[sigma.indexOf(a),i]).filter(([a])=>a>=0));covered=new Map([...covered].map(([a,v])=>[sigma.indexOf(a),v]).filter(([a])=>a>=0));ghost=new Set([...ghost].map(a=>sigma.indexOf(a)).filter(a=>a>=0));lin=lin.map(q=>q.map(a=>sigma.indexOf(a))).filter(q=>q.every(a=>a>=0))}
+  // an in-line alkyne whose outer atom is missing from the drawing has no line to place its sp carbons on
+  if(lin.some(r=>ghost.has(r[0])||ghost.has(r[r.length-1])))return (poseWhy='p4',null);
+  // the drawn place of a run's outer atom (a label group in place of the atom: the label)
+  const endAt=a=>N[covered.has(a)?covered.get(a):f.get(a)];
   // ghost atoms are left out of the drawn checks, like the atoms of a label group
-  const skipped=new Map(covered);for(const a of ghost)skipped.set(a,-1);
+  const skipped=new Map(covered);for(const a of ghost)skipped.set(a,-1);for(const q of lin)for(const x of q.slice(1,-1))skipped.set(x,-1)
   // the structure must account for every connected part of the drawing, not only a piece of it
   const usedNodes=new Set(f.values());
   // parts of the drawing that touch the structure (captions and arrows elsewhere are ignored)
@@ -632,17 +687,23 @@ function tracedPoseAs(r,t,sigma){
   // every drawn bond must lie on ink (hashed wedges are dashes)
   const ink=(x,y)=>{x=Math.round(x);y=Math.round(y);for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){const X=x+dx,Y=y+dy;if(X>=0&&Y>=0&&X<t.W&&Y<t.H&&t.weak[Y*t.W+X])return true}return false};
   let total=0,onInk=0;
-  g.bonds.forEach(([a,b],bi)=>{
-    if(skipped.has(a)||skipped.has(b)||drawn.get(bi)?.kind==='hash')return;
+  const onLine=(a,b)=>{
     const A=N[f.get(a)],B=N[f.get(b)];if(!A||!B||A===B)return;
     const s0=A.kind==='label'?.4:.15,s1=B.kind==='label'?.6:.85;if(s1<=s0)return;
     let on=0,k=0;for(let i=0;i<=6;i++){const u=s0+(s1-s0)*i/6;k++;if(ink(A.x+(B.x-A.x)*u,A.y+(B.y-A.y)*u))on++}
-    total++;if(on/k>=.6)onInk++;
-  });
+    total++;if(on/k>=.6)onInk++};
+  g.bonds.forEach(([a,b],bi)=>{if(!skipped.has(a)&&!skipped.has(b)&&drawn.get(bi)?.kind!=='hash'&&!stackEdge.has(ekey(f.get(a),f.get(b))))onLine(a,b)});
+  // an alkyne run drawn in line: the line between its two outer neighbours
+  for(const run of lin){const p=run[0],q=run[run.length-1];if(!skipped.has(p)&&!skipped.has(q))onLine(p,q)}
   if(!total||onInk/total<.85)return (poseWhy='p6',null);
-  const unit=G.L,toMol=p=>[p.x*1.5/unit,-p.y*1.5/unit];
+  // the drawn bond length; a drawing made only of in-line alkyne runs has no other bond, so each run gives its line over its bond count
+  const runLen=lin.map(r=>{const P=endAt(r[0]),Q=endAt(r[r.length-1]);return Math.hypot(P.x-Q.x,P.y-Q.y)/(r.length-1)}),
+    inRun=new Set(lin.flatMap(r=>r.slice(1,-1)));
+  const plainBond=g.bonds.some(([a,b])=>!skipped.has(a)&&!skipped.has(b)&&!inRun.has(a)&&!inRun.has(b)&&!covered.has(a)&&!covered.has(b));
+  const unit=!plainBond&&runLen.length?runLen.sort((x,y)=>x-y)[runLen.length>>1]:G.L,toMol=p=>[p.x*1.5/unit,-p.y*1.5/unit];
   const old=g.points.map(([x,y])=>[x,-y]),pts=old.map(p=>p.slice());
   for(let a=0;a<n;a++)if(!skipped.has(a)){const p=toMol(N[f.get(a)]);pts[a]=p}
+  for(const run of lin){const P=toMol(endAt(run[0])),Q=toMol(endAt(run[run.length-1])),k=run.length-1;run.slice(1,-1).forEach((x,i)=>{const u=(i+1)/k;pts[x]=[P[0]+(Q[0]-P[0])*u,P[1]+(Q[1]-P[1])*u]})}
   // groups drawn as labels: lay out their atoms from the template, along the bond to the label
   const heads=new Map(),drawnGroups=[];
   for(const [x] of covered){const head=[...f.keys()].find(a=>!covered.has(a)&&f.get(a)===covered.get(x));if(!heads.has(head))heads.set(head,[]);heads.get(head).push(x)}
@@ -684,7 +745,8 @@ function tracedPoseAs(r,t,sigma){
   tidyLayout(g,pts,kind);
   // two atoms on one spot (O over O in a cage read wrongly): the drawing was not followed
   // (atoms written in a label are not drawn and are not compared)
-  for(let a=0;a<n;a++)for(let b=a+1;b<n;b++)if(!covered.has(a)&&!covered.has(b)&&Math.hypot(pts[a][0]-pts[b][0],pts[a][1]-pts[b][1])<.45)return (poseWhy='p15',null);
+  // atoms of one in-line run sit evenly on its line, however short it is drawn
+  for(let a=0;a<n;a++)for(let b=a+1;b<n;b++)if(!covered.has(a)&&!covered.has(b)&&!((inRun.has(a)||inRun.has(b))&&lin.some(r=>r.includes(a)&&r.includes(b)))&&Math.hypot(pts[a][0]-pts[b][0],pts[a][1]-pts[b][1])<.45)return (poseWhy='p15',null);
   let l=coordsToBlock(g,pts.slice(0,n).map(([x,y])=>[x,-y])).split('\n');
   if(hs.length){const na=+l[3].slice(0,3),mb=+l[3].slice(3,6),num=x=>x.toFixed(4).padStart(10);
     const atoms=hs.map((h,i)=>num(pts[n+i][0])+num(pts[n+i][1])+num(0)+' H   0  0  0  0  0  0  0  0  0  0  0  0');
@@ -706,6 +768,9 @@ function tracedPoseAs(r,t,sigma){
     const [a,b]=g.bonds[k];
     // a wavy line leaves the configuration open, as drawn
     if(d.kind==='wavy'){wavy.push([a,b]);continue}
+    // a wedge or hash at an N or O that is no stereocentre: kept when the other atom is one (as before), else it is
+    // a plain line read wrongly (the N of an imide beside its letters)
+    if((d.kind==='wedge'||d.kind==='hash')&&d.narrow!==undefined&&g.types[d.narrow]!=='C'&&!ref.has(d.narrow)){const o=d.narrow===a?b:a;if(!ref.has(o))continue}
     // a bold line from a stereocentre to an end atom (H, OH, Me) or to a chain atom that is not one is a wedge
     if(d.kind==='bold'){const end=x=>g.adj[x].length===1;
       if(!inRing(a,b)&&(ref.has(a)&&(end(b)||!ref.has(b))||ref.has(b)&&(end(a)||!ref.has(a)))){const n=ref.has(a)&&(end(b)||!ref.has(b))?a:b,keep=l[at(k)];setBond(k,n,n===a?b:a,1);
