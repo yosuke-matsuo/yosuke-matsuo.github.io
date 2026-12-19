@@ -1975,6 +1975,15 @@ test('footnote letters, numbered side-by-side columns, Gaussian rows run on in a
   const sp = parseCoordinates(cols, { columns: 'split' });
   assert.equal(sp.structures.length, 2);
   same(sp.structures[0], WATER);
+  // two complexes (water beside ethane, not bonded) in columns copied one after the other: split in half, named by the
+  // two words of the heading
+  const cx = d => [...ETHANE.map(([s, x, y, z]) => [s, x + d, y, z]), ...WATER.map(([s, x, y, z]) => [s, x + d, y + 3.2, z])]
+    .map(([s, x, y, z]) => `${s} ${x.toFixed(4)} ${y.toFixed(4)} ${z.toFixed(4)}`);
+  const pair = parseCoordinates(['IM3 IM4', ...cx(0), ...cx(0.05)].join('\n'));
+  assert.deepEqual(pair.structures.map(s => [s.name, s.atoms.length]), [['IM3', 11], ['IM4', 11]]);
+  // the same over two pages: each column's rows of the first page, a page number, then each column's other rows
+  const left = cx(0), right = cx(0.05), paged = parseCoordinates(['TS7 TS8', ...left.slice(0, 5), ...right.slice(0, 5), '11', ...left.slice(5), ...right.slice(5)].join('\n'));
+  assert.deepEqual(paged.structures.map(s => [s.name, s.atoms.length, s.atoms.map(a => a.sym).join('')]), [['TS7', 11, 'CCHHHHHHOHH'], ['TS8', 11, 'CCHHHHHHOHH']]);
   // an atom line between rows of the same shape labelled with no element is a row of a table of values
   const v = parseCoordinates('A -0.06 -0.06 -0.31 -0.24 -0.48\nI 0.5 0.5 0.19 -0.72 0.35\nχ -0.89 -0.89 -0.75 0.86 -0.21\n');
   assert.equal(v.structures.length, 0);
