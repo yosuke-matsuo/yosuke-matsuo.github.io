@@ -8,10 +8,10 @@
 //   ignored = other lines that are not coordinates, each { line, text }
 //   notices = things to tell the user, each { kind, ... }
 // Line numbers are 1-based. Coordinates are returned in angstrom.
-import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261219-3';
-import { readFormat } from './formats.js?v=20261219-3';
-import { findBonds } from './analyze.js?v=20261219-3';
-import { gaussianUnits } from './export.js?v=20261219-3';
+import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261219-4';
+import { readFormat } from './formats.js?v=20261219-4';
+import { findBonds } from './analyze.js?v=20261219-4';
+import { gaussianUnits } from './export.js?v=20261219-4';
 
 const DUMMY = new Set(['X', 'Xx', 'Bq', 'Tv', 'Q', 'Du', 'Lp', 'Gh']);
 const MINUS_CLASS = '−–—‐‑‒﹣˗➖';
@@ -269,8 +269,8 @@ function regroupColumnCopies(structures, notices, fixes) {
     // most bonds of the right length: a structure read in a wrong unit (all bonds short) is not regrouped
     const ratio = found.bonds.map(([p, q]) => Math.hypot(at[p].x - at[q].x, at[p].y - at[q].y, at[p].zc - at[q].zc) / (covalentRadius(at[p].z) + covalentRadius(at[q].z))).sort((x, y) => x - y);
     if (!ratio.length || ratio[ratio.length >> 1] < 0.85) continue;
-    // overlapping molecules have a few such pairs; a structure read in a wrong unit has many
-    if (found.bonds.filter(short).length > 0.25 * at.length) continue;
+    // two copies of one molecule have up to one such pair per atom; a structure read in a wrong unit has more
+    if (found.bonds.filter(short).length > 0.5 * at.length) continue;
     // the pages after it: structures with no count and no charge line whose atoms are not one molecule by themselves
     const segs = [first];
     for (let j = i + 1; j < structures.length && segs.length < 2; j++) {
@@ -279,13 +279,28 @@ function regroupColumnCopies(structures, notices, fixes) {
       if (!(s.atoms.length === 1 || piecesOf(s.atoms) > 1)) break;
       segs.push(s);
     }
+    // each column one molecule; else, when atoms overlap, two forms of a complex (two pieces at most in each column, the
+    // same atoms in both; a dimer with no close atoms is kept). The structure after it may be the next table instead:
+    // then the first structure alone.
+    const overlap = found.close.length > 0;
+    const cutOf = rows => {
+      const one = bestColumnCut(rows, 1, overlap);
+      if (one || !overlap) return one;
+      const two = bestColumnCut(rows, 2, true), atomsOf = c => rows.filter((a, k) => two(k) === c).map(a => a.z).sort((x, y) => x - y).join();
+      return two && atomsOf(0) === atomsOf(1) ? two : null;
+    };
+    let cut = null, rows;
     // a structure with a count of atoms keeps its rows together (overlapping or repeated atoms are reported, not split),
     // unless rows of the table go on after it (the count was a page number above the table)
-    if (first.declared != null && segs.length < 2) continue;
-    const rows = segs.flatMap(s => s.atoms); const cut = bestColumnCut(rows);
+    for (let m = segs.length; m >= (first.declared != null ? 2 : 1) && !cut; m--) {
+      rows = segs.slice(0, m).flatMap(s => s.atoms);
+      if ((cut = cutOf(rows))) segs.length = m;
+    }
     if (!cut) continue;
+    // a heading of two labels such as "IM3 IM4", "TS7 TS8" or "11 12" names the columns
+    const w = (first.name || '').trim().split(/\s+/), names = w.length === 2 && w.every(x => /^[A-Za-z]{0,5}-?\d+[a-z]?['′″]*$/.test(x)) ? w : null;
     const last = segs[segs.length - 1], labels = first.charge === 1 && first.mult === 2;
-    const made = [0, 1].map(c => ({ ...first, name: first.name ? `${first.name} (${c + 1})` : '', declared: null,
+    const made = [0, 1].map(c => ({ ...first, name: names ? names[c] : first.name ? `${first.name} (${c + 1})` : '', declared: null,
       charge: labels ? null : first.charge, mult: labels ? null : first.mult, to: last.to,
       atoms: rows.filter((a, k) => cut(k) === c) }));
     fixes.push({ line: first.from, kind: 'columnCopy', text: `${first.from}–${last.to}` });
@@ -304,7 +319,7 @@ function piecesOf(atoms) {
 
 // Atoms added one at a time to a set: connected pieces, a close pair, an H with two bonds and the number of long bonds
 // (longer than 1.1 times the sum of the covalent radii). nb[k]: [j, long] of the bonds of atom k; cl[k]: close atoms.
-function growingSet(atoms, nb, cl) {
+function growingSet(atoms, nb, cl, maxPieces = 1) {
   const n = atoms.length, inS = new Uint8Array(n), root = new Int32Array(n), deg = new Int32Array(n);
   const find = k => { while (root[k] !== k) k = root[k] = root[root[k]]; return k; };
   const S = { pieces: 0, close: false, hOver: false, long: 0, narrow: 0, size: 0 };
@@ -330,7 +345,7 @@ function growingSet(atoms, nb, cl) {
       const x = find(k), y = find(j); if (x !== y) { root[x] = y; S.pieces--; }
     }
   };
-  S.ok = () => S.size > 0 && S.pieces === 1 && !S.close && !S.hOver;
+  S.ok = () => S.size > 0 && S.pieces <= maxPieces && !S.close && !S.hOver;
   return S;
 }
 
@@ -338,7 +353,7 @@ function growingSet(atoms, nb, cl) {
 // but the last, the left and the right column have the same number of rows (within 2); on the last page the cut may
 // fall anywhere (the right column may have no rows there). Up to three pages. For each cut of the pages before the
 // last, both columns are grown one row at a time over the last page, so the checks take about n² steps per page.
-function bestColumnCut(rows) {
+function bestColumnCut(rows, maxPieces = 1, sameAtoms = false) {
   const n = rows.length;
   if (n > 600) return null;
   const found = findBonds(rows), nb = rows.map(() => []), cl = rows.map(() => []);
@@ -349,13 +364,21 @@ function bestColumnCut(rows) {
     nb[p].push([q, d > 1.1 * r]); nb[q].push([p, d > 1.1 * r]);
   }
   for (const [p, q] of found.close) { cl[p].push(q); cl[q].push(p); }
+  // unlike: atoms of each element in one column but not in the other, from the counts of the elements up to each row
+  const els = [...new Set(rows.map(a => a.z))], upTo = [els.map(() => 0)];
+  rows.forEach((a, k) => { upTo.push(upTo[k].slice()); upTo[k + 1][els.indexOf(a.z)]++; });
+  const unlike = (pre, c) => {
+    const left = els.map(() => 0);
+    for (const [f, t, col] of [...pre, [pre.length ? pre[pre.length - 1][1] : 0, c, 0]]) if (!col) els.forEach((e, i) => { left[i] += upTo[t][i] - upTo[f][i]; });
+    return left.reduce((sum, x, i) => sum + Math.abs(2 * x - upTo[n][i]), 0);
+  };
   let steps = 0;
   for (let pages = 1; pages <= 3; pages++) {
     let best = null, ties = 0;
     // pre: [from, to, column] of the rows on the pages before the last
     const lastPage = (pre, slack) => {
       const pos = pre.length ? pre[pre.length - 1][1] : 0;
-      const A = growingSet(rows, nb, cl), B = growingSet(rows, nb, cl);
+      const A = growingSet(rows, nb, cl, maxPieces), B = growingSet(rows, nb, cl, maxPieces);
       for (const [f, t, c] of pre) for (let k = f; k < t; k++) (c ? B : A).add(k);
       if (A.close || B.close) return;
       steps += n - pos;
@@ -366,8 +389,9 @@ function bestColumnCut(rows) {
         A.add(c - 1); if (A.close) break;
         const b = back[c];
         if (!b || !b[0] || !A.ok()) continue;
-        // fewest long bonds, then fewest narrow angles, then the closest numbers of rows in the two columns of a page
-        const key = [A.long + b[1], A.narrow + b[2], slack], cmp = best ? key.findIndex((x, i) => x !== best.key[i]) : -2;
+        // fewest long bonds, then fewest narrow angles, then the closest numbers of rows in the two columns of a page,
+        // then, for two forms of one structure, the fewest atoms that one column has and the other lacks
+        const key = [A.long + b[1], A.narrow + b[2], slack, sameAtoms ? unlike(pre, c) : 0], cmp = best ? key.findIndex((x, i) => x !== best.key[i]) : -2;
         if (cmp === -2 || (cmp >= 0 && key[cmp] < best.key[cmp])) { best = { key, cuts: [...pre.map(x => x[1]), c] }; ties = 0; }
         else if (cmp === -1) ties++;
       }
