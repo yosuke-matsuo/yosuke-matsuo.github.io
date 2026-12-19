@@ -206,7 +206,8 @@ async function handle(file,label){
       // A candidate with the same atoms and bonds but more stereocentres than the built structure keeps its place: a wedge may have been missed.
       const fewer=rows.some(r=>moreCentres(r,built));
       if(!fewer&&!rows.some(r=>r.poses[4])){rows.unshift(built);rows.length=Math.min(rows.length,3);builtNote='認識モデルの候補は原図の線に重ならないため、原図の線と文字から組み立てた構造を候補 A にしました。'}
-      else if(rows.length<3){rows.push(built);builtNote='原図の線と文字から組み立てた構造を候補 '+LETTERS[rows.length-1]+' に加えました。'}
+      // (not when candidate A already lies on every line of the drawing: the other reading adds only a doubtful choice)
+      else if(rows.length<3&&!rows[0].poses[4]){rows.push(built);builtNote='原図の線と文字から組み立てた構造を候補 '+LETTERS[rows.length-1]+' に加えました。'}
       if(rows.includes(built))place(work,lastTrace,[built]);
     }
     builtInfo={built:built?built.smiles:null,same,note:builtNote};
