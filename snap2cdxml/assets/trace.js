@@ -646,14 +646,19 @@ function tracedPoseAs(r,t,sigma){
       G.adj.push(new Set([i]));G.alive.push(true);G.adj[i].add(k);taken.add(o);stackEdge.add(ekey(i,k))})}
   const {linear,gm}=linearAlkynes(g);
   // (tried as drawn first: an alkyne drawn with its own bends keeps its points)
-  const mapPass=gg=>{let res=null;for(let b=0;b<=3&&!res;b++)res=mapAtoms(gg,G,b,1500);
+  const exact=gg=>{let res=null;for(let b=0;b<=3&&!res;b++)res=mapAtoms(gg,G,b,1500);return res};
+  const looser=gg=>{let res=null;
   // a few terminal atoms missing from the drawing (a label not read): the rest keeps its drawn place;
   // tried before the relaxed H count, so that OH and =O of an acid are not exchanged to cover a missing label
   for(let b=1;b<=3&&!res;b++)res=mapAtoms(gg,G,b,1000,false,2);
   // the H written in a label may be lost in reading (OH read as O): the element alone
   for(let b=0;b<=2&&!res;b++)res=mapAtoms(gg,G,b,1000,true);
   for(let b=1;b<=3&&!res;b++)res=mapAtoms(gg,G,b,1000,true,2);return res};
-  poseGhosts=0;let res=mapPass(g),lin=[];if(!res&&linear.length){res=mapPass(gm);if(res)lin=linear}
+  // an in-line alkyne matched exactly comes before a reading with missing atoms (its sp carbons are not missing)
+  poseGhosts=0;let res=exact(g),lin=[];
+  if(!res&&linear.length){res=exact(gm);if(res)lin=linear}
+  if(!res)res=looser(g);
+  if(!res&&linear.length){res=looser(gm);if(res)lin=linear}
   if(!res)return (poseWhy="p4",null);
   let {f,covered,ghost}=res;const N=G.nodes;poseGhosts=ghost.size;
   if(sigma){f=new Map([...f].map(([a,i])=>[sigma.indexOf(a),i]).filter(([a])=>a>=0));covered=new Map([...covered].map(([a,v])=>[sigma.indexOf(a),v]).filter(([a])=>a>=0));ghost=new Set([...ghost].map(a=>sigma.indexOf(a)).filter(a=>a>=0));lin=lin.map(q=>q.map(a=>sigma.indexOf(a))).filter(q=>q.every(a=>a>=0))}
