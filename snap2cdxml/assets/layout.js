@@ -471,6 +471,17 @@ function unproject(g,points){
  const unit=typical({points,bonds:g.bonds}),factor=1.5/unit;
  return coordsToBlock(g,points.map(([x,y])=>[(x-96)*factor,(y-96)*factor]));
 }
+// A regular layout fitted to the drawing is turned by up to 8 degrees so that its bonds lie on the 30-degree grid of the
+// page (rings with vertical or horizontal edges, a substituent straight up), as most structures are drawn; a layout whose
+// bonds do not share one grid is left as fitted.
+function level(g,points){
+  let c=0,s=0,n=0;
+  for(const [a,b] of g.bonds){const t=Math.atan2(points[b][1]-points[a][1],points[b][0]-points[a][0])*12;c+=Math.cos(t);s+=Math.sin(t);n++}
+  if(!n||Math.hypot(c,s)<.8*n)return points;
+  const d=-Math.atan2(s,c)/12;if(Math.abs(d)<1e-4||Math.abs(d)>8*Math.PI/180)return points;
+  const m=points.reduce((v,p)=>[v[0]+p[0]/points.length,v[1]+p[1]/points.length],[0,0]),co=Math.cos(d),si=Math.sin(d);
+  return points.map(([x,y])=>[m[0]+co*(x-m[0])-si*(y-m[1]),m[1]+si*(x-m[0])+co*(y-m[1])]);
+}
 function matchDrawing(r,target){
  r.original=r.block;r.base=r.block;r.degree=0;r.poses=[];r.target=target;
  if(!target)return;
@@ -533,7 +544,9 @@ function matchDrawing(r,target){
  function add(c,local,turned=true){
   const g=parseBlock(c.block),start=turned&&c.turned?c.turned:project(g.points,c.fit);
   const local2=local&&c.fit.score>=.7&&c.fit.value<.956;
-  let points=local2?refine(g,start,target):start,block=unproject(g,points);
+  let points=local2?refine(g,start,target):start;
+  if(!local2)points=level(g,points);
+  let block=unproject(g,points);
   const abbr=c.abbr?c.abbr.set.filter(k=>!k.me).map(k=>groups.indexOf(k)):[],me=!!c.abbr?.set.some(k=>k.me);
   if(c.abbr){
     // Grid points of the expanded drawing keep atom indices for later ink checks.
@@ -541,6 +554,10 @@ function matchDrawing(r,target){
     const full=parseBlock(expandBlock(c.abbr.seed,coordsToBlock(g,points),c.abbr.keep,c.abbr.set,at));
     points=full.points;block=unproject(full,points);
   }
+  // bonds between ring systems and chains that are nearly vertical, horizontal or at their ideal angle are made exact,
+  // as in a traced drawing (the local fit can tilt them by a few degrees)
+  {const gg=parseBlock(block),pts=points.map(p=>p.slice());
+    try{tidyLayout(gg,pts,new Map());if(pts.some((p,i)=>Math.hypot(p[0]-points[i][0],p[1]-points[i][1])>1e-6)){points=pts;block=unproject(gg,pts)}}catch{}}
   const temp={...r,style:{...r.style,auto:abbr,me:me?'Me':r.style.me}};
   try{applyPose(temp,block,0)}catch{return false}
   const pose={block,abbr,me,angle:0,sourceAngle:c.fit.angle,score:labelled?c.rank:c.fit.score+(turned&&c.turned?c.gain:0),points,method:c.method+(turned&&c.turned?'+turn':'')+(local2?'+local':'')+(abbr.length||me?'+label':'')};
@@ -555,9 +572,16 @@ function matchDrawing(r,target){
  }
  // Labels follow the original: abbreviations and "Me" where the original uses text.
  const seen=groups.flatMap((k,i)=>k.seen?[i]:[]);
- r.style={...r.style,auto:[...new Set([...(r.poses[0]?.abbr||[]),...seen])],me:r.poses[0]?.me&&r.poses[0].score>=.75?'Me':r.style.me};
+ // "Me" only where the original writes it: not when the text read from the drawing has labels but no Me (methyls drawn as
+ // bare line ends)
+ const meText=typeof lastTrace==='undefined'||!lastTrace||lastTrace.labels.length<2||lastTrace.labels.some(l=>/Me|CH3|H3C/.test(l.text))||
+   // only when the letters were read as words (OH, Br), not as single capitals of faint or bold text
+   !lastTrace.labels.some(l=>l.text.length>1||/[a-z]/.test(l.text));
+ r.style={...r.style,auto:[...new Set([...(r.poses[0]?.abbr||[]),...seen])],me:r.poses[0]?.me&&r.poses[0].score>=.75&&meText?'Me':r.style.me};
  if(r.poses[0]?.score>=.55)applyPose(r,r.poses[0].block,0);
  // A weak match keeps the default layout, with colliding labels pushed apart.
  else if(relaxed){try{applyPose(r,relaxed,0);r.original=r.base=r.block}catch{}}
+ // otherwise the default layout is drawn again with the labels read in the drawing (BocHN)
+ else if(r.style.auto.length){let m;try{m=r.rd.get_mol(r.block);Object.assign(r,outputs(r.rd,r.block,m,r.core,r.hcl,r.style))}catch{}finally{m?.delete()}}
 }
 

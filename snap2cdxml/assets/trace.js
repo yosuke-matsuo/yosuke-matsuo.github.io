@@ -463,11 +463,13 @@ function tracedPoseAs(r,t,sigma){
   {const subs=subscripts(t),txt=l=>subs.get(l)?.text||l.text,boxes=l=>[...l.boxes,...(subs.get(l)?.boxes||[])],cap=t.cap,nodeOf=new Map();
     G.nodes.forEach((nd,i)=>{if(G.alive[i]&&nd.kind==='label'&&nd.lab)nodeOf.set(nd.lab,i)});
     const row=(x,y)=>Math.abs(x.y+x.h/2-y.y-y.h/2)<.45*cap;
-    for(const [lab,i] of nodeOf){if(!G.adj[i].size)continue;
+    // a piece without bonds yet (its bond is hashed and added below) takes the piece after its own subscript
+    for(const [lab,i] of nodeOf){const free=!G.adj[i].size;if(free&&!subs.get(lab)||!G.alive[i])continue;
       for(const o of t.labels){if(o===lab)continue;const j=nodeOf.get(o);if(j!==undefined&&G.adj[j].size)continue;
-        const L0=lab.boxes[0],L1=lab.boxes[lab.boxes.length-1],ob=boxes(o),right=Math.max(...ob.map(b=>b.x+b.w)),left=Math.min(...ob.map(b=>b.x));
-        const before=row(o.boxes[o.boxes.length-1],L0)&&L0.x-right>-.1*cap&&L0.x-right<.6*cap,after=row(o.boxes[0],L1)&&left-(L1.x+L1.w)>-.1*cap&&left-(L1.x+L1.w)<.6*cap;
-        if(!before&&!after)continue;
+        // gaps from the ends of both pieces, subscripts included (CO, 2 and Me of CO2Me; MeO, 2 and C of MeO2C)
+        const L0=lab.boxes[0],L1=lab.boxes[lab.boxes.length-1],lb=boxes(lab),lr=Math.max(...lb.map(b=>b.x+b.w)),ll=Math.min(...lb.map(b=>b.x)),ob=boxes(o),right=Math.max(...ob.map(b=>b.x+b.w)),left=Math.min(...ob.map(b=>b.x));
+        const before=row(o.boxes[o.boxes.length-1],L0)&&ll-right>-.1*cap&&ll-right<.6*cap,after=row(o.boxes[0],L1)&&left-lr>-.1*cap&&left-lr<.6*cap;
+        if(free?!after:!before&&!after)continue;
         G.nodes[i]={...G.nodes[i],text:before?txt(o)+(G.nodes[i].text||''):(G.nodes[i].text||'')+txt(o)};if(j!==undefined)G.alive[j]=false;break}}}
   // Hashed bonds drawn as separate dashes (to an H, an OH or a methyl) are not lines in the graph: they are added here,
   // joining the atom at the narrow end to the atom or label at the wide end, and remembered as hashed.
@@ -475,6 +477,14 @@ function tracedPoseAs(r,t,sigma){
   {const NN=G.nodes,L=G.L,cap=t.cap,labNode=new Map();NN.forEach((nd,i)=>{if(G.alive[i]&&nd.kind==='label'&&nd.lab)labNode.set(nd.lab,i)});
     const add=nd=>{NN.push(nd);G.adj.push(new Set());G.alive.push(true);return NN.length-1};
     const gapTo=(lab,p)=>Math.min(...lab.boxes.map(b=>Math.hypot(Math.max(b.x-p.x,0,p.x-(b.x+b.w)),Math.max(b.y-p.y,0,p.y-(b.y+b.h)))));
+    // a label at the end of the dashes, with its subscript and the piece read apart after or before it (CO, 2 and Me of CO2Me)
+    const subs=subscripts(t),txt=l=>subs.get(l)?.text||l.text,boxes=l=>[...l.boxes,...(subs.get(l)?.boxes||[])],taken=new Set();
+    NN.forEach((nd,i)=>{if(G.alive[i]&&nd.lab)taken.add(nd.lab)});
+    const joined=lab=>{let text=txt(lab);const row=(x,y)=>Math.abs(x.y+x.h/2-y.y-y.h/2)<.45*cap,lb=boxes(lab),lr=Math.max(...lb.map(b=>b.x+b.w)),ll=Math.min(...lb.map(b=>b.x));
+      for(const o of t.labels){if(o===lab||taken.has(o))continue;const ob=boxes(o),right=Math.max(...ob.map(b=>b.x+b.w)),left=Math.min(...ob.map(b=>b.x));
+        if(subs.get(lab)&&row(o.boxes[0],lab.boxes[lab.boxes.length-1])&&left-lr>-.1*cap&&left-lr<.6*cap){text+=txt(o);taken.add(o)}
+        else if(subs.get(o)&&row(o.boxes[o.boxes.length-1],lab.boxes[0])&&ll-right>-.1*cap&&ll-right<.6*cap){text=txt(o)+text;taken.add(o)}}
+      return text};
     for(const h of hashBonds(t,L)){
       const end=(p,q,labels)=>{let best=null;const ux=p.x-q.x,uy=p.y-q.y,ul=Math.hypot(ux,uy)||1;
         NN.forEach((nd,i)=>{if(!G.alive[i]||nd.kind==='label')return;const d=Math.hypot(nd.x-p.x,nd.y-p.y);if(d<.35*L&&(!best||d<best.d))best={d,i}});
@@ -483,9 +493,9 @@ function tracedPoseAs(r,t,sigma){
           if(along>0&&along<.75*L&&off<.12*L&&(!best||along<best.d))best={d:along,i}});
         if(labels)for(const lab of t.labels){const d=gapTo(lab,{x:p.x+ux/ul*.1*L,y:p.y+uy/ul*.1*L});if(d<.9*cap&&(!best||d<best.d))best={d,lab}}
         if(!best)return null;if(best.i!==undefined)return best.i;
-        if(!labNode.has(best.lab)){const lab=best.lab,text=/^[oOH]+$/.test(lab.text)?lab.text.toUpperCase():lab.text;
+        if(!labNode.has(best.lab)){const lab=best.lab,text=/^[oOH]+$/.test(lab.text)?lab.text.toUpperCase():joined(lab);
           // the letter the dashes point at (the O of BnO), among the heavy atoms of the label
-          const heavy=[...text].map((ch,k)=>'ONSPFBIC'.includes(ch)&&lab.boxes[k]?k:-1).filter(k=>k>=0),gap=k=>{const b=lab.boxes[k];return Math.hypot(b.x+b.w/2-p.x,b.y+b.h/2-p.y)};
+          const heavy=[...lab.text].map((ch,k)=>'ONSPFBIC'.includes(ch)&&lab.boxes[k]?k:-1).filter(k=>k>=0),gap=k=>{const b=lab.boxes[k];return Math.hypot(b.x+b.w/2-p.x,b.y+b.h/2-p.y)};
           const b=lab.boxes[heavy.length?heavy.reduce((x,y)=>gap(y)<gap(x)?y:x):0];
           labNode.set(lab,add({x:b.x+b.w/2,y:b.y+b.h/2,kind:'label',text,lab}))}
         return labNode.get(best.lab)};
