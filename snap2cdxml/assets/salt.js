@@ -31,17 +31,19 @@ function saltMOL(block,count){
  return l.join('\n');
 }
 function outputs(rd,block,mol,core,count,style={}){
+ // generic groups (R, PG) as read for this candidate: a later reading replaces the shared map
+ const generic=style.generic||GENERIC;
  const info=JSON.parse(mol.get_json()).molecules[0];
  const methyl=info.atoms.some(a=>(a.z??6)===6&&a.impHs===3);
  const sites=junctions(info,block);
  const draw=style.bridge&&sites.length?showJunctions(rd,block,core,info,sites,style.hdir):{block,added:0};
  const shown=labelGroups(style);
- const cdxml=saltXML(toXML(draw.block,info,style.me,shown,style.plain||[],style.bold||[],style.persp||[],style.me==='drawn'&&!draw.added?style.labs||{}:null,!draw.added?style.dbl||{}:{},!draw.added?style.wavy||[]:[],!draw.added?style.behind||[]:[]),count),molExport=saltMOL(genericMOL(supMOL(draw.block,shown)),count);
+ const cdxml=saltXML(toXML(draw.block,info,style.me,shown,style.plain||[],style.bold||[],style.persp||[],style.me==='drawn'&&!draw.added?style.labs||{}:null,!draw.added?style.dbl||{}:{},!draw.added?style.wavy||[]:[],!draw.added?style.behind||[]:[],generic),count),molExport=saltMOL(genericMOL(supMOL(draw.block,shown),generic),count);
  let smiles=core;
  if(count){
   let a,b;
   try{
-    a=rd.get_mol(molExport,JSON.stringify({removeHs:true}));b=rd.get_mol(core+'.Cl'.repeat(count));
+    a=rd.get_mol(molExport,JSON.stringify({removeHs:true}));b=rd.get_mol(core.replace(/\[\*:\d+\]/g,'*')+'.Cl'.repeat(count));
     if(!a||!b||a.get_smiles()!==b.get_smiles())fail('塩酸を含む構造の一致を確認できません。');
     smiles=a.get_smiles();
   }finally{a?.delete();b?.delete()}

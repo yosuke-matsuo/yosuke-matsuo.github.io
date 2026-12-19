@@ -132,18 +132,18 @@ function convert(rd,smi,seen=[]){
     const check=rd.get_mol(block);
     try{if(!check||check.get_smiles()!==smiles)fail('2D化で構造の一致を確認できませんでした。');}finally{check?.delete()}
     const groups=findGroups(rd,mol,seen),methyls=findMethyls(rd,mol,groups);
-    return {...outputs(rd,block,mol,smiles,hcl,{groups}),block,rd,groups,methyls,drawnH:drawnHydrogens(rd,main)};
+    return {...outputs(rd,block,mol,smiles,hcl,{groups,generic:new Map(GENERIC)}),block,rd,groups,methyls,drawnH:drawnHydrogens(rd,main)};
   }finally{mol?.delete()}
 }
-function toXML(block,info,methyl=false,groups=[],plain=[],bold=[],persp=[],labs=null,dbl={},wavy=[],behind=[]){
+function toXML(block,info,methyl=false,groups=[],plain=[],bold=[],persp=[],labs=null,dbl={},wavy=[],behind=[],generic=GENERIC){
   const lines=block.split('\n'), field=(s,i)=>Number(s.slice(i*3,i*3+3));
   const na=field(lines[3],0), nb=field(lines[3],1);
   if(!lines[3].includes('V2000')||na!==info.atoms.length||na<2||nb<1)fail('構造を確認できませんでした。');
   const atoms=info.atoms.map((a,i)=>{
     const row=lines[4+i],sym=row.slice(31,34).trim();
     if(!/^(C|O|N|S|F|Br|Cl|I|P|B|Si|H|Se|R)$/.test(sym)) fail('未対応の元素または略号が含まれています。');
-    const generic=sym==='R'?GENERIC.get(+row.slice(34).trim().split(/\s+/)[9]):null;if(sym==='R'&&!generic)fail('可変基の表記を確認できませんでした。');
-    return {x:Number(row.slice(0,10)),y:-Number(row.slice(10,20)),sym,z:a.z??6,h:a.impHs??0,chg:a.chg||0,nei:[],generic};
+    const gen=sym==='R'?generic.get(+row.slice(34).trim().split(/\s+/)[9]):null;if(sym==='R'&&!gen)fail('可変基の表記を確認できませんでした。');
+    return {x:Number(row.slice(0,10)),y:-Number(row.slice(10,20)),sym,z:a.z??6,h:a.impHs??0,chg:a.chg||0,nei:[],generic:gen};
   });
   const bonds=lines.slice(4+na,4+na+nb).map(s=>{
     const [a,b,o,d]=[0,1,2,3].map(i=>field(s,i));

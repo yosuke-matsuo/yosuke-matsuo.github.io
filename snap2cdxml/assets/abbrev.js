@@ -164,11 +164,11 @@ function supMOL(block,groups){
  return l.join('\n');
 }
 // Generic groups in a MOL file: an R atom with its text as an alias (A line); the map number is not written
-function genericMOL(block){
+function genericMOL(block,generic=GENERIC){
  const l=block.split('\n'),n=+l[3].slice(0,3),out=[];
  for(let i=0;i<n;i++){const row=l[4+i];if(row.slice(31,34).trim()!=='R')continue;const f=row.slice(34).trim().split(/\s+/),map=+f[9]||0;
-   if(!GENERIC.has(map))fail('可変基の表記を確認できませんでした。');
-   f[9]='0';l[4+i]=row.slice(0,34)+f.map((v,k)=>v.padStart(k?3:2)).join('');out.push('A  '+String(i+1).padStart(3),GENERIC.get(map))}
+   if(!generic.has(map))fail('可変基の表記を確認できませんでした。');
+   f[9]='0';l[4+i]=row.slice(0,34)+f.map((v,k)=>v.padStart(k?3:2)).join('');out.push('A  '+String(i+1).padStart(3),generic.get(map))}
  if(!out.length)return block;
  const end=l.findIndex(s=>s.startsWith('M  END'));l.splice(end<0?l.length:end,0,...out);return l.join('\n')}
 // Groups to draw as labels for a style: '' follows the original, 'full' none, 'all' every group.
