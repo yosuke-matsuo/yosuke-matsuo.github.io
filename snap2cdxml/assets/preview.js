@@ -99,8 +99,17 @@ function acsPreview(xml,highlight=[]){
    }
    return 0;
  }
+ const drawn=[];
  for(const e of edges){
   const {a,b,len,u,v,display,order}=e;
+  // where this bond crosses one drawn before it, a white margin hides the bond behind (as ChemDraw draws crossing bonds)
+  for(const o of drawn){if(o.a===a||o.a===b||o.b===a||o.b===b)continue;
+   const den=u*o.v-v*o.u;if(Math.abs(den)<1e-6)continue;
+   const rx=o.a.x-a.x,ry=o.a.y-a.y,s=(rx*o.v-ry*o.u)/den,t=(rx*v-ry*u)/den;
+   if(s<=0||s>=len||t<=0||t>=o.len)continue;
+   const half=(width/2+margin+(o.order>1?gap:0))/Math.abs(den)+width,x0=Math.max(0,s-half),x1=Math.min(len,s+half);
+   shapes.push('<path d="M'+f(a.x+u*x0)+','+f(a.y+v*x0)+' L'+f(a.x+u*x1)+','+f(a.y+v*x1)+'" stroke="#fff" stroke-linecap="butt" stroke-width="'+f(width+2*margin+(order>1?gap:0))+'"/>')}
+  drawn.push(e);
   const start=Math.min(len*.44,trim(a,u,v)),end=len-Math.min(len*.44,trim(b,-u,-v));
   function pt(d,j=0){return f(a.x+u*d-v*j)+','+f(a.y+v*d+u*j)}
   function line(i,j,k,l,weight=width){

@@ -246,24 +246,26 @@ function place(work,traced,only,given){
     // Atom positions read from the drawing itself are used when every atom and bond is found.
     let pose=null;
     try{pose=tracedPose(r,traced)}catch{}
+    // how the drawing was followed (for checking): the pose, or why none was found
+    r.traced=pose?(poseGhosts?'partial':'pose'):(typeof poseWhy==='string'?poseWhy:'');
     // Wedges drawn against the candidate at one or two centres: the structure as drawn is put before the candidate
     // (one such row, from the first candidate that gives it; not for a structure given as SMILES, which keeps its configuration).
     if(pose?.core&&pose.core!==r.core){
       const r2={...r,core:pose.core,poses:[],note:r.note,drawnStereo:pose.drawnStereo.length,alt:r,chairConflict:false};r2.poses[4]=pose;
-      if(!given&&!drawnRows.length&&!rows.some(x=>x.core===pose.core))try{r2.style={...r.style,plain:pose.plain,bold:pose.bold,wavy:pose.wavy||[],persp:pose.persp,perspWarn:pose.perspWarn,auto:pose.abbr,me:'drawn',labs:pose.labs,dbl:pose.dbl,...drawnGroups(r.style,pose)};applyPose(r2,pose.block,0);r2.mode=4;r2.offset=0;drawnRows.push([r,r2])}catch{}
+      if(!given&&!drawnRows.length&&!rows.some(x=>x.core===pose.core))try{r2.style={...r.style,plain:pose.plain,bold:pose.bold,wavy:pose.wavy||[],persp:pose.persp,behind:pose.behind||[],perspWarn:pose.perspWarn,auto:pose.abbr,me:'drawn',labs:pose.labs,dbl:pose.dbl,...drawnGroups(r.style,pose)};applyPose(r2,pose.block,0);r2.mode=4;r2.offset=0;drawnRows.push([r,r2])}catch{}
       pose=null;r.poses.length=Math.min(r.poses.length,4);
     }
     if(pose){
       r.poses[4]=pose;
       // A drawing that the regular layout already reproduces keeps the regular bond lengths and angles.
       // Its labels and double-bond lines as drawn are still used (the same atoms, nearly the same places).
-      if(r.mode>=0&&shapeGap(r.block,pose.block)<.12){const style=r.style;let m;
+      if(r.mode>=0&&shapeGap(r.block,pose.block)<.12){const style=r.style;let m;r.traced='regular';
         try{r.style={...r.style,me:'drawn',auto:pose.abbr,labs:pose.labs,dbl:pose.dbl,wavy:pose.wavy||[],...drawnGroups(r.style,pose)};m=r.rd.get_mol(r.block);Object.assign(r,outputs(r.rd,r.block,m,r.core,r.hcl,r.style))}catch{r.style=style}finally{m?.delete()}
         pose=null}
     }
     if(pose){
       const style=r.style;
-      try{r.style={...r.style,plain:pose.plain,bold:pose.bold,wavy:pose.wavy||[],persp:pose.persp,perspWarn:pose.perspWarn,auto:pose.abbr,me:'drawn',labs:pose.labs,dbl:pose.dbl,...drawnGroups(r.style,pose)};applyPose(r,pose.block,0);r.mode=4}catch{r.style=style}
+      try{r.style={...r.style,plain:pose.plain,bold:pose.bold,wavy:pose.wavy||[],persp:pose.persp,behind:pose.behind||[],perspWarn:pose.perspWarn,auto:pose.abbr,me:'drawn',labs:pose.labs,dbl:pose.dbl,...drawnGroups(r.style,pose)};applyPose(r,pose.block,0);r.mode=4}catch{r.style=style}
     }
     const dirs=junctionInk(r,target);
     if(dirs){

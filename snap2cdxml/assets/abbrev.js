@@ -163,6 +163,14 @@ function supMOL(block,groups){
  l.splice(end<0?l.length:end,0,...out);
  return l.join('\n');
 }
+// Generic groups in a MOL file: an R atom with its text as an alias (A line); the map number is not written
+function genericMOL(block,generic=GENERIC){
+ const l=block.split('\n'),n=+l[3].slice(0,3),out=[];
+ for(let i=0;i<n;i++){const row=l[4+i];if(row.slice(31,34).trim()!=='R')continue;const f=row.slice(34).trim().split(/\s+/),map=+f[9]||0;
+   if(!generic.has(map))fail('可変基の表記を確認できませんでした。');
+   f[9]='0';l[4+i]=row.slice(0,34)+f.map((v,k)=>v.padStart(k?3:2)).join('');out.push('A  '+String(i+1).padStart(3),generic.get(map))}
+ if(!out.length)return block;
+ const end=l.findIndex(s=>s.startsWith('M  END'));l.splice(end<0?l.length:end,0,...out);return l.join('\n')}
 // Groups to draw as labels for a style: '' follows the original, 'full' none, 'all' every group.
 function labelGroups(style){
  const all=style.groups||[];
@@ -204,6 +212,10 @@ const EXPANSIONS=(()=>{
 })();
 // Labels read by the last expandLabels call, as written ({name: canonical label, text: spelling}).
 let SEEN_LABELS=[];
+// Generic groups written as labels (R, R1, X, Ar, PG, C9H19): kept as R atoms with these texts, by atom map number
+let GENERIC=new Map();
+const genericText=l=>{const t=l.replace(/\[(\d+)\]/g,'$1');
+  return /^(R|X|Y|Z|Ar|Het|Hal|PG|Nu|E|L)(\d{0,2}|'{1,2})$/.test(t)||/^C(\d{1,2})H(\d{1,2})$/.test(t)&&+RegExp.$2===2*+RegExp.$1+1?t:null};
 // Labels read from the drawing itself (OTBDPS, OPMB written in the original while the recognizer gave the full
 // structure) join the recognizer's labels; a name counts as often as the more frequent of the two reads it.
 function withDrawnLabels(seen,t){
@@ -218,7 +230,7 @@ function withDrawnLabels(seen,t){
 // Returns plain SMILES, or null when a label or annotation cannot be expanded safely.
 function expandLabels(raw){
  const [smi,notes='']=raw.split('<sep>');
- const labels=new Map();SEEN_LABELS=[];
+ const labels=new Map();SEEN_LABELS=[];GENERIC=new Map();
  const rest=notes.replace(/<a>(\d+):([^<]+)<\/a>/g,(_,i,l)=>{labels.set(+i,l.replace(/[\s_]/g,''));return ''});
  if(rest.trim()||/[<>|{}\s]/.test(smi))return null;
  if(!smi.includes('*'))return labels.size?null:smi;
@@ -227,7 +239,9 @@ function expandLabels(raw){
    k++;
    if(m[0]!=='*'&&!/^\[\d*\*\]$/.test(m[0]))continue;
    const text=labels.get(k),frag=EXPANSIONS[text];
-   if(!frag){bad=true;break}
+   if(!frag){const g=text&&genericText(text);if(!g){bad=true;break}
+     const n=GENERIC.size+1;GENERIC.set(n,g);const digits=smi.slice(m.index+m[0].length).match(/^(%\d\d|\d)*/)[0];
+     out+=smi.slice(last,m.index)+'[*:'+n+']'+digits;last=m.index+m[0].length+digits.length;labels.delete(k);continue}
    SEEN_LABELS.push({name:REVERSED[text]||text,text});
    // Write the first atom in place and the remainder as a branch, so ring digits stay on the first atom.
    const head=frag.match(/^(\[[^\]]+\]|Br|Cl|[A-Za-z])/)[0];
@@ -241,6 +255,6 @@ function expandLabels(raw){
    out+=smi.slice(last,m.index)+head+digits+own+branches+(tail?'('+tail+')':'');
    last=m.index+m[0].length+digits.length;labels.delete(k);
  }
- if(bad||labels.size){SEEN_LABELS=[];return null}
+ if(bad||labels.size){SEEN_LABELS=[];GENERIC=new Map();return null}
  return out+smi.slice(last);
 }
