@@ -59,6 +59,15 @@ function renderOverlay(){
  });
  el('undoPoint').disabled=!draft.undo.length;
 }
+// Atoms added after the pose was made (an H drawn as a label) have no image point: they are placed by the
+// similarity transform that takes the block's other atoms onto their points.
+function withAdded(pts,block){
+ const n=pts.length;if(block.length<=n)return pts;
+ const mean=a=>[a.reduce((s,q)=>s+q[0],0)/a.length,a.reduce((s,q)=>s+q[1],0)/a.length],src=block.slice(0,n),ms=mean(src),md=mean(pts);
+ let a=0,b=0,ss=0;src.forEach((q,i)=>{const x=q[0]-ms[0],y=q[1]-ms[1],u=pts[i][0]-md[0],v=pts[i][1]-md[1];a+=x*u+y*v;b+=x*v-y*u;ss+=x*x+y*y});
+ const c=ss?a/ss:1,s=ss?b/ss:0;
+ return pts.concat(block.slice(n).map(([x,y])=>[c*(x-ms[0])-s*(y-ms[1])+md[0],s*(x-ms[0])+c*(y-ms[1])+md[1]]));
+}
 function openOverlay(){
  if(!chosen||busy||!chosen.target)return;
  const target=chosen.target,g=parseBlock(chosen.block);
@@ -66,8 +75,9 @@ function openOverlay(){
  const pose=chosen.mode>=0?chosen.poses[chosen.mode]:null;
  // chair and traced poses carry no image points: their block is fitted into the drawing's box
  if(pose?.points){
-   const rad=chosen.offset*Math.PI/180,cs=Math.cos(rad),sn=Math.sin(rad),bb=box(pose.points);
-   p=pose.points.map(([x,y])=>[(x-bb.x)*cs-(y-bb.y)*sn+bb.x,(x-bb.x)*sn+(y-bb.y)*cs+bb.y]);
+   const pts=withAdded(pose.points,g.points);
+   const rad=chosen.offset*Math.PI/180,cs=Math.cos(rad),sn=Math.sin(rad),bb=box(pts);
+   p=pts.map(([x,y])=>[(x-bb.x)*cs-(y-bb.y)*sn+bb.x,(x-bb.x)*sn+(y-bb.y)*cs+bb.y]);
  }else{
    const bb=box(g.points),scale=Math.min(target.w/(bb.w||.1),target.h/(bb.h||.1));
    p=g.points.map(([x,y])=>[(x-bb.x)*scale+target.x,(y-bb.y)*scale+target.y]);

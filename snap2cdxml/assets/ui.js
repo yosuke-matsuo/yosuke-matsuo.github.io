@@ -64,9 +64,13 @@ function changeLabels(){
 }
 el('me').onchange=el('abbr').onchange=el('bridge').onchange=changeLabels;
 // groups written as labels in the drawing join the abbreviations, shown as drawn (the abbreviation list keeps the others)
+// (an abbreviation of the same atoms takes the drawn text in place, and the text it had comes back for another layout)
 function drawnGroups(style,pose){
- const base=(style.groups||[]).filter(k=>!k.drawn),extra=(pose.drawnGroups||[]).map(k=>({...k,drawn:true}));
- return {groups:base.concat(extra),auto:(pose.abbr||[]).concat(extra.map((_,i)=>base.length+i))};
+ const same=(a,b)=>a.first===b.first&&a.atoms.length===b.atoms.length,all=(pose.drawnGroups||[]).map(k=>({...k,drawn:true}));
+ const base=(style.groups||[]).filter(k=>!k.drawn).map(k=>{const {orig,...o}=k;return orig?{...o,...orig}:o});
+ const relabel=[],groups=base.map((k,i)=>{const x=all.find(x=>same(x,k));if(!x)return k;relabel.push(i);return {...k,orig:{label:k.label,rev:k.rev},label:x.label,rev:x.rev}});
+ const extra=all.filter(x=>!base.some(k=>same(x,k)));
+ return {groups:groups.concat(extra),auto:[...new Set([...(pose.abbr||[]),...relabel])].concat(extra.map((_,i)=>base.length+i))};
 }
 function renderPreview(){
  const r=chosen,ids=differences();

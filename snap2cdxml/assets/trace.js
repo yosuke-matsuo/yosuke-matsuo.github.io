@@ -114,7 +114,29 @@ function traceImage(img){
   const weak=new Uint8Array(W*H),strong=new Uint8Array(W*H),tw=Math.max(55,.38*top),ts=Math.max(110,.6*top);
   for(let i=0;i<W*H;i++){weak[i]=dark[i]>tw?1:0;strong[i]=dark[i]>ts?1:0}
   // letters on the darker image
-  const S=components(strong,W,H),big=Math.max(W,H);
+  let S=components(strong,W,H);const big=Math.max(W,H);
+  // a line of text beside the structure (a caption such as a compound name) is erased: eight or more letter-sized marks
+  // side by side on one line, a quarter of the width or more, with no other ink on that line nearby
+  {const sm=[];for(let i=1;i<=S.n;i++){const s=S.stats[i];if(s.h<.1*big&&s.w<.1*big&&s.h>3*u&&s.area>4*u)sm.push(i)}
+    const par=new Map(sm.map(i=>[i,i])),fd=i=>{while(par.get(i)!==i)i=par.get(i);return i};
+    for(const a of sm)for(const b of sm){if(a>=b)continue;const A=S.stats[a],B=S.stats[b],hm=Math.max(A.h,B.h);
+      const ov=Math.min(A.y+A.h,B.y+B.h)-Math.max(A.y,B.y),gap=Math.max(B.x-(A.x+A.w),A.x-(B.x+B.w));
+      if(ov>.5*Math.min(A.h,B.h)&&A.h<1.8*B.h&&B.h<1.8*A.h&&gap<.8*hm)par.set(fd(a),fd(b))}
+    const grp=new Map();for(const i of sm){const r=fd(i);if(!grp.has(r))grp.set(r,[]);grp.get(r).push(i)}
+    let erased=false;
+    for(const g of grp.values()){if(g.length<8)continue;
+      const x0=Math.min(...g.map(i=>S.stats[i].x)),x1=Math.max(...g.map(i=>S.stats[i].x+S.stats[i].w)),y0=Math.min(...g.map(i=>S.stats[i].y)),y1=Math.max(...g.map(i=>S.stats[i].y+S.stats[i].h));
+      if(x1-x0<.25*W)continue;
+      // the line may go on after a wider space (a superscript reference, a compound number in parentheses)
+      const pad=Math.round(.3*(y1-y0)),Y0=Math.max(0,y0-pad),Y1=Math.min(H,y1+pad);let X0=x0,X1=x1;
+      for(let grow=true;grow;){grow=false;for(let i=1;i<=S.n;i++){const t=S.stats[i];if(t.w>.1*big||t.y<Y0||t.y+t.h>Y1||t.x>=X0&&t.x+t.w<=X1)continue;
+        if(t.x+t.w<X0&&X0-(t.x+t.w)<2*(y1-y0)){X0=t.x;grow=true}else if(t.x>X1&&t.x-X1<2*(y1-y0)){X1=t.x+t.w;grow=true}}}
+      X0=Math.max(0,X0-pad);X1=Math.min(W,X1+pad);
+      let inside=0,outside=0;for(let y=Y0;y<Y1;y++)for(let x=0;x<W;x++)if(weak[y*W+x]){if(x>=X0&&x<X1)inside++;else outside++}
+      if(outside>.05*inside)continue;
+      for(let y=Y0;y<Y1;y++)for(let x=X0;x<X1;x++){weak[y*W+x]=0;strong[y*W+x]=0}
+      erased=true}
+    if(erased)S=components(strong,W,H)}
   const cand=[];for(let i=1;i<=S.n;i++){const s=S.stats[i];if(s.h<.1*big&&s.w<.1*big&&s.area>6*u)cand.push(i)}
   const hs=cand.map(i=>S.stats[i].h).filter(h=>h>5*u).sort((a,b)=>a-b);
   const cap=hs.length?hs[hs.length>>1]:10*u;
@@ -131,7 +153,8 @@ function traceImage(img){
   // a letter clearly smaller than the same letter elsewhere (a small H set beside HO) is a separate label
   const typical={};for(const i of chars)(typical[letter[i]]??=[]).push(S.stats[i].h);
   for(const k in typical){const v=typical[k].sort((a,b)=>a-b);typical[k]=v[v.length>>1]}
-  const small=i=>S.stats[i].h<.83*typical[letter[i]];
+  // c, o, s, v, w, x and z look alike in both cases, so their height says nothing about the label they belong to
+  const small=i=>!/[cosvwxz]/i.test(letter[i])&&S.stats[i].h<.83*typical[letter[i]];
   const parent=new Map(chars.map(i=>[i,i])),find=i=>{while(parent.get(i)!==i)i=parent.get(i);return i};
   for(let a=0;a<chars.length;a++)for(let b=a+1;b<chars.length;b++){
     const A=S.stats[chars[a]],B=S.stats[chars[b]],gap=Math.max(B.x-(A.x+A.w),A.x-(B.x+B.w));
@@ -141,7 +164,7 @@ function traceImage(img){
   const labels=[];
   for(const comp of groups.values()){
     comp.sort((a,b)=>S.stats[a].x-S.stats[b].x);
-    const text=comp.map(i=>letter[i]).join('');
+    const text=labelCase(comp.map(i=>letter[i]).join(''));
     if(!/[^l]/.test(text))continue;
     labels.push({chars:comp,boxes:comp.map(i=>S.stats[i]),text});
   }
@@ -302,8 +325,10 @@ function cleanGraph(t){
 const TRACE_GROUPS={Me:'C',Et:'CC',Pr:'CCC',iPr:'CCC',Bu:'CCCC',tBu:'CCCC',Ph:'CCCCCC',Bn:'CCCCCCC',Ac:'CCO',Bz:'CCCCCCCO',
   Boc:'CCCCCOO',Ts:'CCCCCCCSOO',Ms:'CSOO',Tf:'CFFFSOO',TBS:'Si'+'C'.repeat(6),TBDMS:'Si'+'C'.repeat(6),TMS:'SiCCC',TES:'Si'+'C'.repeat(6),
   TIPS:'Si'+'C'.repeat(9),TBDPS:'Si'+'C'.repeat(16),Cbz:'C'.repeat(8)+'OO',PMB:'C'.repeat(8)+'O',MOM:'CCO',Piv:'CCCCCO',Cy:'CCCCCC'};
+// A capital C, O or S read as lower case at the start of a label (oMe, cOOH), and Cl read with a lower-case c or a capital I.
+function labelCase(text){return text.replace(/^[cos](?=[A-Z]|$)/,x=>x.toUpperCase()).replace(/^[cC][lI]$/,'Cl')}
 function labelFormula(text){
-  text=text.replace(/^o(?=[A-Z]|$)/,'O');// a capital O read as lower case (oMe)
+  text=labelCase(text);
   const out=[],keys=Object.keys(TRACE_GROUPS).sort((a,b)=>b.length-a.length);let i=0;
   while(i<text.length){
     const k=keys.find(k=>text.startsWith(k,i));
@@ -325,8 +350,19 @@ function hydrogens(text,el){
 }
 // Maps molecule atoms (from a V2000 block) onto drawing nodes. Up to `budget` bonds may be missing.
 function mapAtoms(g,G,budget=3,limit=2500){
+  // The search starts from a well-connected atom. That atom may lie inside a label group (the C of COOH, the CMe3 of NHBoc),
+  // which no drawn point holds, so the next starts are tried too. Atoms with more bonds than any drawn point come last.
+  const het=g.types.map(t=>t!=='C'),deg=g.adj.map(a=>a.length),t0=performance.now();
+  let dmax=0;G.nodes.forEach((nd,i)=>{if(G.alive[i]&&nd.kind!=='label')dmax=Math.max(dmax,G.adj[i].size)});
+  const starts=[...Array(g.types.length).keys()].sort((a,b)=>(deg[a]>dmax)-(deg[b]>dmax)||deg[b]-deg[a]||het[a]-het[b]).slice(0,4);
+  for(const start of starts){
+    const left=limit-(performance.now()-t0);if(left<=0)return null;
+    const r=mapAtomsFrom(g,G,budget,left,start);if(r)return r;
+  }
+  return null;
+}
+function mapAtomsFrom(g,G,budget,limit,start){
   const {types,adj}=g,n=types.length,het=types.map(t=>t!=='C'),deg=adj.map(a=>a.length),{nodes}=G;
-  const start=[...Array(n).keys()].sort((a,b)=>deg[b]-deg[a]||het[a]-het[b])[0];
   const order=[start],seen=new Set([start]);
   for(let k=0;k<order.length;k++)for(const b of [...adj[order[k]]].sort((x,y)=>deg[y]-deg[x]))if(!seen.has(b)){seen.add(b);order.push(b)}
   if(order.length!==n)return null;
@@ -508,7 +544,9 @@ function tracedPoseAs(r,t,sigma){
     // a group written as a label in the drawing (HOH2C, CO2Me) keeps that text
     // (an abbreviation of the structure that covers only part of the label, OMe in OMOM, does not replace it;
     // a lowercase o read before capitals is the letter O: oPMB is OPMB)
-    if(!(r.groups||[]).some(k=>k.first===head&&k.atoms.length===atoms.length+1)){const text=(N[f.get(head)].text||'').replace(/^o(?=[A-Z])/,'O');if(text)drawnGroups.push({label:text,rev:text,attach:p,first:head,atoms:[head,...atoms]})}
+    // (an abbreviation of the same atoms keeps its place and takes the drawn text: CH3O in place of MeO)
+    {const text=labelCase(N[f.get(head)].text||''),same=(r.groups||[]).find(k=>k.first===head&&k.atoms.length===atoms.length+1);
+      if(text&&(!same||same.label!==text&&same.rev!==text&&labelFormula(text)?.length===atoms.length+1))drawnGroups.push({label:text,rev:text,attach:p,first:head,atoms:[head,...atoms]})}
     const v0=[old[head][0]-old[p][0],old[head][1]-old[p][1]],v1=[pts[head][0]-pts[p][0],pts[head][1]-pts[p][1]];
     const ang=Math.atan2(v1[1],v1[0])-Math.atan2(v0[1],v0[0]),c=Math.cos(ang),s=Math.sin(ang);
     for(const x of atoms){const dx=old[x][0]-old[head][0],dy=old[x][1]-old[head][1];pts[x]=[pts[head][0]+dx*c-dy*s,pts[head][1]+dx*s+dy*c]}
