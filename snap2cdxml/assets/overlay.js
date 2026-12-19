@@ -63,8 +63,9 @@ function openOverlay(){
  if(!chosen||busy||!chosen.target)return;
  const target=chosen.target,g=parseBlock(chosen.block);
  let p;
- if(chosen.mode>=0){
-   const pose=chosen.poses[chosen.mode];
+ const pose=chosen.mode>=0?chosen.poses[chosen.mode]:null;
+ // chair and traced poses carry no image points: their block is fitted into the drawing's box
+ if(pose?.points){
    const rad=chosen.offset*Math.PI/180,cs=Math.cos(rad),sn=Math.sin(rad),bb=box(pose.points);
    p=pose.points.map(([x,y])=>[(x-bb.x)*cs-(y-bb.y)*sn+bb.x,(x-bb.x)*sn+(y-bb.y)*cs+bb.y]);
  }else{
