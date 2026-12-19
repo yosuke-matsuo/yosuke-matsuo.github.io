@@ -204,6 +204,17 @@ const EXPANSIONS=(()=>{
 })();
 // Labels read by the last expandLabels call, as written ({name: canonical label, text: spelling}).
 let SEEN_LABELS=[];
+// Labels read from the drawing itself (OTBDPS, OPMB written in the original while the recognizer gave the full
+// structure) join the recognizer's labels; a name counts as often as the more frequent of the two reads it.
+function withDrawnLabels(seen,t){
+ if(!t)return seen;let subs;try{subs=subscripts(t)}catch{subs=new Map()}
+ const drawn=[];
+ for(const l of t.labels){const text=subs.get(l)?.text||l.text,name=REVERSED[text]||text;
+   if(name!=='Me'&&EXPANSIONS[name]&&/[A-Za-z].*[A-Za-z]/.test(name))drawn.push({name,text})}
+ const count=list=>list.reduce((m,{name})=>m.set(name,(m.get(name)||0)+1),new Map()),a=count(seen),out=seen.slice();
+ for(const [name,c] of count(drawn))for(let i=a.get(name)||0;i<c;i++)out.push(drawn.find(x=>x.name===name));
+ return out;
+}
 // Returns plain SMILES, or null when a label or annotation cannot be expanded safely.
 function expandLabels(raw){
  const [smi,notes='']=raw.split('<sep>');

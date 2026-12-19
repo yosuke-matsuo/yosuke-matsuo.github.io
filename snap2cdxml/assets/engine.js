@@ -57,7 +57,7 @@ async function recognize(img,progress=()=>{}){
       // Common abbreviations are expanded; R groups and other notes stay unsupported.
       const smi=expandLabels(raw);
       if(!smi||/[<>*|{}\s]/.test(smi))fail('略号・可変基などの未対応の表記があります。構造式だけを切り抜いてください。');
-      return convert(rd,smi,SEEN_LABELS);
+      return convert(rd,smi,withDrawnLabels(SEEN_LABELS,typeof lastTrace==='undefined'?null:lastTrace));
     }
     if(id<4)fail('認識できない記号が含まれます。');
     raw+=tokens[id];
@@ -160,6 +160,12 @@ function toXML(block,info,methyl=false,groups=[],plain=[],bold=[],persp=[],labs=
   const shown=bonds.filter(b=>!hidden.has(b.a-1)&&!hidden.has(b.b-1));
   // labs: labels as written in the drawing, by atom index (a methyl drawn as a line end has none)
   const drawnOf=a=>labs?.[atoms.indexOf(a)];
+  // H on a ring or chain N (NH, OH is terminal): away from the bonds, above or below the symbol when that direction is
+  // mostly vertical (N at the top or bottom of a ring), before the symbol (HN) when it points left, as usually drawn
+  const awayOf=a=>{if(!a.h||a.z===6||a.nei.length<2)return null;let x=0,y=0;
+    for(const o of a.nei){const l=Math.hypot(o.x-a.x,o.y-a.y)||1;x-=(o.x-a.x)/l;y-=(o.y-a.y)/l}
+    return Math.hypot(x,y)<.3?null:{x,y}};
+  const hposOf=a=>{const d=drawnOf(a);if(d)return d.hpos;const w=awayOf(a);return w&&Math.abs(w.y)>1.2*Math.abs(w.x)?(w.y>0?'below':'above'):undefined};
   const labelled=a=>a.chg?true:labs&&a.z===6?!!drawnOf(a):!(a.z===6&&!(methyl&&methyl!=='drawn'&&a.h===3&&a.nei.length===1));
   const textOf=(a,left)=>{const hs=a.h?'H'+(a.h===1?'':a.h):'',d=drawnOf(a);
     // a charge after the symbol, as typed in ChemDraw (N+, C-)
@@ -173,7 +179,7 @@ function toXML(block,info,methyl=false,groups=[],plain=[],bold=[],persp=[],labs=
   const segHits=(b,[x0,y0,x1,y1])=>{const [p,q]=[P(atoms[b.a-1]),P(atoms[b.b-1])];
     for(let k=0;k<=12;k++){const t=k/12,x=p[0]+(q[0]-p[0])*t,y=p[1]+(q[1]-p[1])*t;if(x>x0-1&&x<x1+1&&y>y0-1&&y<y1+1)return true}return false};
   // Neighbouring labels as first placed (full text, default side), with a small margin.
-  const cores=atoms.map((a,i)=>{if(hidden.has(i)||!labelled(a))return null;const l=a.nei.length===1&&a.nei[0].x>a.x+.1,hp=drawnOf(a)?.hpos;
+  const cores=atoms.map((a,i)=>{if(hidden.has(i)||!labelled(a))return null;const l=a.nei.length===1&&a.nei[0].x>a.x+.1,hp=hposOf(a);
     // an H stacked above or below the symbol takes the line under or over it
     let [x0,y0,x1,y1]=hp&&a.h&&a.z!==6?boxOf(a,a.sym,false,10):boxOf(a,textOf(a,l),l,10);if(hp&&a.h&&a.z!==6){if(hp==='above')y0-=10;else y1+=10}
     return [x0-.8,y0-.8,x1+.8,y1+.8]});
@@ -218,9 +224,11 @@ function toXML(block,info,methyl=false,groups=[],plain=[],bold=[],persp=[],labs=
     let left=a.nei.length===1 && a.nei[0].x>a.x+.1;
     const d=drawnOf(a),hs=a.h?'H'+(a.h===1?'':a.h):'';
     // H written above or below the atom symbol (NH with the H underneath)
-    if(d?.hpos&&a.h&&a.z!==6){xml+='<n id="'+id+'" p="'+pos(a)+'" Element="'+a.z+'" NumHydrogens="'+a.h+'" LabelDisplay="'+(d.hpos==='above'?'Above':'Below')+'"><t Justification="Left"><s font="3" size="10" face="96">'+a.sym+hs+'</s></t></n>\n';return}
+    const hp=hposOf(a);
+    if(hp&&a.h&&a.z!==6){xml+='<n id="'+id+'" p="'+pos(a)+'" Element="'+a.z+'" NumHydrogens="'+a.h+'" LabelDisplay="'+(hp==='above'?'Above':'Below')+'"><t Justification="Left"><s font="3" size="10" face="96">'+a.sym+hs+'</s></t></n>\n';return}
     // the side written in the drawing: HO and H3C with the H first, OH and CH3 with it last
     if(d&&a.h&&!d.hpos&&d.t!=='Me'){left=/^H[0-9]?[A-Z]/.test(d.t)}else
+    if(!d&&awayOf(a)){left=awayOf(a).x<0}else
     // Select the side once, in the document, so the SVG never flips labels independently.
     if(a.h && a.nei.length===1 && Math.abs(a.nei[0].x-a.x)*scale<2){
       const crowd=sign=>atoms.reduce((n,b)=>{
@@ -241,9 +249,20 @@ function toXML(block,info,methyl=false,groups=[],plain=[],bold=[],persp=[],labs=
     const size=a.h&&overlaps(i,boxOf(a,label,left,10))>0&&!overlaps(i,boxOf(a,label,left,8))?8:10;
     xml+='<n id="'+id+'" p="'+pos(a)+'" Element="'+a.z+'" NumHydrogens="'+a.h+'"'+(a.chg?' Charge="'+a.chg+'"':'')+'><t Justification="'+(left?'Right':'Left')+'"><s font="3" size="'+size+'" face="96">'+label+'</s></t></n>\n';
   });
+  // Where the second line of a double bond goes when the drawing does not say: inside a ring; in a chain, on the side of
+  // the substituent at a CH= end, also in CH=CH2 and CH=O (as ChemDraw places it); centred in C(R)=O, C(R)=CH2 and
+  // between two disubstituted ends.
+  const autoDbl=({a,b})=>{const A=atoms[a-1],B=atoms[b-1],ux=B.x-A.x,uy=B.y-A.y,sideOf=p=>Math.sign((p.y-A.y)*ux-(p.x-A.x)*uy);
+    const q=[[A]],seen=new Set([A]);
+    for(let k=0;k<q.length;k++){const path=q[k],last=path[path.length-1];
+      for(const z of last.nei){if(last===A&&z===B||seen.has(z))continue;
+        if(z===B){const s=Math.sign(path.reduce((t,p)=>t+(p.y-A.y)*ux-(p.x-A.x)*uy,0));return s>0?'Right':s<0?'Left':''}
+        if(path.length<14){q.push(path.concat(z));seen.add(z)}}}
+    const da=A.nei.length,db=B.nei.length;if(da<2&&db<2||da>2&&db>2||da<2&&db>2||db<2&&da>2)return '';
+    const s=sideOf((da===2?A.nei.find(t=>t!==B):B.nei.find(t=>t!==A)));return s>0?'Right':s<0?'Left':''};
   bonds.forEach(({a,b,o,d},i)=>{
     if(hidden.has(a-1)||hidden.has(b-1))return;
-    xml+='<b id="'+(10+na+i)+'" B="'+(9+a)+'" E="'+(9+b)+'" Order="'+o+'"'+(d&&!plain.includes(a-1)?' Display="'+(d===1?'WedgeBegin':'WedgedHashBegin')+'"':o===1&&persp.some(([p,q])=>p===a-1&&q===b-1)?' Display="WedgeBegin"':o===1&&persp.some(([p,q])=>p===b-1&&q===a-1)?' Display="WedgeEnd"':bold.some(([p,q])=>p===a-1&&q===b-1||p===b-1&&q===a-1)?' Display="Bold"':o===1&&wavy.some(([p,q])=>p===a-1&&q===b-1||p===b-1&&q===a-1)?' Display="Wavy"':'')+(o===2&&dbl[i]?' DoublePosition="'+dbl[i]+'"':'')+'/>\n';
+    xml+='<b id="'+(10+na+i)+'" B="'+(9+a)+'" E="'+(9+b)+'" Order="'+o+'"'+(d&&!plain.includes(a-1)?' Display="'+(d===1?'WedgeBegin':'WedgedHashBegin')+'"':o===1&&persp.some(([p,q])=>p===a-1&&q===b-1)?' Display="WedgeBegin"':o===1&&persp.some(([p,q])=>p===b-1&&q===a-1)?' Display="WedgeEnd"':bold.some(([p,q])=>p===a-1&&q===b-1||p===b-1&&q===a-1)?' Display="Bold"':o===1&&wavy.some(([p,q])=>p===a-1&&q===b-1||p===b-1&&q===a-1)?' Display="Wavy"':'')+(o===2&&(dbl[i]||autoDbl({a,b}))?' DoublePosition="'+(dbl[i]||autoDbl({a,b}))+'"':'')+'/>\n';
   });
   return xml+'</fragment></page></CDXML>\n';
 }

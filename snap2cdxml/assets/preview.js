@@ -127,8 +127,13 @@ function acsPreview(xml,highlight=[]){
     const side=e.pos==='Center'?0:e.pos==='Right'?1:e.pos==='Left'?-1:innerSide(e);
     if(side){
       line(start,0,end,0,display==='Bold'?bold:width);
-      const pad=Math.min(gap*.68,(end-start)*.225);
-      line(start+(a.s?0:pad),side*gap,end-(b.s?0:pad),side*gap);
+      // the second line stops where it meets the next bonds on its side, so it is shorter at a narrow angle (chairs)
+      const padAt=(n,o,du,dv)=>{let p=gap*.68;
+        for(const q of n.adj){if(q===o)continue;const dx=q.x-n.x,dy=q.y-n.y,l=Math.hypot(dx,dy);
+          if(!l||side*((dy*u-dx*v))<=0)continue;const t=Math.acos(Math.max(-1,Math.min(1,(dx*du+dy*dv)/l)));
+          if(t>.05)p=Math.max(p,gap/Math.tan(t/2))}
+        return Math.min(p,(end-start)*.4)};
+      line(start+(a.s?0:padAt(a,b,u,v)),side*gap,end-(b.s?0:padAt(b,a,-u,-v)),side*gap);
     }else{
       // Meet the adjacent single bonds at an unlabelled carbonyl vertex.
       function join(node,other,j){
