@@ -670,13 +670,14 @@ function tracedPoseAs(r,t,sigma){
   // every drawn bond must lie on ink (hashed wedges are dashes)
   const ink=(x,y)=>{x=Math.round(x);y=Math.round(y);for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){const X=x+dx,Y=y+dy;if(X>=0&&Y>=0&&X<t.W&&Y<t.H&&t.weak[Y*t.W+X])return true}return false};
   let total=0,onInk=0;
-  g.bonds.forEach(([a,b],bi)=>{
-    if(skipped.has(a)||skipped.has(b)||drawn.get(bi)?.kind==='hash')return;
+  const onLine=(a,b)=>{
     const A=N[f.get(a)],B=N[f.get(b)];if(!A||!B||A===B)return;
     const s0=A.kind==='label'?.4:.15,s1=B.kind==='label'?.6:.85;if(s1<=s0)return;
     let on=0,k=0;for(let i=0;i<=6;i++){const u=s0+(s1-s0)*i/6;k++;if(ink(A.x+(B.x-A.x)*u,A.y+(B.y-A.y)*u))on++}
-    total++;if(on/k>=.6)onInk++;
-  });
+    total++;if(on/k>=.6)onInk++};
+  g.bonds.forEach(([a,b],bi)=>{if(!skipped.has(a)&&!skipped.has(b)&&drawn.get(bi)?.kind!=='hash')onLine(a,b)});
+  // an alkyne run drawn in line: the line between its two outer neighbours
+  for(const run of lin){const p=run[0],q=run[run.length-1];if(!skipped.has(p)&&!skipped.has(q))onLine(p,q)}
   if(!total||onInk/total<.85)return (poseWhy='p6',null);
   const unit=G.L,toMol=p=>[p.x*1.5/unit,-p.y*1.5/unit];
   const old=g.points.map(([x,y])=>[x,-y]),pts=old.map(p=>p.slice());
