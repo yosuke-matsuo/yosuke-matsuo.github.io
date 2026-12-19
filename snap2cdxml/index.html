@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src data: blob:; img-src 'self' data: blob: file:; style-src 'unsafe-inline'; script-src 'self' 'wasm-unsafe-eval' blob: file:; worker-src blob:">
+<title>Snap2CDXML（構造式の画像を CDXML に変換）</title>
+<meta name="description" content="構造式の画像を貼り付けて、ChemDraw で開ける CDXML と MOL に変換します。画像の認識はブラウザー内で行います。">
+<link rel="canonical" href="https://yosuke-matsuo.github.io/snap2cdxml/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Yosuke Matsuo（松尾洋介）">
+<meta property="og:title" content="Snap2CDXML（構造式の画像を CDXML に変換）">
+<meta property="og:description" content="構造式の画像を貼り付けて、ChemDraw で開ける CDXML と MOL に変換します。画像の認識はブラウザー内で行います。">
+<meta property="og:url" content="https://yosuke-matsuo.github.io/snap2cdxml/">
+<meta property="og:locale" content="ja_JP">
+<link rel="icon" href="icon.svg?v=20261219-1" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=20261219-1">
+<style>
+:root{--bg:#fbfaf5;--surface:#f0f3ec;--line:#d9dfd3;--text:#24302a;--muted:#5d6a62;--blue:#2c6a54;--blue-dark:#1f4c3c;--header:#2d5545;--header-text:#cfe0d6;--warn:#8a4b00;--max-width:1100px;font-family:"Segoe UI","Yu Gothic UI","Hiragino Kaku Gothic ProN",system-ui,sans-serif;color:var(--text);background:var(--bg)}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;min-width:320px;font-size:1rem;line-height:1.7;background:var(--bg)}
+h1,h2,p{margin:0}a{color:var(--blue);text-underline-offset:.18em}a:hover{color:var(--blue-dark)}
+:focus-visible{outline:3px solid #7a4b00;outline-offset:3px}.site-header :focus-visible,.skip-link:focus-visible{outline-color:#ffd27a}
+.skip-link{position:fixed;top:-5rem;left:1rem;padding:.55rem .8rem;background:#fff4c2;z-index:100}.skip-link:focus{top:1rem}
+.site-header{display:flex;align-items:center;gap:1rem;min-height:60px;padding:.55rem max(1.25rem,calc((100vw - var(--max-width))/2)) .65rem;background:var(--header)}
+.brand{min-width:0;color:#fff;font-size:1.15rem;font-weight:600;line-height:1.3}
+.brand-icon{display:inline-block;width:1.6rem;height:1.6rem;margin-right:.5rem;vertical-align:-.4rem}.brand-sub{display:inline-block;font-weight:500}
+.home-link{margin-left:auto;color:var(--header-text);font-size:.88rem;white-space:nowrap;text-decoration:none}.home-link:hover{color:#fff;text-decoration:underline}
+main{width:min(var(--max-width),calc(100% - 2.5rem));margin:auto}
+.intro{padding:1.2rem 0 1rem}.lead{max-width:45em;color:var(--muted)}
+.paste-help{display:grid;grid-template-columns:auto 1fr;gap:.2rem 1rem;max-width:45em;margin:.7rem 0 0}.paste-help dt{font-weight:600}.paste-help dd{margin:0}
+kbd{border:1px solid #b6c0c9;border-bottom-width:2px;border-radius:.2rem;background:#fff;padding:0 .35em;font:600 .85em/1.5 ui-monospace,Consolas,monospace;white-space:nowrap}
+.privacy-note{margin:.5rem 0 0;font-size:.88rem;color:var(--muted)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1.4rem}
+.pane{min-width:0}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:.6rem;flex-wrap:wrap;min-height:2.4rem;margin-bottom:.35rem}.bar h2{font-size:.95rem;font-weight:600}
+.stage{position:relative;display:flex;align-items:center;justify-content:center;height:clamp(240px,40vh,420px);overflow:hidden;border:1px solid #b6c0c9;border-radius:.2rem;background:#fff}
+.stage img{display:block;max-width:100%;max-height:100%;width:100%;height:100%;object-fit:contain}
+.drop{cursor:pointer;border-style:dashed}.drop:hover,.over .drop{border-color:var(--blue);background:#eef3ec}.drop.filled{border-style:solid;background:#fff}
+.hint{display:grid;gap:.6rem;justify-items:center;text-align:center;color:var(--muted);padding:.5rem}.hint strong{color:var(--text);font-weight:600}
+button,select,input{font:inherit}
+button{cursor:pointer;border:1px solid #b6c0c9;border-radius:.2rem;padding:.4rem .8rem;background:var(--surface);color:var(--text);line-height:1.4}
+button:hover{border-color:var(--blue)}button:disabled{opacity:.5;cursor:default}
+button.link{border:0;background:none;padding:.2rem 0;color:var(--blue);text-decoration:underline;text-underline-offset:.18em}button.link:hover{color:var(--blue-dark)}
+.primary{background:var(--blue);border-color:var(--blue);color:#fff;padding:.4rem 1.3rem}.primary:hover{background:var(--blue-dark)}.primary:disabled{background:var(--blue)}
+select{border:1px solid #b6c0c9;border-radius:.2rem;padding:.3rem .4rem;background:#fff;color:var(--text)}
+#tabs{display:flex;gap:.3rem}#tabs button{font-size:.85rem;padding:.25rem .6rem}#tabs [aria-pressed=true]{background:#dfe9e0;border-color:var(--blue);font-weight:600}
+#angles{display:flex;align-items:center;flex-wrap:wrap;gap:.5rem .6rem;margin-top:1rem;padding-bottom:.8rem;border-bottom:1px solid var(--line);font-size:.92rem}
+#angles button{font-size:.88rem;padding:.25rem .6rem}#degrees{accent-color:var(--blue);width:145px}#degree{min-width:2.6em}
+#info{margin:.6rem 0 0;color:var(--muted);font-size:.92rem}#info label,#bridgeCount:not(:empty){margin-right:1rem;display:inline-block}#info input{accent-color:var(--blue);vertical-align:middle}#saltNote:not(:empty){font-weight:600;color:var(--blue);margin-right:1rem}
+.sample{display:flex;align-items:center;flex-wrap:wrap;gap:.3rem 1rem;margin:.8rem 0 1.2rem;font-size:.92rem;color:var(--muted)}
+.tools{display:flex;flex-direction:column;gap:.6rem;margin-top:.7rem}
+#status{font-weight:600}#status.warn{color:var(--warn)}small{color:var(--muted);font-size:.88rem}
+.actions{display:flex;flex-wrap:wrap;gap:.5rem;flex-shrink:0}
+#copied:not(:empty){color:var(--blue);margin-top:.6rem}#manual{display:block;width:100%;height:64px;margin-top:.6rem;font:.82rem/1.5 ui-monospace,Consolas,monospace}
+#shortcut{font-size:.88rem;margin-top:.6rem;color:var(--muted)}
+details{margin-top:1rem;font-size:.92rem}summary{cursor:pointer;color:var(--blue)}details p{max-width:45em;margin-top:.5rem}
+code{display:block;word-break:break-all;user-select:all;padding:.6rem;margin-top:.5rem;background:#fff;border:1px solid var(--line);border-radius:.2rem;font:.82rem/1.5 ui-monospace,Consolas,monospace}
+.busy .drop{pointer-events:none}.spin{width:26px;height:26px;border:3px solid var(--line);border-top-color:var(--blue);border-radius:50%;animation:sp .9s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
+#previewFrame.scaled{overflow:auto;display:grid;justify-content:normal;align-items:normal}#previewFrame.scaled img{max-width:none;max-height:none;height:auto;margin:auto;align-self:center}
+#overlay{width:min(1000px,96vw);max-width:96vw;max-height:95vh;color:var(--text);border:1px solid var(--line);border-radius:.3rem;padding:1.2rem 1.4rem;background:var(--bg)}#overlay::backdrop{background:#1b2a2366}
+#overlay p{font-size:.9rem;margin-top:.3rem;color:var(--muted)}#overlay h2{font-size:1.1rem;font-weight:600}
+#drawing{display:block;width:100%;height:clamp(220px,54vh,580px);margin:.8rem 0;border:1px solid var(--line);background:#fff;touch-action:none}
+.row{display:flex;align-items:center;flex-wrap:wrap;gap:.6rem}#overlay label{font-size:.9rem}#overlay input{accent-color:var(--blue);vertical-align:middle}#overlay #editMsg{color:var(--warn);font-weight:600}#editMsg:empty{display:none}
+.modalBar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.7rem}.modalBar.end{margin-top:1rem;border-top:1px solid var(--line);padding-top:.8rem}
+footer{margin-top:2rem;padding:1.6rem 0 2.2rem;border-top:1px solid var(--line);color:var(--muted);font-size:.82rem}footer p{margin:0 0 .6rem}footer a{color:var(--muted)}
+@media(max-width:720px){.grid{grid-template-columns:1fr;gap:1rem}.stage{height:225px}}
+@media(max-width:560px){.site-header{flex-wrap:wrap;row-gap:.25rem;padding-left:.85rem;padding-right:.85rem}.brand{flex-basis:100%;font-size:1.05rem}.brand-sub{display:block;font-size:.85rem}.home-link{margin-left:0}main{width:calc(100% - 1.5rem)}.paste-help{grid-template-columns:1fr}.paste-help dd{margin-bottom:.4rem}#degrees{width:90px}#overlay{padding:.8rem}#drawing{height:42vh}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}.spin{animation-duration:3s}}
+.opt{display:flex;gap:.4rem;align-items:center;margin-top:.5rem;font-size:.9rem}
+</style>
+<script defer src="assets/data.js?v=20261219-1"></script><script defer src="assets/molparser-mobile-v2.js?v=20261219-1"></script><script defer src="assets/molparser-mobile-v2-write.js?v=20261219-1"></script><script defer src="assets/rdkit.js?v=20261219-1"></script><script defer src="assets/abbrev.js?v=20261219-1"></script>
+<script defer src="assets/chair.js?v=20261219-1"></script>
+<script defer src="assets/trace.js?v=20261219-1"></script><script defer src="assets/labels.js?v=20261219-1"></script><script defer src="assets/salt.js?v=20261219-1"></script><script defer src="assets/preview.js?v=20261219-1"></script><script defer src="assets/engine.js?v=20261219-1"></script><script defer src="assets/samples.js?v=20261219-1"></script><script defer src="assets/layout.js?v=20261219-1"></script><script defer src="assets/ui.js?v=20261219-1"></script><script defer src="assets/overlay.js?v=20261219-1"></script>
+</head>
+<body>
+<a class="skip-link" href="#main">本文へ移動</a>
+<header class="site-header">
+<h1 class="brand"><img class="brand-icon" src="icon.svg?v=20261219-1" alt="" width="26" height="26">Snap2CDXML<span class="brand-sub">（構造式の画像を CDXML に変換）</span></h1>
+<a class="home-link" href="../tools.html">← ツール</a>
+</header>
+<main id="main">
+<div class="intro">
+<p class="lead">構造式を1つだけ切り取って貼り付けると、ChemDraw で開ける CDXML と MOL に変換します。</p>
+<dl class="paste-help">
+<dt>Windows</dt><dd><kbd>Win</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd> で範囲を選び、この画面で <kbd>Ctrl</kbd> + <kbd>V</kbd></dd>
+<dt>Mac</dt><dd><kbd>Command</kbd> + <kbd>Control</kbd> + <kbd>Shift</kbd> + <kbd>4</kbd> で範囲を選び、この画面で <kbd>Command</kbd> + <kbd>V</kbd></dd>
+</dl>
+<p class="privacy-note">画像の認識はすべてブラウザー内で行い、貼り付けた画像はどこにも送信しません。</p>
+</div>
+<div class="grid"><div class="pane"><div class="bar"><h2>元の画像</h2><button id="reset" class="link" disabled>クリア</button></div>
+<div id="drop" class="stage drop"><img id="original" hidden alt="入力画像"><div id="prompt" class="hint">
+<strong>貼り付け、またはドロップ</strong><button id="open">画像を選択</button><small>PNG・JPEG・WebP・GIF</small></div></div>
+<input type="file" id="file" hidden accept="image/png,image/jpeg,image/webp,image/gif"><label class="opt"><input type="checkbox" id="nocolor"> 色付きの線（矢印など）を除いて読み取る</label></div>
+<div class="pane"><div class="bar"><h2>プレビュー（ACS 1996）</h2><div id="tabs" role="group" aria-label="認識候補" hidden><button id="first">候補 A</button> <button id="second">候補 B</button> <button id="third" hidden>候補 C</button></div><button class="link" id="swap" hidden>画像を変更</button></div>
+<div class="stage" id="previewFrame"><img id="result" hidden alt="認識した構造の2Dプレビュー"><div class="hint" id="notice"><div class="spin" hidden id="spin"></div><span id="message">ここに構造式が表示されます</span></div></div>
+<div class="tools"><div><p id="status" role="status">元の画像と見比べてから保存してください。</p><small>配置は推定です。置換位置、くさび結合、二重結合の立体配置を確認してください。</small></div>
+<div class="actions"><button id="copy" class="primary" disabled>CDXML をコピー</button><button id="save" disabled>CDXML を保存</button><button id="png" disabled>PNG を保存</button></div></div>
+<p id="copied" role="status"></p><textarea readonly hidden id="manual" aria-label="コピー用 CDXML"></textarea>
+<p id="shortcut">ChemDraw（Windows 版）への貼り付け： <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>P</kbd>（Paste Special → MOL/CDXML Text）</p>
+</div></div>
+<div id="angles" hidden><button id="compare">原図に重ねて調整</button><span id="modeBox" hidden><span>配置</span> <select id="mode" aria-label="配置"><option value="0">元画像に合わせる</option><option value="1">回転のみ</option><option value="-1">標準の再描画</option><option value="2" hidden>手動で修正</option><option value="3" hidden>糖をイス形で</option><option value="4" hidden>原図の原子位置</option></select></span>
+<label for="degrees">回転</label><button id="ccw" aria-label="左に15度">−15°</button><input id="degrees" type="range" min="-180" max="180" value="0"><button id="cw" aria-label="右に15度">＋15°</button><output id="degree">0°</output><button id="zero" class="link">戻す</button><label for="zoom">表示</label><select id="zoom"><option value="0">枠に合わせる</option><option value="1">100%</option><option value="2">200%</option><option value="4">400%</option></select></div>
+<div id="info" hidden><span id="saltNote"></span><label id="meLabel" hidden>末端メチル <select id="me"><option value="drawn">原図どおり</option><option value="">線のみ</option><option value="CH3">CH₃</option><option value="Me">Me</option></select></label><label id="abLabel" hidden>略称 <select id="abbr"><option value="">原図どおり</option><option value="full">すべて構造式</option><option value="all">すべて略称</option></select></label><label id="bridgeLabel" hidden><input id="bridge" type="checkbox"> 環の接合部の H を表示</label><span id="bridgeCount"></span><label id="diff" hidden><input type="checkbox" id="mark"> 立体配置の違いを橙色で表示（画面のみ）</label></div>
+<div class="sample">サンプルで試す<button class="link" data-id="asp">アスピリン</button><button class="link" data-id="03">L-バリン</button><button class="link" data-id="09">カテキン</button><button class="link" data-id="14">ミノサイクリン</button></div>
+<details id="given" hidden><summary>SMILES を指定して原図に揃える</summary><p>読み取りが誤っているときは、表示中の候補の SMILES を直すか、正しい構造の SMILES を入力すると、原図の向きに揃えて表示します。</p><div class="opt"><input id="givenSmiles" aria-label="SMILES" spellcheck="false" autocomplete="off"><button id="givenGo">表示</button></div><p>認識モデルを使わずに、原図の線と文字から構造を組み立てることもできます（試作。読み取れない図も多くあります）。</p><div class="opt"><button id="traceBuild">原図の線から組み立てる</button></div></details>
+<details id="more" hidden><summary>SMILES と MOL ファイル</summary><code id="smiles"></code><button class="link" id="mol" disabled>MOL を保存</button></details>
+<details><summary>使い方と対応範囲</summary><p>白地の鮮明な構造式が適しています。初回はモデルの準備に数秒かかります。</p><p>最初の2通りで読み取れなかった場合や、構造が異なった場合は余白を変えて再試行します。候補の選択はご自身で行ってください。一致しても誤読はあり得ます。どちらも違う場合は切り抜き直してください。表示できる場合は、末端の CH₃ や縮合環の接合部の H をチェックして出力に含められます。原図の結合線や文字の位置を手掛かりに、全体の向き、側鎖の配置、原子位置を推定します。原図の結合と原子記号をすべて読み取れた場合は、原図どおりの原子位置で表示します（「原図の原子位置」。イス形や遠近法の図など）。「原図に重ねて調整」では配置を手動で修正できます。略記やくさびを置く結合が変わる場合があります。回転は選んだ配置からの調整量です。プレビューは出力用 CDXML の原子座標と ACS 1996 の設定を用いて描画します。表示の 100% はブラウザの 1 pt を基準にしています。ChemDraw 独自の文字組み、くさびの形、二重結合の位置などには差が残ります。</p><p>中性の単一分子と、中性の本体に HCl が 1～2 分子付いた表記に対応しています。イオン表記、その他の塩、反応式、一般式、略号、同位体には未対応です。画像内の一部を認識せずに結果を出す場合があります。CDXML は ACS 1996 に合わせた設定で出力します。</p></details>
+<footer><p>© 2026 <a href="../index.html">Yosuke Matsuo</a> · <a href="../tools.html">ツール</a></p>
+<p>画像認識：<a href="https://huggingface.co/UniParser/MolParser-Mobile-V2" target="_blank" rel="noopener noreferrer">MolParser Mobile V2</a>（<a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-NC-SA 4.0</a>、<a href="assets/licenses/MolParser-Mobile-V2.txt" target="_blank" rel="noopener noreferrer">出典と変更内容</a>）· 構造処理：RDKit.js · 画像認識の実行：ONNX Runtime Web</p>
+</footer>
+</main>
+<dialog id="overlay" aria-labelledby="editTitle">
+<div class="modalBar"><h2 id="editTitle">原図に重ねて調整</h2><button id="closeEdit" class="link">キャンセル</button></div>
+<p>緑の点をドラッグして原子を移動します。余白をドラッグすると骨格全体が移動します。</p>
+<canvas id="drawing" aria-label="原画像と編集用骨格の重ね合わせ"></canvas>
+<div class="modalBar"><div class="row"><label>骨格の濃さ <input id="alpha" type="range" min="0" max="100" value="88"></label><label><input type="checkbox" id="spring" checked> 結合長を整える</label></div>
+<div class="row">重ねる大きさ<button id="shrink" aria-label="骨格を縮小">−</button><button id="grow" aria-label="骨格を拡大">＋</button></div></div>
+<p>緑の線は結合の位置を示します。重ねる大きさを変えても、CDXML の基準結合長は 14.4 pt です。</p>
+<p role="alert" id="editMsg"></p>
+<div class="modalBar end"><div class="row"><button id="undoPoint">1つ戻す</button><button class="link" id="resetPoints">開いた時の配置に戻す</button></div><button id="applyPoints" class="primary">この配置を反映</button></div>
+</dialog></body></html>

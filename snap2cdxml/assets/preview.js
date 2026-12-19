@@ -1,0 +1,157 @@
+'use strict';
+// Render the subset of CDXML emitted by this application in document points.
+// ChemDraw has its own automatic typography and bond placement.
+function acsPreview(xml,highlight=[]){
+ const root=new DOMParser().parseFromString(xml,'application/xml').documentElement;
+ if(root.nodeName!=='CDXML')fail('描画データを確認できませんでした。');
+ const read=(e,k,f)=>e.hasAttribute(k)?Number(e.getAttribute(k)):f;
+ const width=read(root,'LineWidth',.6),bold=read(root,'BoldWidth',2),hash=read(root,'HashSpacing',2.5);
+ const length=read(root,'BondLength',14.4),margin=read(root,'MarginWidth',1.6),font=read(root,'LabelSize',10);
+ const gap=read(root,'BondSpacing',18)*length/100,atoms=[],nodes=new Map(),edges=[];
+ const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+ const f=x=>Number(x.toFixed(3));
+ const textStyle='font-family="Arial, Helvetica, Liberation Sans, sans-serif" font-weight="400"';
+ const metric=document.createElement('canvas').getContext('2d');
+ const tw=(s,n)=>{metric.font=n+'px Arial, Helvetica, "Liberation Sans", sans-serif';return metric.measureText(s).width};
+ const at=e=>e.getAttribute('p').trim().split(/\s+/).map(Number);
+ // Nodes inside an abbreviation fragment are hidden behind its label.
+ for(const e of root.querySelectorAll('page > fragment > n')){
+  const [x,y]=at(e),t=e.querySelector(':scope > t'),label=t?.querySelector('s');
+  const a={x,y,id:e.id,z:read(e,'Element',6),s:label?.textContent||'',font:read(label||root,'size',font),right:t?.getAttribute('Justification')==='Right',frag:e.getAttribute('NodeType')==='Fragment',stack:e.getAttribute('LabelDisplay'),chg:read(e,'Charge',0),adj:[],i:atoms.length};
+  atoms.push(a);nodes.set(a.id,a);
+ }
+ for(const e of root.querySelectorAll('page > fragment > b')){
+  // WedgeEnd is a WedgeBegin drawn from the other atom
+  const end=e.getAttribute('Display')==='WedgeEnd';
+  const a=nodes.get(e.getAttribute(end?'E':'B')),b=nodes.get(e.getAttribute(end?'B':'E'));
+  if(!a||!b)fail('結合の端点を確認できませんでした。');
+  const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);
+  if(len<.001)fail('原子が重なっています。');
+  const edge={a,b,len,u:dx/len,v:dy/len,order:read(e,'Order',1),display:end?'WedgeBegin':e.getAttribute('Display'),pos:e.getAttribute('DoublePosition')};
+  edges.push(edge);a.adj.push(b);b.adj.push(a);
+ }
+ const elements={1:'H',5:'B',6:'C',7:'N',8:'O',9:'F',14:'Si',15:'P',16:'S',17:'Cl',34:'Se',35:'Br',53:'I'};
+ const shapes=[],labels=[],marks=[];
+ let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity;
+ function bound(x,y,w,h){left=Math.min(left,x);right=Math.max(right,x+w);top=Math.min(top,y);bottom=Math.max(bottom,y+h)}
+ function labelParts(a){
+  // the character set on the atom: the first one, or the last one of a label written to the left (Me, H3C, fragments)
+  const key=a.frag||a.z===6&&a.s?(a.right?a.s.slice(-1):a.s[0]):elements[a.z]||a.s;
+  const s=a.s,left=a.right;
+  // a charge typed after the symbol (N+, C-) is set as a superscript
+  const tail=a.chg?(/[+-]+$/.exec(s)?.[0]||''):'',body=tail?s.slice(0,-tail.length):s;
+  const chunks=(body.match(/[0-9]+|[^0-9]+/g)||[]).map(t=>{
+   const sub=/^\d+$/.test(t),size=a.font*(sub?.72:1);
+   return {t,sub,size,w:tw(t,size)};
+  });
+  if(tail){const t=tail.replace(/-/g,'\u2212'),size=a.font*.72;chunks.push({t,sup:true,size,w:tw(t,size)})}
+  const w=chunks.reduce((acc,c)=>acc+c.w,0),anchor=tw(key,a.font);
+  const x=a.x-(left?w-anchor/2:anchor/2);
+  return {x,w,y:a.y-a.font*.37,h:a.font*(chunks.some(c=>c.sub)?.96:.74),chunks};
+ }
+ 
+ for(const a of atoms){
+  bound(a.x,a.y,0,0);
+  if(!a.s)continue;
+  // H stacked above or below the symbol (LabelDisplay), as drawn in the original
+  if(a.stack==='Above'||a.stack==='Below'){
+   const sym=elements[a.z],hs=a.s.slice(sym.length),sw=tw(sym,a.font),x=a.x-sw/2,y=a.y-a.font*.37,h=a.font*.74;a.rect={x,y,w:sw,h};bound(x,y,sw,h);
+   let row='<text x="'+f(x)+'" y="'+f(a.y+a.font*.35)+'" font-size="'+a.font+'">'+esc(sym)+'</text>';
+   const hy=a.y+(a.stack==='Above'?-1:1)*a.font*.95,hw=tw('H',a.font),n=hs.slice(1),nw=n?tw(n,a.font*.72):0;
+   row+='<text x="'+f(a.x-hw/2)+'" y="'+f(hy+a.font*.35)+'" font-size="'+a.font+'">H</text>';
+   if(n)row+='<text x="'+f(a.x+hw/2)+'" y="'+f(hy+a.font*.56)+'" font-size="'+f(a.font*.72)+'">'+esc(n)+'</text>';
+   bound(a.x-hw/2,hy-a.font*.37,hw+nw,a.font*.96);labels.push(row);continue}
+  const pos=labelParts(a);
+  const {x,y,w,h,chunks}=pos;a.rect={x,y,w,h};
+  bound(x,y,w,h);
+  let row='',off=x;
+  for(const chunk of chunks){
+    row+='<text x="'+f(off)+'" y="'+f(a.y+a.font*(chunk.sub?.56:chunk.sup?-.05:.35))+'" font-size="'+chunk.size+'">'+esc(chunk.t)+'</text>';
+    off+=chunk.w;
+  }
+  labels.push(row);
+ }
+ for(const e of root.querySelectorAll('page > t')){
+   const [x,y]=at(e),s=e.querySelector('s');
+   if(s){labels.push('<text x="'+f(x)+'" y="'+f(y)+'" font-size="'+read(s,'size',font)+'">'+esc(s.textContent)+'</text>');bound(x,y-font,tw(s.textContent,font),font)}
+ }
+ function trim(a,u,v){
+  if(!a.rect)return 0;
+  const {x,y,w,h}=a.rect;
+  const dx=Math.abs(u)<1e-6?Infinity:((u>0?x+w:x)-a.x)/u;
+  const dy=Math.abs(v)<1e-6?Infinity:((v>0?y+h:y)-a.y)/v;
+  return Math.max(0,Math.min(dx,dy))+margin;
+ }
+ function innerSide({a,b,u,v}){
+   const q=[[a]],seen=new Set([a]);
+   for(let k=0;k<q.length;k++){
+    const path=q[k],last=path[path.length-1];
+    for(const z of last.adj){
+     if(last===a&&z===b||seen.has(z))continue;
+     if(z===b)return Math.sign(path.reduce((s,p)=>s+(p.y-a.y)*u-(p.x-a.x)*v,0));
+     if(path.length<14){q.push(path.concat(z));seen.add(z)}
+    }
+   }
+   if(a.adj.length===2&&b.adj.length===2){
+    const p=a.adj.find(t=>t!==b);
+    return Math.sign((p.y-a.y)*u-(p.x-a.x)*v);
+   }
+   return 0;
+ }
+ for(const e of edges){
+  const {a,b,len,u,v,display,order}=e;
+  const start=Math.min(len*.44,trim(a,u,v)),end=len-Math.min(len*.44,trim(b,-u,-v));
+  function pt(d,j=0){return f(a.x+u*d-v*j)+','+f(a.y+v*d+u*j)}
+  function line(i,j,k,l,weight=width){
+   shapes.push('<path d="M'+pt(i,j)+' L'+pt(k,l)+'" stroke-width="'+weight+'"/>');
+  }
+  if(display==='WedgeBegin'){
+    const r=bold*.59;
+    shapes.push('<path fill="#000" stroke="none" d="M'+pt(start,-width*.34)+' L'+pt(end,-r)+' '+pt(end,r)+' '+pt(start,width*.34)+'Z"/>');
+  }else if(display==='Wavy'&&order===1){
+    // as ChemDraw draws it: small half circles, about 2 pt across, on alternate sides of the bond
+    const arcs=Math.max(3,Math.round((end-start)/2)),r=(end-start)/arcs/2;let d='M'+pt(start,0);
+    for(let i=0;i<arcs;i++)d+=' A'+f(r)+','+f(r)+' 0 0 '+(i%2)+' '+pt(start+2*r*(i+1),0);
+    shapes.push('<path d="'+d+'" stroke-width="'+width+'"/>');
+  }else if(display==='Bold'&&order===1){
+    line(start,0,end,0,bold);
+  }else if(display==='WedgedHashBegin'){
+    const num=Math.max(3,Math.round((end-start)/hash));
+    for(let i=1;i<=num;i++){
+      const t=i/num,s=start+(end-start)*t,r=(.15+bold*.52*t);
+      line(s,-r,s,r,width);
+    }
+  }else if(order===2){
+    // DoublePosition from the drawing: Center, or the second line to the Right or Left of the bond from B to E (y down)
+    const side=e.pos==='Center'?0:e.pos==='Right'?1:e.pos==='Left'?-1:innerSide(e);
+    if(side){
+      line(start,0,end,0,display==='Bold'?bold:width);
+      const pad=Math.min(gap*.68,(end-start)*.225);
+      line(start+(a.s?0:pad),side*gap,end-(b.s?0:pad),side*gap);
+    }else{
+      // Meet the adjacent single bonds at an unlabelled carbonyl vertex.
+      function join(node,other,j){
+        if(node.s)return 0;
+        for(const q of node.adj){
+          if(q===other)continue;
+          const dx=q.x-node.x,dy=q.y-node.y,t=dy*u-dx*v;
+          if(j*t<=0)continue;
+          const d=j*(dx*u+dy*v)/t;
+          if(Math.abs(d)<gap)return d;
+        }
+        return 0;
+      }
+      for(const j of [-gap/2,gap/2])line(start+join(a,b,j),j,end+join(b,a,j),j);
+    }
+  }else if(order===3){
+    for(let o=-1;o<=1;o++)line(start,o*gap,end,o*gap);
+  }else line(start,0,end,0);
+ }
+ for(const i of highlight){
+   const a=atoms[i];if(!a)continue;
+   marks.push('<circle cx="'+a.x+'" cy="'+a.y+'" r="5.3" stroke="#cc6305" stroke-width=".55" fill="#ffb84c" fill-opacity=".36"/>');
+   bound(a.x-6,a.y-6,12,12);
+ }
+ const pad=8,x=left-pad,y=top-pad,w=right-left+pad*2,h=bottom-top+pad*2;
+ return '<svg xmlns="http://www.w3.org/2000/svg" width="'+f(w)+'pt" height="'+f(h)+'pt" viewBox="'+[x,y,w,h].map(f).join(' ')+'">'+marks.join('')+'<g fill="none" stroke="#000" stroke-linecap="round" stroke-linejoin="round">'+shapes.join('')+'</g><g fill="#000" '+textStyle+'>'+labels.join('')+'</g></svg>';
+}
