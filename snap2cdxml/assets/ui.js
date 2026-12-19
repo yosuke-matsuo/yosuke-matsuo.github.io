@@ -1,0 +1,397 @@
+'use strict';
+const el=id=>document.getElementById(id);
+let busy=false,rows=[],chosen=null,lastInput=null,lastWork=null,lastTrace=null,filename='structure',source='';
+const LETTERS='ABC';
+// Use the structure built from the drawing itself (trace.js, buildFromTrace) to order, add to or replace the recognized candidates.
+const BUILT_AUTO=true;
+let builtInfo=null;
+// Copy and save always export the candidate on display.
+const canExport=()=>!!chosen&&!busy;
+function status(text,bad=false){el('status').textContent=text;el('status').classList.toggle('warn',bad)}
+function lock(value){
+  busy=value; document.body.classList.toggle('busy',value);
+  document.querySelectorAll('[data-id], #open, #reset, #swap').forEach(x=>x.disabled=value);
+  el('spin').hidden=!value;
+}
+function clearAll(){
+  rows=[];chosen=null;builtInfo=null;lastInput=lastWork=lastTrace=null;el('given').hidden=true;el('given').open=false;el('givenSmiles').value='';resetCopy();el('info').hidden=true;el('mark').checked=false;el('copy').disabled=el('angles').hidden=true;
+  if(source.startsWith('blob:')) URL.revokeObjectURL(source);
+  source='';
+  for(const id of ['original','result','tabs','more','swap'])el(id).hidden=true;
+  for(const id of ['original','result'])el(id).removeAttribute('src');
+  el('smiles').textContent='';
+  el('save').disabled=el('png').disabled=el('mol').disabled=el('reset').disabled=true;
+  el('notice').hidden=el('prompt').hidden=false;
+  el('drop').classList.remove('filled');
+  el('more').open=false;
+  el('message').textContent='ここに構造式が表示されます';
+  status('元の画像と見比べてから保存してください。');
+}
+// Only compare stereocentres when atom indices, bond graph and underlying SMILES agree.
+function differences(){
+ if(rows.length!==2||rows[0].hcl!==rows[1].hcl||rows[0].core.replaceAll('@','')!==rows[1].core.replaceAll('@',''))return [];
+ try{
+   const [a,b]=rows.map(r=>{
+     const g=parseBlock(r.block),m=r.rd.get_mol(r.block);
+     try{
+       const graph=JSON.stringify([g.types,g.bonds.map(([i,j],k)=>[Math.min(i,j),Math.max(i,j),g.order[k]]).sort()]);
+       return {graph,cip:new Map(JSON.parse(m.get_stereo_tags()).CIP_atoms)};
+     }finally{m?.delete()}
+   });
+   if(a.graph!==b.graph)return [];
+   return [...new Set([...a.cip.keys(),...b.cip.keys()])].filter(i=>a.cip.get(i)!==b.cip.get(i));
+ }catch{return []}
+}
+function zoomPreview(){
+ const zoom=Number(el('zoom').value),img=el('result');
+ el('previewFrame').classList.toggle('scaled',!!zoom);
+ const w=chosen?.svg.match(/width="([.0-9]+)pt"/);
+ img.style.width=zoom&&w?(Number(w[1])*zoom)+'pt':'';
+}
+el('zoom').onchange=zoomPreview;
+el('mark').onchange=renderPreview;
+function changeLabels(){
+ const r=chosen;
+ if(!r||busy)return;
+ let m;
+ try{
+   m=r.rd.get_mol(r.block);
+   const style={...r.style,me:el('me').value,abbr:el('abbr').value,bridge:el('bridge').checked};
+   Object.assign(r,outputs(r.rd,r.block,m,r.core,r.hcl,style));resetCopy();
+ }catch{status('構造を確認できないため、直前の表記を保持しました。',true)}
+ finally{m?.delete()}
+ renderPreview();
+}
+el('me').onchange=el('abbr').onchange=el('bridge').onchange=changeLabels;
+// groups written as labels in the drawing join the abbreviations, shown as drawn (the abbreviation list keeps the others)
+// (an abbreviation of the same atoms takes the drawn text in place, and the text it had comes back for another layout)
+function drawnGroups(style,pose){
+ const same=(a,b)=>a.first===b.first&&a.atoms.length===b.atoms.length,all=(pose.drawnGroups||[]).map(k=>({...k,drawn:true}));
+ const base=(style.groups||[]).filter(k=>!k.drawn).map(k=>{const {orig,...o}=k;return orig?{...o,...orig}:o});
+ const relabel=[],groups=base.map((k,i)=>{const x=all.find(x=>same(x,k));if(!x)return k;relabel.push(i);return {...k,orig:{label:k.label,rev:k.rev},label:x.label,rev:x.rev}});
+ const extra=all.filter(x=>!base.some(k=>same(x,k)));
+ return {groups:groups.concat(extra),auto:[...new Set([...(pose.abbr||[]),...relabel])].concat(extra.map((_,i)=>base.length+i))};
+}
+function renderPreview(){
+ const r=chosen,ids=differences();
+ el('diff').hidden=!ids.length;
+ const chair=!!r.style.plain?.length;
+ el('saltNote').textContent=(r.hcl?'HCl × '+r.hcl+' を含めて出力します。':'')+(chair?(r.mode===4?'原図でくさびのない立体中心（'+r.style.plain.length+' か所）は CDXML では実線のままなので、ChemDraw では立体配置として読まれません。立体配置は SMILES と MOL ファイルに含めます。':'イス形の環の立体配置は、CDXML では図の形だけで表します（MOL ファイルにはくさびで含めます）。'):'')+(r.drawnStereo&&r.mode===4?'原図のくさびに合わせ、認識した候補と立体配置が異なる '+r.drawnStereo+' か所を原図どおりにしました'+(rows.includes(r.alt)?'（候補 '+LETTERS[rows.indexOf(r.alt)]+' は認識したとおりの立体配置）':'')+'。':'')+(r.mode===4&&r.style.perspWarn?'遠近法のくさびは原図どおり表します。ChemDraw はくさびを立体配置として読むため、立体配置は MOL ファイルで確認してください。':'');
+ el('info').hidden=!ids.length&&!r.drawnStereo&&!r.hcl&&!r.bridges&&!r.hasMe&&!r.abbrs&&!chair;
+ el('meLabel').hidden=!r.hasMe;el('abLabel').hidden=!r.abbrs;el('abbr').value=r.style.abbr||'';el('bridgeLabel').hidden=!r.bridges;
+ el('me').value=r.style.me||'';el('bridge').checked=!!r.style.bridge;
+ el('bridgeCount').textContent=r.style.bridge&&r.bridges?(r.added+' / '+r.bridges+' か所を反映'):'';
+
+ const svg=ids.length&&el('mark').checked?acsPreview(r.cdxml,ids):r.svg;
+ el('result').src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
+ zoomPreview();
+}
+function show(i){
+  chosen=rows[i];
+  resetCopy();el('copy').disabled=false;el('angles').hidden=false;
+  el('mode').options[0].disabled=!chosen.poses[0];
+  el('mode').options[1].disabled=!chosen.poses[1];
+  el('mode').options[3].hidden=!chosen.poses[2];
+  el('mode').options[4].hidden=!chosen.poses[3];
+  el('mode').options[5].hidden=!chosen.poses[4];
+  el('compare').disabled=!chosen.target;
+  el('mode').options[0].textContent=chosen.poses[0]&&chosen.poses[0].score<.65?'元画像に合わせる（推定困難）':'元画像に合わせる';
+  el('mode').value=String(chosen.mode);
+  // The layout choice is shown only when matching the original is weak.
+  el('modeBox').hidden=!!chosen.poses[0]&&chosen.poses[0].score>=.65&&chosen.mode!==-1&&!chosen.poses[3]&&!chosen.poses[4];
+  el('degrees').value=chosen.offset;el('degree').textContent=chosen.offset+'°';
+  renderPreview();
+  el('result').hidden=false;
+  el('notice').hidden=true;
+  el('smiles').textContent=chosen.smiles;
+  el('more').hidden=false;
+  el('save').disabled=el('png').disabled=el('mol').disabled=false;
+  ['first','second','third'].forEach((id,k)=>{
+    el(id).hidden=k>=rows.length;
+    el(id).setAttribute('aria-pressed',String(k===i));
+    el(id).textContent='候補 '+LETTERS[k];
+  });
+  if(rows.length>1){
+    const names=LETTERS.slice(0,rows.length).split('').join('・');
+    status((chosen.note||'')+'候補 '+names+' を原図と比べ、正しい候補を表示してからコピー・保存してください。',true);
+  }
+}
+// Colored annotations (NOE arrows, highlights) can be whitened before reading. Black structures are kept.
+async function decolor(img){
+  const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;
+  const ctx=c.getContext('2d');ctx.drawImage(img,0,0);
+  const d=ctx.getImageData(0,0,c.width,c.height),a=d.data;
+  for(let i=0;i<a.length;i+=4){const mx=Math.max(a[i],a[i+1],a[i+2]),mn=Math.min(a[i],a[i+1],a[i+2]);if(mx-mn>50)a[i]=a[i+1]=a[i+2]=255}
+  ctx.putImageData(d,0,0);
+  const out=new Image();out.src=c.toDataURL('image/png');await out.decode();return out;
+}
+el('nocolor').onchange=()=>{if(lastInput&&!busy&&!panel.open)handle(...lastInput)};
+async function handle(file,label){
+  if(busy||panel.open)return;
+  clearAll();
+  if(file && (!/^image\/(png|jpeg|webp|gif)$/.test(file.type)||file.size>24*1024*1024)){
+    status('24 MB 以下の PNG、JPEG、WebP、GIF 画像を選択してください。',true);el('reset').disabled=false;return;
+  }
+  lock(true);status('構造式を読み取っています。');
+  el('message').textContent=ready?'画像を解析中…':'認識モデルを準備中…';
+  try{
+    source=file?URL.createObjectURL(file):samples[label];
+    filename=(file?.name||'sample-'+label).replace(/\.[^.]+$/,'').replace(/[^a-zA-Z0-9_ぁ-んァ-ヶ一-龠-]/g,'_').slice(0,70)||'structure';
+    const img=el('original');img.src=source;
+    try{await img.decode()}catch{fail('この画像を開けませんでした。別の画像を選んでください。')}
+    if(img.naturalWidth*img.naturalHeight>32e6)fail('画像が大きすぎます。構造式を1つだけ切り抜いてください。');
+    img.hidden=false;el('prompt').hidden=true; el('drop').classList.add('filled');
+    lastInput=[file,label];
+    const work=lastWork=el('nocolor').checked?await decolor(img):img;
+    el('given').hidden=false;el('givenSmiles').value='';
+    let misses=0,err;
+    // the drawing is read first: NC and CN labels joined at N make the nitriles of the candidates isocyanides
+    try{lastTrace=traceImage(work)}catch{lastTrace=null}
+    try{const c=cyanoLabels(lastTrace);ISO_HINT=c.nitrile?0:c.iso}catch{ISO_HINT=0}
+    const add=r=>{if(!rows.some(m=>m.smiles===r.smiles))rows.push(r)};
+    for(const [i,pic] of [work,square(work)].entries()){
+      try{
+        add(await recognize(pic,()=>{el('message').textContent=i?'別の縮尺で照合中…':'構造を解析中…'}));
+      }catch(e){misses++;err=err??e}
+    }
+    // A third pass with a margin runs after a failure or a disagreement.
+    // Failed passes are never votes. A new valid result becomes candidate C.
+    const retried=misses>0||rows.length===2;
+    if(retried && ready){
+      const before=rows.length;
+      el('message').textContent=misses?'余白を加えて読み取りを再試行中…':'候補が異なるため、余白を変えて再確認中…';
+      let note='追加の読み取りでは照合できませんでした。',extra=null,hitRow=null;
+      try{extra=await recognize(square(work,24))}catch(e){misses++;err=err??e}
+      if(extra){
+        const hit=rows.findIndex(r=>r.smiles===extra.smiles);if(hit>=0)hitRow=rows[hit];
+        add(extra);
+        if(rows.length===3)note='3通りの読み取りがすべて異なりました。切り抜き直すことをお勧めします。3候補では立体配置の違いを表示しません。';
+        else if(before===1&&rows.length===2)note='再試行で異なる候補が得られました。';
+        else if(hit>=0&&before===2)note='追加の読み取りは候補 '+LETTERS[hit]+' と一致しました。';
+        else note='';
+      }
+      if(rows.length>1)for(const r of rows){r.note=note;r.hitRow=before===2?hitRow:null}
+    }
+    el('message').textContent='原図の原子の位置を読み取り中…';
+    await new Promise(resolve=>setTimeout(resolve,16));
+    // A second, independent reading: the structure built from the lines and letters of the drawing alone.
+    // It exists only when every mark beside the structure is accounted for (buildFromTrace).
+    let built=null;
+    if(BUILT_AUTO)try{const {rd}=await ready;const b=buildFromTrace(lastTrace,rd);if(b)built=convert(rd,b.smiles)}catch{}
+    ISO_HINT=0;
+    if(!rows.length&&!built)throw err;
+    const same=built?rows.findIndex(r=>r.core===built.core):-1,alone=built&&!rows.length;
+    // the skeleton without stereo marks, written again by RDKit ([C@H] stripped to [CH] is not C)
+    const flat=x=>{const rd=built.rd;let m;try{m=rd.get_mol(x.replace(/@+/g,'').replace(/[\/\\]/g,''));return m&&m.is_valid()?m.get_smiles():x}catch{return x}finally{m?.delete()}},
+      centres=x=>(x.match(/@+/g)||[]).length,moreCentres=(r,b)=>flat(r.core)===flat(b.core)&&centres(r.core)>centres(b.core);
+    let builtNote='';
+    if(alone){rows=[built];builtNote='認識モデルでは読み取れなかったため、原図の線と文字から組み立てた構造を表示しています。'}
+    // the candidate that both readings give comes first
+    // unless a candidate before it has the same skeleton with more stereocentres (a wedge the drawing reading missed)
+    else if(same>0&&!rows.slice(0,same).some(r=>moreCentres(r,built))){rows.unshift(...rows.splice(same,1));builtNote='原図の線と文字から組み立てた構造と一致した候補を A にしました。'}
+    el('message').textContent='原図と結合の位置を照合中…';
+    await new Promise(resolve=>setTimeout(resolve,16));
+    place(work,lastTrace);
+    // the candidate kept ahead for its stereocentres must also agree with the wedges drawn; otherwise the matching one comes first
+    if(same>0&&!rows[0].poses[4]){const k=rows.findIndex(r=>r.core===built.core);if(k>0&&rows[k].poses[4]){rows.unshift(...rows.splice(k,1));builtNote='原図の線と文字から組み立てた構造と一致した候補を A にしました。'}}
+    // a candidate on the same skeleton whose configuration turns more bold lines of the drawing into wedges comes first
+    if(rows.length>1&&rows[0].poses[4]){const rd=rows[0].rd,flat=x=>{let m;try{m=rd.get_mol(x.replace(/@+/g,''));return m&&m.is_valid()?m.get_smiles():x}catch{return x}finally{m?.delete()}};
+      const w=r=>r.poses[4]?.wedged||0,c=x=>(x.match(/@+/g)||[]).length,f0=flat(rows[0].core);
+      const k=rows.findIndex((r,i)=>i&&r.poses[4]&&w(r)>w(rows[0])&&c(r.core)>=c(rows[0].core)&&flat(r.core)===f0);
+      if(k>0)rows.unshift(...rows.splice(k,1))}
+    // the built structure may be the row that follows the drawn wedges (added in place)
+    if(built&&same<0&&!alone&&!rows.some(r=>r.core===built.core)){
+      // The readings disagree. When no recognized candidate can be laid on the drawing, the built structure comes first;
+      // otherwise it is offered as one more candidate.
+      // A candidate with the same atoms and bonds but more stereocentres than the built structure keeps its place: a wedge may have been missed.
+      const fewer=rows.some(r=>moreCentres(r,built));
+      if(!fewer&&!rows.some(r=>r.poses[4])){rows.unshift(built);rows.length=Math.min(rows.length,3);builtNote='認識モデルの候補は原図の線に重ならないため、原図の線と文字から組み立てた構造を候補 A にしました。'}
+      else if(rows.length<3){rows.push(built);builtNote='原図の線と文字から組み立てた構造を候補 '+LETTERS[rows.length-1]+' に加えました。'}
+      if(rows.includes(built))place(work,lastTrace,[built]);
+    }
+    builtInfo={built:built?built.smiles:null,same,note:builtNote};
+    // a note that names a candidate by letter is dropped when the letters have moved
+    if(builtNote&&rows.length>1)for(const r of rows)r.note=(rows[rows.length-1]===built?r.note||'':'')+builtNote;
+    el('tabs').hidden=rows.length<2;el('swap').hidden=rows.length>1;
+    show(0);
+    if(alone)status(builtNote+'元の画像と照合してください。',true);
+    else if(rows.length===1){
+      const count=(retried?3:2)-misses;
+      status(!misses?'2通りの読み取りが一致しました。元の画像と照合してください。':
+       count===2?'再試行を含む3通りのうち2通りで一致しました。立体配置や成分を確認してください。':
+       '3通りのうち1通りだけで読み取れました。立体配置や成分を注意して確認してください。',!!misses);
+    }
+  }catch(e){
+    el('message').textContent='構造を表示できませんでした';
+    status(/[ぁ-ん]/.test(e?.message)?e.message:'読み込みに失敗しました。ZIP をすべて展開し、最新版の Chrome または Edge で開き直してください。',true);
+    if(!rows.length&&ready)ready.catch(()=>ready=undefined);
+  }finally{ISO_HINT=0;lock(false)}
+}
+function place(work,traced,only,given){
+  const target=inkMap(cleanAlignment(work,rows.some(r=>r.hcl)));
+  const drawnRows=[];
+  for(const r of only||rows){
+    r.chairConflict=false;
+    matchDrawing(r,target);
+    // Every candidate takes its best pose so that A, B and C face the same way as the original.
+    r.mode=r.poses.length?0:-1;r.offset=0;
+    // A pyranose drawn as a chair in the original is offered, and shown when it fits better.
+    const chair=chairPose(r);
+    if(chair){
+      r.poses[3]=chair;
+      if(chair.score>(r.poses[0]?.score??0)+.02){
+        try{r.style={...r.style,plain:chair.plain};applyPose(r,chair.block,0);r.mode=3}catch{r.style={...r.style,plain:[]}}
+      }
+    }
+    // Atom positions read from the drawing itself are used when every atom and bond is found.
+    let pose=null;
+    try{pose=tracedPose(r,traced)}catch{}
+    // Wedges drawn against the candidate at one or two centres: the structure as drawn is put before the candidate
+    // (one such row, from the first candidate that gives it; not for a structure given as SMILES, which keeps its configuration).
+    if(pose?.core&&pose.core!==r.core){
+      const r2={...r,core:pose.core,poses:[],note:r.note,drawnStereo:pose.drawnStereo.length,alt:r,chairConflict:false};r2.poses[4]=pose;
+      if(!given&&!drawnRows.length&&!rows.some(x=>x.core===pose.core))try{r2.style={...r.style,plain:pose.plain,bold:pose.bold,wavy:pose.wavy||[],persp:pose.persp,perspWarn:pose.perspWarn,auto:pose.abbr,me:'drawn',labs:pose.labs,dbl:pose.dbl,...drawnGroups(r.style,pose)};applyPose(r2,pose.block,0);r2.mode=4;r2.offset=0;drawnRows.push([r,r2])}catch{}
+      pose=null;r.poses.length=Math.min(r.poses.length,4);
+    }
+    if(pose){
+      r.poses[4]=pose;
+      // A drawing that the regular layout already reproduces keeps the regular bond lengths and angles.
+      // Its labels and double-bond lines as drawn are still used (the same atoms, nearly the same places).
+      if(r.mode>=0&&shapeGap(r.block,pose.block)<.12){const style=r.style;let m;
+        try{r.style={...r.style,me:'drawn',auto:pose.abbr,labs:pose.labs,dbl:pose.dbl,wavy:pose.wavy||[],...drawnGroups(r.style,pose)};m=r.rd.get_mol(r.block);Object.assign(r,outputs(r.rd,r.block,m,r.core,r.hcl,r.style))}catch{r.style=style}finally{m?.delete()}
+        pose=null}
+    }
+    if(pose){
+      const style=r.style;
+      try{r.style={...r.style,plain:pose.plain,bold:pose.bold,wavy:pose.wavy||[],persp:pose.persp,perspWarn:pose.perspWarn,auto:pose.abbr,me:'drawn',labs:pose.labs,dbl:pose.dbl,...drawnGroups(r.style,pose)};applyPose(r,pose.block,0);r.mode=4}catch{r.style=style}
+    }
+    const dirs=junctionInk(r,target);
+    if(dirs){
+      let m;
+      try{m=r.rd.get_mol(r.block);r.style={...r.style,bridge:true,hdir:dirs};Object.assign(r,outputs(r.rd,r.block,m,r.core,r.hcl,r.style))}
+      catch{r.style={...r.style,bridge:false}}finally{m?.delete()}
+    }
+    // otherwise (or when the original writes more H than the junction H drawn) H written beside stereocentres of the
+    // original are added as atoms
+    if(r.mode===0&&!(r.style.bridge&&r.added>=labelHydrogens(r,traced).length)){const style=r.style,block=r.block;r.style={...r.style,bridge:false};addDrawnH(r,traced);
+      if(r.block===block)r.style=style}
+  }
+  for(const [r,r2] of drawnRows){const k=rows.indexOf(r);if(k<0)continue;rows.splice(k,0,r2);
+    if(rows.length>3)rows.splice(rows.findLastIndex(x=>x!==r&&x!==r2),1)}
+  // the letter of the candidate that the extra reading matched, after the rows that follow the drawing were inserted
+  if(drawnRows.length)for(const r of rows)if(r.hitRow){const k=rows.indexOf(r.hitRow);
+    r.note=k<0?'':r.note.replace(/候補 [A-C] と一致/,'候補 '+LETTERS[k]+' と一致')}
+  // A chair in the original decides between candidates that differ in configuration: the one that agrees comes first.
+  const agree=only?-1:rows.findIndex(r=>r.poses[4]?.chairChecked);
+  if(agree>0&&rows[0].chairConflict)rows.unshift(...rows.splice(agree,1));
+}
+// A structure given as SMILES replaces the recognized candidates and is posed on the same image.
+async function fromSmiles(){
+  const smi=el('givenSmiles').value.trim();
+  if(busy||panel.open||!lastWork)return;
+  if(!smi||/[\s<>*|{}]/.test(smi)||smi.length>2000){status('SMILES を1つだけ入力してください。',true);return}
+  lock(true);status('入力した SMILES を原図に揃えています。');
+  try{
+    const {rd}=await (ready??=start());
+    const r=convert(rd,smi);
+    rows=[r];chosen=null;resetCopy();
+    el('tabs').hidden=true;el('swap').hidden=false;
+    el('message').textContent='原図と結合の位置を照合中…';
+    await new Promise(resolve=>setTimeout(resolve,16));
+    place(lastWork,lastTrace,null,true);show(0);
+    status('入力した SMILES の構造を表示しています。原図と見比べてから保存してください。');
+    return true;
+  }catch(e){
+    status(/[ぁ-ん]/.test(e?.message)?e.message:'この SMILES は読み込めませんでした。',true);
+  }finally{lock(false)}
+}
+el('givenGo').onclick=fromSmiles;
+// Experimental: the structure built from the lines and labels of the drawing alone, without the recognition model.
+el('traceBuild').onclick=async()=>{
+  if(busy||panel.open||!lastWork)return;
+  const {rd}=await (ready??=start());
+  let b=null;try{b=buildFromTrace(lastTrace,rd)}catch{}
+  if(!b){status('原図の線と文字から構造を組み立てられませんでした。',true);return}
+  el('givenSmiles').value=b.smiles;
+  if(await fromSmiles())status('原図の線と文字から組み立てた構造を表示しています（試作）。原図と見比べてから保存してください。');
+};
+// The field starts from the candidate on display so that a misread part can be corrected.
+el('given').ontoggle=()=>{if(el('given').open&&!el('givenSmiles').value&&chosen)el('givenSmiles').value=chosen.smiles};
+el('givenSmiles').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();fromSmiles()}};
+function download(format){
+  if(!canExport())return;
+  const a=document.createElement('a');
+  a.download=filename+(rows.length>1?'_'+LETTERS[rows.indexOf(chosen)]:'')+'.'+format;
+  a.href=URL.createObjectURL(new Blob([format==='mol'?chosen.molExport:chosen.cdxml],{type:'application/octet-stream'}));
+  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),20000);
+}
+// The preview as drawn, at 300 dpi on white (1 pt of the drawing = 300/72 px), with the resolution recorded in the file.
+async function savePNG(){
+  if(!canExport())return;
+  const svg=chosen.svg,m=/width="([\d.]+)pt" height="([\d.]+)pt"/.exec(svg),k=300/72;if(!m)return;
+  const img=new Image();img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);await img.decode();
+  const c=document.createElement('canvas');c.width=Math.ceil(+m[1]*k);c.height=Math.ceil(+m[2]*k);
+  const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);
+  const png=new Uint8Array(await (await new Promise(r=>c.toBlob(r,'image/png'))).arrayBuffer());
+  const a=document.createElement('a');
+  a.download=filename+(rows.length>1?'_'+LETTERS[rows.indexOf(chosen)]:'')+'.png';
+  a.href=URL.createObjectURL(new Blob([withDpi(png,300)],{type:'image/png'}));
+  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),20000);
+}
+// A pHYs chunk after IHDR: pixels per metre on both axes.
+function withDpi(png,dpi){
+  const crc=b=>{let c=~0;for(const v of b){c^=v;for(let i=0;i<8;i++)c=c&1?0xedb88320^(c>>>1):c>>>1}return ~c>>>0};
+  const ppm=Math.round(dpi/.0254),body=new Uint8Array(13),dv=new DataView(body.buffer);
+  body.set([0x70,0x48,0x59,0x73]);dv.setUint32(4,ppm);dv.setUint32(8,ppm);body[12]=1;
+  const chunk=new Uint8Array(21),cv=new DataView(chunk.buffer);cv.setUint32(0,9);chunk.set(body,4);cv.setUint32(17,crc(body));
+  const out=new Uint8Array(png.length+21);out.set(png.subarray(0,33));out.set(chunk,33);out.set(png.subarray(33),54);return out;
+}
+el('first').onclick=()=>show(0);el('second').onclick=()=>show(1);el('third').onclick=()=>show(2);
+el('drop').onclick=el('swap').onclick=()=>{if(!busy)el('file').click()};
+el('file').onchange=e=>{const f=e.target.files[0];if(f)handle(f);e.target.value=''};
+el('reset').onclick=clearAll; el('save').onclick=()=>download('cdxml'); el('png').onclick=()=>savePNG(); el('mol').onclick=()=>download('mol');
+document.querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>handle(null,b.dataset.id));
+window.addEventListener('paste',e=>{
+  const f=Array.from(e.clipboardData.files).find(f=>f.type.startsWith('image/'));
+  if(f){e.preventDefault();handle(f)}
+});
+window.addEventListener('dragover',e=>{e.preventDefault();document.body.classList.add('over')});
+window.addEventListener('dragleave',()=>document.body.classList.remove('over'));
+window.addEventListener('drop',e=>{e.preventDefault();document.body.classList.remove('over');if(e.dataTransfer.files[0])handle(e.dataTransfer.files[0])});
+function resetCopy(){
+  el('manual').hidden=true;el('manual').value='';el('copied').textContent='';
+}
+function orientView(mode,offset){
+  const r=chosen;if(!r||busy)return;
+  const p=mode<0?{block:r.original,angle:0}:r.poses[mode];if(!p)return;
+  const style=r.style;
+  try{
+    r.style={...r.style,plain:p.plain||[],bold:p.bold||[],wavy:p.wavy||[],persp:p.persp||[],perspWarn:!!p.perspWarn,...(p.abbr?{auto:p.abbr}:{}),...(p.method==='trace'?{me:'drawn',labs:p.labs,dbl:p.dbl,...drawnGroups(r.style,p)}:{})};
+    applyPose(r,p.block,wrapAngle(p.angle+offset));
+    r.offset=offset;r.mode=mode;
+    resetCopy();el('degree').textContent=offset+'°';
+    renderPreview();
+    el('degrees').value=offset;
+  }catch(e){
+    r.style=style;el('degrees').value=r.offset;el('mode').value=r.mode;
+    status('構造の一致を確認できないため、直前の配置を保持しました。',true)
+  }
+}
+el('mode').onchange=e=>orientView(+e.target.value,0);
+el('degrees').oninput=e=>orientView(chosen.mode,+e.target.value);
+el('cw').onclick=()=>orientView(chosen.mode,wrapAngle(chosen.offset+15));
+el('ccw').onclick=()=>orientView(chosen.mode,wrapAngle(chosen.offset-15));
+el('zero').onclick=()=>orientView(chosen.mode,0);
+el('copy').onclick=async()=>{
+  if(!canExport())return;
+  const xml=chosen.cdxml;
+  resetCopy();
+  try{
+    await navigator.clipboard.writeText(xml);
+    if(chosen?.cdxml===xml)el('copied').textContent='CDXML をコピーしました。ChemDraw に切り替えてください。';
+  }catch{
+    if(chosen?.cdxml!==xml)return;
+    const box=el('manual');box.hidden=false;box.value=xml;box.focus();box.select();
+    el('copied').textContent='自動コピーが許可されませんでした。選択済みの文字列を Ctrl + C でコピーしてください。';
+  }
+};

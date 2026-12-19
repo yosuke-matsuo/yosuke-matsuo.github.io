@@ -1,0 +1,17 @@
+MolParser-Mobile-V2 (model weights)
+UniParser / Uni-Parser Team
+https://huggingface.co/UniParser/MolParser-Mobile-V2
+CC BY-NC-SA 4.0
+https://creativecommons.org/licenses/by-nc-sa/4.0/
+
+The original FP16 weights were converted to FP32 and exported as two ONNX
+graphs, an image encoder and an incremental decoder, for offline inference
+in the browser. No retraining was performed. The converted model weights
+embedded in assets/molparser-mobile-v2.js and
+assets/molparser-mobile-v2-write.js are distributed under CC BY-NC-SA 4.0.
+Snap2CDXML is an independent tool. No affiliation or endorsement is implied.
+For commercial licensing, contact the original model provider.
+
+SHA-256 of decoded ONNX graphs (identical to Image to CDXML Beta 2.1)
+read  d27dd6368f1b19dd0788f805207a07b4a05b1b8164a8d59cc949a9af162891a3
+write  5422d59d8d469bb75d99a46316bca108bf558bee562926b326da8093547400b9

@@ -1,0 +1,235 @@
+'use strict';
+// Common abbreviations. The first SMARTS atom is the attachment atom outside the group;
+// the second is the atom bonded to it. Degree constraints keep each group terminal.
+const PH='[c;D3]1[cH1;D2][cH1;D2][cH1;D2][cH1;D2][cH1;D2]1';
+const TOL='[c;D3]1[cH1;D2][cH1;D2][c;D3]([CH3;D1])[cH1;D2][cH1;D2]1';
+const ME='[CH3;D1]',TBU='[CX4;D4]([CH3;D1])([CH3;D1])[CH3;D1]',IPR='[CH1;D3]([CH3;D1])[CH3;D1]';
+const ABBREVIATIONS=[
+ ['OTIPS','TIPSO','*-[OX2;D2]-[Si;D4]('+IPR+')('+IPR+')'+IPR],
+ ['OTBS','TBSO','*-[OX2;D2]-[Si;D4]('+ME+')('+ME+')'+TBU],
+ ['OTs','TsO','*-[OX2;D2]-[SX4;D4](=[OX1;D1])(=[OX1;D1])-'+TOL],
+ ['OBz','BzO','*-[OX2;D2]-[CX3;D3](=[OX1;D1])-'+PH],
+ ['OTf','TfO','*-[OX2;D2]-[SX4;D4](=[OX1;D1])(=[OX1;D1])-[CX4;D4]([F;D1])([F;D1])[F;D1]'],
+ ['Boc','Boc','[#7]-[CX3;D3](=[OX1;D1])-[OX2;D2]-'+TBU],
+ ['CO2tBu','tBuO2C','[!#7]-[CX3;D3](=[OX1;D1])-[OX2;D2]-'+TBU],
+ ['OBn','BnO','*-[OX2;D2]-[CH2;D2]-'+PH],
+ ['OTMS','TMSO','*-[OX2;D2]-[Si;D4]('+ME+')('+ME+')'+ME],
+ ['Ts','Ts','*-[SX4;D4](=[OX1;D1])(=[OX1;D1])-'+TOL],
+ ['CO2Et','EtO2C','*-[CX3;D3](=[OX1;D1])-[OX2;D2]-[CH2;D2]-'+ME],
+ ['SAc','AcS','*-[SX2;D2]-[CX3;D3](=[OX1;D1])-'+ME],
+ ['OAc','AcO','*-[OX2;D2]-[CX3;D3](=[OX1;D1])-'+ME],
+ ['NHAc','AcHN','*-[NX3;H1;D2]-[CX3;D3](=[OX1;D1])-'+ME],
+ ['CO2Me','MeO2C','*-[CX3;D3](=[OX1;D1])-[OX2;D2]-'+ME],
+ ['OMs','MsO','*-[OX2;D2]-[SX4;D4](=[OX1;D1])(=[OX1;D1])-'+ME],
+ ['Bn','Bn','*-[CH2;D2]-'+PH],
+ ['Ph','Ph','*-'+PH],
+ ['Ms','Ms','*-[SX4;D4](=[OX1;D1])(=[OX1;D1])-'+ME],
+ ['TMS','TMS','*-[Si;D4]('+ME+')('+ME+')'+ME],
+ ['tBu','tBu','*-'+TBU],
+ ['CF3','F3C','*-[CX4;D4]([F;D1])([F;D1])[F;D1]'],
+ ['iPr','iPr','*-'+IPR],
+ ['OMe','MeO','*-[OX2;D2]-'+ME],
+ ['SMe','MeS','*-[SX2;D2]-'+ME],
+ ['Et','Et','*-[CH2;D2]-'+ME], // isocyanide, written NC as drawn (CN on the left)
+ ['NC','CN','*-[N+;D2]#[C-;D1]'],
+ ['NO2','O2N','*-[N+;D3](=[OX1;D1])-[O-;D1]'],
+];
+// Groups from labels the recognizer read: the expansion fragment after the attachment atom, kept only
+// where it is terminal (no bond from the group to other atoms). Single atoms (OH, NH2) need no label.
+function seenPatterns(seen){
+ const out=[],done=new Set(),fixed=new Map(ABBREVIATIONS.map(a=>[a[0],a]));
+ for(const {name} of seen){
+   const frag=EXPANSIONS[name];
+   if(done.has(name)||!frag||name==='Me'||!/[A-Za-z].*[A-Za-z]/.test(frag.replace(/\[[^\]]*\]/g,'X').replace(/%\d\d|\d|[()=#+-]/g,'')))continue;
+   done.add(name);
+   const rev=Object.keys(REVERSED).find(k=>REVERSED[k]===name)||name;
+   out.push(fixed.has(name)?fixed.get(name):[name,rev,'*-'+frag,true]);
+ }
+ return out;
+}
+// Returns terminal groups as {label,rev,attach,first,atoms}; atoms[0] is the first atom.
+// seen: labels read by the recognizer; their groups are marked seen when the count matches.
+function findGroups(rd,mol,seen=[]){
+ const n=mol.get_num_atoms(),claimed=new Set(),out=[];
+ let nbr=null;
+ try{const info=JSON.parse(mol.get_json()).molecules[0];nbr=info.atoms.map(()=>[]);for(const b of info.bonds){nbr[b.atoms[0]].push(b.atoms[1]);nbr[b.atoms[1]].push(b.atoms[0])}}catch{}
+ const terminal=(attach,atoms)=>{if(!nbr)return false;const set=new Set(atoms);
+   return atoms.every((a,i)=>nbr[a].every(b=>set.has(b)||i===0&&b===attach))&&nbr[attach].filter(b=>set.has(b)).length===1};
+ // labels read in the drawing are matched first, so a longer drawn label (BnHN) is not split (Bn + NH)
+ for(const [label,rev,smarts,loose] of seenPatterns(seen).concat(ABBREVIATIONS)){
+   let q;
+   try{
+     q=rd.get_qmol(smarts);
+     const found=JSON.parse(mol.get_substruct_matches(q)||'[]');
+     for(const m of Array.isArray(found)?found:[found]){
+       const [attach,...atoms]=m.atoms||[];
+       if(attach===undefined||!atoms.length||claimed.has(attach)||atoms.some(a=>claimed.has(a)))continue;
+       if(loose&&!terminal(attach,atoms))continue;
+       // At least two drawn atoms remain outside the label.
+       if(n-atoms.length<2)continue;
+       atoms.forEach(a=>claimed.add(a));
+       out.push({label,rev,attach,first:atoms[0],atoms});
+     }
+   }catch{}finally{q?.delete()}
+ }
+ // A label read as often as its group occurs marks every such group as drawn with a label.
+ const count=new Map();for(const {name} of seen)count.set(name,(count.get(name)||0)+1);
+ for(const k of out){const c=count.get(k.label),m=out.filter(x=>x.label===k.label).length;if(c&&c>=m)k.seen=true}
+ return out;
+}
+// Terminal methyl groups outside abbreviations; tried together as "Me" labels.
+function findMethyls(rd,mol,groups){
+ const used=new Set(groups.flatMap(k=>k.atoms)),out=[];let q;
+ try{
+   q=rd.get_qmol('*-[CH3;D1]');
+   const found=JSON.parse(mol.get_substruct_matches(q)||'[]');
+   for(const m of Array.isArray(found)?found:[found]){
+     const [attach,first]=m.atoms||[];
+     if(first!==undefined&&!used.has(first))out.push({label:'Me',rev:'Me',attach,first,atoms:[first],me:true});
+   }
+ }catch{}finally{q?.delete()}
+ return out;
+}
+// A layout in which each chosen group is one labelled node at its first atom.
+// Type "A" marks the node as a label for registration.
+function collapseBlock(block,groups){
+ const g=parseBlock(block),hidden=new Set(),first=new Map();
+ for(const k of groups){k.atoms.slice(1).forEach(a=>hidden.add(a));first.set(k.first,('A'+Math.min(9,k.label.length)).padEnd(3))}
+ const keep=g.points.map((_,i)=>i).filter(i=>!hidden.has(i)),index=new Map(keep.map((a,k)=>[a,k]));
+ const n=g.points.length,lines=g.l.slice(0,3),f3=v=>String(v).padStart(3);
+ const bonds=[];
+ g.bonds.forEach(([a,b],i)=>{if(index.has(a)&&index.has(b))bonds.push(f3(index.get(a)+1)+f3(index.get(b)+1)+g.l[4+n+i].slice(6))});
+ lines.push(f3(keep.length)+f3(bonds.length)+g.l[3].slice(6));
+ for(const i of keep){const s=g.l[4+i];lines.push(first.has(i)?s.slice(0,31)+first.get(i)+s.slice(34):s)}
+ return {block:lines.concat(bonds,['M  END']).join('\n'),keep};
+}
+// Place hidden group atoms by turning their clean geometry onto the posed attachment bond.
+// Rest-of-molecule coordinates and wedges come from the posed collapsed block.
+function expandBlock(seed,posed,keep,groups,inkAt=null){
+ const g=parseBlock(seed),c=parseBlock(posed),n=g.points.length,pts=g.points.map(()=>null);
+ keep.forEach((a,k)=>{pts[a]=c.points[k]});
+ const unit=typical(c)/typical(g);
+ for(const k of groups){
+   const A=pts[k.attach],T=g.points,t0=T[k.attach],t1=T[k.first],p1=pts[k.first];
+   const turn=Math.atan2(p1[1]-A[1],p1[0]-A[0])-Math.atan2(t1[1]-t0[1],t1[0]-t0[0]);
+   const place=mirror=>k.atoms.map(a=>{
+     let x=T[a][0]-t0[0],y=T[a][1]-t0[1];
+     if(mirror){const u=t1[0]-t0[0],v=t1[1]-t0[1],l=u*u+v*v,d=(x*u+y*v)/l;x=2*d*u-x;y=2*d*v-y}
+     const cs=Math.cos(turn),sn=Math.sin(turn);
+     return [A[0]+unit*(x*cs-y*sn),A[1]+unit*(x*sn+y*cs)];
+   });
+   const clear=q=>Math.min(...q.flatMap(p=>pts.filter((r,i)=>r&&!k.atoms.includes(i)).map(r=>length2d(p,r))));
+   const inner=g.bonds.filter(([u,v])=>k.atoms.includes(u)&&k.atoms.includes(v));
+   const ink=q=>{if(!inkAt)return 0;let s=0;for(const [u,v] of inner){const A=q[k.atoms.indexOf(u)],B=q[k.atoms.indexOf(v)];for(let t=2;t<=5;t++){const f=t/7;s+=inkAt(A[0]+(B[0]-A[0])*f,A[1]+(B[1]-A[1])*f)}}return s};
+   // Follow drawn strokes when the original shows the group; otherwise keep it clear of the rest.
+   const a=place(false),b=place(true),ia=ink(a),ib=ink(b);
+   const best=Math.abs(ia-ib)>.5?(ib>ia?b:a):clear(b)>clear(a)+.01?b:a;
+   k.atoms.forEach((i,j)=>{pts[i]=best[j]});
+ }
+ const lines=g.l.slice(),f=x=>x.toFixed(4).padStart(10),index=new Map(keep.map((a,k)=>[a,k]));
+ pts.forEach(([x,y],i)=>{lines[4+i]=f(x)+f(-y)+lines[4+i].slice(20)});
+ // Wedge directions may have been swapped by a reflected layout of the collapsed graph.
+ const posedBond=new Map(c.bonds.map(([a,b],i)=>[keep[a]+','+keep[b],c.l[4+c.points.length+i]]));
+ g.bonds.forEach(([a,b],i)=>{const s=posedBond.get(a+','+b);if(s)lines[4+n+i]=g.l[4+n+i].slice(0,6)+s.slice(6)});
+ return lines.join('\n');
+}
+// Candidate subsets of groups to test as drawn labels.
+function groupSubsets(groups,methyls=[]){
+ const k=groups.length,base=[[]],seen=groups.filter(x=>x.seen);
+ // groups whose labels the recognizer read come first
+ if(seen.length&&seen.length<k)base.push(seen);
+ if(k&&k<=3)for(let m=1;m<1<<k;m++)base.push(groups.filter((_,i)=>m>>i&1));
+ else if(k)base.push(groups,...groups.map(x=>[x]));
+ const out=base.slice(1);
+ if(methyls.length)for(const b of base)out.push(b.concat(methyls));
+ return out;
+}
+// Superatom S-groups keep the full structure in MOL and show the label in viewers that support them.
+function supMOL(block,groups){
+ if(!groups.length)return block;
+ const l=block.split('\n'),end=l.findIndex(s=>s.startsWith('M  END'));
+ const g=parseBlock(block),p=(v,w)=>String(v).padStart(w),out=[];
+ for(let s=0;s<groups.length;s+=8){
+   const part=groups.slice(s,s+8);
+   out.push('M  STY'+p(part.length,3)+part.map((_,j)=>' '+p(s+j+1,3)+' SUP').join(''));
+ }
+ groups.forEach((k,j)=>{
+   const id=j+1,atoms=k.atoms.map(a=>a+1);
+   for(let s=0;s<atoms.length;s+=15){const part=atoms.slice(s,s+15);out.push('M  SAL '+p(id,3)+p(part.length,3)+part.map(a=>' '+p(a,3)).join(''))}
+   const cross=g.bonds.findIndex(([a,b])=>a===k.attach&&b===k.first||b===k.attach&&a===k.first)+1;
+   out.push('M  SBL '+p(id,3)+'  1 '+p(cross,3));
+   out.push('M  SMT '+p(id,3)+' '+k.label);
+ });
+ l.splice(end<0?l.length:end,0,...out);
+ return l.join('\n');
+}
+// Groups to draw as labels for a style: '' follows the original, 'full' none, 'all' every group.
+function labelGroups(style){
+ const all=style.groups||[];
+ return style.abbr==='full'?[]:style.abbr==='all'?all:all.filter((_,i)=>(style.auto||[]).includes(i));
+}
+
+// Reversed spellings used on the left of a bond.
+const REVERSED={MeO:'OMe',EtO:'OEt',PhO:'OPh',BnO:'OBn',AcO:'OAc',BzO:'OBz',PivO:'OPiv',TsO:'OTs',MsO:'OMs',TfO:'OTf',TMSO:'OTMS',
+  TESO:'OTES',TBSO:'OTBS',TBDMSO:'OTBDMS',TIPSO:'OTIPS',TBDPSO:'OTBDPS',MOMO:'OMOM',PMBO:'OPMB',THPO:'OTHP',BocO:'OBoc',AcS:'SAc',
+  MeS:'SMe',PhS:'SPh',HO:'OH',HS:'SH',H2N:'NH2',MeHN:'NHMe',Me2N:'NMe2',BocHN:'NHBoc',AcHN:'NHAc',TsHN:'NHTs',CbzHN:'NHCbz',
+  NC:'CN',F3C:'CF3',HO2C:'CO2H',HOOC:'CO2H',MeO2C:'CO2Me',MeOOC:'CO2Me',EtO2C:'CO2Et',EtOOC:'CO2Et',tBuO2C:'CO2tBu',BnO2C:'CO2Bn',
+  OHC:'CHO',F3CO:'OCF3',MeO2S:'SO2Me',FmocHN:'NHFmoc',O2N:'NO2',PhthN:'NPhth',TrS:'STr',TrtS:'STrt',EEO:'OEE',PhHN:'NHPh',
+  BnHN:'NHBn',NAPO:'ONAP',pinB:'Bpin'};
+// Labels the recognizer writes as "*" with an <a>index:label</a> note. Each fragment's first atom
+// bonds to the rest of the molecule. Only unambiguous groups are expanded; nitro is the one charged group.
+const EXPANSIONS=(()=>{
+ const t={Me:'C',Et:'CC',Pr:'CCC',nPr:'CCC','n-Pr':'CCC',iPr:'C(C)C','i-Pr':'C(C)C',Bu:'CCCC',nBu:'CCCC','n-Bu':'CCCC',
+  tBu:'C(C)(C)C','t-Bu':'C(C)(C)C',iBu:'CC(C)C',Ph:'c%91ccccc%91',Bn:'Cc%91ccccc%91',Cy:'C%91CCCCC%91',Ac:'C(C)=O',Bz:'C(=O)c%91ccccc%91',
+  Piv:'C(=O)C(C)(C)C',Boc:'C(=O)OC(C)(C)C',Cbz:'C(=O)OCc%91ccccc%91',Ts:'S(=O)(=O)c%91ccc(C)cc%91',Ms:'S(=O)(=O)C',Tf:'S(=O)(=O)C(F)(F)F',
+  TMS:'[Si](C)(C)C',TES:'[Si](CC)(CC)CC',TBS:'[Si](C)(C)C(C)(C)C',TBDMS:'[Si](C)(C)C(C)(C)C',TIPS:'[Si](C(C)C)(C(C)C)C(C)C',
+  TBDPS:'[Si](c%91ccccc%91)(c%91ccccc%91)C(C)(C)C',PMB:'Cc%91ccc(OC)cc%91',PMP:'c%91ccc(OC)cc%91',MOM:'COC',THP:'C%91CCCCO%91',
+  CF3:'C(F)(F)F',CN:'C#N',CO2H:'C(=O)O',COOH:'C(=O)O',CO2Me:'C(=O)OC',COOMe:'C(=O)OC',CO2Et:'C(=O)OCC',COOEt:'C(=O)OCC',
+  CO2tBu:'C(=O)OC(C)(C)C',CO2Bn:'C(=O)OCc%91ccccc%91',CHO:'C=O',NH2:'N',NHMe:'NC',NMe2:'N(C)C',NHBoc:'NC(=O)OC(C)(C)C',
+  NHAc:'NC(C)=O',NHTs:'NS(=O)(=O)c%91ccc(C)cc%91',NHCbz:'NC(=O)OCc%91ccccc%91',OH:'O',SH:'S',SMe:'SC',SPh:'Sc%91ccccc%91',
+  OMe:'OC',OEt:'OCC',OPh:'Oc%91ccccc%91',OBn:'OCc%91ccccc%91',OAc:'OC(C)=O',OBz:'OC(=O)c%91ccccc%91',OPiv:'OC(=O)C(C)(C)C',
+  OTs:'OS(=O)(=O)c%91ccc(C)cc%91',OMs:'OS(=O)(=O)C',OTf:'OS(=O)(=O)C(F)(F)F',OTMS:'O[Si](C)(C)C',OTES:'O[Si](CC)(CC)CC',
+  OTBS:'O[Si](C)(C)C(C)(C)C',OTBDMS:'O[Si](C)(C)C(C)(C)C',OTIPS:'O[Si](C(C)C)(C(C)C)C(C)C',OTBDPS:'O[Si](c%91ccccc%91)(c%91ccccc%91)C(C)(C)C',
+  OMOM:'OCOC',OPMB:'OCc%91ccc(OC)cc%91',OTHP:'OC%91CCCCO%91',OBoc:'OC(=O)OC(C)(C)C',SAc:'SC(C)=O',OCF3:'OC(F)(F)F',SO2Me:'S(=O)(=O)C',NO2:'[N+](=O)[O-]',
+  'i-Bu':'CC(C)C',sBu:'C(C)CC','s-Bu':'C(C)CC',Tol:'c%91ccc(C)cc%91','p-Tol':'c%91ccc(C)cc%91',
+  Fmoc:'C(=O)OCC%91c%92ccccc%92-c%92ccccc%92%91',NHFmoc:'NC(=O)OCC%91c%92ccccc%92-c%92ccccc%92%91',
+  Bpin:'B%91OC(C)(C)C(C)(C)O%91',NPhth:'N%91C(=O)c%92ccccc%92C%91=O',
+  All:'CC=C',Allyl:'CC=C',Tr:'C(c%91ccccc%91)(c%91ccccc%91)c%91ccccc%91',Trt:'C(c%91ccccc%91)(c%91ccccc%91)c%91ccccc%91',
+  STr:'SC(c%91ccccc%91)(c%91ccccc%91)c%91ccccc%91',STrt:'SC(c%91ccccc%91)(c%91ccccc%91)c%91ccccc%91',
+  EE:'C(C)OCC',OEE:'OC(C)OCC',NHPh:'Nc%91ccccc%91',NHBn:'NCc%91ccccc%91',
+  NAP:'Cc%91ccc%92ccccc%92c%91',ONAP:'OCc%91ccc%92ccccc%92c%91',
+  'p-BrC6H4':'c%91ccc(Br)cc%91','p-Br-C6H4':'c%91ccc(Br)cc%91',C6H5:'c%91ccccc%91'};
+ for(const [a,b] of Object.entries(REVERSED))t[a]=t[b];
+ return t;
+})();
+// Labels read by the last expandLabels call, as written ({name: canonical label, text: spelling}).
+let SEEN_LABELS=[];
+// Returns plain SMILES, or null when a label or annotation cannot be expanded safely.
+function expandLabels(raw){
+ const [smi,notes='']=raw.split('<sep>');
+ const labels=new Map();SEEN_LABELS=[];
+ const rest=notes.replace(/<a>(\d+):([^<]+)<\/a>/g,(_,i,l)=>{labels.set(+i,l.replace(/[\s_]/g,''));return ''});
+ if(rest.trim()||/[<>|{}\s]/.test(smi))return null;
+ if(!smi.includes('*'))return labels.size?null:smi;
+ const atom=/\[[^\]]+\]|Br|Cl|[BCNOPSFI]|[bcnops]|\*/g;let k=-1,out='',last=0,bad=false;
+ for(const m of smi.matchAll(atom)){
+   k++;
+   if(m[0]!=='*'&&!/^\[\d*\*\]$/.test(m[0]))continue;
+   const text=labels.get(k),frag=EXPANSIONS[text];
+   if(!frag){bad=true;break}
+   SEEN_LABELS.push({name:REVERSED[text]||text,text});
+   // Write the first atom in place and the remainder as a branch, so ring digits stay on the first atom.
+   const head=frag.match(/^(\[[^\]]+\]|Br|Cl|[A-Za-z])/)[0];
+   let tail=frag.slice(head.length);
+   const own=tail.match(/^(%\d\d|\d)*/)[0];tail=tail.slice(own.length);
+   // Every remaining substituent of the first atom becomes a branch.
+   let branches='';
+   while(tail[0]==='('){let depth=0,j=0;for(;j<tail.length;j++){if(tail[j]==='(')depth++;else if(tail[j]===')'&&!--depth)break}
+     branches+=tail.slice(0,j+1);tail=tail.slice(j+1)}
+   const digits=smi.slice(m.index+m[0].length).match(/^(%\d\d|\d)*/)[0];
+   out+=smi.slice(last,m.index)+head+digits+own+branches+(tail?'('+tail+')':'');
+   last=m.index+m[0].length+digits.length;labels.delete(k);
+ }
+ if(bad||labels.size){SEEN_LABELS=[];return null}
+ return out+smi.slice(last);
+}
