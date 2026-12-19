@@ -635,13 +635,15 @@ function tracedPoseAs(r,t,sigma){
       const h=t.labels.find(l=>!nodeLabs.has(l)&&/^H[23]?$/.test(l.text)&&Math.abs(l.boxes[0].x+l.boxes[0].w/2-bb.x-bb.w/2)<.4*t.cap&&Math.max(l.boxes[0].y-(bb.y+bb.h),bb.y-(l.boxes[0].y+l.boxes[0].h))<.5*t.cap);
       if(h){nd.text+=h.text;nd.hpos=h.boxes[0].y<bb.y?'above':'below';nodeLabs.add(h)}})}
   // a group written above or below an N without a line to it (Ac over the N of an indoline) is its substituent
+  // (the connection has no line, so it is not checked against ink)
+  const stackEdge=new Set();
   {const taken=new Set();G.nodes.forEach((nd,i)=>{if(G.alive[i]&&nd.lab)taken.add(nd.lab)});const cap=t.cap;
     const box=l=>{const x0=Math.min(...l.boxes.map(b=>b.x)),x1=Math.max(...l.boxes.map(b=>b.x+b.w)),y0=Math.min(...l.boxes.map(b=>b.y)),y1=Math.max(...l.boxes.map(b=>b.y+b.h));return {x0,x1,y0,y1}};
     G.nodes.forEach((nd,i)=>{if(!G.alive[i]||nd.kind!=='label'||nd.text!=='N'||!nd.lab||G.adj[i].size<2)return;const n=box(nd.lab),cx=(n.x0+n.x1)/2;
       const o=t.labels.find(l=>{if(taken.has(l)||!TRACE_GROUPS[labelFix(l.text)])return false;const b=box(l);
         return Math.abs((b.x0+b.x1)/2-cx)<.6*cap&&Math.max(b.y0-n.y1,n.y0-b.y1)<.5*cap&&Math.max(b.y0-n.y1,n.y0-b.y1)>-.2*cap});
       if(!o)return;const b=box(o),k=G.nodes.push({x:(b.x0+b.x1)/2,y:(b.y0+b.y1)/2,kind:'label',text:labelFix(o.text),lab:o})-1;
-      G.adj.push(new Set([i]));G.alive.push(true);G.adj[i].add(k);taken.add(o)})}
+      G.adj.push(new Set([i]));G.alive.push(true);G.adj[i].add(k);taken.add(o);stackEdge.add(ekey(i,k))})}
   const {linear,gm}=linearAlkynes(g);
   // (tried as drawn first: an alkyne drawn with its own bends keeps its points)
   const mapPass=gg=>{let res=null;for(let b=0;b<=3&&!res;b++)res=mapAtoms(gg,G,b,1500);
@@ -681,7 +683,7 @@ function tracedPoseAs(r,t,sigma){
     const s0=A.kind==='label'?.4:.15,s1=B.kind==='label'?.6:.85;if(s1<=s0)return;
     let on=0,k=0;for(let i=0;i<=6;i++){const u=s0+(s1-s0)*i/6;k++;if(ink(A.x+(B.x-A.x)*u,A.y+(B.y-A.y)*u))on++}
     total++;if(on/k>=.6)onInk++};
-  g.bonds.forEach(([a,b],bi)=>{if(!skipped.has(a)&&!skipped.has(b)&&drawn.get(bi)?.kind!=='hash')onLine(a,b)});
+  g.bonds.forEach(([a,b],bi)=>{if(!skipped.has(a)&&!skipped.has(b)&&drawn.get(bi)?.kind!=='hash'&&!stackEdge.has(ekey(f.get(a),f.get(b))))onLine(a,b)});
   // an alkyne run drawn in line: the line between its two outer neighbours
   for(const run of lin){const p=run[0],q=run[run.length-1];if(!skipped.has(p)&&!skipped.has(q))onLine(p,q)}
   if(!total||onInk/total<.85)return (poseWhy='p6',null);
