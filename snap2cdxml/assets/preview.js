@@ -17,7 +17,7 @@ function acsPreview(xml,highlight=[]){
  // Nodes inside an abbreviation fragment are hidden behind its label.
  for(const e of root.querySelectorAll('page > fragment > n')){
   const [x,y]=at(e),t=e.querySelector(':scope > t'),label=t?.querySelector('s');
-  const a={x,y,id:e.id,z:read(e,'Element',6),s:label?.textContent||'',font:read(label||root,'size',font),right:t?.getAttribute('Justification')==='Right',frag:e.getAttribute('NodeType')==='Fragment',stack:e.getAttribute('LabelDisplay'),chg:read(e,'Charge',0),adj:[],i:atoms.length};
+  const a={x,y,id:e.id,z:read(e,'Element',6),s:t?.textContent||'',font:read(label||root,'size',font),right:t?.getAttribute('Justification')==='Right',frag:e.getAttribute('NodeType')==='Fragment',stack:e.getAttribute('LabelDisplay'),chg:read(e,'Charge',0),adj:[],i:atoms.length};
   atoms.push(a);nodes.set(a.id,a);
  }
  for(const e of root.querySelectorAll('page > fragment > b')){
@@ -40,9 +40,10 @@ function acsPreview(xml,highlight=[]){
   const s=a.s,left=a.right;
   // a charge typed after the symbol (N+, C-) is set as a superscript
   const tail=a.chg?(/[+-]+$/.exec(s)?.[0]||''):'',body=tail?s.slice(0,-tail.length):s;
-  const chunks=(body.match(/[0-9]+|[^0-9]+/g)||[]).map(t=>{
-   const sub=/^\d+$/.test(t),size=a.font*(sub?.72:1);
-   return {t,sub,size,w:tw(t,size)};
+  // the t of t-Bu is set in italics
+  const chunks=(body.match(/(?<![A-Za-z])t(?=-[A-Z])|[0-9]+|(?:(?!(?<![A-Za-z])t-[A-Z])[^0-9])+/g)||[]).map(t=>{
+   const sub=/^\d+$/.test(t),size=a.font*(sub?.72:1),it=t==='t';
+   return {t,sub,it,size,w:tw(t,size)};
   });
   if(tail){const t=tail.replace(/-/g,'\u2212'),size=a.font*.72;chunks.push({t,sup:true,size,w:tw(t,size)})}
   const w=chunks.reduce((acc,c)=>acc+c.w,0),anchor=tw(key,a.font);
@@ -66,7 +67,7 @@ function acsPreview(xml,highlight=[]){
   bound(x,y,w,h);
   let row='',off=x;
   for(const chunk of chunks){
-    row+='<text x="'+f(off)+'" y="'+f(a.y+a.font*(chunk.sub?.56:chunk.sup?-.05:.35))+'" font-size="'+chunk.size+'">'+esc(chunk.t)+'</text>';
+    row+='<text x="'+f(off)+'" y="'+f(a.y+a.font*(chunk.sub?.56:chunk.sup?-.05:.35))+'" font-size="'+chunk.size+'"'+(chunk.it?' font-style="italic"':'')+'>'+esc(chunk.t)+'</text>';
     off+=chunk.w;
   }
   labels.push(row);
