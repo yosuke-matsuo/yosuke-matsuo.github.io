@@ -8,10 +8,10 @@
 //   ignored = other lines that are not coordinates, each { line, text }
 //   notices = things to tell the user, each { kind, ... }
 // Line numbers are 1-based. Coordinates are returned in angstrom.
-import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261219-1';
-import { readFormat } from './formats.js?v=20261219-1';
-import { findBonds } from './analyze.js?v=20261219-1';
-import { gaussianUnits } from './export.js?v=20261219-1';
+import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261219-2';
+import { readFormat } from './formats.js?v=20261219-2';
+import { findBonds } from './analyze.js?v=20261219-2';
+import { gaussianUnits } from './export.js?v=20261219-2';
 
 const DUMMY = new Set(['X', 'Xx', 'Bq', 'Tv', 'Q', 'Du', 'Lp', 'Gh']);
 const MINUS_CLASS = '−–—‐‑‒﹣˗➖';
@@ -815,6 +815,7 @@ function parseLines(rawLines, options) {
   readSideBySide(ctx, cellNames);
   markNumberRuns(ctx);
   readAtomLines(ctx);
+  dropTableRows(ctx);
   classifyText(ctx);
   markPageHeads(ctx);
   markRouteUnits(ctx);
@@ -1058,6 +1059,31 @@ function readSideBySide(ctx, cellNames) {
   // start with the atom number of the left column only ("1 C x y z C x y z")
   const groupsOf = i => {
     let t = tokens[i];
+    // every column with its atom number ("1 O x y z 46 C x y z"): the numbers give the order of the atoms
+    if (t.length % 5 === 0 && t.length >= 5) {
+      const g = [];
+      for (let k = 0; k < t.length; k += 5) {
+        const el = /^\d{1,5}$/.test(t[k]) && !isNum(t[k + 1]) && elementOf(t[k + 1]), xyz = t.slice(k + 2, k + 5);
+        if (!el || el.dummy || !xyz.every(isNum) || !xyz.some(hasDot)) { g.length = 0; break; }
+        g.push(Object.assign(atom(el, xyz), { index: +t[k] }));
+      }
+      if (g.length) { g.bySymbol = true; g.indexed = true; return g; }
+    }
+    // Gaussian rows run on in one line ("6 0 x y z 16 0 x y z", atomic number and atomic type), after a heading
+    // ("Standard orientation 1 0 x y z ..."): read in the order of the text
+    {
+      let s = 0; while (s < t.length && /^[A-Za-z][A-Za-z:]*$/.test(t[s])) s++;
+      const u = t.slice(s);
+      if ((u.length >= 10 || (u.length === 5 && /orientation:?$/i.test(t.slice(0, s).join(' ')))) && u.length % 5 === 0) {
+        const g = [];
+        for (let k = 0; k < u.length; k += 5) {
+          const z = +u[k], xyz = u.slice(k + 2, k + 5);
+          if (!/^\d{1,3}$/.test(u[k]) || z < 1 || z > 118 || !/^-?[01]$/.test(u[k + 1]) || !xyz.every(hasDot)) { g.length = 0; break; }
+          g.push(atom({ z, sym: SYMBOLS[z] }, xyz));
+        }
+        if (g.length) { g.byNumber = true; g.gaussian = true; g.headed = s > 0; return g; }
+      }
+    }
     if (t.length % 4 === 1 && /^\d{1,4}$/.test(t[0]) && !isNum(t[1]) && elementOf(t[1])) t = t.slice(1);
     if (t.length < 4 || t.length % 4 || !t.some(hasDot)) return null;
     const g = [];
@@ -1074,7 +1100,7 @@ function readSideBySide(ctx, cellNames) {
   };
   for (let i = 0; i < N; i++) {
     if (rec[i] || !tokens[i].length) continue;
-    const first = groupsOf(i); if (!first || first.length < 2) continue;
+    const first = groupsOf(i); if (!first || (first.length < 2 && !first.gaussian)) continue;
     // atoms run on in one line ("C x y z C x y z ..." for a whole page), or a line after such a line (page lines between
     // them), are read in the order of the text, not as columns of a table
     const runOnBefore = () => {
@@ -1093,8 +1119,8 @@ function readSideBySide(ctx, cellNames) {
       }
       return 0;
     };
-    if (options.columns !== 'split' && (first.length >= 10 || (first.length >= 6 && nextWidth() > first.length) || runOnBefore())) {
-      rec[i] = { cls: 'columnRow', atoms: first, runOn: true };
+    if (first.gaussian || options.columns !== 'split' && (first.length >= 10 || (first.length >= 6 && nextWidth() > first.length) || runOnBefore())) {
+      rec[i] = { cls: 'columnRow', atoms: first, runOn: true, ...(first.headed ? { headed: true } : {}) };
       noteFixes(i, cleaned[i].fixes);
       fixes.push({ line: i + 1, kind: 'runOn', text: `${first.length}` });
       continue;
@@ -1120,7 +1146,11 @@ function readSideBySide(ctx, cellNames) {
     // when the left columns end first. Each run of such rows goes to the columns its atoms have more bonds to
     // (the left columns when the count is the same).
     const placed = Array.from({ length: cols }, () => []);
-    if (grid.every(g => g.length === cols)) grid.forEach(g => g.forEach((a, c) => placed[c].push(a)));
+    // atom numbers 1 to n, each once, in every column: one list in the order of the numbers (the columns of a page are
+    // its parts, "1–45 | 46–90", then the next page, "91–138 | 139–186")
+    const numbered = grid.flat().sort((a, b) => a.index - b.index);
+    if (grid.every(g => g.indexed) && numbered.every((a, k) => a.index === k + 1)) placed[0].push(...numbered);
+    else if (grid.every(g => g.length === cols)) grid.forEach(g => g.forEach((a, c) => placed[c].push(a)));
     else {
       const pos = new Map(grid.flat().map(a => [a, coordsOf(a)]));
       const dist = (a, b) => { const p = pos.get(a), q = pos.get(b); return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); };
@@ -1245,7 +1275,8 @@ function readAtomLines(ctx) {
     }
     // a prefix of an atom line (element or numbers) followed by lines with the rest of the numbers
     const e0 = elementOf(t[0]), e1 = t.length > 1 && isIndex(t[0]) ? elementOf(t[1]) : null;
-    const lead = e0 && !isNum(t[0]) ? 1 : e1 && !isNum(t[1]) ? 2 : 0;
+    // a lower-case letter alone on its line is a footnote mark of a table ("d ⏎ 2.4148 2.3179 0.097"), not an atom
+    const lead = e0 && !isNum(t[0]) && !(t.length === 1 && /^[a-z]$/.test(t[0])) ? 1 : e1 && !isNum(t[1]) ? 2 : 0;
     // an atomic number alone on its line, right before the line with its element ("6 ⏎ C 2.518656 ⏎ -0.826577 1.255396",
     // a PDFium copy of a "6 C x y z" table): taken as the first column when such lines repeat; a whole atom row after it
     // must not be followed by another atom row (the count line, an atom-like title and the atoms of an XYZ block,
@@ -1282,6 +1313,23 @@ function readAtomLines(ctx) {
     }
     rec[i] = { cls: 'text' };
   }
+}
+
+// After stage 2 of parseLines: a lone atom line between rows of the same shape that are not atoms is a row of a
+// table of values ("A -0.06 -0.06 -0.31 -0.24 ⏎ I 0.5 0.5 0.19 -0.72 ⏎ ∆E 0.89 0.89 0.75 -0.86")
+function dropTableRows(ctx) {
+  const { N, tokens, rec } = ctx;
+  const isAtom = k => k >= 0 && k < N && rec[k] && ['atom', 'cont', 'columnRow'].includes(rec[k].cls);
+  // the other rows are labelled with no element ("A", "χ"; not "Na+", "13C" or "H", which may be atoms that could not be read)
+  const elementLike = x => { const m = /^\d*([A-Za-z]{1,2})/.exec(x); return !!m && (!!elementOf(m[1]) || !!elementOf(m[1][0])); };
+  const shape = k => k >= 0 && k < N && tokens[k].length >= 4 && !isNum(tokens[k][0]) && !elementLike(tokens[k][0]) && tokens[k].slice(1).every(isNum) ? tokens[k].length : 0;
+  const drop = [];
+  for (let i = 0; i < N; i++) {
+    if (rec[i]?.cls !== 'atom' || isAtom(i - 1) || isAtom(i + 1)) continue;
+    const n = tokens[i].length;
+    if ([i - 1, i + 1].some(k => shape(k) === n && !isAtom(k))) drop.push(i);
+  }
+  for (const i of drop) rec[i] = { cls: 'text' };
 }
 
 // Stage 3 of parseLines: what the lines of text are.
@@ -1560,6 +1608,8 @@ function buildStructures(ctx, runs) {
         // rows of two different side-by-side tables are not joined
         const tableOf = x => x.atoms.find(t => t.table)?.table;
         if (tableOf(prev) && tableOf(next) && tableOf(prev) !== tableOf(next)) break;
+        // rows after a heading on their own line ("Standard orientation 1 0 x y z") start a structure
+        if (rec[next.from]?.headed) break;
         if (!(serial || pageOnly || goesOn || midName || unreadable || pieces || onePageBreak || figureBreak)) break;
         if (figureBreak && !(serial || pageOnly || goesOn || midName || unreadable || pieces || onePageBreak)) fixes.push({ line: next.from + 1, kind: 'figureJoined', text: `${prev.to + 1}–${next.from + 1}` });
         if (pieces && !(serial || pageOnly || goesOn || midName || unreadable)) fixes.push({ line: next.from + 1, kind: 'blankJoined', text: `${prev.to + 1}–${next.from + 1}` });
