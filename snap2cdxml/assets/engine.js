@@ -262,9 +262,9 @@ function drawnHydrogens(rd,smi){
     return [...out];
   }catch{return []}finally{m?.delete()}
 }
-// Label text as CDXML runs: the t of t-Bu in italics (ACS style), the rest as a formula with subscript digits.
+// Label text as CDXML runs: the t of t-Bu (and i-, s-, n-) in italics (ACS style), the rest as a formula with subscript digits.
 function labelRuns(text,size){
-  return text.split(/(?<![A-Za-z])(t)(?=-[A-Z])/).filter(x=>x).map((x,i,a)=>'<s font="3" size="'+size+'" face="'+(x==='t'&&a[i+1]?.startsWith('-')?2:96)+'">'+x+'</s>').join('');
+  return text.split(/(?<![A-Za-z])([tisn])(?=-[A-Z])/).filter(x=>x).map((x,i,a)=>'<s font="3" size="'+size+'" face="'+(/^[tisn]$/.test(x)&&a[i+1]?.startsWith('-')?2:96)+'">'+x+'</s>').join('');
 }
 function convert(rd,smi,seen=[],rep=null){
   const {main,hcl}=splitSalt(smi);
