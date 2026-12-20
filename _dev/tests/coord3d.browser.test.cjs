@@ -551,11 +551,22 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
     await drop(false); await p.waitForTimeout(400);
     ok((await p.$$eval('#structureTable tbody tr', r => r.length)) === 1 && await p.isHidden('#compareControls') && await p.isHidden('#viewer2'), 'a file dropped without the Shift key replaces the input');
     await p.click('#mirror'); await p.waitForTimeout(300); await p.click('#addStructure'); await p.fill('#addPaste', xyz('water E', A)); await p.click('#addDo'); await p.waitForTimeout(400);
-    ok(await p.isHidden('#addDialog') && (await p.$$eval('#structureTable tbody tr', r => r.length)) === 2 && (await p.textContent('#tag2')) === '2: water E' && (await p.textContent('#fileStatus')).includes('追加しました'), 'a structure added after a mirror image (which reading the text again drops) is still counted and compared');
-    ok((await p.textContent('#saveStatus')).startsWith('入力を読み直したため'), 'adding a structure keeps the note that the mirror image and other edits were undone');
+    // the mirror image is not in the text, but it is kept when a structure is added (external review before 1.0.0)
+    const kept = await p.$$eval('#structureTable tbody tr', r => r.map(x => x.textContent));
+    ok(await p.isHidden('#addDialog') && kept.length === 3 && kept.some(x => x.includes('（鏡像）')) && (await p.textContent('#tag2')) === '2: water E' && (await p.textContent('#fileStatus')).includes('追加しました'), `a structure added after a mirror image is compared, and the mirror image is kept (${kept.length} rows)`);
+    ok(!(await p.textContent('#saveStatus')).startsWith('入力を読み直したため'), 'no note that edits were undone when nothing was lost');
     ok(!p.errors.length && !p.other.length, `no errors and no outside requests (${p.errors} ${p.other})`); await p.close();
   }
 
+  // saving or copying right after typing uses the text as it is, not the result read before the change (external review before 1.0.0)
+  {
+    const p = await open('');
+    await p.fill('#paste', '3\nold\nO 0 0 0.1173\nH 0 0.7572 -0.4692\nH 0 -0.7572 -0.4692\n'); await p.waitForSelector('#quickSave', { state: 'visible' });
+    await p.fill('#paste', '3\nnew\nO 0 0 0.2173\nH 0 0.7572 -0.4692\nH 0 -0.7572 -0.4692\n');
+    const f = await saved(p, () => p.click('#saveFile'));
+    ok(f.name === 'new.xyz' && f.text.includes('0.21730000'), `a file saved at once after an edit holds the edited structure (${f.name})`);
+    ok(!p.errors.length && !p.other.length, `no errors and no outside requests (${p.errors} ${p.other})`); await p.close();
+  }
   // 9. a structure of a published paper opened by a link (?s=), also in English; an unknown name opens the empty page
   {
     const p = await open('?s=epicatechin-trimer', { keepSettingsClosed: true }); await p.waitForSelector('#structureTable tbody tr', { state: 'attached' });

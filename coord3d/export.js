@@ -1,5 +1,5 @@
 // Files written by Coord3D: XYZ, Gaussian input, ORCA input, CSV, PDB, MOL, SDF, MOL2. Coordinates are in angstrom.
-import { BOHR } from './elements.js?v=20261220-6';
+import { BOHR } from './elements.js?v=20261220-7';
 const num = (v, d = 8, w = 16) => (Object.is(Number(v.toFixed(d)), -0) ? 0 : v).toFixed(d).padStart(w);
 const sym = a => a.sym.padEnd(2);
 const oneLine = s => String(s || '').replace(/\s+/g, ' ').trim();
@@ -21,25 +21,37 @@ export function toXyz(structure, name) {
 export const toXyzAll = (structures, names) => structures.map((s, i) => toXyz(s, names[i])).join('');
 
 // Unit of the coordinates set by the Units keyword of a Gaussian route line (Units=AU, Units(AU), Units=(AU,Rad),
-// Units=Ang): 'bohr', 'angstrom' or null when the keyword is absent. Commas may already be spaces.
+// Units=Ang): 'bohr', 'angstrom', 'conflict' (both) or null when the keyword is absent. Commas may already be spaces.
+// A comment (from ! to the end of the line) is not read.
 export function gaussianUnits(route) {
-  const m = /\bunits\s*(?:=\s*(\([^)]*\)|[^\s/()]+)|(\([^)]*\)))/i.exec(String(route));
+  const m = /\bunits\s*(?:=\s*(\([^)]*\)|[^\s/()]+)|(\([^)]*\)))/i.exec(String(route).replace(/!.*/g, ''));
   if (!m) return null;
-  const opts = (m[1] || m[2]).replace(/[()]/g, ' ');
-  return /\bau\b/i.test(opts) ? 'bohr' : /\bang\b/i.test(opts) ? 'angstrom' : null;
+  const opts = (m[1] || m[2]).replace(/[()]/g, ' '), au = /\bau\b/i.test(opts), ang = /\bang\b/i.test(opts);
+  return au && ang ? 'conflict' : au ? 'bohr' : ang ? 'angstrom' : null;
 }
 
 // Gaussian input: route, blank, title, blank, charge and multiplicity, atoms, blank.
-// With Units=AU in the route, the coordinates are written in Bohr.
+// With Units=AU in the route, the coordinates are written in Bohr; with both AU and Ang the unit is unclear and null
+// is returned. Link 0 commands typed before the route ("%nprocshared=8 # opt") are written on lines of their own.
 export function toGjf(structure, name, { route, charge = 0, mult = 1 }) {
-  const r = oneLine(route) || '#', k = gaussianUnits(r) === 'bohr' ? 1 / BOHR : 1;
-  return [r.startsWith('#') ? r : '# ' + r, '', oneLine(name) || 'Title', '', `${charge} ${mult}`, ...structure.atoms.map(a => ` ${sym(a)}${num(a.x * k)}${num(a.y * k)}${num(a.zc * k)}`), '', ''].join('\n');
+  let r = oneLine(route) || '#', link0 = [];
+  if (r.startsWith('%')) {
+    const h = r.indexOf('#');
+    link0 = (h < 0 ? r : r.slice(0, h)).split(' ').filter(Boolean);
+    r = h < 0 ? '#' : r.slice(h);
+    if (link0.some(x => !x.startsWith('%'))) return null;
+  }
+  const u = gaussianUnits(r);
+  if (u === 'conflict') return null;
+  const k = u === 'bohr' ? 1 / BOHR : 1;
+  return [...link0, r.startsWith('#') ? r : '# ' + r, '', oneLine(name) || 'Title', '', `${charge} ${mult}`, ...structure.atoms.map(a => ` ${sym(a)}${num(a.x * k)}${num(a.y * k)}${num(a.zc * k)}`), '', ''].join('\n');
 }
 
 // Unit of the coordinates set on an ORCA keyword line: 'bohr' with Bohrs, 'angstrom' with Angs or neither,
 // null when both are given (ORCA 6 manual, 2.2.1: Angstrom is the default; ! Bohrs reads the coordinates in Bohr).
+// A comment (from # to the next # or the end of the line) is not read.
 export function orcaUnits(keywords) {
-  const s = String(keywords || ''), bohr = /(?:^|[\s!])bohrs(?=\s|$)/i.test(s), ang = /(?:^|[\s!])angs(?=\s|$)/i.test(s);
+  const s = String(keywords || '').replace(/#[^#]*(?:#|$)/g, ' '), bohr = /(?:^|[\s!])bohrs(?=\s|$)/i.test(s), ang = /(?:^|[\s!])angs(?=\s|$)/i.test(s);
   return bohr && ang ? null : bohr ? 'bohr' : 'angstrom';
 }
 
@@ -49,14 +61,15 @@ export function toOrca(structure, name, { keywords, charge = 0, mult = 1 }) {
   const k = oneLine(keywords) || '!', u = orcaUnits(k);
   if (!u) return null;
   const f = u === 'bohr' ? 1 / BOHR : 1;
-  return [`# ${oneLine(name)}`, k.startsWith('!') ? k : '! ' + k, '', `* xyz ${charge} ${mult}`, ...structure.atoms.map(a => `  ${sym(a)}${num(a.x * f)}${num(a.y * f)}${num(a.zc * f)}`), '*', ''].join('\n');
+  // a # in the name would end the comment line ("Conformer #1")
+  return [`# ${oneLine(name).replace(/#/g, '')}`, k.startsWith('!') ? k : '! ' + k, '', `* xyz ${charge} ${mult}`, ...structure.atoms.map(a => `  ${sym(a)}${num(a.x * f)}${num(a.y * f)}${num(a.zc * f)}`), '*', ''].join('\n');
 }
 
 const csvCell = v => (/[",\n\r]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
 // CSV: one row per atom. Names starting with = + - @ get a leading apostrophe so that spreadsheets do not run them.
 export function toCsv(structures, names) {
   const rows = [['structure', 'atom', 'element', 'atomic_number', 'x_angstrom', 'y_angstrom', 'z_angstrom']];
-  structures.forEach((s, k) => s.atoms.forEach((a, i) => rows.push([/^[=+\-@\t]/.test(oneLine(names[k])) ? "'" + oneLine(names[k]) : oneLine(names[k]), i + 1, a.sym, a.z, num(a.x, 8, 0), num(a.y, 8, 0), num(a.zc, 8, 0)])));
+  structures.forEach((s, k) => s.atoms.forEach((a, i) => rows.push([/^[=+\-@]/.test(oneLine(names[k])) ? "'" + oneLine(names[k]) : oneLine(names[k]), i + 1, a.sym, a.z, num(a.x, 8, 0), num(a.y, 8, 0), num(a.zc, 8, 0)])));
   return rows.map(r => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
 }
 
@@ -124,7 +137,9 @@ function sybylType(i, atoms, nb, charges) {
     case 'C':
       if (triple || double >= 2) return 'C.1';
       if (double) return 'C.2';
-      if (charges[i] > 0 && degree === 3) return 'C.cat';
+      // C.cat is for the centre of a guanidinium or amidinium ion (C bonded to two or three N) in the Tripos table; other
+      // carbocations are planar C.2
+      if (charges[i] > 0 && degree === 3) return list.filter(x => atoms[x.j].sym === 'N').length >= 2 ? 'C.cat' : 'C.2';
       return 'C.3';
     case 'N':
       if (triple || double >= 2) return 'N.1';
@@ -207,7 +222,8 @@ export function toMol2(structure, name, bonds, { orders, charges }) {
     const n = (count[a.sym] = (count[a.sym] || 0) + 1);
     lines.push(`${String(i + 1).padStart(w)} ${(a.sym + n).padEnd(5)}${f4(a.x)}${f4(a.y)}${f4(a.zc)} ${typeOf(i).padEnd(5)}  1 UNL1    0.0000`);
   });
-  // formal charges in the UNITY_ATOM_ATTR section (read by Open Babel and RDKit)
+  // formal charges in the UNITY_ATOM_ATTR section (read by Open Babel; RDKit does not read this section and sets the
+  // charges of N and O from their types, so a charged C becomes a radical there)
   const charged = charges.map((q, i) => [i + 1, q]).filter(([, q]) => q);
   if (charged.length) { lines.push('@<TRIPOS>UNITY_ATOM_ATTR'); for (const [i, q] of charged) lines.push(`${i} 1`, `charge ${q}`); }
   lines.push('@<TRIPOS>BOND');
