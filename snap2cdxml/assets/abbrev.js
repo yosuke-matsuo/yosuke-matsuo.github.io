@@ -184,8 +184,10 @@ function genericMOL(block,generic=GENERIC){
  const end=l.findIndex(s=>s.startsWith('M  END'));l.splice(end<0?l.length:end,0,...out);return l.join('\n')}
 // Groups to draw as labels for a style: '' follows the original, 'full' none, 'all' every group.
 function labelGroups(style){
- const all=style.groups||[];
- return style.abbr==='full'?[]:style.abbr==='all'?all:all.filter((_,i)=>(style.auto||[]).includes(i));
+ // (a group holding the atom of a repeat bracket stays drawn out: the bracket and its two crossing bonds need that atom)
+ const at=style.bracket?.atom,all=(style.groups||[]).map(k=>at!==undefined&&k.atoms?.includes(at)?null:k);
+ const out=style.abbr==='full'?[]:style.abbr==='all'?all:all.filter((_,i)=>(style.auto||[]).includes(i));
+ return out.filter(Boolean);
 }
 
 // Reversed spellings used on the left of a bond.
