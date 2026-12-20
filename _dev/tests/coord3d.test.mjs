@@ -2162,6 +2162,7 @@ test('review 1.0.0: rows broken in copying, labelled rows and tables of other va
   }
   // a heading of coordinates under a title about NMR: the rows are coordinates (Codex review of PR 223)
   same(one('NMR shielding\nCartesian coordinates (Angstrom)\n' + WROWS), WATER);
+  same(one('NMR shielding\n3\n\n' + WROWS), WATER);
   // other lines that start with a symbol and hold three decimals are listed as not read
   const h = parseCoordinates('Table\nH = -0.9400 0.0000 -0.5400\ntext');
   assert.equal(h.structures.length, 0); assert.equal(h.unread.length, 1);
@@ -2222,6 +2223,11 @@ test('review 1.0.0: bond orders', () => {
   for (let i = 0; i < 8; i++) for (let j = 0; j < 6; j++) { const x = i * 1.42 * Math.sqrt(3) + (j % 2) * 1.42 * Math.sqrt(3) / 2, y = j * 1.5 * 1.42; sheet.push(['C', x, y, 0], ['C', x, y + 1.42, 0]); }
   const t0 = Date.now(), big = bo(rows(sheet)).b;
   assert.equal(big.reason, 'tooComplex'); assert.ok(Date.now() - t0 < 5000);
+  // a neutral molecule beside another: the charged states of the large one are not tried (Codex review of PR 223)
+  const D = fs.readFileSync(path.join(root, 'coord3d', 'structures', 'davidiin.js'), 'utf8').replace(/^[\s\S]*?`|`[\s\S]*$/g, '');
+  const dav = parseCoordinates(D).structures[0].atoms.map(a => [a.sym, a.x, a.y, a.zc]);
+  const t1 = Date.now(), pair = bo(rows([...dav, ...WATER.map(([e, x, y, z]) => [e, x + 100, y, z])], v => String(v))).b;
+  assert.equal(pair.ok, true); assert.ok(Date.now() - t1 < 1000);
 });
 
 test('review 1.0.0: bonds of a MOL file that are equivalent to the inferred ones', () => {

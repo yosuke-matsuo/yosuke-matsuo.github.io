@@ -206,36 +206,57 @@ function wholeStructure(atoms, bonds, charge, nb, degree) {
 function byFragments(atoms, bonds, charge, part, parts) {
   const groups = Array.from({ length: parts }, () => []);
   atoms.forEach((a, i) => groups[part[i]].push(i));
-  const results = groups.map(g => {
+  const frags = groups.map(g => {
     const place = new Map(g.map((i, k) => [i, k])), sub = g.map(i => atoms[i]);
     const subBonds = [], index = [];
     bonds.forEach(([i, j], k) => { if (place.has(i) && place.has(j)) { subBonds.push([place.get(i), place.get(j)]); index.push(k); } });
     const nb = sub.map(() => []);
     subBonds.forEach(([i, j], k) => { nb[i].push([j, k]); nb[j].push([i, k]); });
-    const degree = nb.map(l => l.length), electrons = sub.reduce((s, a) => s + a.z, 0), out = new Map();
-    let reason = null;
-    for (let q = -MAX_PART_CHARGE; q <= MAX_PART_CHARGE; q++) {
-      if ((electrons - q) % 2) continue;
-      const r = wholeStructure(sub, subBonds, q, nb, degree);
-      if (r.ok) out.set(q, r); else if (r.reason === 'tooComplex') return { tooComplex: true }; else if (r.reason === 'valence' || r.reason === 'shape') reason ??= r;
-    }
-    return { g, index, out, reason };
+    return { g, index, sub, subBonds, nb, degree: nb.map(l => l.length), electrons: sub.reduce((t, a) => t + a.z, 0), out: new Map() };
   });
-  if (results.some(r => r.tooComplex)) return { ok: false, reason: 'tooComplex' };
-  if (results.some(r => !r.out.size)) return results.find(r => !r.out.size).reason || { ok: false, reason: 'noStructure' };
-  // the ways to give each fragment a charge that add up to the total, the smallest sum of sizes first
-  let best = Infinity, ways = 0, pick = null;
-  const walk = (k, left, size, chosen) => {
-    if (size > best) return;
-    if (k === parts) { if (left !== 0) return; if (size < best) { best = size; ways = 1; pick = [...chosen]; } else ways++; return; }
-    for (const q of results[k].out.keys()) walk(k + 1, left - q, size + Math.abs(q), [...chosen, q]);
+  // the result of a fragment with charge q, worked out only when a sum of charges needs it, so that charged states
+  // that are not needed (a neutral molecule beside another one) cost no time
+  const state = (k, q) => {
+    const f = frags[k];
+    if (!f.out.has(q)) f.out.set(q, (f.electrons - q) % 2 ? { ok: false } : wholeStructure(f.sub, f.subBonds, q, f.nb, f.degree));
+    return f.out.get(q);
   };
-  walk(0, charge, 0, []);
-  if (!pick) return { ok: false, reason: 'noStructure' };
-  if (ways > 1) return { ok: false, reason: 'fragments' };
-  const orders = bonds.map(() => 1), charges = atoms.map(() => 0);
-  results.forEach((r, k) => { const x = r.out.get(pick[k]); r.index.forEach((b, m) => { orders[b] = x.orders[m]; }); r.g.forEach((i, m) => { charges[i] = x.charges[m]; }); });
-  return { ok: true, orders, charges };
+  // the ways to give each fragment a charge that add up to the total, by the sum of their sizes, smallest first: the
+  // first sum with a way decides (one way: that one; several: the charges are not known)
+  let complex = false;
+  for (let size = Math.abs(charge); size <= parts * MAX_PART_CHARGE; size++) {
+    const found = [];
+    const walk = (k, left, budget, chosen) => {
+      if (complex || found.length > 1) return;
+      if (k === parts) { if (left === 0 && budget === 0) found.push([...chosen]); return; }
+      for (let a = 0; a <= Math.min(budget, MAX_PART_CHARGE); a++) for (const q of a ? [a, -a] : [0]) {
+        // the fragments after this one must still be able to make up the rest of the charge and of the size
+        if (Math.abs(left - q) > budget - a || (parts - k - 1) * MAX_PART_CHARGE < budget - a) continue;
+        const r = state(k, q);
+        if (r.reason === 'tooComplex') { complex = true; return; }
+        if (r.ok) walk(k + 1, left - q, budget - a, [...chosen, q]);
+      }
+    };
+    walk(0, charge, size, []);
+    if (complex) return { ok: false, reason: 'tooComplex' };
+    if (found.length > 1) return { ok: false, reason: 'fragments' };
+    if (found.length === 1) {
+      const pick = found[0], orders = bonds.map(() => 1), charges = atoms.map(() => 0);
+      frags.forEach((f, k) => { const x = f.out.get(pick[k]); f.index.forEach((b, m) => { orders[b] = x.orders[m]; }); f.g.forEach((i, m) => { charges[i] = x.charges[m]; }); });
+      return { ok: true, orders, charges };
+    }
+  }
+  // no way: the reason of a fragment that has no charge at all that fits
+  for (let k = 0; k < parts; k++) {
+    let reason = null, any = false;
+    for (let q = -MAX_PART_CHARGE; q <= MAX_PART_CHARGE; q++) {
+      const r = state(k, q);
+      if (r.reason === 'tooComplex') return { ok: false, reason: 'tooComplex' };
+      if (r.ok) any = true; else if (r.reason === 'valence' || r.reason === 'shape') reason ??= r;
+    }
+    if (!any) return reason || { ok: false, reason: 'noStructure' };
+  }
+  return { ok: false, reason: 'noStructure' };
 }
 
 // Steps 1 to 3 of perceiveBondOrders; sulfur4: the S(IV) form for sulfur with three neighbours (see fixedForm).

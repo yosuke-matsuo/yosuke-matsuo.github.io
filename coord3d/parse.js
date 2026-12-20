@@ -1622,11 +1622,12 @@ function atomRuns(ctx, doubleSpaced) {
     // a table under a short heading of forces or gradients (Gaussian: "Forces (Hartrees/Bohr)") is not a structure
     let other = false;
     // (the comment line of an XYZ block is a title, not a heading of a table)
-    const xyzComment = i >= 2 && rec[i - 2].kind === 'count' && rec[i - 1].cls === 'text';
+    const xyzComment = i >= 2 && rec[i - 2].kind === 'count' && (rec[i - 1].cls === 'text' || rec[i - 1].cls === 'blank');
     // (also over one or two empty lines; not past the charge and multiplicity of an input)
     for (let k = i - 1, seen = 0, blanks = 0; k >= 0 && seen < 4 && (rec[k].cls === 'text' || (rec[k].cls === 'blank' && ++blanks <= 2)); k--) {
       if (rec[k].cls === 'blank' || rec[k].kind === 'separator') continue;
-      if (rec[k].kind === 'chargeMult') break;
+      // nor past the number of atoms of an XYZ block (a count that matches the rows)
+      if (rec[k].kind === 'chargeMult' || (rec[k].kind === 'count' && rec[k].count === atoms.length)) break;
       seen++;
       const h = cleaned[k].text;
       if (tokens[k].length > 8 || /[.\u3002]$/.test(h)) continue;
