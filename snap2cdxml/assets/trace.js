@@ -737,14 +737,18 @@ function tracedPoseAs(r,t,sigma){
   if(sigma){f=new Map([...f].map(([a,i])=>[sigma.indexOf(a),i]).filter(([a])=>a>=0));covered=new Map([...covered].map(([a,v])=>[sigma.indexOf(a),v]).filter(([a])=>a>=0));ghost=new Set([...ghost].map(a=>sigma.indexOf(a)).filter(a=>a>=0));lin=lin.map(q=>q.map(a=>sigma.indexOf(a))).filter(q=>q.every(a=>a>=0))}
   // a methyl missing from the reading whose "Me" stands alone next to its neighbour (the line to it, often a faint hash,
   // was not read): the label is its drawn place, so that the label and the bond style follow the drawing
-  if(ghost.size){const used=new Set(f.values()),taken=new Set(N.map(nd=>nd.lab).filter(Boolean));
+  // (the line to such a methyl was not read, so it is left out of the ink check below)
+  const unread=new Set();
+  if(ghost.size){const used=new Set(f.values()),labNodeOf=new Map();N.forEach((nd,i)=>{if(nd.lab&&G.alive[i])labNodeOf.set(nd.lab,i)});
+    // a label is free when no node holds it, or when its node (with at most a stub of the line) is not part of the match
+    const free=l=>!labNodeOf.has(l)||!used.has(labNodeOf.get(l))&&N[labNodeOf.get(l)].kind==='label';
     for(const a of [...ghost]){if(g.types[a]!=='C'||g.adj[a].length!==1)continue;const nb=g.adj[a][0];if(ghost.has(nb)||covered.has(nb)||!f.has(nb))continue;
       const P=N[f.get(nb)];let best=null,bd=Infinity;
-      for(const l of t.labels){if(taken.has(l)||l.text!=='Me')continue;const b=l.boxes,x0=Math.min(...b.map(q=>q.x)),x1=Math.max(...b.map(q=>q.x+q.w)),
+      for(const l of t.labels){if(!free(l)||l.text!=='Me')continue;const b=l.boxes,x0=Math.min(...b.map(q=>q.x)),x1=Math.max(...b.map(q=>q.x+q.w)),
         y0=Math.min(...b.map(q=>q.y)),y1=Math.max(...b.map(q=>q.y+q.h)),x=(x0+x1)/2,y=(y0+y1)/2,d=Math.hypot(x-P.x,y-P.y);
         if(d>.5*G.L&&d<1.8*G.L&&d<bd){bd=d;best={l,x,y}}}
-      if(best){const k=N.push({x:best.x,y:best.y,kind:'label',text:'Me',lab:best.l})-1;G.adj.push(new Set());G.alive.push(true);
-        f.set(a,k);used.add(k);taken.add(best.l);ghost.delete(a)}}
+      if(best){let k=labNodeOf.get(best.l);if(k===undefined){k=N.push({x:best.x,y:best.y,kind:'label',text:'Me',lab:best.l})-1;G.adj.push(new Set());G.alive.push(true);labNodeOf.set(best.l,k)}
+        f.set(a,k);used.add(k);ghost.delete(a);unread.add(a)}}
     poseGhosts=ghost.size}
   // an in-line alkyne whose outer atom is missing from the drawing has no line to place its sp carbons on
   if(lin.some(r=>ghost.has(r[0])||ghost.has(r[r.length-1])))return (poseWhy='p4',null);
@@ -780,7 +784,7 @@ function tracedPoseAs(r,t,sigma){
     const l=Math.hypot(B.x-A.x,B.y-A.y),px=-(B.y-A.y)/l,py=(B.x-A.x)/l,offs=side?[0,.05,-.05,.1,-.1].map(v=>v*G.L):[0];
     let on=0,k=0;for(let i=0;i<=6;i++){const u=s0+(s1-s0)*i/6,x=A.x+(B.x-A.x)*u,y=A.y+(B.y-A.y)*u;k++;if(offs.some(o=>ink(x+px*o,y+py*o)))on++}
     total++;if(on/k>=.6)onInk++};
-  g.bonds.forEach(([a,b],bi)=>{if(!skipped.has(a)&&!skipped.has(b)&&drawn.get(bi)?.kind!=='hash'&&!stackEdge.has(ekey(f.get(a),f.get(b))))onLine(a,b)});
+  g.bonds.forEach(([a,b],bi)=>{if(!skipped.has(a)&&!skipped.has(b)&&!unread.has(a)&&!unread.has(b)&&drawn.get(bi)?.kind!=='hash'&&!stackEdge.has(ekey(f.get(a),f.get(b))))onLine(a,b)});
   // an alkyne run drawn in line: the line between its two outer neighbours
   for(const run of lin){const p=run[0],q=run[run.length-1];if(!skipped.has(p)&&!skipped.has(q))onLine(p,q)}
   if(!total||onInk/total<.85)return (poseWhy='p6',null);
