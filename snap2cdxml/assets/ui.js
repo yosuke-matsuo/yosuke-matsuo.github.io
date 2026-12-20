@@ -177,13 +177,13 @@ async function handle(file,label){
     // A second, independent reading: the structure built from the lines and letters of the drawing alone.
     // It exists only when every mark beside the structure is accounted for (buildFromTrace).
     let built=null;
-    if(BUILT_AUTO)try{const {rd}=await ready;const b=buildFromTrace(lastTrace,rd);if(b)built=convert(rd,b.smiles)}catch{}
+    if(BUILT_AUTO)try{const {rd}=await ready;const b=buildFromTrace(lastTrace,rd);if(b)built=convertBuilt(rd,b)}catch{}
     ISO_HINT=0;
     if(!rows.length&&!built)throw err;
-    const same=built?rows.findIndex(r=>r.core===built.core):-1,alone=built&&!rows.length;
+    const same=built?rows.findIndex(r=>genericKey(r)===genericKey(built)):-1,alone=built&&!rows.length;
     // the skeleton without stereo marks, written again by RDKit ([C@H] stripped to [CH] is not C)
     const flat=x=>{const rd=built.rd;let m;try{m=rd.get_mol(x.replace(/@+/g,'').replace(/[\/\\]/g,''));return m&&m.is_valid()?m.get_smiles():x}catch{return x}finally{m?.delete()}},
-      centres=x=>(x.match(/@+/g)||[]).length,moreCentres=(r,b)=>flat(r.core)===flat(b.core)&&centres(r.core)>centres(b.core);
+      centres=x=>(x.match(/@+/g)||[]).length,moreCentres=(r,b)=>flat(genericKey(r))===flat(genericKey(b))&&centres(r.core)>centres(b.core);
     let builtNote='';
     if(alone){rows=[built];builtNote='認識モデルでは読み取れなかったため、原図の線と文字から組み立てた構造を表示しています。'}
     // the candidate that both readings give comes first
@@ -193,19 +193,21 @@ async function handle(file,label){
     await new Promise(resolve=>setTimeout(resolve,16));
     place(work,lastTrace);
     // the candidate kept ahead for its stereocentres must also agree with the wedges drawn; otherwise the matching one comes first
-    if(same>0&&!rows[0].poses[4]){const k=rows.findIndex(r=>r.core===built.core);if(k>0&&rows[k].poses[4]){rows.unshift(...rows.splice(k,1));builtNote='原図の線と文字から組み立てた構造と一致した候補を A にしました。'}}
+    if(same>0&&!rows[0].poses[4]){const k=rows.findIndex(r=>genericKey(r)===genericKey(built));if(k>0&&rows[k].poses[4]){rows.unshift(...rows.splice(k,1));builtNote='原図の線と文字から組み立てた構造と一致した候補を A にしました。'}}
     // a candidate on the same skeleton whose configuration turns more bold lines of the drawing into wedges comes first
     if(rows.length>1&&rows[0].poses[4]){const rd=rows[0].rd,flat=x=>{let m;try{m=rd.get_mol(x.replace(/@+/g,''));return m&&m.is_valid()?m.get_smiles():x}catch{return x}finally{m?.delete()}};
       const w=r=>r.poses[4]?.wedged||0,c=x=>(x.match(/@+/g)||[]).length,f0=flat(rows[0].core);
       const k=rows.findIndex((r,i)=>i&&r.poses[4]&&w(r)>w(rows[0])&&c(r.core)>=c(rows[0].core)&&flat(r.core)===f0);
       if(k>0)rows.unshift(...rows.splice(k,1))}
     // the built structure may be the row that follows the drawn wedges (added in place)
-    if(built&&same<0&&!alone&&!rows.some(r=>r.core===built.core)){
+    if(built&&same<0&&!alone&&!rows.some(r=>genericKey(r)===genericKey(built))){
       // The readings disagree. When no recognized candidate can be laid on the drawing, the built structure comes first;
       // otherwise it is offered as one more candidate.
       // A candidate with the same atoms and bonds but more stereocentres than the built structure keeps its place: a wedge may have been missed.
       const fewer=rows.some(r=>moreCentres(r,built));
       if(!fewer&&!rows.some(r=>r.poses[4])){rows.unshift(built);rows.length=Math.min(rows.length,3);builtNote='認識モデルの候補は原図の線に重ならないため、原図の線と文字から組み立てた構造を候補 A にしました。'}
+      // A lies on the drawing with the same atoms and bonds but another configuration: the wedges read from the drawing decide
+      else if(!fewer&&flat(genericKey(rows[0]))===flat(genericKey(built))){rows.unshift(built);rows.length=Math.min(rows.length,3);builtNote='原図のくさびから読み取った立体配置が認識モデルの候補と異なるため、原図の線と文字から組み立てた構造を候補 A にしました。'}
       // (not when candidate A already lies on every line of the drawing: the other reading adds only a doubtful choice)
       else if(rows.length<3&&!rows[0].poses[4]){rows.push(built);builtNote='原図の線と文字から組み立てた構造を候補 '+LETTERS[rows.length-1]+' に加えました。'}
       if(rows.includes(built))place(work,lastTrace,[built]);
@@ -288,15 +290,27 @@ function place(work,traced,only,given){
   const agree=only?-1:rows.findIndex(r=>r.poses[4]?.chairChecked);
   if(agree>0&&rows[0].chairConflict)rows.unshift(...rows.splice(agree,1));
 }
+// The structure built from the drawing as a candidate: its generic groups (R1, OR) are numbered in its SMILES and keep
+// their texts, as for a recognized candidate (the shared map is put back afterwards).
+function convertBuilt(rd,b){const old=GENERIC;GENERIC=b.generic||new Map();try{return convert(rd,b.smiles)}finally{GENERIC=old}}
+// Candidates with generic groups are compared by the texts of the groups, not by the order they were numbered in:
+// the SMILES with each R atom marked by its text (as an isotope number, the same for the same text)
+const GENERIC_IDS=new Map(),GENERIC_KEYS=new Map();
+function genericKey(r){
+  const g=r.style?.generic;if(!/\[\*:\d+\]/.test(r.core)||!g)return r.core;
+  const src=r.core.replace(/\[\*:(\d+)\]/g,(_,n)=>{const x=g.get(+n)??'?'+n;if(!GENERIC_IDS.has(x))GENERIC_IDS.set(x,GENERIC_IDS.size+1);return '['+GENERIC_IDS.get(x)+'*]'});
+  if(!GENERIC_KEYS.has(src)){let m,key=src;try{m=r.rd.get_mol(src);if(m&&m.is_valid())key=m.get_smiles()}catch{}finally{m?.delete()}GENERIC_KEYS.set(src,key)}
+  return GENERIC_KEYS.get(src)}
 // A structure given as SMILES replaces the recognized candidates and is posed on the same image.
-async function fromSmiles(){
-  const smi=el('givenSmiles').value.trim();
+// (built: the structure built from the drawing, which may carry generic groups)
+async function fromSmiles(built=null){
+  const smi=built?built.smiles:el('givenSmiles').value.trim();
   if(busy||panel.open||!lastWork)return;
-  if(!smi||/[\s<>*|{}]/.test(smi)||smi.length>2000){status('SMILES を1つだけ入力してください。',true);return}
+  if(!smi||/[\s<>|{}]/.test(smi)||!built&&smi.includes('*')||smi.length>2000){status('SMILES を1つだけ入力してください。',true);return}
   lock(true);status('入力した SMILES を原図に揃えています。');
   try{
     const {rd}=await (ready??=start());
-    const r=convert(rd,smi);
+    const r=built?convertBuilt(rd,built):convert(rd,smi);
     rows=[r];chosen=null;resetCopy();
     el('tabs').hidden=true;el('swap').hidden=false;
     el('message').textContent='原図と結合の位置を照合中…';
@@ -308,7 +322,7 @@ async function fromSmiles(){
     status(/[ぁ-ん]/.test(e?.message)?e.message:'この SMILES は読み込めませんでした。',true);
   }finally{lock(false)}
 }
-el('givenGo').onclick=fromSmiles;
+el('givenGo').onclick=()=>fromSmiles();
 // Experimental: the structure built from the lines and labels of the drawing alone, without the recognition model.
 el('traceBuild').onclick=async()=>{
   if(busy||panel.open||!lastWork)return;
@@ -316,7 +330,7 @@ el('traceBuild').onclick=async()=>{
   let b=null;try{b=buildFromTrace(lastTrace,rd)}catch{}
   if(!b){status('原図の線と文字から構造を組み立てられませんでした。',true);return}
   el('givenSmiles').value=b.smiles;
-  if(await fromSmiles())status('原図の線と文字から組み立てた構造を表示しています（試作）。原図と見比べてから保存してください。');
+  if(await fromSmiles(b))status('原図の線と文字から組み立てた構造を表示しています（試作）。原図と見比べてから保存してください。');
 };
 // The field starts from the candidate on display so that a misread part can be corrected.
 el('given').ontoggle=()=>{if(el('given').open&&!el('givenSmiles').value&&chosen)el('givenSmiles').value=chosen.smiles};
