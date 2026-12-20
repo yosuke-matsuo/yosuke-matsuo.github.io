@@ -2083,7 +2083,14 @@ test('rows of other tables read as lone atoms (drive2, epmc and real sets, 2026-
   assert.equal(elementOf('D').isotope, 'D'); assert.equal(elementOf('CB').sym, 'C'); assert.equal(elementOf('cl').sym, 'Cl');
   assert.equal(parseCoordinates('Descriptors PC1 PC2 PC3\nnN 0.166556 0.342351 -0.318838\nnO 0.373606 -0.033044 0.060165\n').structures.length, 0);
   assert.equal(parseCoordinates('Table S3\nd 2.4387 2.4148 0.024\nnote').structures.length, 0);
-  // energies in hartree after an atomic number: not an atom; coordinates of 100 A or more with fewer decimals are read
-  assert.equal(readAtom(['15', '-807.157374', '0.241721', '-806.870487']), null);
-  assert.ok(readAtom(['C', '112.345', '101.226', '3.100']));
+  // energies in hartree after atomic numbers: not a structure
+  assert.equal(parseCoordinates('Table S2. Energies\n15 -807.157374 0.241721 -806.870487\n20 -536.979277 0.156531 -536.767506\nnote').structures.length, 0);
+  // coordinates of 100 A or more with six decimals in an XYZ block, and with element symbols, are read (Codex review of PR 219)
+  const far = '3\nwater far away\nO 100.000000 100.000000 0.117300\nH 100.000000 100.757200 -0.469200\nH 100.000000 99.242800 -0.469200\n';
+  assert.equal(one(far).atoms.length, 3);
+  assert.equal(one(far.split('\n').slice(2).join('\n')).atoms.length, 3);
+  assert.equal(one('3\nwater\n8 100.000000 100.000000 0.117300\n1 100.000000 100.757200 -0.469200\n1 100.000000 99.242800 -0.469200\n').atoms.length, 3);
+  // one atom in GAMESS (nuclear charge) and MOPAC (optimization flags) input is read (Codex review of PR 219)
+  assert.equal(one(' $DATA\nHelium\nC1\nHe 2.0 0.000000 0.000000 0.000000\n $END\n').atoms.length, 1);
+  assert.equal(one('He 0.000000 1 0.000000 1 0.000000 1\n').atoms.length, 1);
 });

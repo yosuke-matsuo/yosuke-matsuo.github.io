@@ -8,10 +8,10 @@
 //   ignored = other lines that are not coordinates, each { line, text }
 //   notices = things to tell the user, each { kind, ... }
 // Line numbers are 1-based. Coordinates are returned in angstrom.
-import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261220-5';
-import { readFormat } from './formats.js?v=20261220-5';
-import { findBonds } from './analyze.js?v=20261220-5';
-import { gaussianUnits } from './export.js?v=20261220-5';
+import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261220-6';
+import { readFormat } from './formats.js?v=20261220-6';
+import { findBonds } from './analyze.js?v=20261220-6';
+import { gaussianUnits } from './export.js?v=20261220-6';
 
 const DUMMY = new Set(['X', 'Xx', 'Bq', 'Tv', 'Q', 'Du', 'Lp', 'Gh']);
 const MINUS_CLASS = '−–—‐‑‒﹣˗➖';
@@ -487,7 +487,8 @@ const energies = v => v.slice(3).some(big) && v.filter(big).length >= 2;
 // a row with a value of 1000 or more given to six or more decimals is a row of energies in hartree
 // ("Int2 -6097.562953177457 0.008855646095 5.56"), not coordinates
 const hartree = x => /^[+\-−]?\d{4,}\.\d{6,}$/.test(x);
-// two of x y z of 100 or more given to six or more decimals are energies too ("15 -807.157374 0.241721 -806.870487")
+// two of x y z of 100 or more given to six or more decimals after an atomic number: energies too
+// ("15 -807.157374 0.241721 -806.870487"), when no number of atoms stands above the rows (buildStructures)
 const hartrees = c => c.filter(x => /^[+\-−]?\d{3,}\.\d{6,}$/.test(x)).length >= 2;
 // a row with more values than x y z whose first three values have at most two decimals in different counts, one of
 // them 100 or more, and decimals after them, or that have one decimal with two or more values after them, is a row of a table of other values ("O(5) 858.1 0.02 863.3 0.04" of
@@ -497,7 +498,7 @@ const placesOf = x => (String(x).split('.')[1] || '').length;
 const fewPlaces = v => { const p = v.slice(0, 3).map(placesOf), most = Math.max(...p); return (most <= 2 && new Set(p).size > 1 && v.slice(0, 3).some(big) && v.slice(3).some(x => x.includes('.'))) || (most <= 1 && v.length >= 5); };
 export function readAtom(t) {
   const a = readAtomRow(t);
-  return a && a.coords && (a.coords.some(hartree) || hartrees(a.coords)) ? null : a;
+  return a && a.coords && a.coords.some(hartree) ? null : a;
 }
 function readAtomRow(t) {
   const n = t.length, e0 = n ? elementOf(t[0]) : null, e1 = n > 1 ? elementOf(t[1]) : null;
@@ -516,9 +517,9 @@ function readAtomRow(t) {
         return atom(e0, t.slice(1 + fz, at), { layer: t[at].toUpperCase(), ...(fz ? { frozen: parseInt(t[1], 10) } : {}) });
     }
     // GAMESS: C 6.0 x y z (nuclear charge after the symbol)
-    if (n === 5 && e0.z && /^\d+\.0*$/.test(t[1]) && Number(t[1]) === e0.z && dots(2, 5)) return atom(e0, t.slice(2, 5), { extraColumns: true });
+    if (n === 5 && e0.z && /^\d+\.0*$/.test(t[1]) && Number(t[1]) === e0.z && dots(2, 5)) return atom(e0, t.slice(2, 5), { extraColumns: true, known: true });
     // MOPAC: C x 1 y 1 z 1 (optimization flags after each coordinate)
-    if (n === 7 && [1, 3, 5].every(k => hasDot(t[k])) && [2, 4, 6].every(k => /^(?:0|1|-1)$/.test(t[k]))) return atom(e0, [t[1], t[3], t[5]], { extraColumns: true });
+    if (n === 7 && [1, 3, 5].every(k => hasDot(t[k])) && [2, 4, 6].every(k => /^(?:0|1|-1)$/.test(t[k]))) return atom(e0, [t[1], t[3], t[5]], { extraColumns: true, known: true });
     // C 0 x y z and C -1 x y z (Gaussian freeze codes), C 12 x y z (serial number)
     // integer coordinates are accepted when all three are integers; a mix such as "H 0 -0.75 72 -0.4692" is more likely
     // a number split by a space, and is reported as unreadable
@@ -1763,9 +1764,11 @@ function buildStructures(ctx, runs) {
     const serialZ = rows.length >= 3 && rows.every(a => a.zOnly) && rows.every((a, k) => zRow(a) === zRow(rows[0]) + k) && (zRow(rows[0]) <= 1 || rows.length >= 5);
     if (serialZ) for (const a of rows) unread.push({ line: a.line, text: rawLines[a.line - 1].trim(), reason: 'serialNumber' });
     // one row with more values than x y z, alone between lines of text and without a number of atoms above it, is a row of
-    // another table ("N1 68.68 26.10 73.20 0.69" of an NBO analysis, "b 3.05 2.28 90.00 180.00 -90.00 -42.80"), not a structure
-    const lone = rows.length === 1 && declared === null && rows[0].extraColumns;
-    if (lone) unread.push({ line: rows[0].line, text: rawLines[rows[0].line - 1].trim(), reason: 'unclear' });
+    // another table ("N1 68.68 26.10 73.20 0.69" of an NBO analysis, "b 3.05 2.28 90.00 180.00 -90.00 -42.80"), not a
+    // structure (the nuclear charge of GAMESS and the flags of MOPAC are columns of known formats), and so are rows of
+    // atomic numbers whose values look like energies in hartree
+    const lone = declared === null && ((rows.length === 1 && rows[0].extraColumns && !rows[0].known) || (rows.length && rows.every(a => a.zOnly && hartrees(a.coords))));
+    if (lone) for (const a of rows) unread.push({ line: a.line, text: rawLines[a.line - 1].trim(), reason: 'unclear' });
     if (atoms.length && !serialZ && !lone) {
       const s = { name, atoms, unit, unitStated: stated, declared, charge, mult, from: start + 1, to: last.to + 1 };
       if (unitProblem) { s.unitProblem = unitProblem; notices.push({ kind: 'unitProblem', structure: structures.length, unit: unitProblem, line: problemAt + 1, text: rawLines[problemAt].trim() }); }
