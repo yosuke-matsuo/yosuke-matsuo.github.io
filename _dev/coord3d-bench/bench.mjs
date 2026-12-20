@@ -1,7 +1,7 @@
 // Reading accuracy of Coord3D on PDF copies. Usage:
 //   node bench.mjs <coord3d dir> <corpus dir>
 // <corpus dir>/syn: synthetic PDFs with truth.json; <corpus dir>/real and /epmc: SI PDFs of corpus.tsv and
-// corpus_epmc.tsv (truth.json optional).
+// corpus_epmc.tsv; /drive and /drive2: SI PDFs of corpus_drive.tsv and corpus_drive2.tsv (truth.json optional).
 // Each <name>.<reader>.txt is the text of <name>.pdf as that reader gives it (extract.py, pdfjs.mjs).
 // Prints one JSON object: { set: { reader: { metric: value } } }.
 //   files_ok / files: files whose every structure matches the truth (same order, elements, coordinates within 2e-4 A)
@@ -34,8 +34,8 @@ const fragments = atoms => {
 const triples = t => t.split('\n').reduce((n, l) => n + Math.floor((l.match(/[-−–]?\d+\.\d{3,}/g) || []).length / 3), 0);
 
 const out = {};
-const LISTS = { real: 'corpus.tsv', epmc: 'corpus_epmc.tsv', drive: 'corpus_drive.tsv' };
-for (const set of ['syn', 'real', 'epmc', 'drive']) {
+const LISTS = { real: 'corpus.tsv', epmc: 'corpus_epmc.tsv', drive: 'corpus_drive.tsv', drive2: 'corpus_drive2.tsv' };
+for (const set of ['syn', 'real', 'epmc', 'drive', 'drive2']) {
   const d = path.join(corpus, set);
   if (!fs.existsSync(d)) continue;
   const truth = fs.existsSync(path.join(d, 'truth.json')) ? JSON.parse(fs.readFileSync(path.join(d, 'truth.json'), 'utf8')) : {};

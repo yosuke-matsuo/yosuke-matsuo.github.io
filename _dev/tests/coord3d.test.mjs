@@ -1988,3 +1988,65 @@ test('footnote letters, numbered side-by-side columns, Gaussian rows run on in a
   const v = parseCoordinates('A -0.06 -0.06 -0.31 -0.24 -0.48\nI 0.5 0.5 0.19 -0.72 0.35\nχ -0.89 -0.89 -0.75 0.86 -0.21\n');
   assert.equal(v.structures.length, 0);
 });
+
+test('tables of other values and breaks inside a structure (drive2 set, 2026-12-20; samples made up)', () => {
+  // a table of normal modes numbered from 0, and its rows going on after a page break from 27: serial numbers, not
+  // atomic numbers (He, Li, … and Co, Ni, Cu, … in a row)
+  const modes = ['Mode w v Ratio', ...Array.from({ length: 8 }, (_, k) => `${k} ${(100 + 50 * k).toFixed(2)} ${(95 + 50 * k).toFixed(2)} 0.9${k}00`)].join('\n');
+  const m = parseCoordinates(modes);
+  assert.equal(m.structures.length, 0); assert.equal(m.unread.filter(u => u.reason === 'serialNumber').length, 8);
+  const later = Array.from({ length: 6 }, (_, k) => `${27 + k} ${(1400 + 20 * k).toFixed(2)} ${(1380 + 20 * k).toFixed(2)} 0.9${k}00`).join('\n');
+  assert.equal(parseCoordinates(later).structures.length, 0);
+  // four rows in a row from 27 and three atomic numbers out of order are still atoms
+  assert.equal(parseCoordinates('6 0.000 0.000 0.000\n7 1.150 0.000 0.000\n1 -1.070 0.000 0.000\n').structures.length, 1);
+  // rows of NMR shifts with one decimal and wavenumbers with mixed decimals: not atoms
+  for (const t of ['C4 112.2 116.5 4.3 115.7 0.9\nC5 60.8 64.7 3.9 61.3 0.5\nC6 53.0 56.5 3.5 53.1 0.1\n', 'O(5) 858.1 0.02 863.3 0.04\nC(2) 917.2 0.39 927.0 0.01\n'])
+    assert.equal(parseCoordinates(t).structures.length, 0, t);
+  // coordinates with one more column, and coordinates times 10^4 with a trailing zero left out, are still read
+  assert.equal(one('C 6.5 1.0 2.0 0.3\nO 7.5 1.0 2.0 0.3\n').atoms.length, 2);
+  assert.equal(one('H1 6171.38 4050.8 4184.84 42\nH2 8085.07 5951.98 5264.19 44\n').atoms.length, 2);
+  // a running head joined to the last coordinate with no space
+  const c = cleanLine('C 3.828599 -1.572843 -1.840154Supplementary Information for Some Journal');
+  assert.equal(c.text, 'C 3.828599 -1.572843 -1.840154'); assert.ok(c.fixes.has('headGlued'));
+  assert.equal(cleanLine('C 1.0 2.0 3.0 Methyl group').text, 'C 1.0 2.0 3.0 Methyl group');
+  const L = rows(ETHANE).split('\n');
+  const glued = one(['ethane', ...L.slice(0, 4), L[4] + 'Supplementary Information for Some Journal', 'S3', ...L.slice(5)].join('\n'));
+  same(glued, ETHANE); assert.ok(glued.result.fixes.some(f => f.kind === 'headGlued'));
+  // a page number after a publisher's download line equal to the number of rows after it: a page break, as the rows are
+  // bonded to the rows above
+  const dl = 'Downloaded from example.org by A. Researcher on 13 December 2026';
+  same(one(['ethane', ...L.slice(0, 4), dl, '4', ...L.slice(4)].join('\n')), ETHANE);
+  // whole molecules on either side stay apart
+  assert.deepEqual(parseCoordinates([rows(WATER), dl, '3', rows(WATER)].join('\n')).structures.map(s => s.atoms.length), [3, 3]);
+  // a footnote of running text and a page number inside a structure: the rows after them are joined
+  const note = ['b) The purple teapot on the third shelf was moved twice before the kettle', 'began to sing a quiet song about the long winter and the river of pancakes', 'near the old mill. The parrot then counted every spoon in the drawer and left them alone.', 'S 12'];
+  const fn = one(['ethane', ...L.slice(0, 3), ...note, ...L.slice(3)].join('\n'));
+  same(fn, ETHANE); assert.equal(fn.name, 'ethane'); assert.ok(fn.result.fixes.some(f => f.kind === 'figureJoined'));
+  // a title of the next structure stays a title
+  assert.equal(parseCoordinates([...rows(WATER).split('\n'), 'Water dimer', ...rows(WATER).split('\n')].join('\n')).structures.length, 2);
+});
+
+test('rows of a Gaussian orientation table with spaces between the digits (PDF.js with some fonts; samples made up)', () => {
+  // [center, atomic number, x, y, z]
+  const R = [[1, 6, 0.512345, -0.321987, -0.254321], [2, 6, 1.301234, -1.512345, 1.801234], [3, 8, -1.712345, 2.537381, -0.327627],
+    [4, 1, 1.703950, -2.598915, 1.128123], [5, 1, 0.000000, 0.000000, 2.000000], [6, 1, 2.100000, 1.000000, -1.000000],
+    [7, 7, -0.921391, -0.275766, 1.260383], [8, 1, 3.123456, 0.100000, 0.200000], [9, 1, -3.200000, 1.500000, 0.700000],
+    [10, 1, 2.150835, -3.361410, -0.881061], [11, 6, 10.250000, 0.400000, -0.500000], [12, 1, -12.300000, 1.100000, 2.200000]];
+  const f = v => v.toFixed(6), plain = ([c, z, x, y, w]) => `${c} ${z} 0 ${f(x)} ${f(y)} ${f(w)}`;
+  // every character apart ("1 0 1 0 2 . 1 5 0 8 3 5 - 3 . 3 6 1 4 1 0 …"), and apart at odd places ("1 2 1 0 - 1 2 .3 0000 0 1. 10 0000 …")
+  const apart = r => plain(r).replace(/\s+/g, '').split('').join(' ');
+  const odd = r => plain(r).replace(/\s+/g, '').replace(/(\d)(\d)(\d)/g, '$1$2 $3').replace(/\./g, ' .');
+  const head = ['Standard orientation:', '---------------------------------------------------------------------', 'Center Atomic Atomic Coordinates (Angstroms)', 'Number Number Type X Y Z', '---------------------------------------------------------------------'];
+  const lines = R.map((r, k) => [0, 9, 11].includes(k) ? apart(r) : k === 6 ? odd(r) : plain(r));
+  const s = one([...head, ...lines, '---------------------------------------------------------------------'].join('\n'));
+  same(s, R.map(([c, z, x, y, w]) => [SYMBOLS[z], x, y, w]));
+  assert.deepEqual(s.result.fixes.filter(x => x.kind === 'spacedDigits').map(x => x.line), [6, 12, 15, 17]);
+  // the same rows without the table around them (no column headings, no row above) are not read
+  assert.equal(parseCoordinates(apart(R[9])).structures.length, 0);
+  // a row whose center number does not go on from the row above is not read
+  const wrong = [...head, plain(R[0]), apart([5, 6, 1.0, 2.0, 3.0])].join('\n');
+  assert.equal(one(wrong).atoms.length, 1);
+  // a row that already reads as six values, with fewer decimals in one coordinate, is kept as it is
+  const fewer = one([...head, '1 6 0 0.12345 12.345678 0.123456', apart([2, 1, 1.0, 0.5, 0.25])].join('\n'));
+  same(fewer, [['C', 0.12345, 12.345678, 0.123456], ['H', 1, 0.5, 0.25]]);
+});
