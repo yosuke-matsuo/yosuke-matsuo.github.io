@@ -2,8 +2,9 @@
 """Claude Code の Stop hook。ターンの本文が英語主体なら、終了させずに日本語で書き直させる。
 
 minorun365/claude-code-japanese-guard（コミット 4434ef4、Apache-2.0。japanese-guard.LICENSE と
-japanese-guard.NOTICE を参照）から取り込んだ。このリポジトリでの変更は1点だけ：JSON の応答を
+japanese-guard.NOTICE を参照）から取り込んだ。このリポジトリでの変更は2点：JSON の応答を
 ASCII でエスケープして出力する（Windows の CP1252 など、UTF-8 でない標準出力でも止まらないように）。
+クラウドのセッションで「次の一手」の箱を出すツールの名前 WrapUp も wrap_up と同じに扱う。
 
 検査するのは次の3つ。
 1. そのターンの最終回答。つまり最後のツール呼び出しより後に Claude が書いた本文。
@@ -102,8 +103,9 @@ def is_mid_report_english(text):
 
 
 def is_wrap_up(name):
-    """デスクトップアプリの「次の一手」の箱を出すツールか（MCP ツールなので名前に接頭辞が付く）"""
-    return (name or "").endswith("wrap_up")
+    """「次の一手」の箱を出すツールか（デスクトップアプリでは MCP ツールなので名前に接頭辞が付く。
+    クラウドのセッションでは WrapUp）"""
+    return (name or "").endswith("wrap_up") or name == "WrapUp"
 
 
 def wrap_up_text(tool_input):
