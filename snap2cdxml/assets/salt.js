@@ -38,7 +38,7 @@ function outputs(rd,block,mol,core,count,style={}){
  const sites=junctions(info,block);
  const draw=style.bridge&&sites.length?showJunctions(rd,block,core,info,sites,style.hdir):{block,added:0};
  const shown=labelGroups(style);
- const cdxml=saltXML(toXML(draw.block,info,style.me,shown,style.plain||[],style.bold||[],style.persp||[],style.me==='drawn'&&!draw.added?style.labs||{}:null,!draw.added?style.dbl||{}:{},!draw.added?style.wavy||[]:[],!draw.added?style.behind||[]:[],generic),count),molExport=saltMOL(genericMOL(supMOL(draw.block,shown),generic),count);
+ const cdxml=saltXML(toXML(draw.block,info,style.me,shown,style.plain||[],style.bold||[],style.persp||[],style.me==='drawn'&&!draw.added?style.labs||{}:null,!draw.added?style.dbl||{}:{},!draw.added?style.wavy||[]:[],!draw.added?style.behind||[]:[],generic,style.bracket),count),molExport=saltMOL(genericMOL(sruMOL(supMOL(draw.block,shown),style.bracket),generic),count);
  let smiles=core;
  if(count){
   let a,b;
@@ -48,6 +48,12 @@ function outputs(rd,block,mol,core,count,style={}){
     smiles=a.get_smiles();
   }finally{a?.delete();b?.delete()}
  }
+ // a repeat bracket: the atom in brackets and its label, as a CXSMILES note
+ // (its index in the atom order of the SMILES written, which RDKit may have reordered)
+ if(style.bracket){let at=style.bracket.atom,q,t;
+  try{q=rd.get_mol(block);t=rd.get_mol(smiles);const m=q&&t?JSON.parse(t.get_substruct_match(q)||'{}'):{};if(m.atoms?.[at]!==undefined)at=m.atoms[at];else fail('括弧の位置を確認できません。')}
+  finally{q?.delete();t?.delete()}
+  smiles+=' |Sg:n:'+at+':'+style.bracket.label+':ht|'}
  const svg=acsPreview(cdxml);
  return {cdxml,svg,smiles,molExport,core,hcl:count,style,hasMe:methyl,bridges:sites.length,added:draw.added,abbrs:(style.groups||[]).length};
 }

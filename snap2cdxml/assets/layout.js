@@ -571,7 +571,9 @@ function matchDrawing(r,target){
    if(add(c,false,false))break;
  }
  // Labels follow the original: abbreviations and "Me" where the original uses text.
- const seen=groups.flatMap((k,i)=>k.seen?[i]:[]);
+ // (also a group whose label is read in the drawing itself, as F5S, when the recognizer wrote the atoms out)
+ const read=new Set(typeof lastTrace==='undefined'||!lastTrace?[]:lastTrace.labels.map(l=>{try{return labelFix(l.text)}catch{return l.text}}));
+ const seen=groups.flatMap((k,i)=>k.seen||!k.me&&k.label!=='Me'&&(read.has(k.label)||read.has(k.rev))?[i]:[]);
  // "Me" only where the original writes it: not when the text read from the drawing has labels but no Me (methyls drawn as
  // bare line ends)
  const meText=typeof lastTrace==='undefined'||!lastTrace||lastTrace.labels.length<2||lastTrace.labels.some(l=>/Me|CH3|H3C/.test(l.text))||
