@@ -599,6 +599,9 @@ test('SI checker and batch: findings of the 1.0.0 reviews', () => {
   // the ion notation on the next line belongs to the next record
   const two = checkText('[M+H]+ calcd for C6H13O6 181.0707\n[M-H]- calcd for C6H11O6 179.0550');
   assert.deepEqual(two.map(r => [r.status, r.z, r.codes[0]]), [['ok', 1, 'ok'], ['error', -1, 'electronSign']]);
+  // an ion notation after the value on the same line stays with that record
+  const trail = checkText('HRMS calcd for C6H13O6 181.0707 [M+H]+\nHRMS calcd for C6H11O6 179.0561 [M-H]-');
+  assert.deepEqual(trail.map(r => [r.status, r.z]), [['ok', 1], ['ok', -1]]);
   // no charge, both signs off: the sign closer to the stated value
   let r = one('HRMS calcd for C6H11O6 179.0563; Found 179.0561.');
   assert.deepEqual([r.z, r.recalculated.toFixed(4)], [-1, '179.0561']);

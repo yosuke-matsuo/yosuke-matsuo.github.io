@@ -1,5 +1,5 @@
 // Sentences for papers / Supporting Information, a checker for reported HRMS values, and batch input.
-import {IONS,ELECTRON_MASS,parseFormula,formula,mass,ionCounts} from './core.js?v=20261220-1';
+import {IONS,ELECTRON_MASS,parseFormula,formula,mass,ionCounts} from './core.js?v=20261220-2';
 const MINUS='−';
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
@@ -235,7 +235,7 @@ export function checkText(text,{tolerancePpm=5,tolerance=tolerancePpm,toleranceU
   let ionAfterValue=take(ION_AT);
   // an ion notation on the next line followed by the next "calcd" in the same sentence starts that record
   // ("[M+H]+ calcd for … 181.0707\n[M-H]- calcd for …")
-  if(ionAfterValue&&/\n/.test(ionAfterValue[0])&&nextKw<s.length&&/^[^.;。\n]{0,40}$/.test(s.slice(p,nextKw))){p-=ionAfterValue[0].length;ionAfterValue=null;}
+  if(ionAfterValue&&/\n/.test(ionAfterValue[0].slice(0,ionAfterValue[0].indexOf(ionAfterValue[1])))&&nextKw<s.length&&/^[^.;。\n]{0,40}$/.test(s.slice(p,nextKw))){p-=ionAfterValue[0].length;ionAfterValue=null;}
   const valueEnd=p;
   // measured value: after ("found 203.0524") or before ("m/z 203.0524 ... (calcd for")
   // (same sentence only, and close to the calculated value, so the next compound's value is not taken)
