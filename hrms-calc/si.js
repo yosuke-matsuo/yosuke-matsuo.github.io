@@ -1,5 +1,5 @@
 // Sentences for papers / Supporting Information, a checker for reported HRMS values, and batch input.
-import {IONS,ELECTRON_MASS,parseFormula,formula,mass,ionCounts} from './core.js?v=20261214-2';
+import {IONS,ELECTRON_MASS,parseFormula,formula,mass,ionCounts} from './core.js?v=20261220-1';
 const MINUS='−';
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
@@ -138,7 +138,7 @@ const MOL_ION=/(?<![A-Za-z\d\[(])M(?:[+\u2212-][\u2022\u00B7.]?|[\u2022\u00B7][+
 const CALC=/(?:\bcalc(?:ulated|d\.?|['’]d|\.)?|\btheor(?:etical|\.)?|\brequire[sd]?|計算値)(?![a-z])/gi;
 // ion notation such as [M+Na]+, [2M-H]-, (M+H)+ (starts with M, so "[C6H12O6+Na]+" is read as a formula)
 const ION='[\\[(]\\s*\\d*\\s*M(?![a-z])[^\\]\\)\\n]{0,28}[\\])]\\s*\\d*\\s*[+-]';
-const FORMULA='((?:[A-Z][a-z]?\\d*)+)(?:\\s*\\+\\s*((?:[A-Z][a-z]?\\d*)+)(?=\\s*[+\\])\\s:,;]))?\\s*[\\])]?\\s*(\\d*[+-](?![\\d.]))?';
+const FORMULA='((?:[A-Z][a-z]?\\d*)+)(?:\\s*\\+\\s*((?:[A-Z][a-z]?\\d*)+)(?=\\s*(?:\\d*[+-](?![\\d.])|[\\])\\s:,;])))?\\s*[\\])]?\\s*(\\d*[+-](?![\\d.]))?';
 // formula written just before the keyword ("C6H12O6Na requires 203.0526", "C6H12O6Na [M+Na]+ calcd 203.0526",
 // "[C6H12O6Na]+ = [M+Na]+: calcd. 203.0526")
 const FORMULA_BEFORE=new RegExp('(?:^|[\\s(\\[,;:])\\[?\\s*'+FORMULA+'\\s*(?:=?\\s*\\(?\\s*('+ION+')\\s*\\)?\\s*)?[,:]?\\s*$');
@@ -232,7 +232,10 @@ export function checkText(text,{tolerancePpm=5,tolerance=tolerancePpm,toleranceU
    if(b&&writtenFormula(b[1])){fm=b;formulaStart=from+b.index;if(b[4])ionAfter=[b[4],b[4]];vm=take(VALUE);if(!vm){unparsed('noValue');return;}}
    else{vm=take(VALUE);const fa=vm&&take(FORMULA_AFTER);if(!fa||!writtenFormula(fa[1])){unparsed('noFormula');return;}fm=fa;}
   }
-  const ionAfterValue=take(ION_AT);
+  let ionAfterValue=take(ION_AT);
+  // an ion notation on the next line followed by the next "calcd" in the same sentence starts that record
+  // ("[M+H]+ calcd for … 181.0707\n[M-H]- calcd for …")
+  if(ionAfterValue&&/\n/.test(ionAfterValue[0])&&nextKw<s.length&&/^[^.;。\n]{0,40}$/.test(s.slice(p,nextKw))){p-=ionAfterValue[0].length;ionAfterValue=null;}
   const valueEnd=p;
   // measured value: after ("found 203.0524") or before ("m/z 203.0524 ... (calcd for")
   // (same sentence only, and close to the calculated value, so the next compound's value is not taken)
@@ -294,7 +297,10 @@ export function checkText(text,{tolerancePpm=5,tolerance=tolerancePpm,toleranceU
   // every charge written for this record
   const charges=notes.map(n=>n.z);
   // (a formula with an added ion, C6H12O6+Na or C6H12O6+Cl, gives no sign by itself: with no notation both are tried)
-  if(fm[3]){const q=/(\d*)([+-])/.exec(fm[3]);charges.push((q[1]?Number(q[1]):1)*(q[2]==='+'?1:-1));}
+  if(fm[3]){const q=/(\d*)([+-])/.exec(fm[3]),n=q[1]?Number(q[1]):1;
+   // a charge of 0 ([C6H13O6]0+) is not a charge: the formula is not read
+   if(!(n>=1&&Number.isSafeInteger(n))){rec.codes.push('formula');return;}
+   charges.push(n*(q[2]==='+'?1:-1));}
   const conflict=new Set(charges).size>1;
   // ion notations of different species with the same charge ([M+Na]+ and [M+H]+), or an added ion in the formula
   // that the notation does not add ([M+H]+ ... C6H12O6+Na); a notation with a loss ([M+H-H2O]+) is not compared
@@ -304,11 +310,12 @@ export function checkText(text,{tolerancePpm=5,tolerance=tolerancePpm,toleranceU
   let ionConflict=species.size>1;
   if(fm[2]){let added;try{added=parseFormula(fm[2]);}catch{added=null;}
    if(added&&notes.some(x=>Object.values(x.delta).every(n=>n>=0)&&deltaKey(x.delta)!==deltaKey(added)))ionConflict=true;}
-  const S=Number(vm[1]),d=(vm[1].split('.')[1]||'').length,unit=10**-d,tol=unit/2+1e-9;
+  // (beyond 8 decimals the digits are below the precision of the isotope masses: compared to 8 decimals)
+  const S=Number(vm[1]),d=Math.min(8,(vm[1].split('.')[1]||'').length),unit=10**-d,eps=unit*1e-3,tol=unit/2+eps;
   const evaluate=z=>{
    const az=Math.abs(z),ok=(mass(F)-z*ELECTRON_MASS)/az;
    if(Math.abs(S-ok)<=tol)return {z,code:'ok',ref:ok,shown:ok};
-   if(Math.abs(S-ok)<=unit+1e-9)return {z,code:'rounding',ref:ok,shown:ok};
+   if(Math.abs(S-ok)<=unit+eps)return {z,code:'rounding',ref:ok,shown:ok};
    if(Math.abs(S-mass(F)/az)<=tol)return {z,code:'electron',ref:ok,shown:ok};
    if(Math.abs(S-(mass(F)+z*ELECTRON_MASS)/az)<=tol)return {z,code:'electronSign',ref:ok,shown:ok};
    const nb=notes.find(n=>n.z===z);
@@ -316,7 +323,8 @@ export function checkText(text,{tolerancePpm=5,tolerance=tolerancePpm,toleranceU
     const Fi={};for(const [e,n] of Object.entries(F))Fi[e]=n*nb.mult;for(const [e,n] of Object.entries(nb.delta))Fi[e]=(Fi[e]||0)+n;
     if(Object.values(Fi).every(n=>n>=0)&&Object.values(Fi).some(n=>n>0)){
      const ionOk=(mass(Fi)-z*ELECTRON_MASS)/az;
-     if(Math.abs(S-ionOk)<=unit+1e-9)return {z,code:'neutralFormula',ref:ionOk,shown:ionOk};
+     if(Math.abs(S-ionOk)<=tol)return {z,code:'neutralFormula',ref:ionOk,shown:ionOk};
+     if(Math.abs(S-ionOk)<=unit+eps)return {z,code:'neutralFormula',rounding:true,ref:ionOk,shown:ionOk};
      if(Math.abs(S-mass(Fi)/az)<=tol)return {z,code:'neutralFormulaElectron',ref:ionOk,shown:ionOk};
      // the stated (or the measured) value is close to the ion from M within the tolerance, but the stated one is not
      // equal to it: the formula is that of M and the value is off too (compared with the ion from M, not with the formula
@@ -331,11 +339,11 @@ export function checkText(text,{tolerancePpm=5,tolerance=tolerancePpm,toleranceU
   };
   // a written charge is used as given; with no charge (or conflicting charges) every candidate is tried
   const candidates=charges.length&&!conflict?[charges[0]]:charges.length?[...new Set(charges)]:[1,-1];
-  const r=candidates.map(evaluate).sort((a,b)=>RANK.indexOf(a.code)-RANK.indexOf(b.code))[0];
+  const r=candidates.map(evaluate).sort((a,b)=>RANK.indexOf(a.code)-RANK.indexOf(b.code)||Math.abs(S-a.ref)-Math.abs(S-b.ref))[0];
   if(!charges.length)rec.codes.push('chargeAssumed');
   if(conflict)rec.codes.push('chargeConflict');
   else if(ionConflict)rec.codes.push('ionConflict');
-  rec.z=r.z;rec.recalculated=r.shown;rec.diffMDa=(S-r.shown)*1000;rec.codes.unshift(r.code);
+  rec.z=r.z;rec.recalculated=r.shown;rec.diffMDa=(S-r.shown)*1000;rec.codes.unshift(r.code);if(r.rounding)rec.codes.splice(1,0,'rounding');
   // with fewer than four decimals the value rounded without the electron mass may be the same number:
   // then the stated digits cannot show whether the electron mass was taken into account
   if(d<4&&['ok','rounding'].includes(r.code)&&Math.abs(S-mass(F)/Math.abs(r.z))<=tol)rec.codes.push('fewDigits');
@@ -346,16 +354,16 @@ export function checkText(text,{tolerancePpm=5,tolerance=tolerancePpm,toleranceU
    if(left.some(n=>n<0)||left.every(n=>n===0))rec.codes.push('adductMissing');
    else if(left.some(n=>n%br.mult))rec.codes.push('multimer');
   }
-  if(foundIon&&br&&deltaKey(foundIon.delta)+foundIon.mult+'|'+foundIon.z!==deltaKey(br.delta)+br.mult+'|'+br.z)rec.codes.push('foundIon');
+  if(foundIon&&(br?deltaKey(foundIon.delta)+foundIon.mult+'|'+foundIon.z!==deltaKey(br.delta)+br.mult+'|'+br.z:foundIon.z!==r.z))rec.codes.push('foundIon');
   // the tolerance for the measured value is in ppm or mDa
   // a measured value was written but could not be tied to this record
   if(found===null&&foundSkipped)rec.codes.push('foundUnread');
   if(found!==null){rec.ppm=(Number(found)-r.ref)/r.ref*1e6;rec.foundMDa=(Number(found)-r.ref)*1000;
    // a measured value with few decimals (low resolution, "found 135.1") is off only beyond its own rounding
    const fUnit=10**-((found.split('.')[1]||'').length);
-   if(Math.abs(toleranceUnit==='mDa'?rec.foundMDa:rec.ppm)>tolerance+1e-9&&Math.abs(Number(found)-r.ref)>fUnit/2+1e-9)rec.codes.push('foundOff');}
+   if(Math.abs(toleranceUnit==='mDa'?rec.foundMDa:rec.ppm)>tolerance+1e-9)rec.codes.push(Math.abs(Number(found)-r.ref)>fUnit/2+1e-9?'foundOff':'foundFewDigits');}
   const errors=['electron','electronSign','neutralFormulaElectron','neutralFormulaMismatch','mismatch','adductMissing','multimer'];
-  rec.status=rec.codes.some(c=>errors.includes(c))?'error':rec.codes.some(c=>['rounding','fewDigits','neutralFormula','foundOff','foundUnread','foundIon','chargeAssumed','chargeConflict','ionConflict'].includes(c))?'warn':'ok';
+  rec.status=rec.codes.some(c=>errors.includes(c))?'error':rec.codes.some(c=>['rounding','fewDigits','neutralFormula','foundOff','foundFewDigits','foundUnread','foundIon','chargeAssumed','chargeConflict','ionConflict'].includes(c))?'warn':'ok';
  });
  return records;
 }
@@ -364,14 +372,15 @@ export function checkText(text,{tolerancePpm=5,tolerance=tolerancePpm,toleranceU
 const ION_ALIASES=new Map();
 for(const k of Object.keys(IONS)){ION_ALIASES.set(k,k);const inner=/^\[(.+)\]/.exec(k)[1];
  const same=Object.keys(IONS).filter(j=>/^\[(.+)\]/.exec(j)[1]===inner);if(same.length===1)ION_ALIASES.set(inner,k);}
-for(const [a,k] of [['[M+HCO2]-','[M+HCOO]-'],['[M+FA-H]-','[M+HCOO]-'],['[M+CH3CO2]-','[M+CH3COO]-'],['[M+OAc]-','[M+CH3COO]-'],['[M-H2O+H]+','[M+H-H2O]+']])ION_ALIASES.set(a,k);
+for(const [a,k] of [['[M+HCO2]-','[M+HCOO]-'],['[M+FA-H]-','[M+HCOO]-'],['[M+CH3CO2]-','[M+CH3COO]-'],['[M+OAc]-','[M+CH3COO]-'],['[M+AcO]-','[M+CH3COO]-'],['[M+AcOH-H]-','[M+CH3COO]-'],['[M+HOAc-H]-','[M+CH3COO]-'],['[M-H2O+H]+','[M+H-H2O]+']])ION_ALIASES.set(a,k);
 export function ionKeyFrom(token){
  const s=normalize(token).replace(/\s+/g,'').replace(/^\((.*)\)([+-]?\d*[+-]?)$/,'[$1]$2');
  return ION_ALIASES.get(s)||null;
 }
 // a measured m/z: empty, or a positive finite number written with digits (shared by the calculator and the batch)
 export function readFound(raw){
- const v=normalize(raw).trim();if(v==='')return '';
+ if(/[·•∙⋅]/.test(raw))throw Error('found');
+ const v=normalize(raw).normalize('NFKC').trim();if(v==='')return '';
  if(!/^\d+(\.\d+)?$/.test(v)||!(Number(v)>0)||!Number.isFinite(Number(v)))throw Error('found');
  return v;
 }
@@ -387,9 +396,11 @@ export function parseBatch(text,defaultKey){
  if(lines.length>1000)throw Error('lines');
  lines.forEach((raw,i)=>{
   // a middle dot (hydrate, CuSO4·5H2O) is not removed here, so the formula is not read as one composition
-  const line=normalize(String(raw).replace(/[·•∙⋅]/g,'|')).trim();if(!line||line.startsWith('#'))return;
+  const line=normalize(String(raw).replace(/[·•∙⋅]/g,'|')).normalize('NFKC').trim();if(!line||line.startsWith('#'))return;
   let cells;
-  if(line.includes('\t'))cells=line.split('\t').map(c=>c.trim()).filter(Boolean);
+  // (tabs: an empty cell keeps its column, so an empty formula cell is not filled by the name; empty cells at the end are dropped)
+  const tab=line.includes('\t');
+  if(tab){cells=line.split('\t').map(c=>c.trim());while(cells.length&&!cells[cells.length-1])cells.pop();}
   else cells=line.replace(/[\[(][^\])]*[\])]\s*\d*[+-]?/g,m=>m.replace(/\s+/g,'')).split(/[\s,;]+/).filter(Boolean);
   const row={line:i+1,label:'',formula:'',counts:null,key:defaultKey,found:'',error:null};
   // mass numbers (¹³C) and a middle dot between parts of a formula (C6H12O6·H2O) are not read as a composition
@@ -398,25 +409,35 @@ export function parseBatch(text,defaultKey){
   // the cells after the formula: ion types and at most one measured value
   const tail=from=>{
    const keys=[],nums=[];let bad=null;
-   for(const c of cells.slice(from)){const key=ionKeyFrom(c);if(key){keys.push(key);continue;}if(isNumberLike(c)){nums.push(c);continue;}bad=c;break;}
+   const rest=cells.slice(from);
+   for(const [j,c] of rest.entries()){
+    // an empty cell (tabs) only as the empty ion column before a measured value ("C6H12O6<tab><tab>181.0707")
+    if(c===''){if(j===0&&rest.length===2)continue;bad='';break;}
+    const key=ionKeyFrom(c);if(key){keys.push(key);continue;}if(isNumberLike(c)){nums.push(c);continue;}bad=c;break;}
    return {keys,nums,bad};
   };
-  const fits=[];for(let fi=0;fi<cells.length;fi++)if(isFormula(cells[fi])&&!tail(fi+1).bad)fits.push(fi);
+  const fits=[];for(let fi=0;fi<cells.length;fi++)if(isFormula(cells[fi])&&tail(fi+1).bad===null)fits.push(fi);
+  const words=a=>a.filter(Boolean).join(' ');
   if(!fits.length){
    const any=cells.findIndex(isFormula);
    if(any<0){
     // a formula with an element the tool has no data for (Tc, Ra ...) is named in the message
     const ei=cells.findIndex(c=>elementOf(c));
-    if(ei>=0){row.label=cells.slice(0,ei).join(' ');row.formula=cells[ei];row.error='element';row.bad=elementOf(cells[ei]);rows.push(row);return;}
-    row.label=cells.join(' ');row.error='formula';rows.push(row);return;}
+    if(ei>=0){row.label=words(cells.slice(0,ei));row.formula=cells[ei];row.error='element';row.bad=elementOf(cells[ei]);rows.push(row);return;}
+    row.label=words(cells);row.error='formula';rows.push(row);return;}
    const last=cells.map((c,j)=>j).filter(j=>isFormula(cells[j])).pop();
-   row.label=cells.slice(0,last).join(' ');row.formula=cells[last];
-   const {keys,nums,bad}=tail(last+1);if(keys.length)row.key=keys[0];if(nums.length)row.found=nums[0];
+   const {keys,nums,bad}=tail(last+1);
+   // an empty cell where the formula should be (tabs: "B<tab><tab>[M+H]+<tab>181.0707"): the line is not read
+   if(bad===''){row.label=words(cells);row.error='formula';rows.push(row);return;}
+   row.label=words(cells.slice(0,last));row.formula=cells[last];if(keys.length)row.key=keys[0];if(nums.length)row.found=nums[0];
    row.error=/M/.test(bad)?'ion':'token';row.bad=bad;rows.push(row);return;
   }
   // the formula is the last formula-like cell that only an ion and a value follow (labels come first)
   const fi=fits[fits.length-1];
-  row.label=cells.slice(0,fi).join(' ');row.formula=cells[fi];
+  row.label=words(cells.slice(0,fi));row.formula=cells[fi];
+  // "C6H12O 6 [M+H]+": a short whole number right after a formula that ends with an element symbol may be its
+  // last atom count split off by a space, not the measured m/z
+  if(!tab&&/[A-Za-z]$/.test(cells[fi])&&/^\d{1,3}$/.test(cells[fi+1]||'')){row.error='split';row.bad=cells.slice(fi,fi+2).join(' ');rows.push(row);return;}
   // "C6H12O6 Na": the name would be a formula with digits and the formula a bare symbol, so which is which is unclear
   // (cells separated by tabs are taken as written; "B C6H12O6" is still read as name B and formula C6H12O6)
   // ("C6H12O6 181.0707 Na" too: a formula and a value before a bare symbol)

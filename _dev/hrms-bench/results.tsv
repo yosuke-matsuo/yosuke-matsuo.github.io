@@ -161,3 +161,21 @@ date_jst	commit	label	set	reader	files	records	unparsed	ok	warn	error	electron
 2026-12-14 18:03	0b8bd34	EI M+ without brackets, solvent and acid adducts	drive	pypdf	29	306	41	128	36	101	44
 2026-12-14 18:03	0b8bd34	EI M+ without brackets, solvent and acid adducts	drive	pdfminer	30	345	43	152	41	109	39
 2026-12-14 18:03	0b8bd34	EI M+ without brackets, solvent and acid adducts	drive	poppler	29	345	41	157	38	109	44
+2026-12-20 17:43	f2578e6	1.0.0 review fixes	real	pdfium	1	3	0	0	0	3	0
+2026-12-20 17:43	f2578e6	1.0.0 review fixes	real	pdfjs	1	3	0	0	0	3	0
+2026-12-20 17:43	f2578e6	1.0.0 review fixes	real	poppler-layout	1	3	0	0	0	3	0
+2026-12-20 17:43	f2578e6	1.0.0 review fixes	real	pypdf	1	3	0	0	0	3	0
+2026-12-20 17:43	f2578e6	1.0.0 review fixes	real	pdfminer	1	3	0	0	0	3	0
+2026-12-20 17:43	f2578e6	1.0.0 review fixes	real	poppler	1	3	0	0	0	3	0
+2026-12-20 17:43	f2578e6	1.0.0 review fixes	epmc	pdfium	25	1151	99	670	184	198	109
+2026-12-20 17:43	f2578e6	1.0.0 review fixes	epmc	pdfjs	25	1151	89	670	184	208	109
+2026-12-20 17:43	f2578e6	1.0.0 review fixes	epmc	poppler-layout	25	1151	90	666	187	208	109
+2026-12-20 17:43	f2578e6	1.0.0 review fixes	epmc	pypdf	25	1151	90	669	183	209	109
+2026-12-20 17:43	f2578e6	1.0.0 review fixes	epmc	pdfminer	25	1151	99	646	207	199	109
+2026-12-20 17:43	f2578e6	1.0.0 review fixes	epmc	poppler	25	1151	90	668	185	208	109
+2026-12-20 17:43	f2578e6	1.0.0 review fixes	drive	pdfium	29	346	41	157	37	111	44
+2026-12-20 17:43	f2578e6	1.0.0 review fixes	drive	pdfjs	29	346	39	157	37	113	45
+2026-12-20 17:43	f2578e6	1.0.0 review fixes	drive	poppler-layout	28	338	97	97	49	95	31
+2026-12-20 17:43	f2578e6	1.0.0 review fixes	drive	pypdf	29	306	41	128	36	101	44
+2026-12-20 17:43	f2578e6	1.0.0 review fixes	drive	pdfminer	30	345	43	152	41	109	39
+2026-12-20 17:43	f2578e6	1.0.0 review fixes	drive	poppler	29	345	41	157	38	109	44

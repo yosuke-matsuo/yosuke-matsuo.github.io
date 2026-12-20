@@ -706,6 +706,61 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     ok((await p.$$eval('.copy-btn', b => b.length)) === 0, `${lang || 'ja/'}troubleshooting: error messages have no copy button`);
     await p.ctx.close();
   }
+  // HRMS Calc: findings of the 1.0.0 reviews (links in the same tab, invalid link inputs, earlier ?f= links, language switch,
+  // empty tolerance, digits split by a space, −0.00, copied check results)
+  {
+    const p = await page(); const requests = []; p.on('request', r => requests.push(r.url()));
+    await p.goto(`${BASE}/hrms-calc/index.html#calculator?f=C6H12O6&ion=%5BM%2BNa%5D%2B`); await p.waitForSelector('.result-mz');
+    // a link opened in the same tab (only the part after # changes) is applied
+    await p.evaluate(() => { location.hash = '#calculator?f=C8H10N4O2&ion=%5BM%2BH%5D%2B'; }); await p.waitForFunction(() => document.querySelector('.result-mz')?.textContent.includes('195.0877'));
+    ok((await p.inputValue('#formula')) === 'C8H10N4O2', 'a calculator link opened in the same tab replaces the inputs and the result');
+    await p.evaluate(() => { location.hash = '#finder?mz=289.0718&ion=%5BM-H%5D-&tol=5&unit=ppm&r=C0-30%2CH0-60%2CO0-20'; });
+    await p.waitForFunction(() => /C15H14O6|C₁₅/.test(document.querySelector('#results tbody')?.textContent || ''));
+    ok((await p.inputValue('#found')) === '289.0718' && (await p.inputValue('#searchIon')) === '[M-H]-', 'a finder link opened in the same tab replaces the conditions and searches');
+    // "+" typed in a link is read as a space: the ion is still [M+Na]+; an unknown ion stops the calculation
+    await p.goto(`${BASE}/hrms-calc/index.html#calculator?f=C6H12O6&ion=[M+Na]+`); await p.reload(); await p.waitForSelector('.result-mz');
+    ok((await p.textContent('.result-mz')).includes('203.0526'), `a hand-typed + in the ion of a link (${await p.textContent('.result-mz')})`);
+    await p.goto(`${BASE}/hrms-calc/index.html#calculator?f=C6H12O6&ion=%5BM%2BXx%5D%2B`); await p.reload(); await p.waitForSelector('#calcMain .error');
+    ok(!(await p.$('.result-mz')), 'an unknown ion in a link is reported, not replaced by another ion');
+    await p.goto(`${BASE}/hrms-calc/index.html#finder?mz=181.0707&ion=%5BM%2BH%5D%2B&tol=abc`); await p.reload(); await p.waitForTimeout(300);
+    ok(!(await p.$$eval('#results tbody tr', r => r.length)) && (await p.textContent('#searchStatus')).length > 0, 'an unreadable tolerance in a link stops the search');
+    // a long formula with spaces is not cut when the link is opened again
+    const long = 'CH3 ' + 'CH2 '.repeat(124) + 'OH';
+    await p.goto(`${BASE}/hrms-calc/index.html`); await p.fill('#formula', long); await p.waitForSelector('.result-mz');
+    const want = await p.textContent('.result-mz'); await p.reload(); await p.waitForSelector('.result-mz');
+    ok((await p.textContent('.result-mz')) === want && want.includes('1770.9741'), `a long formula with spaces survives the link (${want})`);
+    // digits split by a space are not joined into one atom count
+    await p.fill('#formula', 'C6H11 35ClO5'); await p.press('#formula', 'Enter'); await p.waitForSelector('#calcMain .error');
+    ok(!(await p.$('.result-mz')), 'C6H11 35ClO5 is an error, not C6H1135ClO5');
+    // a middle dot in the measured value is an error
+    await p.fill('#formula', 'C6H12O6'); await p.fill('#calcFound', '181·0707'); await p.press('#calcFound', 'Enter'); await p.waitForSelector('#calcMain .error');
+    ok(true, 'a middle dot in the measured value is an error');
+    // a difference that rounds to zero has no minus sign
+    await p.fill('#calcFound', '181.0706645'); await p.press('#calcFound', 'Enter'); await p.waitForSelector('.result-mz');
+    { const m = await p.textContent('#calcMain'); ok(!m.includes('−0.00') && m.includes('0.000'), 'no −0.00 for a difference that rounds to zero'); }
+    // the finder: unsearched m/z goes along when the language is switched
+    await p.click('#tab-finder'); await p.fill('#found', '300.1234'); await navClick(p, '#langEn'); await p.waitForTimeout(300);
+    ok((await p.inputValue('#found')) === '300.1234', `an unsearched measured m/z goes along to the other language (${await p.inputValue('#found')})`);
+    // an empty tolerance is not saved as 0
+    await p.fill('#tolerance', '7'); await p.dispatchEvent('#tolerance', 'change'); await p.fill('#tolerance', ''); await p.dispatchEvent('#tolerance', 'change');
+    await p.goto(`${BASE}/hrms-calc/en/index.html#finder`); await p.reload();
+    ok((await p.inputValue('#tolerance')) === '7', `an empty tolerance keeps the last saved value (${await p.inputValue('#tolerance')})`);
+    // copied check results: headers in the page language and both differences of the measured value
+    await p.goto(`${BASE}/hrms-calc/index.html#checker`); await p.reload();
+    await p.ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: BASE });
+    await p.click('#checkExample'); await p.click('#checkCopy'); await p.waitForTimeout(200);
+    const head = (await p.evaluate(() => navigator.clipboard.readText())).split('\n')[0].split('\t');
+    ok(head.length === 13 && head.includes('判定') && head.includes('実測値 − 正しい計算値（mDa）') && !head.includes('status'), `copied check results have Japanese headers (${head.join('|')})`);
+    ok(requests.every(u => u.startsWith(BASE)), 'no requests to other hosts');
+    await p.ctx.close();
+    // an earlier link with the inputs in the query: moved after # at once and not sent again to the other language page
+    const q = await page(); const sent = []; q.on('request', r => { if (r.resourceType() === 'document') sent.push(r.url()); });
+    await q.goto(`${BASE}/hrms-calc/index.html?lang=en&f=C6H12O6&ion=%5BM%2BNa%5D%2B`); await q.waitForURL(u => new URL(u).pathname === '/hrms-calc/en/'); await q.waitForSelector('.result-mz');
+    const u2 = new URL(await href(q));
+    ok(sent.length === 2 && !new URL(sent[1]).search.includes('f=') && !u2.search.includes('f=') && (await q.textContent('.result-mz')).includes('203.0526'),
+      `an earlier ?lang=en&f= link: the inputs are not sent again (${sent.map(x => new URL(x).pathname + new URL(x).search).join(' ')}; ${u2.pathname}${u2.search}${u2.hash})`);
+    await q.ctx.close();
+  }
   // top page: the English page links to the Japanese-only reviews and presentations on the Japanese page
   {
     const p = await page(); await p.goto(`${BASE}/en/index.html`);

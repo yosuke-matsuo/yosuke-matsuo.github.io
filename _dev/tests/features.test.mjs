@@ -12,7 +12,7 @@ const findSite = () => { let d = (import.meta.dirname ?? path.dirname(fileURLToP
 const SITE = process.env.SITE_DIR || findSite();
 const load = f => import(pathToFileURL(path.join(SITE, 'hrms-calc', f)).href);
 const { parseFormula, ion, ionCounts, isotopePattern, ELECTRON_MASS } = await load('core.js');
-const { siSentence, siFormula, ionLabel, checkText, parseBatch, ionKeyFrom } = await load('si.js');
+const { siSentence, siFormula, ionLabel, checkText, parseBatch, ionKeyFrom, readFound } = await load('si.js');
 
 const ME = 0.0005485799090441;
 const ISO = {
@@ -585,4 +585,45 @@ test('SI checker: shapes found in real SI files (nested ion bracket, charge insi
   assert.equal(one('LRMS [M+H]+ calcd for C6H13O6 181.1, found 181.3').codes.includes('foundOff'), true);
   // ...but a value without a formula still is
   assert.deepEqual(checkText('ESI HRMS, m/z: [M] + calcd 181.0707, found 181.0705').map(x => [x.status, x.codes[0]]), [['unparsed', 'noFormula']]);
+});
+
+test('SI checker and batch: findings of the 1.0.0 reviews', () => {
+  const one = (t, o) => { const r = checkText(t, o); assert.equal(r.length, 1, t); return r[0]; };
+  // a neutral formula plus an added anion (Wiley style)
+  for (const [t, v] of [['C6H12O6+Cl- 215.0328', 215.0328], ['C6H12O6+Cl− 215.0328', 215.0328], ['C6H12O6+HCOO- 225.0616', 225.0616]]) {
+    const r = one(`HRMS (ESI) m/z: Calcd for ${t}; Found ${v}.`);
+    assert.deepEqual([r.status, r.z], ['ok', -1], t);
+  }
+  // the ion of the measured value against the charge of the formula
+  assert.ok(one('HRMS calcd for [C6H13O6]+ 181.0707; Found [M-H]- 181.0707.').codes.includes('foundIon'));
+  // the ion notation on the next line belongs to the next record
+  const two = checkText('[M+H]+ calcd for C6H13O6 181.0707\n[M-H]- calcd for C6H11O6 179.0550');
+  assert.deepEqual(two.map(r => [r.status, r.z, r.codes[0]]), [['ok', 1, 'ok'], ['error', -1, 'electronSign']]);
+  // no charge, both signs off: the sign closer to the stated value
+  let r = one('HRMS calcd for C6H11O6 179.0563; Found 179.0561.');
+  assert.deepEqual([r.z, r.recalculated.toFixed(4)], [-1, '179.0561']);
+  // a charge of 0 is not read
+  r = one('HRMS calcd for [C6H13O6]0+ 181.0707; Found 181.0707.');
+  assert.deepEqual([r.status, r.recalculated], ['unparsed', null]);
+  // the formula of M: correct only within rounding; one last digit off is also reported as rounding
+  assert.deepEqual(one('[M+Na]+ Calcd for C6H12O6 203.0526; Found 203.0526.').codes, ['neutralFormula']);
+  assert.deepEqual(one('[M+Na]+ Calcd for C6H12O6 203.0527; Found 203.0526.').codes, ['neutralFormula', 'rounding']);
+  // a measured value with too few decimals for the tolerance
+  r = one('[M+H]+ Calcd for C6H13O6 181.0707; Found 181.1.');
+  assert.deepEqual([r.status, r.codes], ['warn', ['ok', 'foundFewDigits']]);
+  // many decimals: compared to 8 decimals (the precision of the masses), not with a margin as large as the last digit
+  assert.equal(one('[M+H]+ Calcd for C6H13O6 181.070664558; Found 181.0707.').status, 'ok');
+  assert.equal(one('[M+H]+ Calcd for C6H13O6 181.07066455; Found 181.0707.').codes[0], 'rounding');
+  // a middle dot in a measured value is an error, not dropped (181·0707 is not 1810707)
+  assert.throws(() => readFound('181·0707'));
+  assert.equal(readFound('１８１．０７０７'), '181.0707');
+  // batch: an empty formula cell (tabs) is not filled by the name; an empty ion cell is kept
+  const rows = parseBatch('A\tC6H12O6\t[M+H]+\t181.0707\nB\t\t[M+H]+\t181.0707\nC6H12O6\t\t181.0707\t\t', '[M+H]+');
+  assert.deepEqual(rows.map(b => [b.formula, b.error, b.found]), [['C6H12O6', null, '181.0707'], ['', 'formula', ''], ['C6H12O6', null, '181.0707']]);
+  // a short whole number after a formula ending with an element symbol may be its last atom count
+  assert.equal(parseBatch('C6H12O 6 [M+H]+', '[M+H]+')[0].error, 'split');
+  assert.equal(parseBatch('C6H12O6 181 [M+H]+', '[M+H]+')[0].error, null);
+  // full-width letters as in the calculator; acetate abbreviations as in the checker
+  assert.equal(parseBatch('Ｃ６Ｈ１２Ｏ６ [M+H]+', '[M+H]+')[0].formula, 'C6H12O6');
+  for (const k of ['[M+AcOH-H]-', '[M+HOAc-H]-', '[M+AcO]-']) assert.equal(ionKeyFrom(k), '[M+CH3COO]-', k);
 });

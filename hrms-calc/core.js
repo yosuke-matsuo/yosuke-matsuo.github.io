@@ -1,6 +1,6 @@
-import {ELEMENTS,ELECTRON_MASS} from './constants.js?v=20261214-2';
-import {ISOTOPES} from './isotopes.js?v=20261214-2';
-import {ATOMIC_WEIGHTS} from './atomic-weights.js?v=20261214-2';
+import {ELEMENTS,ELECTRON_MASS} from './constants.js?v=20261220-1';
+import {ISOTOPES} from './isotopes.js?v=20261220-1';
+import {ATOMIC_WEIGHTS} from './atomic-weights.js?v=20261220-1';
 export {ELEMENTS,ELECTRON_MASS};
 // [number of M, signed charge, atoms added (+) or removed (−)]
 export const IONS = {
@@ -31,7 +31,8 @@ export function formula(c) {
 }
 export function mass(c){
  let result=0;
- for(const [e,n] of Object.entries(c)){
+ // summed in element order, so the same composition written in another order gives the same number
+ for(const [e,n] of Object.entries(c).sort(([a],[b])=>a<b?-1:a>b?1:0)){
   if(!Object.hasOwn(ELEMENTS,e)||!Number.isSafeInteger(n)||n<0||n>100000)throw Error('formula');
   result+=Number(ELEMENTS[e].mass)*n;
  }
@@ -156,26 +157,29 @@ export function search({found,tolerance,unit,adduct,ranges,filters={}},limits={}
  const low=(lowMz*Math.abs(z)-offset)/mult,high=(highMz*Math.abs(z)-offset)/mult;
  const mins=Array(rows.length+1).fill(0),maxs=[...mins];
  for(let i=rows.length-1;i>=0;i--){mins[i]=mins[i+1]+rows[i].min*rows[i].w;maxs[i]=maxs[i+1]+rows[i].max*rows[i].w;}
- const results=[],counts={};let nodes=0,complete=true,excluded=0;
+ // results sorted by the absolute error in the unit of the tolerance; beyond maxResults only the best are kept
+ // (the whole range is still searched, so the best candidates are never lost to the order of the search)
+ const err=r=>Math.abs(unit==='ppm'?r.ppm:r.mDa),order=(a,b)=>err(a)-err(b)||a.formula.localeCompare(b.formula);
+ let results=[];const counts={};let nodes=0,aborted=false,truncated=false,excluded=0;
  const maxNodes=limits.maxNodes??2000000,maxResults=limits.maxResults??5000;
+ const keep=()=>{results.sort(order);if(results.length>maxResults){results=results.slice(0,maxResults);truncated=true;}};
  function visit(i,sum){
-  if(!complete)return;if(++nodes>maxNodes){complete=false;return;}
+  if(aborted)return;if(++nodes>maxNodes){aborted=true;return;}
   if(sum+mins[i]>high+1e-9||sum+maxs[i]<low-1e-9)return;
   if(i===rows.length){
    let r;try{r=ion(counts,adduct);}catch(e){if(['composition','formula'].includes(e.message))return;throw e;}
    const error=ppm(found,r.mz),md=(found-r.mz)*1000;
    if(Math.abs(unit==='ppm'?error:md)<=tolerance+1e-8){
     if((useDbe&&dbeRule(counts)===false)||(useRatio&&ratioRule(counts)===false)){excluded++;return;}
-    if(results.length>=maxResults){complete=false;return;}
-    results.push({...r,ppm:error,mDa:md,dbe:dbe(counts)});
+    results.push({...r,ppm:error,mDa:md,dbe:dbe(counts)});if(results.length>=2*maxResults)keep();
    }return;
   }
   const r=rows[i];
   const from=Math.max(r.min,Math.ceil((low-sum-maxs[i+1]-1e-9)/r.w));
   const to=Math.min(r.max,Math.floor((high-sum-mins[i+1]+1e-9)/r.w));
-  for(let n=from;n<=to&&complete;n++){counts[r.e]=n;visit(i+1,sum+n*r.w);}
+  for(let n=from;n<=to&&!aborted;n++){counts[r.e]=n;visit(i+1,sum+n*r.w);}
   delete counts[r.e];
  }
- visit(0,0);results.sort((a,b)=>Math.abs(a.ppm)-Math.abs(b.ppm)||a.formula.localeCompare(b.formula));
- return {results,complete,nodes,excluded};
+ visit(0,0);keep();
+ return {results,complete:!aborted&&!truncated,nodes,excluded};
 }
