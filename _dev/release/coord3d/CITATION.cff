@@ -1,0 +1,30 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+type: software
+title: "Coord3D"
+version: "{{VERSION}}"
+date-released: "{{DATE}}"
+authors:
+  - family-names: Matsuo
+    given-names: Yosuke
+    orcid: "https://orcid.org/0000-0002-6462-9727"
+    affiliation: "Kyushu University of Medical Science"
+license: MIT
+url: "https://yosuke-matsuo.github.io/coord3d/"
+repository-code: "https://github.com/yosuke-matsuo/coord3d"
+abstract: >-
+  A browser tool that reads Cartesian coordinates pasted from the supporting
+  information of papers or opened from files, shows the structures in 3D, and
+  saves them as XYZ, Gaussian and ORCA input, CSV, PDB, MOL, SDF and MOL2.
+  It repairs line breaks, minus signs, page numbers and side-by-side tables
+  in text copied from PDF files, lists corrections and unreadable lines,
+  checks bonds and close contacts, and assigns bond orders and formal
+  charges from the charge and multiplicity. All processing runs in the
+  browser. Web version: https://yosuke-matsuo.github.io/coord3d/
+keywords:
+  - molecular coordinates
+  - XYZ
+  - supporting information
+  - computational chemistry
+  - 3D molecular viewer
+  - file conversion

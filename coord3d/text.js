@@ -88,7 +88,7 @@ export const strings = {
    frozen: '固定の指定（0・-1）は読み飛ばしました', isotope: 'D・T は H として読みました', isotopeLabel: '同位体の指定（Iso=、M  ISO など）は読み飛ばしました。表示と保存は天然の元素として扱います', dummy: 'ダミー原子・ゴースト原子（X・Bq・H: など）は除きました', altLoc: '位置が複数ある原子（altLoc・disorder group）は、最初の1つだけを読みました' },
   reason: {
    tooFew: '座標の数値が足りません', splitNumber: '数値の途中で改行されているようです', unclear: 'どの数値が座標か決められません', badNumber: '数値として読めない項目があります', noElement: '元素がありません', serialNumber: '1列目が 1, 2, 3 … と続く通し番号で、元素が分かりません',
-   unknownElement: '元素記号を認識できません', zmatrix: '内部座標（Z-matrix）は読み取れません', column: '列ごとに並んだ表を組み直せませんでした' },
+   unknownElement: '元素記号を認識できません', zmatrix: '内部座標（Z-matrix）は読み取れません', esd: '誤差の付いた座標の表（結晶の分率座標）は読みません', column: '列ごとに並んだ表を組み直せませんでした' },
   nameLabel: '名前（ファイル名に使います）', formatLabel: '形式',
   fmtXyz: 'XYZ（.xyz）', fmtGjf: 'Gaussian 入力（.gjf）', fmtOrca: 'ORCA 入力（.inp）', fmtCsv: 'CSV（.csv）', fmtPdb: 'PDB（.pdb）', fmtMol: 'MOL（.mol）', fmtSdf: 'SDF（.sdf）', fmtMol2: 'MOL2（.mol2）',
   pdbNote: '結合は原子間の距離から決めたもので、CONECT の行に書きます。結合次数は書き出しません。座標は Å 単位で小数点以下3桁です。',
@@ -221,7 +221,7 @@ export const strings = {
    frozen: 'Skipped freeze codes (0, -1)', isotope: 'Read D and T as H', isotopeLabel: 'Skipped isotope labels (Iso=, M  ISO, etc.); the atoms are shown and saved as the natural elements', dummy: 'Left out dummy and ghost atoms (X, Bq, H:, etc.)', altLoc: 'Read only the first of the alternate locations of an atom (altLoc, disorder group)' },
   reason: {
    tooFew: 'Too few coordinate values', splitNumber: 'A number seems to be split across lines', unclear: 'Cannot tell which values are the coordinates', badNumber: 'An item is not a readable number', noElement: 'No element', serialNumber: 'The first column runs 1, 2, 3, …: serial numbers, so the elements are unknown',
-   unknownElement: 'Unknown element symbol', zmatrix: 'Internal coordinates (Z-matrix) cannot be read', column: 'A table copied column by column could not be rebuilt' },
+   unknownElement: 'Unknown element symbol', zmatrix: 'Internal coordinates (Z-matrix) cannot be read', esd: 'Tables of coordinates with uncertainties (fractional coordinates of a crystal structure) are not read', column: 'A table copied column by column could not be rebuilt' },
   nameLabel: 'Name (used for the file name)', formatLabel: 'Format',
   fmtXyz: 'XYZ (.xyz)', fmtGjf: 'Gaussian input (.gjf)', fmtOrca: 'ORCA input (.inp)', fmtCsv: 'CSV (.csv)', fmtPdb: 'PDB (.pdb)', fmtMol: 'MOL (.mol)', fmtSdf: 'SDF (.sdf)', fmtMol2: 'MOL2 (.mol2)',
   pdbNote: 'Bonds are found from interatomic distances and written as CONECT records; bond orders are not written. Coordinates are in Å with three decimals.',
