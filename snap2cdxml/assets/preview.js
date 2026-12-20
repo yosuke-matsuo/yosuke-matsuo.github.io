@@ -58,7 +58,7 @@ function acsPreview(xml,highlight=[]){
   if(a.stack==='Above'||a.stack==='Below'){
    const sym=elements[a.z],hs=a.s.slice(sym.length),sw=tw(sym,a.font),x=a.x-sw/2,y=a.y-a.font*.37,h=a.font*.74;a.rect={x,y,w:sw,h};bound(x,y,sw,h);
    let row='<text x="'+f(x)+'" y="'+f(a.y+a.font*.35)+'" font-size="'+a.font+'">'+esc(sym)+'</text>';
-   const hy=a.y+(a.stack==='Above'?-1:1)*a.font*.95,hw=tw('H',a.font),n=hs.slice(1),nw=n?tw(n,a.font*.72):0;
+   const hy=a.y+(a.stack==='Above'?-1:1)*a.font*.85,hw=tw('H',a.font),n=hs.slice(1),nw=n?tw(n,a.font*.72):0;
    row+='<text x="'+f(a.x-hw/2)+'" y="'+f(hy+a.font*.35)+'" font-size="'+a.font+'">H</text>';
    if(n)row+='<text x="'+f(a.x+hw/2)+'" y="'+f(hy+a.font*.56)+'" font-size="'+f(a.font*.72)+'">'+esc(n)+'</text>';
    bound(a.x-hw/2,hy-a.font*.37,hw+nw,a.font*.96);labels.push(row);continue}
@@ -125,6 +125,10 @@ function acsPreview(xml,highlight=[]){
     shapes.push('<path d="'+d+'" stroke-width="'+width+'"/>');
   }else if(display==='Bold'&&order===1){
     line(start,0,end,0,bold);
+  }else if(display==='Hash'&&order===1){
+    // dashes of even length across the bond
+    const num=Math.max(3,Math.round((end-start)/hash)),r=bold*.5;
+    for(let i=0;i<=num;i++){const s=start+(end-start)*i/num;line(s,-r,s,r,width)}
   }else if(display==='WedgedHashBegin'){
     const num=Math.max(3,Math.round((end-start)/hash));
     for(let i=1;i<=num;i++){

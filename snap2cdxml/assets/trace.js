@@ -734,7 +734,7 @@ function tracedPoseAs(r,t,sigma){
       if(b===null)b=add({x:h.wide.x,y:h.wide.y,kind:'pt'});
       const ax=NN[b].x-NN[a].x,ay=NN[b].y-NN[a].y,hx=h.wide.x-h.narrow.x,hy=h.wide.y-h.narrow.y;
       if(Math.abs(ax*hx+ay*hy)<.94*Math.hypot(ax,ay)*Math.hypot(hx,hy))continue;
-      G.adj[a].add(b);G.adj[b].add(a);hashEdge.set(ekey(a,b),a)}
+      G.adj[a].add(b);G.adj[b].add(a);hashEdge.set(ekey(a,b),{from:a,flat:!h.known})}
     // a short line between two labels (B-R, N-PG) is too small to be traced: a separate straight mark whose two ends
     // each touch a different label joins them
     const inHash=new Set(hashBonds(t,L).flatMap(h=>h.blobs));
@@ -845,7 +845,7 @@ function tracedPoseAs(r,t,sigma){
   hs.forEach((h,i)=>{const k=g.types.length;g.types.push('H');g.adj.push([h.atom]);g.adj[h.atom].push(k);g.bonds.push([h.atom,k]);f.set(k,h.node)});
   const drawn=bondStyles(t,g,f,skipped,N,G.L);
   g.bonds.forEach(([a,b],k)=>{if(covered.has(a)||covered.has(b))return;const na=f.get(a),nb=f.get(b);if(na===undefined||nb===undefined)return;
-    const from=hashEdge.get(ekey(na,nb));if(from!==undefined)drawn.set(k,{kind:'hash',narrow:from===na?a:b})});
+    const e=hashEdge.get(ekey(na,nb));if(e)drawn.set(k,{kind:'hash',narrow:e.from===na?a:b,...(e.flat?{flat:true}:{})})});
   // every drawn bond must lie on ink (hashed wedges are dashes)
   const ink=(x,y)=>{x=Math.round(x);y=Math.round(y);for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){const X=x+dx,Y=y+dy;if(X>=0&&Y>=0&&X<t.W&&Y<t.H&&t.weak[Y*t.W+X])return true}return false};
   let total=0,onInk=0;
@@ -875,10 +875,27 @@ function tracedPoseAs(r,t,sigma){
   for(let a=0;a<n;a++)if(!skipped.has(a)){const p=toMol(N[f.get(a)]);pts[a]=p}
   for(const run of lin){const P=toMol(endAt(run[0])),Q=toMol(endAt(run[run.length-1])),k=run.length-1;run.slice(1,-1).forEach((x,i)=>{const u=(i+1)/k;pts[x]=[P[0]+(Q[0]-P[0])*u,P[1]+(Q[1]-P[1])*u]})}
   // groups drawn as labels: lay out their atoms from the template, along the bond to the label
+  // (the usual bond length of this drawing: the bonds between atoms drawn as lines)
+  const bondLen=(()=>{const v=g.bonds.filter(([a,b])=>a<n&&b<n&&!skipped.has(a)&&!skipped.has(b)&&N[f.get(a)]?.kind!=='label'&&N[f.get(b)]?.kind!=='label')
+    .map(([a,b])=>Math.hypot(pts[a][0]-pts[b][0],pts[a][1]-pts[b][1])).sort((x,y)=>x-y);return v.length?v[v.length>>1]:1.5})();
   const heads=new Map(),drawnGroups=[];
   for(const [x] of covered){const head=[...f.keys()].find(a=>!covered.has(a)&&f.get(a)===covered.get(x));if(!heads.has(head))heads.set(head,[]);heads.get(head).push(x)}
   for(const [head,atoms] of heads){
     const p=g.adj[head].find(b=>!atoms.includes(b)&&!covered.has(b));if(p===undefined)return (poseWhy='p7',null);
+    // the label one bond length from its neighbour (the letter it was placed on, B of Boc or F of FmocO, is not where the
+    // bond ends), along the drawn bond, and straight out of a ring when drawn within 45 degrees of that
+    // (not a label set on its N without a line, Ac above N: it stays where it was drawn)
+    if((N[f.get(p)]?.kind!=='label'||/^[A-Z][a-z]?H?$/.test(N[f.get(p)].text||''))&&!skipped.has(p)&&!stackEdge.has(ekey(f.get(p),f.get(head)))){let dx=pts[head][0]-pts[p][0],dy=pts[head][1]-pts[p][1];const d=Math.hypot(dx,dy);
+      if(d){dx/=d;dy/=d;
+        const inRing=q=>{const seen=new Set([p]),todo=[q];while(todo.length){const x=todo.pop();if(seen.has(x))continue;seen.add(x);
+          for(const y of g.adj[x])if(y===p&&x!==q)return true;else if(!seen.has(y)&&y<n)todo.push(y)}return false};
+        const rn=g.adj[p].filter(q=>q!==head&&q<n&&inRing(q));
+        if(rn.length===2&&g.adj[p].filter(q=>q<n).length===3){let bx=0,by=0;
+          for(const q of rn){const ex=pts[q][0]-pts[p][0],ey=pts[q][1]-pts[p][1],el=Math.hypot(ex,ey)||1;bx-=ex/el;by-=ey/el}
+          const bl=Math.hypot(bx,by);if(bl>.1&&(bx*dx+by*dy)/bl>Math.cos(45*Math.PI/180)){dx=bx/bl;dy=by/bl}}
+        // (at a ring atom, no longer than its ring bonds: those of a chair are drawn short)
+        const ringLen=rn.length?rn.reduce((t,q)=>t+Math.hypot(pts[q][0]-pts[p][0],pts[q][1]-pts[p][1]),0)/rn.length:Infinity,len=Math.min(bondLen,ringLen);
+        pts[head]=[pts[p][0]+len*dx,pts[p][1]+len*dy]}}
     // a group written as a label in the drawing (HOH2C, CO2Me) keeps that text
     // (an abbreviation of the structure that covers only part of the label, OMe in OMOM, does not replace it;
     // a lowercase o read before capitals is the letter O: oPMB is OPMB)
@@ -917,7 +934,7 @@ function tracedPoseAs(r,t,sigma){
   rings6=rings6.filter(q=>!q.some(a=>skipped.has(a)));
   const kind=new Map();
   for(const q of rings6){const P=q.map(a=>pts[a]);if(q.length===6&&isPyr(q)&&fitChair(P))kind.set(q,'chair');else if(regularGap(P)<TRACE_REGULAR)kind.set(q,'regular')}
-  if(kind.size)snapRings(g,pts,kind);
+  if(kind.size)snapRings(g,pts,kind,new Set(covered.keys()));
   tidyLayout(g,pts,kind);
   // a bond to an end atom (H, Me, OH, a label) drawn shorter or longer than the others takes the usual length (ACS 1996)
   // along its drawn direction, unless the end would then come near another atom or cross a bond; chairs keep their own
@@ -949,7 +966,7 @@ function tracedPoseAs(r,t,sigma){
   let chairChecked=false;
   {const c3=chairStereo(r.rd,l,g,pts,kind);
     if(c3){for(const [atom,label] of c3)if(ref.has(atom)&&label!=='(?)'&&ref.get(atom)!=='(?)'){if(ref.get(atom)!==label){r.chairConflict=true;return (poseWhy='p8',null)}chairChecked=true}}}
-  const bold=[],persp=[],wavy=[],fixed=new Set();let wedged=0,drawnStereo=null,core=r.core;
+  const bold=[],persp=[],wavy=[],fixed=new Set(),flat=new Set();let wedged=0,drawnStereo=null,core=r.core;
   let rings=[];{let mol;try{mol=r.rd.get_mol(r.block);rings=JSON.parse(mol.get_json()).molecules[0].extensions?.find(e=>e.name==='rdkitRepresentation')?.atomRings||[]}catch{}finally{mol?.delete()}}
   const inRing=(a,b)=>rings.some(ring=>ring.includes(a)&&ring.includes(b));
   for(const [k,d] of drawn){
@@ -960,6 +977,10 @@ function tracedPoseAs(r,t,sigma){
     // a plain line read wrongly (the N of an imide beside its letters)
     if((d.kind==='wedge'||d.kind==='hash')&&d.narrow!==undefined&&g.types[d.narrow]!=='C'&&!ref.has(d.narrow)){const o=d.narrow===a?b:a;if(!ref.has(o))continue}
     // a bold line from a stereocentre to an end atom (H, OH, Me) or to a chain atom that is not one is a wedge
+    // a line of even width (bold, or dashes that do not grow) between two stereocentres off the rings (the bond between the
+    // two halves of a dimer) shows neither configuration by itself: it is kept as drawn, and both centres take theirs from the
+    // structure (MOL file)
+    if((d.kind==='bold'||d.kind==='hash'&&d.flat)&&!inRing(a,b)&&ref.has(a)&&ref.has(b)){bold.push(d.kind==='bold'?[a,b]:[a,b,'hash']);flat.add(a);flat.add(b);continue}
     if(d.kind==='bold'){const end=x=>g.adj[x].length===1;
       if(!inRing(a,b)&&(ref.has(a)&&(end(b)||!ref.has(b))||ref.has(b)&&(end(a)||!ref.has(a)))){const n=ref.has(a)&&(end(b)||!ref.has(b))?a:b,keep=l[at(k)];setBond(k,n,n===a?b:a,1);
         // kept only when it gives the configuration of the structure (a bold H in a perspective drawing is not a wedge)
@@ -1061,6 +1082,8 @@ function tracedPoseAs(r,t,sigma){
   // on one side (right or left of the bond from its first atom to its second, y down)
   const dbl={};let dblMiss=0;
   g.bonds.forEach(([a,b],k)=>{if((g.order?.[k]||1)!==2||covered.has(a)||covered.has(b))return;const A=N[f.get(a)],B=N[f.get(b)];if(!A||!B)return;
+    // between two letters (S=O, N=N): centred, as ChemDraw draws it (the lines stop at the letters, so they look short)
+    if(A.kind==='label'&&B.kind==='label'){dbl[k]='Center';return}
     const ux=B.x-A.x,uy=B.y-A.y,l=Math.hypot(ux,uy);if(!l)return;let best=null;
     for(const [P,Q] of G.seconds||[]){const lq=Math.hypot(Q.x-P.x,Q.y-P.y);if(!lq||Math.abs((Q.x-P.x)*ux+(Q.y-P.y)*uy)<.97*lq*l)continue;
       const mx=(P.x+Q.x)/2,my=(P.y+Q.y)/2,along=((mx-A.x)*ux+(my-A.y)*uy)/l/l,off=((mx-A.x)*-uy+(my-A.y)*ux)/l;
@@ -1073,7 +1096,7 @@ function tracedPoseAs(r,t,sigma){
   // (in a perspective drawing, the atoms of the bonds drawn in perspective; other centres show the wedge of the MOL file,
   // since a perspective reading can be wrong and a centre left plain loses its configuration)
   const perspAtoms=new Set(persp.flat());
-  const shownPlain=plain.filter(a=>chairAtoms.has(a)||perspAtoms.has(a));
+  const shownPlain=plain.filter(a=>chairAtoms.has(a)||perspAtoms.has(a)||flat.has(a));
   // bonds drawn behind another one (with a white gap where they cross), as atom pairs
   const behind=(G.behind||[]).map(([x,y])=>[atomOf.get(x),atomOf.get(y)]).filter(([a,b])=>a!==undefined&&b!==undefined&&g.adj[a].includes(b));
   return {block,angle:0,score:1,method:'trace',behind,...(drawnStereo?{core,drawnStereo}:{}),dblMiss,wedged,drawnGroups,abbr,me,labs,dbl,plain:shownPlain,bold,wavy,persp,perspWarn,chairChecked};
@@ -1269,7 +1292,7 @@ function regularGap(P){
 // Replaces rings by their ideal shapes (kind: ring -> 'chair' or 'regular'), moving everything attached with them.
 // Chair substituents are turned onto the ideal axial or equatorial direction nearest to the drawn one, and their
 // bond lengths are adjusted so that heteroatom labels do not overlap. pts (y up) is changed in place.
-function snapRings(g,pts,kind){
+function snapRings(g,pts,kind,hidden=new Set()){
   const n=pts.length,start=pts.map(p=>p.slice());
   let cur=pts.map(p=>p.slice());
   // fused rings share atoms: fit each ring, average the shared atoms, and repeat
@@ -1317,12 +1340,13 @@ function snapRings(g,pts,kind){
     // the H of OH or NH2 is written on the side away from the bond (OH to the right of a bond from the left)
     const box=x=>{const k=chars(x),w=.23*L*k+.08*L;if(k<2)return [pts[x][0],w,.46*L];
       const side=g.adj[x].reduce((t,y)=>t+pts[x][0]-pts[y][0],0)>=0?1:-1;return [pts[x][0]+side*.23*L*(k-1),w,.46*L]};
-    const labels=[...Array(n).keys()].filter(x=>chars(x));
+    // (atoms written inside a label group, the Cl of TCA or the O of Fmoc, are no labels of their own)
+    const labels=[...Array(n).keys()].filter(x=>chars(x)&&!hidden.has(x));
     const clash=()=>{let c=0;
       for(let i=0;i<labels.length;i++){const x=labels[i],[cx,wx,hx]=box(x);
         for(let k=i+1;k<labels.length;k++){const y=labels[k];if(g.adj[x].includes(y))continue;const [cy,wy,hy]=box(y);
           c+=Math.max(0,wx+wy-Math.abs(cx-cy))*Math.max(0,hx+hy-Math.abs(pts[x][1]-pts[y][1]))}
-        for(const [u,v] of g.bonds){if(u===x||v===x)continue;
+        for(const [u,v] of g.bonds){if(u===x||v===x||hidden.has(u)||hidden.has(v))continue;
           for(let t=1;t<10;t++){const px=pts[u][0]+(pts[v][0]-pts[u][0])*t/10,py=pts[u][1]+(pts[v][1]-pts[u][1])*t/10;
             if(Math.abs(px-cx)<wx&&Math.abs(py-pts[x][1])<hx)c+=.02*L*L}}}
       return c};
