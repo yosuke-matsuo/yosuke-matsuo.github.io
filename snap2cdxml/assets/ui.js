@@ -317,7 +317,9 @@ function place(work,traced,only,given){
       r.poses[4]=pose;
       // A drawing that the regular layout already reproduces keeps the regular bond lengths and angles.
       // Its labels and double-bond lines as drawn are still used (the same atoms, nearly the same places).
-      if(r.mode>=0&&shapeGap(r.block,pose.block)<.12){const style=r.style;let m;r.traced='regular';
+      // (not when the drawing has wedges or hashes that the regular layout does not show, as at a spiro carbon drawn in perspective)
+      const flags=b=>{const l=b.split('\n'),na=+l[3].slice(0,3),nb=+l[3].slice(3,6);let c=0;for(let k=0;k<nb;k++)if(+l[4+na+k].slice(9,12))c++;return c};
+      if(r.mode>=0&&shapeGap(r.block,pose.block)<.12&&flags(pose.block)<=flags(r.block)){const style=r.style;let m;r.traced='regular';
         const block=r.block;try{r.block=alignBlock(r.block,pose.block);r.style={...r.style,me:'drawn',auto:pose.abbr,labs:pose.labs,dbl:pose.dbl,wavy:pose.wavy||[],...drawnGroups(r.style,pose)};m=r.rd.get_mol(r.block);Object.assign(r,outputs(r.rd,r.block,m,r.core,r.hcl,r.style))}catch{r.style=style;r.block=block}finally{m?.delete()}
         pose=null}
     }

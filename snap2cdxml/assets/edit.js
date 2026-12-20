@@ -96,7 +96,7 @@ function editedRow(old,m,p){
    // details of the drawing kept by atom or bond index follow the atoms and bonds that were not changed
    const ix=new Map();m.atoms.forEach((a,i)=>{if(a.k>=0)ix.set(a.k,i)});
    const same=k=>ix.has(k)&&!m.atoms[ix.get(k)].t,bond=(a,b)=>m.bonds.some(x=>x.k>=0&&!x.t&&(x.a===a&&x.b===b||x.a===b&&x.b===a));
-   const pairs=l=>(l||[]).filter(([a,b])=>ix.has(a)&&ix.has(b)&&bond(ix.get(a),ix.get(b))).map(([a,b])=>[ix.get(a),ix.get(b)]);
+   const pairs=l=>(l||[]).filter(([a,b])=>ix.has(a)&&ix.has(b)&&bond(ix.get(a),ix.get(b))).map(([a,b,...x])=>[ix.get(a),ix.get(b),...x]);
    const byAtom=o=>o&&Object.fromEntries(Object.entries(o).filter(([k])=>same(+k)).map(([k,v])=>[ix.get(+k),v]));
    const dbl={};m.bonds.forEach((b,i)=>{if(b.k>=0&&!b.t&&b.o===2&&st.dbl?.[b.k])dbl[i]=st.dbl[b.k]});
    const index=new Map(m.atoms.map((a,i)=>[a,i])),kept=m.groups.map(G=>{const atoms=G.atoms.map(a=>index.get(a));
