@@ -44,14 +44,14 @@
  }
 }
 </script>
-<link rel="icon" href="../icon.svg?v=20261214-2" type="image/svg+xml">
-<link rel="apple-touch-icon" href="../apple-touch-icon.png?v=20261214-2">
-<link rel="stylesheet" href="../style.css?v=20261214-2">
+<link rel="icon" href="../icon.svg?v=20261220-2" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png?v=20261220-2">
+<link rel="stylesheet" href="../style.css?v=20261220-2">
 </head>
 <body>
 <a class="skip-link" href="#main" data-t="skip">Skip to content</a>
 <header class="site-header">
-<h1 class="brand"><img class="brand-icon" src="../icon.svg?v=20261214-2" alt="" width="26" height="26">HRMS Calc<span class="brand-sub" data-t="brandSub"> (Exact Mass Calculator)</span></h1>
+<h1 class="brand"><img class="brand-icon" src="../icon.svg?v=20261220-2" alt="" width="26" height="26">HRMS Calc<span class="brand-sub" data-t="brandSub"> (Exact Mass Calculator)</span></h1>
 <a class="home-link" href="../../en/tools.html" data-home="tools">← <span data-t="toolsPage">Tools</span></a>
 <div class="language-switch" role="group" aria-label="Language" data-t-label="languageLabel"><button type="button" id="langJa" lang="ja" aria-pressed="false">日本語</button><button type="button" id="langEn" lang="en" aria-pressed="true">English</button></div>
 </header>
@@ -99,7 +99,7 @@
 <div id="haloBlock" hidden>
 <h3 data-t="haloTitle">Br and Cl isotope combinations</h3>
 <div class="tableWrap"><table id="haloTable" class="compact"><thead></thead><tbody></tbody></table></div>
-<p class="hint" data-t="haloNote">Values for each combination of Br and Cl isotopes. Other elements are at their most abundant isotope, and intensities come from the Br and Cl abundances only (so they differ from the isotope pattern, which includes ¹³C and others).</p>
+<p class="hint" data-t="haloNote">Values for each combination of Br and Cl isotopes. Other elements are at their most abundant isotope, and intensities come from the Br and Cl abundances only (so they differ from the isotope pattern, which includes ¹³C and others). Up to six of the strongest combinations with a relative intensity of 1% or more are shown, in order of <i>m</i>/<i>z</i>.</p>
 </div>
 </div>
 </div>
@@ -113,7 +113,7 @@
 <dt><a href="https://www.sciencedirect.com/journal/tetrahedron/publish/guide-for-authors" target="_blank" rel="noopener noreferrer"><i>Tetrahedron</i></a> (Elsevier)</dt>
 <dd><p class="journal-example">HRMS (ES+): <i>m</i>/<i>z</i> [M + H]<sup>+</sup> calcd 333.1248, found 333.1229</p></dd>
 <dt><a href="https://www.thieme.de/statics/dokumente/thieme/final/de/dokumente/zw_synthesis/CFZ-Synthesis-Authors-Instructions-2025.pdf" target="_blank" rel="noopener noreferrer"><i>Synthesis</i></a> (Thieme)</dt>
-<dd><p class="journal-example">HRMS–FAB: <i>m</i>/<i>z</i> [M + H]<sup>+</sup> calcd for C<sub>21</sub>H<sub>38</sub>N<sub>4</sub>O<sub>6</sub>S: 475.5285; found: 475.5267.</p><p class="note" data-t="synthesisNote">The [M + H]<sup>+</sup> of C<sub>21</sub>H<sub>38</sub>N<sub>4</sub>O<sub>6</sub>S is 475.2585, which matches neither the calcd nor the found value of the example (475.52…).</p></dd>
+<dd><p class="journal-example">HRMS–FAB: <i>m</i>/<i>z</i> [M + H]<sup>+</sup> calcd for C<sub>21</sub>H<sub>38</sub>N<sub>4</sub>O<sub>6</sub>S: 475.5285; found: 475.5267.</p><p class="note" data-t="synthesisNote">Taking C<sub>21</sub>H<sub>38</sub>N<sub>4</sub>O<sub>6</sub>S as the neutral M, the [M + H]<sup>+</sup> is 475.2585, which matches neither the calcd nor the found value of the example (475.52…).</p></dd>
 <dt><a href="https://cpb.pharm.or.jp/document/CPB_Instructions.pdf" target="_blank" rel="noopener noreferrer"><i>Chem. Pharm. Bull.</i></a>, <a href="https://bpb.pharm.or.jp/document/BPB_Instructions.pdf" target="_blank" rel="noopener noreferrer"><i>Biol. Pharm. Bull.</i></a> (<span data-t="psj">Pharmaceutical Society of Japan</span>); <a href="https://link.springer.com/journal/11418/submission-guidelines" target="_blank" rel="noopener noreferrer"><i>J. Nat. Med.</i></a> (<span data-t="jsp">Japanese Society of Pharmacognosy</span>)</dt>
 <dd><p class="journal-example">FAB-MS <i>m</i>/<i>z</i>: 332.1258 (Calcd for C<sub>18</sub>H<sub>20</sub>O<sub>6</sub>: 332.1259)</p><p class="note" data-t="psjNote">This tool gives 332.1260 for neutral C<sub>18</sub>H<sub>20</sub>O<sub>6</sub> and 332.1254 for its singly charged positive ion.</p></dd>
 </dl>
@@ -192,7 +192,7 @@
 <p data-t="urlMethod" data-tabs="calculator finder">The inputs of Exact mass and Find formulas are kept in the page address after “#”. That part is not sent to the server, but if you bookmark or share the address, the inputs go with it. The inputs of Batch and Check SI text are not kept in the address.</p>
 <p data-t="isotopes">84 elements are supported, each with the mass of its most abundant isotope (for example ¹¹B for B and ⁵⁶Fe for Fe). Elements without a natural isotopic composition, such as Tc and Pm, cannot be used.</p>
 <p data-t="isoMethod" data-tabs="calculator">Isotope patterns are calculated from the NIST abundances; isotopologues with the same nominal mass are combined into one peak (<i>m</i>/<i>z</i> is the abundance-weighted mean). At high resolution, these isotopologues may appear as separate peaks.</p>
-<p data-t="checkMethod" data-tabs="checker">Check SI text takes the formula after “calcd for” as the composition of the ion, recalculates its <i>m</i>/<i>z</i> and checks agreement within rounding of the last digit. If they do not agree, it checks whether the electron mass was mishandled or the value was calculated for the neutral formula. A match means that the <i>m</i>/<i>z</i> calculated from the stated ion composition agrees with the calcd value within rounding; it does not check the found value or whether the formula or structure is correct.</p>
+<p data-t="checkMethod" data-tabs="checker">Check SI text takes the formula after “calcd for” as the composition of the ion, recalculates its <i>m</i>/<i>z</i> and checks agreement within rounding of the last digit. If they do not agree, it checks whether the electron mass was mishandled or the value was calculated for the neutral formula. A match means that the <i>m</i>/<i>z</i> calculated from the stated ion composition agrees with the calcd value within rounding; it does not check whether the formula or structure is correct. When the found value can be read, its difference from the correct value is compared with the tolerance.</p>
 <details><summary data-t="constants">Show isotopes and masses used</summary><table id="constants"><thead></thead><tbody></tbody></table></details>
 </section>
 
@@ -209,6 +209,6 @@
 
 <footer><p>© 2026 <a href="../../en/index.html" data-home="index">Yosuke Matsuo</a> · <a href="../../en/tools.html" data-home="tools" data-t="toolsPage">Tools</a></p><p><a href="https://github.com/yosuke-matsuo/yosuke-matsuo.github.io/tree/main/hrms-calc" data-t="sourceCode" target="_blank" rel="noopener noreferrer">Source code</a> · <span data-t="codeLicense">HRMS Calc code: </span><a href="../LICENSE.txt">MIT License</a></p></footer>
 </main>
-<script type="module" src="../app.js?v=20261214-2"></script>
+<script type="module" src="../app.js?v=20261220-2"></script>
 </body>
 </html>

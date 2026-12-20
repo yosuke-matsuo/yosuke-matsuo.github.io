@@ -43,14 +43,14 @@
  }
 }
 </script>
-<link rel="icon" href="icon.svg?v=20261214-2" type="image/svg+xml">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=20261214-2">
-<link rel="stylesheet" href="style.css?v=20261214-2">
+<link rel="icon" href="icon.svg?v=20261220-2" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=20261220-2">
+<link rel="stylesheet" href="style.css?v=20261220-2">
 </head>
 <body>
 <a class="skip-link" href="#main" data-t="skip">本文へ移動</a>
 <header class="site-header">
-<h1 class="brand"><img class="brand-icon" src="icon.svg?v=20261214-2" alt="" width="26" height="26">HRMS Calc<span class="brand-sub" data-t="brandSub">（精密質量計算ツール）</span></h1>
+<h1 class="brand"><img class="brand-icon" src="icon.svg?v=20261220-2" alt="" width="26" height="26">HRMS Calc<span class="brand-sub" data-t="brandSub">（精密質量計算ツール）</span></h1>
 <a class="home-link" href="../tools.html" data-home="tools">← <span data-t="toolsPage">ツール</span></a>
 <div class="language-switch" role="group" aria-label="言語" data-t-label="languageLabel"><button type="button" id="langJa" lang="ja" aria-pressed="true">日本語</button><button type="button" id="langEn" lang="en" aria-pressed="false">English</button></div>
 </header>
@@ -98,7 +98,7 @@
 <div id="haloBlock" hidden>
 <h3 data-t="haloTitle">Br・Cl の同位体の組み合わせ</h3>
 <div class="tableWrap"><table id="haloTable" class="compact"><thead></thead><tbody></tbody></table></div>
-<p class="hint" data-t="haloNote">Br・Cl の同位体の組み合わせごとの値です。ほかの元素は存在比が最も高い同位体で計算し、強度は Br・Cl の存在比だけから求めています（¹³C などを含む同位体パターンとは違います）。</p>
+<p class="hint" data-t="haloNote">Br・Cl の同位体の組み合わせごとの値です。ほかの元素は存在比が最も高い同位体で計算し、強度は Br・Cl の存在比だけから求めています（¹³C などを含む同位体パターンとは違います）。相対強度1%以上の組み合わせのうち、強い順に最大6件を <i>m</i>/<i>z</i> の順に表示します。</p>
 </div>
 </div>
 </div>
@@ -112,7 +112,7 @@
 <dt><a href="https://www.sciencedirect.com/journal/tetrahedron/publish/guide-for-authors" target="_blank" rel="noopener noreferrer"><i>Tetrahedron</i></a> (Elsevier)</dt>
 <dd><p class="journal-example">HRMS (ES+): <i>m</i>/<i>z</i> [M + H]<sup>+</sup> calcd 333.1248, found 333.1229</p></dd>
 <dt><a href="https://www.thieme.de/statics/dokumente/thieme/final/de/dokumente/zw_synthesis/CFZ-Synthesis-Authors-Instructions-2025.pdf" target="_blank" rel="noopener noreferrer"><i>Synthesis</i></a> (Thieme)</dt>
-<dd><p class="journal-example">HRMS–FAB: <i>m</i>/<i>z</i> [M + H]<sup>+</sup> calcd for C<sub>21</sub>H<sub>38</sub>N<sub>4</sub>O<sub>6</sub>S: 475.5285; found: 475.5267.</p><p class="note" data-t="synthesisNote">C<sub>21</sub>H<sub>38</sub>N<sub>4</sub>O<sub>6</sub>S の [M + H]<sup>+</sup> は 475.2585 で、例の計算値・実測値（475.52…）とは合いません。</p></dd>
+<dd><p class="journal-example">HRMS–FAB: <i>m</i>/<i>z</i> [M + H]<sup>+</sup> calcd for C<sub>21</sub>H<sub>38</sub>N<sub>4</sub>O<sub>6</sub>S: 475.5285; found: 475.5267.</p><p class="note" data-t="synthesisNote">C<sub>21</sub>H<sub>38</sub>N<sub>4</sub>O<sub>6</sub>S を中性分子 M とすると [M + H]<sup>+</sup> は 475.2585 で、例の計算値・実測値（475.52…）とは合いません。</p></dd>
 <dt><a href="https://cpb.pharm.or.jp/document/CPB_Instructions.pdf" target="_blank" rel="noopener noreferrer"><i>Chem. Pharm. Bull.</i></a>, <a href="https://bpb.pharm.or.jp/document/BPB_Instructions.pdf" target="_blank" rel="noopener noreferrer"><i>Biol. Pharm. Bull.</i></a> (<span data-t="psj">日本薬学会</span>); <a href="https://link.springer.com/journal/11418/submission-guidelines" target="_blank" rel="noopener noreferrer"><i>J. Nat. Med.</i></a> (<span data-t="jsp">日本生薬学会</span>)</dt>
 <dd><p class="journal-example">FAB-MS <i>m</i>/<i>z</i>: 332.1258 (Calcd for C<sub>18</sub>H<sub>20</sub>O<sub>6</sub>: 332.1259)</p><p class="note" data-t="psjNote">このツールの計算では、C<sub>18</sub>H<sub>20</sub>O<sub>6</sub> の中性分子は 332.1260、1価の正イオンは 332.1254 です。</p></dd>
 </dl>
@@ -191,7 +191,7 @@
 <p data-t="urlMethod" data-tabs="calculator finder">精密質量と分子式検索の入力は、ページのアドレスの「#」より後ろに入ります。この部分はサーバーに送られませんが、そのアドレスをブックマーク・共有すると、入力も一緒に伝わります。一括計算と記載チェックの入力はアドレスに入りません。</p>
 <p data-t="isotopes">84元素に対応し、各元素で天然存在比が最も高い同位体の質量を使います（例：B は ¹¹B、Fe は ⁵⁶Fe）。Tc・Pm など天然の同位体組成がない元素は使えません。</p>
 <p data-t="isoMethod" data-tabs="calculator">同位体パターンはNISTの存在比から計算し、同じ整数質量になる同位体の組み合わせを1本のピークにまとめます（<i>m</i>/<i>z</i> は存在比による加重平均）。これらの組み合わせは高分解能では別々のピークとして観測されることがあります。</p>
-<p data-t="checkMethod" data-tabs="checker">記載チェックでは、「calcd for」の後の分子式をイオンの組成として <i>m</i>/<i>z</i> を計算し直し、最終桁の丸めの範囲で一致するかを見ます。一致しない場合は、電子の質量の扱いの誤りや、中性分子の分子式のまま計算した可能性を調べます。一致は、記載のイオン組成から計算した <i>m</i>/<i>z</i> と calcd の値が丸めの範囲で合うことを示すもので、Found の値や分子式・構造の正しさは確かめていません。</p>
+<p data-t="checkMethod" data-tabs="checker">記載チェックでは、「calcd for」の後の分子式をイオンの組成として <i>m</i>/<i>z</i> を計算し直し、最終桁の丸めの範囲で一致するかを見ます。一致しない場合は、電子の質量の扱いの誤りや、中性分子の分子式のまま計算した可能性を調べます。一致は、記載のイオン組成から計算した <i>m</i>/<i>z</i> と calcd の値が丸めの範囲で合うことを示すもので、分子式や構造の正しさは確かめていません。Found の値を読み取れた場合は、正しい計算値との差を許容誤差と比べます。</p>
 <details><summary data-t="constants">使用する同位体と質量を表示</summary><table id="constants"><thead></thead><tbody></tbody></table></details>
 </section>
 
@@ -208,6 +208,6 @@
 
 <footer><p>© 2026 <a href="../index.html" data-home="index">Yosuke Matsuo</a> · <a href="../tools.html" data-home="tools" data-t="toolsPage">ツール</a></p><p><a href="https://github.com/yosuke-matsuo/yosuke-matsuo.github.io/tree/main/hrms-calc" data-t="sourceCode" target="_blank" rel="noopener noreferrer">ソースコード</a> · <span data-t="codeLicense">HRMS Calcのプログラム：</span><a href="LICENSE.txt">MIT License</a></p></footer>
 </main>
-<script type="module" src="app.js?v=20261214-2"></script>
+<script type="module" src="app.js?v=20261220-2"></script>
 </body>
 </html>

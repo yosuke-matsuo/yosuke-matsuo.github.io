@@ -1,8 +1,8 @@
-import {ELEMENTS,IONS,parseFormula,ion,ionCounts,ppm,dbe,isotopePattern,halogenIsotopologues} from './core.js?v=20261214-2';
+import {ELEMENTS,IONS,parseFormula,ion,ionCounts,ppm,dbe,isotopePattern,halogenIsotopologues} from './core.js?v=20261220-2';
 // the supplementary Br/Cl table never prevents an otherwise valid exact-mass result
 const optionalHalogens=(c,z)=>{try{return halogenIsotopologues(c,z);}catch{return [];}};
-import {ionLabel,formulaHtml,siFormula,siSentence,checkText,parseBatch,readFound,normalize} from './si.js?v=20261214-2';
-import {strings,rich} from './text.js?v=20261214-2';
+import {ionLabel,formulaHtml,siFormula,siSentence,checkText,parseBatch,readFound,normalize} from './si.js?v=20261220-2';
+import {strings,rich} from './text.js?v=20261220-2';
 const $=id=>document.getElementById(id);
 const EXAMPLES={
  batch:'Glucose\tC6H12O6\t[M+Na]+\t203.0524\nCatechin\tC15H14O6\t[M-H]-\t289.0716\nPunicalagin\tC48H28O30\t[M-2H]2-\t541.0263\nCaffeine C8H10N4O2 [M+H]+ 195.0877',
@@ -11,13 +11,20 @@ const EXAMPLES={
 // The language is that of the page: hrms-calc/ (Japanese) or hrms-calc/en/ (English, made by _dev/build_hrms_en.mjs).
 // ?lang= of earlier links opens the other page; the inputs after "#" go along.
 const pageLang=document.documentElement.lang==='en'?'en':'ja';
-function otherPage(l){const u=new URL(l==='en'?'en/':'../',location.href);const q=new URLSearchParams(location.search);q.delete('lang');u.search=q.toString();u.hash=location.hash;return u.href;}
+const URL_KEYS=['f','ion','found','mz','tol','unit','r','filter'];
+// the inputs of an earlier link (?f=, ?mz=) are moved after "#", so that they are not sent again with the next request
+function legacyHash(){const q=new URLSearchParams(location.search),old=new URLSearchParams();for(const k of URL_KEYS)if(q.has(k))old.set(k,q.get(k));
+ return old.has('mz')?'#finder?'+old:old.has('f')?'#calculator?'+old:'';}
+function otherPage(l,hash){const u=new URL(l==='en'?'en/':'../',location.href);const q=new URLSearchParams(location.search);q.delete('lang');
+ const legacy=legacyHash();for(const k of URL_KEYS)q.delete(k);
+ u.search=q.toString();u.hash=hash??(/[?&](?:f|mz)=/.test(location.hash)?location.hash:legacy||location.hash);return u.href;}
 function initialLang(){const q=new URLSearchParams(location.search).get('lang');if((q==='ja'||q==='en')&&q!==pageLang)location.replace(otherPage(q));try{localStorage.setItem('ym-language',pageLang);}catch(e){}return pageLang;}
 let lang=initialLang(),worker=null,last=null,calcState=null,batchRows=null,checkRecords=null;
 const t=k=>strings[lang][k];
 const el=(tag,props={},...kids)=>{const e=document.createElement(tag);Object.assign(e,props);e.append(...kids);return e;};
 const html=(tag,markup,cls)=>{const e=document.createElement(tag);e.innerHTML=markup;if(cls)e.className=cls;return e;};
-const signed=(x,d)=>(x>0?'+':x<0?'−':'')+Math.abs(x).toFixed(d);
+// sign of the rounded value: −0.0004 is shown as 0.000, not −0.000
+const signed=(x,d)=>{const v=Math.abs(x).toFixed(d);return (Number(v)===0?'':x>0?'+':'−')+v;};
 const say=(node,text)=>{node.innerHTML=rich(text);};
 const H=h=>({h});
 // plain text for <option>: Unicode sub- and superscripts, e.g. [M + NH₄]⁺
@@ -33,7 +40,7 @@ async function copyRich(text,markup,status){
   status.textContent=t('copyOk');
  }catch{try{await navigator.clipboard.writeText(text);status.textContent=t('copyOk');}catch{status.textContent=t('copyFail');}}
 }
-function errorText(code,symbol){if(code==='element')return t('errElement')(symbol||'');return t({formula:'errorFormula',composition:'errorComposition',range:'errorRange',search:'errorSearch',found:'errorFound',lines:'errorLines',isotope:'errorIsotope',hydrate:'errorHydrate'}[code]||'errorGeneric');}
+function errorText(code,symbol){if(code==='element')return t('errElement')(symbol||'');return t({formula:'errorFormula',composition:'errorComposition',range:'errorRange',search:'errorSearch',found:'errorFound',lines:'errorLines',isotope:'errorIsotope',hydrate:'errorHydrate',spaceDigits:'errorSpaceDigits',link:'linkBad'}[code]||'errorGeneric');}
 
 // ---------- ion selects ----------
 const POS=Object.keys(IONS).filter(k=>IONS[k][1]>0),NEG=Object.keys(IONS).filter(k=>IONS[k][1]<0);
@@ -124,7 +131,8 @@ function calculate(showErrors){
   // a middle dot (hydrate, CuSO4·5H2O) is an error rather than being dropped
   if(/[·•∙⋅]/.test(fRaw))throw Error('hydrate');
   // a superscript digit is a mass number (¹³C), not an atom count
-  const plain=normalize(fRaw).normalize('NFKC').replace(/\s+/g,'');if(/\^/.test(plain))throw Error('isotope');
+  const spaced=normalize(fRaw).normalize('NFKC');if(/\d\s+\d/.test(spaced))throw Error('spaceDigits');
+  const plain=spaced.replace(/\s+/g,'');if(/\^/.test(plain))throw Error('isotope');
   const counts=parseFormula(plain),key=$('calcIon').value,r=ion(counts,key),found=readFound($('calcFound').value);
   const ic=ionCounts(counts,key);calcState={counts,key,r,found,pattern:isotopePattern(ic,r.z),halogens:optionalHalogens(ic,r.z)};
   setUrl({f:fRaw,ion:key,found},'calculator');
@@ -197,7 +205,8 @@ $('siCopy').onclick=()=>{if(!calcState||calcState.error)return;const {counts,key
 
 // ---------- formula finder ----------
 function headers(){return [t('formula'),t('ionFormula'),'z',t('mz'),'Δ ppm','Δ mDa','DBE'];}
-function resultValues(r){return [r.formula,r.ionFormula,r.z,r.mz.toFixed(digits),r.ppm.toFixed(3),r.mDa.toFixed(3),r.dbe??'—'];}
+const fixed=(x,d)=>{const v=x.toFixed(d);return Number(v)===0?Math.abs(x).toFixed(d):v;};
+function resultValues(r){return [r.formula,r.ionFormula,r.z,r.mz.toFixed(digits),fixed(r.ppm,3),fixed(r.mDa,3),r.dbe??'—'];}
 function renderResults(){const table=$('results');tableHead(table,headers());table.querySelector('tbody').replaceChildren();if(last){for(const r of last.results){const v=resultValues(r);v[0]=H(formulaHtml(r.formula));v[1]=H(formulaHtml(r.ionFormula));row(table,v);}$('searchStatus').textContent=`${last.complete?t('complete'):t('incomplete')} · ${t('countFmt')(last.results.length)}`+(last.excluded?` · ${t('excludedFmt')(last.excluded)}`:'');}}
 for(const [e,v]of Object.entries(ELEMENTS)){
  const div=el('div',{className:'range'},el('b',{textContent:e}));
@@ -224,7 +233,7 @@ $('searchForm').onsubmit=event=>{event.preventDefault();clearSearch();
  const bad=checkRanges();if(bad){if(bad.input.closest('details'))bad.input.closest('details').open=true;bad.input.setAttribute('aria-invalid','true');bad.input.focus();$('searchStatus').textContent=bad.text;return;}
  try{
   const ranges=[...document.querySelectorAll('.range')].map(div=>{const inputs=div.querySelectorAll('input');return [inputs[0].dataset.element,Number(inputs[0].value),Number(inputs[1].value)];});
-  worker=new Worker(new URL('./worker.js?v=20261214-2',import.meta.url),{type:'module'});$('cancel').disabled=false;$('searchButton').disabled=true;$('searchStatus').textContent=t('running');
+  worker=new Worker(new URL('./worker.js?v=20261220-2',import.meta.url),{type:'module'});$('cancel').disabled=false;$('searchButton').disabled=true;$('searchStatus').textContent=t('running');
   worker.onmessage=({data})=>{cancel();if(data.error){say($('searchStatus'),errorText(data.error));return;}last=data;renderResults();$('copy').disabled=!data.results.length;$('searchLink').disabled=false;};
   worker.onerror=()=>{cancel();$('searchStatus').textContent=t('errorGeneric');};
   worker.postMessage({found:Number($('found').value),tolerance:Number($('tolerance').value),unit:$('unit').value,adduct:$('searchIon').value,ranges,filters:{dbe:$('filterDbe').checked,ratio:$('filterRatio').checked}});
@@ -237,7 +246,7 @@ $('copy').onclick=async()=>{if(!last)return;const fl=[$('filterDbe').checked&&'D
 function batchHeaders(){return [t('line'),t('label'),t('formula'),t('ion'),t('ionFormula'),t('mz'),t('measured'),lang==='ja'?`${t('diff')}（ppm）`:`${t('diff')} (ppm)`,'DBE',t('note')];}
 function batchValues(b){
  if(b.error)return [b.line,b.label,b.formula,['formula','element'].includes(b.error)?'':b.key,'','','','','',b.message];
- return [b.line,b.label,b.r.formula,b.key,b.r.ionFormula,b.r.mz.toFixed(digits),b.found,b.found?ppm(Number(b.found),b.r.mz).toFixed(2):'',b.dbe??'—',''];
+ return [b.line,b.label,b.r.formula,b.key,b.r.ionFormula,b.r.mz.toFixed(digits),b.found,b.found?fixed(ppm(Number(b.found),b.r.mz),2):'',b.dbe??'—',''];
 }
 function runBatch(){
  $('batchCopyStatus').textContent='';
@@ -280,14 +289,14 @@ $('batchCopySi').onclick=()=>{
 };
 
 // ---------- checker ----------
-const CODE_TEXT={ok:'cOk',rounding:'cRounding',electron:'cElectron',electronSign:'cElectronSign',neutralFormula:'cNeutralFormula',neutralFormulaElectron:'cNeutralFormulaElectron',neutralFormulaMismatch:'cNeutralFormulaMismatch',mismatch:'cMismatch',adductMissing:'cAdductMissing',foundUnread:'cFoundUnread',chargeAssumed:'cChargeAssumed',chargeConflict:'cChargeConflict',ionConflict:'cIonConflict',noFormula:'cNoFormula',noValue:'cNoValue',fewDigits:'cFewDigits',formula:'cFormula',element:'cElement',isotope:'cIsotope',isotopeFlat:'cIsotopeFlat',hydrate:'cHydrate',multimer:'cMultimer',foundIon:'cFoundIon'};
+const CODE_TEXT={ok:'cOk',rounding:'cRounding',electron:'cElectron',electronSign:'cElectronSign',neutralFormula:'cNeutralFormula',neutralFormulaElectron:'cNeutralFormulaElectron',neutralFormulaMismatch:'cNeutralFormulaMismatch',mismatch:'cMismatch',adductMissing:'cAdductMissing',foundUnread:'cFoundUnread',foundFewDigits:'cFoundFewDigits',chargeAssumed:'cChargeAssumed',chargeConflict:'cChargeConflict',ionConflict:'cIonConflict',noFormula:'cNoFormula',noValue:'cNoValue',fewDigits:'cFewDigits',formula:'cFormula',element:'cElement',isotope:'cIsotope',isotopeFlat:'cIsotopeFlat',hydrate:'cHydrate',multimer:'cMultimer',foundIon:'cFoundIon'};
 const STATUS_TEXT={ok:'stOk',warn:'stWarn',error:'stError',unparsed:'stUnparsed'};
 // a record without a measured value matches only in its calculated value
 const statusText=r=>t(r.status==='ok'&&r.found===null?'stOkCalc':STATUS_TEXT[r.status]);
 // an empty, negative or non-numeric tolerance stops the check (it is not replaced by a default)
 function tolValue(){const raw=$('checkTol').value.trim(),v=Number(raw);return raw!==''&&Number.isFinite(v)&&v>=0?v:null;}
 const unitValue=()=>$('checkUnit').value==='mDa'?'mDa':'ppm';
-function codeText(c){return c==='foundOff'?t('cFoundOff')(tolValue(),unitValue()):t(CODE_TEXT[c]);}
+function codeText(c,r){return c==='foundOff'?t('cFoundOff')(tolValue(),unitValue()):c==='chargeAssumed'?t('cChargeAssumed')(r.z):t(CODE_TEXT[c]);}
 let checkTolBad=false;
 function runCheck(){
  const tol=tolValue();checkTolBad=tol===null;
@@ -295,6 +304,8 @@ function runCheck(){
  $('checkTol').removeAttribute('aria-invalid');$('checkTol').removeAttribute('aria-describedby');
  checkRecords=checkText($('checkInput').value,{tolerance:tol,toleranceUnit:unitValue()});renderCheck();
 }
+// the correct value with as many decimals as the stated one (4 to 10)
+const recalcText=r=>r.recalculated.toFixed(Math.min(10,Math.max(4,(String(r.stated).split('.')[1]||'').length)));
 function renderCheck(){
  const list=$('checkResults');list.replaceChildren();$('checkCopyStatus').textContent='';
  $('checkActions').hidden=!(checkRecords&&checkRecords.length);
@@ -304,10 +315,10 @@ function renderCheck(){
  $('checkSummary').textContent=t('checkSummary')(checkRecords.length,n('ok'),n('warn'),n('error'),n('unparsed'));
  for(const r of checkRecords){
   const li=el('li',{className:`check-item ${r.status}`});
-  li.append(el('p',{className:'check-head'},el('span',{className:`badge ${r.status}`,textContent:statusText(r)}),' ',html('span',rich(r.codes.map(codeText).filter(Boolean).join(' ')))));
+  li.append(el('p',{className:'check-head'},el('span',{className:`badge ${r.status}`,textContent:statusText(r)}),' ',html('span',rich(r.codes.map(c=>codeText(c,r)).filter(Boolean).join(' ')))));
   li.append(html('p',rich(r.snippet),'check-snippet'));
   if(r.recalculated!==null){
-   const parts=[`${t('stated')} ${r.stated}`,`${t('recalc')} ${r.recalculated.toFixed(Math.max(4,(String(r.stated).split('.')[1]||'').length))} (${signed(r.diffMDa,2)} mDa)`];
+   const parts=[`${t('stated')} ${r.stated}`,`${t('recalc')} ${recalcText(r)} (${signed(r.diffMDa,2)} mDa)`];
    if(r.found!==null)parts.push(`${t('measured')} ${r.found} (${signed(r.ppm,2)} ppm, ${signed(r.foundMDa,2)} mDa)`);
    li.append(html('p',rich(parts.join(' · ')),'check-values'));
   }
@@ -321,8 +332,9 @@ $('checkUnit').addEventListener('change',()=>{if(checkRecords||checkTolBad)runCh
 $('checkExample').onclick=()=>{$('checkInput').value=EXAMPLES.check;runCheck();};
 $('checkCopy').onclick=()=>{
  if(!checkRecords)return;
- const lines=[[ '#','status','message','ion','formula','z',t('stated'),t('recalc'),'Δ mDa',t('measured'),'Δ ppm','text'].join('\t')];
- checkRecords.forEach((r,i)=>lines.push([i+1,statusText(r),r.codes.map(codeText).filter(Boolean).join(' '),r.ion,r.formula,r.z??'',r.stated,r.recalculated?.toFixed(4)??'',r.diffMDa?.toFixed(2)??'',r.found??'',r.ppm?.toFixed(2)??'',r.snippet].join('\t')));
+ const lines=[['#',t('colStatus'),t('colMessage'),t('ion'),t('colFormula'),'z',t('stated'),t('recalc'),t('colDiffStated'),t('measured'),t('colDiffPpm'),t('colDiffMDa'),t('colText')].join('\t')];
+ const num=(x,d)=>x===null||x===undefined?'':(Number(x.toFixed(d))===0?0:x).toFixed(d);
+ checkRecords.forEach((r,i)=>lines.push([i+1,statusText(r),r.codes.map(c=>codeText(c,r)).filter(Boolean).join(' '),r.ion,r.formula,r.z??'',r.stated,r.recalculated===null?'':recalcText(r),num(r.diffMDa,2),r.found??'',num(r.ppm,2),num(r.foundMDa,2),r.snippet].join('\t')));
  copyRich(lines.join('\n'),null,$('checkCopyStatus'));
 };
 
@@ -343,7 +355,15 @@ function translate(){
  renderResults();renderCalc();renderBatch();renderCheck();
 }
 // the batch list and the pasted text are not in the address, so they would be lost: ask first
-function setLanguage(value){if(value===lang)return;if(['batchInput','checkInput'].some(id=>$(id).value.trim())&&!confirm(t('langLoses')))return;try{localStorage.setItem('ym-language',value);}catch(e){}location.href=otherPage(value);}
+// the inputs of the open tab go along, also ones not yet calculated or searched (the other settings of the finder are saved
+// in the browser; the measured m/z goes along when it was changed or searched); with no input, a heading (#journals) is kept
+function langHash(){
+ const tab=tabs.find(x=>x.getAttribute('aria-selected')==='true').getAttribute('aria-controls');
+ const params=tab==='calculator'&&$('formula').value.trim()?calcParams():tab==='finder'&&$('found').value.trim()&&($('found').value!==$('found').defaultValue||hashParams().has('mz'))?finderParams():null;
+ if(params)return '#'+tab+'?'+query(params);
+ return tabFromHash()||!location.hash?'#'+tab:location.hash;
+}
+function setLanguage(value){if(value===lang)return;if(['batchInput','checkInput'].some(id=>$(id).value.trim())&&!confirm(t('langLoses')))return;try{localStorage.setItem('ym-language',value);}catch(e){}location.href=otherPage(value,langHash());}
 $('langJa').onclick=()=>setLanguage('ja');$('langEn').onclick=()=>setLanguage('en');
 translate();
 
@@ -383,19 +403,19 @@ if(['ppm','mDa'].includes(settings.checkUnit))$('checkUnit').value=settings.chec
 if(typeof settings.siAppend==='boolean'){si.append=settings.siAppend;for(const c of document.querySelectorAll('[data-si=append]'))c.checked=si.append;}
 $('calcIon').addEventListener('change',()=>{settings.calcIon=$('calcIon').value;saveSettings();});
 $('batchIon').addEventListener('change',()=>{settings.batchIon=$('batchIon').value;saveSettings();});
-$('checkTol').addEventListener('change',()=>{const v=Number($('checkTol').value);if(validTol(v)){settings.checkTol=v;saveSettings();}});
+$('checkTol').addEventListener('change',()=>{const raw=$('checkTol').value.trim(),v=Number(raw);if(raw!==''&&validTol(v)){settings.checkTol=v;saveSettings();}});
 $('checkUnit').addEventListener('change',()=>{settings.checkUnit=unitValue();saveSettings();});
 for(const c of document.querySelectorAll('[data-si=append]'))c.addEventListener('change',()=>{settings.siAppend=c.checked;saveSettings();});
-$('searchForm').addEventListener('change',()=>{const f=finderSettings();if(validTol(f.tol)&&Object.values(f.ranges).every(validRange)){settings.finder=f;saveSettings();}});
+// (an empty tolerance or atom count is not saved as 0)
+$('searchForm').addEventListener('change',()=>{const f=finderSettings();if($('tolerance').value.trim()!==''&&[...document.querySelectorAll('.range input')].every(i=>i.value.trim()!=='')&&validTol(f.tol)&&Object.values(f.ranges).every(validRange)){settings.finder=f;saveSettings();}});
 $('resetSearch').onclick=()=>{
  applyFinder({ion:'[M+H]+',tol:5,unit:'ppm',ranges:defaultRanges(),dbe:false,ratio:false});$('extraElements').open=false;
  for(const input of document.querySelectorAll('.range input'))input.removeAttribute('aria-invalid');
- delete settings.finder;saveSettings();clearSearch();
+ delete settings.finder;saveSettings();clearSearch();clearFinderUrl();
 };
 
 // address: #calculator?f=&ion=&found= or #finder?mz=&ion=&tol=&unit=&r=C0-30,H0-60&filter=dbe,ratio
 // The inputs go after "#", which browsers do not send to the server. ?f= / ?mz= (earlier links) are still read.
-const URL_KEYS=['f','ion','found','mz','tol','unit','r','filter'];
 const query=params=>new URLSearchParams(Object.entries(params||{}).filter(([,v])=>v!==''&&v!==undefined&&v!==null)).toString();
 function hashParams(){const h=location.hash.slice(1),i=h.indexOf('?');return new URLSearchParams(i<0?'':h.slice(i+1));}
 function addressWith(params,tab,keepLang=true){const u=new URL(location.href);for(const k of URL_KEYS)u.searchParams.delete(k);if(!keepLang)u.searchParams.delete('lang');
@@ -409,19 +429,29 @@ function finderParams(){
 const calcParams=()=>({f:$('formula').value.trim(),ion:$('calcIon').value,found:$('calcFound').value.trim()});
 $('calcLink').onclick=()=>copyRich(addressWith(calcParams(),'calculator',false).href,null,$('calcLinkStatus'));
 $('searchLink').onclick=()=>copyRich(addressWith(finderParams(),'finder',false).href,null,$('copyStatus'));
-{
+// inputs in the address are read when the page opens and when only the part after "#" changes (a link opened in the same tab);
+// an ion, tolerance, unit or range that cannot be read stops the calculation or search instead of using another value
+const linkIon=v=>v===null?null:v.replace(/ /g,'+'); // "+" of a link typed by hand is read as a space
+function applyAddress(){
  const h=hashParams(),old=new URLSearchParams(location.search);
  const q=h.has('mz')||h.has('f')?h:old;
  if(q.has('mz')){
-  const f={ion:q.get('ion'),tol:q.has('tol')?Number(q.get('tol')):NaN,unit:q.get('unit')},fl=(q.get('filter')||'').split(',');
-  if(q.has('r')){f.ranges={};for(const part of q.get('r').split(',')){const m=/^([A-Z][a-z]?)(\d{1,4})-(\d{1,4})$/.exec(part.trim());if(m&&Object.hasOwn(ELEMENTS,m[1]))f.ranges[m[1]]=[Number(m[2]),Number(m[3])];}}
+  cancel();
+  const ionQ=linkIon(q.get('ion')),f={ion:ionQ,tol:q.has('tol')?Number(q.get('tol')):NaN,unit:q.get('unit')},fl=(q.get('filter')||'').split(',').filter(Boolean);
+  let bad=(ionQ!==null&&!isIon(ionQ))||(q.has('tol')&&!(q.get('tol').trim()!==''&&validTol(f.tol)))||(q.has('unit')&&!['ppm','mDa'].includes(f.unit))||fl.some(x=>!['dbe','ratio'].includes(x));
+  if(q.has('r')){f.ranges={};for(const part of q.get('r').split(',')){const m=/^([A-Z][a-z]?)(\d{1,4})-(\d{1,4})$/.exec(part.trim());if(m&&Object.hasOwn(ELEMENTS,m[1])&&validRange([Number(m[2]),Number(m[3])]))f.ranges[m[1]]=[Number(m[2]),Number(m[3])];else bad=true;}}
   f.dbe=fl.includes('dbe');f.ratio=fl.includes('ratio');applyFinder(f);
-  $('found').value=q.get('mz').slice(0,40);
-  if(!tabFromHash())selectTab(tabs.find(x=>x.getAttribute('aria-controls')==='finder'),false);
-  $('searchForm').requestSubmit();
+  $('found').value=q.get('mz');
+  selectTab(tabs.find(x=>x.getAttribute('aria-controls')==='finder'),false,false);
+  if(bad){clearSearch();$('searchStatus').textContent=t('linkBad');}else $('searchForm').requestSubmit();
  }else if(q.has('f')){
-  $('formula').value=q.get('f').slice(0,500);if(isIon(q.get('ion')))$('calcIon').value=q.get('ion');$('calcFound').value=(q.get('found')||'').slice(0,40);
-  calculate(true);
+  const ionQ=linkIon(q.get('ion'));
+  $('formula').value=q.get('f');if(isIon(ionQ))$('calcIon').value=ionQ;$('calcFound').value=q.get('found')||'';syncPickers();
+  if(ionQ!==null&&!isIon(ionQ)){calcState={error:'link'};renderCalc();}else calculate(true);
  }
 }
+// an earlier link (?f=, ?mz=): the inputs are moved after "#" at once
+if(legacyHash())try{const u=new URL(location.href);for(const k of URL_KEYS)u.searchParams.delete(k);if(!/[?&](?:f|mz)=/.test(location.hash))u.hash=legacyHash();history.replaceState(null,'',u);}catch(e){}
+applyAddress();
+window.addEventListener('hashchange',()=>{const h=hashParams();if(h.has('mz')||h.has('f'))applyAddress();});
 syncPickers();

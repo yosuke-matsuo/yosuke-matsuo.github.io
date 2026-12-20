@@ -185,3 +185,19 @@ test('molecular weight: decimals follow the coarsest abridged value, at most two
     assert.equal(core.formatMolecularWeight(core.parseFormula(f)), w, f);
   assert.equal(core.ion(core.parseFormula('PbCl2'), '[M]+').molecularWeightText, '278.1');
 });
+
+test('result limit keeps the best candidates of the whole search; order follows the tolerance unit (review 1.0.0)', () => {
+  const found = ion(parseFormula('C6H12O6'), '[M+H]+').mz;
+  const q = { found, tolerance: 500, unit: 'mDa', adduct: '[M+H]+', ranges: [['C', 0, 30], ['H', 0, 60], ['N', 0, 10], ['O', 0, 20]] };
+  const all = search(q), few = search(q, { maxResults: 5 });
+  assert.equal(all.complete, true); assert.equal(few.complete, false);
+  assert.deepEqual(few.results.map(r => r.formula), all.results.slice(0, 5).map(r => r.formula));
+  assert.equal(few.results[0].formula, 'C6H12O6');
+  // with a tolerance in mDa, candidates are sorted by the absolute error in mDa
+  const r = search({ found: 253.1540, tolerance: 11, unit: 'mDa', adduct: '[M+H]+', ranges: [['C', 11, 14], ['H', 20, 24], ['O', 4, 6]] });
+  assert.deepEqual(r.results.map(x => x.formula), ['C14H20O4', 'C11H24O6']);
+});
+
+test('the exact mass does not depend on the order of the elements in the formula (review 1.0.0)', () => {
+  assert.equal(ion(parseFormula('C19H15Cl2F2N5O22S'), '[M]+').neutral, ion(parseFormula('C19H15O22N5SF2Cl2'), '[M]+').neutral);
+});
