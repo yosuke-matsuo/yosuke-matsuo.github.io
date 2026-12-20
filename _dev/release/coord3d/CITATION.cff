@@ -20,7 +20,8 @@ abstract: >-
   in text copied from PDF files, lists corrections and unreadable lines,
   checks bonds and close contacts, and assigns bond orders and formal
   charges from the charge and multiplicity. All processing runs in the
-  browser. Web version: https://yosuke-matsuo.github.io/coord3d/
+  browser. The 3D view uses 3Dmol.js, which is bundled under its own BSD
+  3-Clause License. Web version: https://yosuke-matsuo.github.io/coord3d/
 keywords:
   - molecular coordinates
   - XYZ
