@@ -821,6 +821,23 @@ function tracedPoseAs(r,t,sigma){
     if(bad.length){for(let k=0;k<m;k++){const s=l[at(k)],a=+s.slice(0,3)-1;if(bad.includes(a)&&+s.slice(9,12))l[at(k)]=s.slice(0,9)+'  0'+s.slice(12)}
       for(const a of bad)fixed.delete(a);now=cipMap(r.rd,firstStereo(l).join('\n'))}}
   // drawn wedges that disagree with the structure: the traced pose is not used
+  // One wedge or hash at a centre whose three plain bonds lie within a half-plane, the drawn H between the other two:
+  // a single wedge (as read by RDKit) cannot show this, and the H points the other way (a hashed CH2 beside a wedged H)
+  {const na=+l[3].slice(0,3),xy=i=>{const s=l[4+i];return [+s.slice(0,10),+s.slice(10,20)]},ends=k=>{const s=l[at(k)];return [+s.slice(0,3)-1,+s.slice(3,6)-1,+s.slice(9,12)]};
+    let moved=false;
+    for(let atom=0;atom<na;atom++){
+      const ks=[...Array(m).keys()].filter(k=>{const [a,b]=ends(k);return a===atom||b===atom});if(ks.length!==4)continue;
+      const st=ks.filter(k=>{const [a,,v]=ends(k);return v&&a===atom});if(st.length!==1||ks.some(k=>{const [a,b,v]=ends(k);return v&&a!==atom}))continue;
+      const other=k=>{const [a,b]=ends(k);return a===atom?b:a},isH=i=>l[4+i].slice(31,34).trim()==='H';
+      const flat=ks.filter(k=>k!==st[0]),c=xy(atom),ang=k=>{const p=xy(other(k));return Math.atan2(p[1]-c[1],p[0]-c[0])};
+      const hk=flat.filter(k=>isH(other(k)));if(hk.length!==1)continue;
+      const a3=flat.map(k=>({k,t:ang(k)})).sort((x,y)=>x.t-y.t),gaps=a3.map((x,i)=>((a3[(i+1)%3].t-x.t)+2*Math.PI)%(2*Math.PI));
+      const g=gaps.indexOf(Math.max(...gaps));if(gaps[g]<=Math.PI+.17)continue;
+      // the middle of the three, opposite the widest gap
+      if(a3[(g+2)%3].k!==hk[0])continue;
+      const s0=l[at(st[0])],hs0=l[at(hk[0])],h=other(hk[0]),v=+s0.slice(9,12)===1?6:1;
+      l[at(st[0])]=s0.slice(0,9)+'  0'+s0.slice(12);l[at(hk[0])]=String(atom+1).padStart(3)+String(h+1).padStart(3)+hs0.slice(6,9)+String(v).padStart(3)+hs0.slice(12);moved=true}
+    if(moved)now=cipMap(r.rd,firstStereo(l).join('\n'))}
   {const off=[...now].filter(([atom,label])=>label!=='(?)'&&ref.get(atom)!==label).map(([atom])=>atom);
     // kept for the page: the centres drawn otherwise and the structure with the configuration as drawn
     if(off.length){poseConflict={atoms:off,block:firstStereo(l).join('\n')};

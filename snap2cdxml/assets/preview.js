@@ -132,8 +132,9 @@ function acsPreview(xml,highlight=[]){
       line(s,-r,s,r,width);
     }
   }else if(order===2){
-    // DoublePosition from the drawing: Center, or the second line to the Right or Left of the bond from B to E (y down)
-    const side=e.pos==='Center'?0:e.pos==='Right'?1:e.pos==='Left'?-1:innerSide(e);
+    // DoublePosition as ChemDraw draws it: Center, or the second line on the page to the left of the bond from B to E
+    // (y down) for Right and to the right for Left
+    const side=e.pos==='Center'?0:e.pos==='Right'?-1:e.pos==='Left'?1:innerSide(e);
     if(side){
       line(start,0,end,0,display==='Bold'?bold:width);
       // the second line stops where it meets the next bonds on its side, so it is shorter at a narrow angle (chairs)
