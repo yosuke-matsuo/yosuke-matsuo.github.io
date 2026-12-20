@@ -46,6 +46,20 @@ function readLetter(mask,w,h){
   }
   return best;
 }
+// Digits 0-9 in the fonts of the letter templates, for atom numbers set beside the structure.
+let traceNumbers=null;
+function readDigit(mask,w,h){
+  if(!traceNumbers){traceNumbers=[];const c=document.createElement('canvas');c.width=c.height=160;const ctx=c.getContext('2d',{willReadFrequently:true});
+    for(const font of ['80px Arial, "Liberation Sans", Helvetica, sans-serif','bold 80px Arial, "Liberation Sans", Helvetica, sans-serif'])for(const ch of '0123456789'){
+      ctx.fillStyle='#000';ctx.fillRect(0,0,160,160);ctx.fillStyle='#fff';ctx.font=font;ctx.textBaseline='top';ctx.fillText(ch,30,20);
+      const d=ctx.getImageData(0,0,160,160).data,m=new Uint8Array(160*160);for(let i=0;i<m.length;i++)m[i]=d[i*4]>128?1:0;
+      const t=letterVector(m,160,160);if(t)traceNumbers.push({ch,...t})}}
+  const q=letterVector(mask,w,h);if(!q)return [null,0];let best=[null,0];
+  for(const t of traceNumbers){if(Math.abs(Math.log((q.asp+1e-3)/(t.asp+1e-3)))>.45)continue;
+    let inter=0,uni=0;for(let i=0;i<q.v.length;i++){inter+=Math.min(q.v[i],t.v[i]);uni+=Math.max(q.v[i],t.v[i])}
+    const sc=inter/(uni+1e-6);if(sc>best[1])best=[t.ch,sc]}
+  return best;
+}
 function components(bin,W,H){
   const lab=new Int32Array(W*H),stats=[null];let n=0;const q=new Int32Array(W*H);
   for(let i=0;i<W*H;i++){
@@ -198,6 +212,36 @@ function traceImage(img){
     if(!/[^l]/.test(text))continue;
     labels.push({chars:comp,boxes:comp.map(i=>S.stats[i]),text});
   }
+  // An atom number (2, 3, 6 beside a ring atom) is no line of the structure: a mark of digit height that reads as a digit
+  // clearly better than as any letter, touching no other ink and not set just after a letter of a label (subscripts and
+  // R1 stay as they are), is left out of the strokes like a letter
+  const numbers=[];
+  {const inLabel=new Set(labels.flatMap(L=>L.chars)),gap=(s,b)=>Math.max(b.x-(s.x+s.w),s.x-(b.x+b.w),b.y-(s.y+s.h),s.y-(b.y+b.h));
+    const digitLike=[];
+    // (touching no other ink: at most two pixels beside the mark, outside the given boxes and the labels)
+    const alone=(s,own)=>{const g=Math.max(3,Math.round(.08*cap)),skip=[...own,...labels.flatMap(L=>L.boxes)].map(b=>({x:b.x-2,y:b.y-2,w:b.w+4,h:b.h+4}));let other=0;
+      for(let y=Math.max(0,s.y-g);y<Math.min(H,s.y+s.h+g);y++)for(let x=Math.max(0,s.x-g);x<Math.min(W,s.x+s.w+g);x++)
+        if(weak[y*W+x]&&!skip.some(b=>x>=b.x&&x<b.x+b.w&&y>=b.y&&y<b.y+b.h))other++;
+      return other<=2};
+    // (a digit read as a letter alone, 5 as S or 6 as b, is a label of one letter)
+    const single=new Set(labels.filter(L=>L.chars.length===1).map(L=>L.chars[0]));
+    for(const i of cand){if(inLabel.has(i)&&!single.has(i))continue;const s=S.stats[i];
+      if(s.h<.5*cap||s.h>1.15*cap||s.w>.9*cap||s.w<.35*s.h)continue;
+      const m=new Uint8Array(s.w*s.h);for(let y=0;y<s.h;y++)for(let x=0;x<s.w;x++)m[y*s.w+x]=S.lab[(s.y+y)*W+s.x+x]===i?1:0;
+      if(straightness(m,s.w,s.h).line)continue;
+      const [,dsc]=readDigit(m,s.w,s.h),[,lsc]=readLetter(m,s.w,s.h);
+      if(dsc>=.65&&dsc>=lsc+.12)digitLike.push(i)}
+    for(const i of digitLike){const s=S.stats[i];
+      // (a digit just after a letter of a label is its subscript, superscript or index: NH2, CO2Me, R1)
+      if(labels.some(L=>!L.chars.includes(i)&&!/^[a-z]$/.test(L.text)&&L.boxes.some(b=>s.x-(b.x+b.w)>-.15*cap&&s.x-(b.x+b.w)<.5*cap&&s.y<b.y+b.h+.3*cap&&s.y+s.h>b.y-.3*cap)))continue;
+      if(alone(s,[s,...digitLike.filter(j=>j!==i).map(j=>S.stats[j])]))numbers.push(i)}
+    // a 1 beside an atom number (15, 11) is a plain upright mark of the same height, alone like the digit
+    for(let k=0;k<numbers.length;k++){const d=S.stats[numbers[k]];
+      for(const j of cand){if(numbers.includes(j)||inLabel.has(j)&&!single.has(j))continue;const s=S.stats[j];
+        if(Math.abs(s.h-d.h)>.2*d.h||Math.abs(s.y-d.y)>.2*cap||s.w>.4*s.h)continue;
+        const gx=Math.max(d.x-(s.x+s.w),s.x-(d.x+d.w));if(gx<0||gx>.35*cap)continue;
+        if(alone(s,[s,...numbers.map(n=>S.stats[n])]))numbers.push(j)}}}
+  for(let k=labels.length-1;k>=0;k--)if(labels[k].chars.length===1&&numbers.includes(labels[k].chars[0]))labels.splice(k,1);
   // strokes: weak ink without letters (slightly dilated)
   const mask=Uint8Array.from(weak),pad=Math.max(1,Math.round(.08*cap));
   for(const L of labels)for(const i of L.chars){const s=S.stats[i];
@@ -225,10 +269,14 @@ function traceImage(img){
           blobs.push(...parts);continue}}}
     blobs.push(markOf(mom[k],s.area,s))}
   const mask0=Uint8Array.from(mask);
+  // (atom numbers stay among the marks, where a repeat count after a bracket is read, but are no strokes)
+  for(const i of numbers){const s=S.stats[i];
+    for(let y=s.y;y<s.y+s.h;y++)for(let x=s.x;x<s.x+s.w;x++)if(S.lab[y*W+x]===i)
+      for(let dy=-pad;dy<=pad;dy++)for(let dx=-pad;dx<=pad;dx++){const X=x+dx,Y=y+dy;if(X>=0&&Y>=0&&X<W&&Y<H)mask[Y*W+X]=0}}
   for(let i=0;i<W*H;i++)if(M.lab[i]&&M.stats[M.lab[i]].area<4*u*u)mask[i]=0;
   const sk=thinImage(mask,W,H);
   const graph=strokeGraph(sk,W,H,cap);
-  return {W,H,scale,weak,strong,cap,labels,graph,mask,mask0,blobs};
+  return {W,H,scale,weak,strong,cap,labels,graph,mask,mask0,blobs,numbers:numbers.map(i=>S.stats[i])};
 }
 function strokeGraph(sk,W,H,cap){
   const on=i=>sk[i]===1,nb=new Map();
@@ -403,7 +451,8 @@ function cleanGraph(t){
 const TRACE_GROUPS={SF5:'SFFFFF',Me:'C',Et:'CC',Pr:'CCC',iPr:'CCC',Bu:'CCCC',tBu:'CCCC',Ph:'CCCCCC',Bn:'CCCCCCC',Ac:'CCO',Bz:'CCCCCCCO',
   Boc:'CCCCCOO',Ts:'CCCCCCCSOO',Ms:'CSOO',Tf:'CFFFSOO',TBS:'Si'+'C'.repeat(6),TBDMS:'Si'+'C'.repeat(6),TMS:'SiCCC',TES:'Si'+'C'.repeat(6),
   TIPS:'Si'+'C'.repeat(9),TBDPS:'Si'+'C'.repeat(16),Cbz:'C'.repeat(8)+'OO',PMB:'C'.repeat(8)+'O',MOM:'CCO',Piv:'CCCCCO',Cy:'CCCCCC',
-  nPr:'CCC',nBu:'CCCC',sBu:'CCCC',iBu:'CCCC',Phth:'C'.repeat(8)+'OO',Bpin:'BOO'+'C'.repeat(6)};
+  nPr:'CCC',nBu:'CCCC',sBu:'CCCC',iBu:'CCCC',Phth:'C'.repeat(8)+'OO',Bpin:'BOO'+'C'.repeat(6),
+  Tr:'C'.repeat(19),Trt:'C'.repeat(19),Fmoc:'C'.repeat(15)+'OO',SEM:'SiCCCCCCO',Tol:'C'.repeat(7),PMP:'C'.repeat(7)+'O',THP:'CCCCCO'};
 // A capital C, O or S read as lower case at the start of a label (oMe, cOOH) or the C of NC, and Cl read with a lower-case c or a capital I.
 function labelCase(text){return text.replace(/^[cos](?=[A-Z]|$)/,x=>x.toUpperCase()).replace(/^Nc$/,'NC').replace(/^[cC][lI]$/,'Cl')}
 // Letters the reader confuses in labels (o for O, Z for 2 or z, a hyphen in t-Bu): the first reading that makes a known
@@ -449,7 +498,11 @@ function labelFormula(text){
     // a generic group (R, R1, R', X, Ar, PG) is one R atom
     const gm=/^(R|X|Ar|PG|Het)('{1,2}|\d{0,2})(?![a-z])/.exec(text.slice(i));
     if(gm){out.push('R');i+=gm[0].length;continue}
-    if(k){out.push(...TRACE_GROUPS[k].match(/Si|[A-Z]/g));i+=k.length;continue}
+    // a label the recognizer kept as written on an R atom (Anth of SO2Anth, C9H19)
+    const kept=typeof GENERIC==='undefined'?null:[...GENERIC.values()].filter(v=>v.length>1&&v!==ATTACH&&!/^(R|X|Ar|PG|Het)/.test(v)).sort((a,b)=>b.length-a.length).find(v=>text.startsWith(v,i)&&!/[a-z]/.test(text[i+v.length]||''));
+    if(kept){out.push('R');i+=kept.length;continue}
+    // (a count after a group on an amine N or a phosphine P: NBn2, Et2N, Ph3P)
+    if(k){const c=/^N[A-Za-z]+[23]$|^[A-Za-z]+[23]N$|^P[A-Za-z]+3$|^[A-Za-z]+3P$/.test(text)?/^[23]/.exec(text.slice(i+k.length)):null;for(let n=0;n<(c?+c[0]:1);n++)out.push(...TRACE_GROUPS[k].match(/Si|[A-Z]/g));i+=k.length+(c?1:0);continue}
     const m=/^(Cl|Br|Si|[CNOSPFIB])([0-9]*)/.exec(text.slice(i));
     if(m){for(let n=0;n<(+m[2]||1);n++)out.push(m[1]);i+=m[0].length;continue}
     if(text[i]==='H'){i++;const d=/^[0-9]+/.exec(text.slice(i));if(d)i+=d[0].length;continue}
@@ -471,8 +524,10 @@ function mapAtoms(g,G,budget=3,limit=2500,relax=false,ghosts=0){
   // which no drawn point holds, so the next starts are tried too. Atoms with more bonds than any drawn point come last.
   const het=g.types.map(t=>t!=='C'),deg=g.adj.map(a=>a.length),t0=performance.now();
   let dmax=0;G.nodes.forEach((nd,i)=>{if(G.alive[i]&&nd.kind!=='label')dmax=Math.max(dmax,G.adj[i].size)});
-  const starts=[...Array(g.types.length).keys()].sort((a,b)=>(deg[a]>dmax)-(deg[b]>dmax)||deg[b]-deg[a]||het[a]-het[b]).slice(0,4);
-  for(const start of starts){
+  // (when the first four fail quickly, as when all of them lie in one label such as Fmoc, up to eight more are tried)
+  const starts=[...Array(g.types.length).keys()].sort((a,b)=>(deg[a]>dmax)-(deg[b]>dmax)||deg[b]-deg[a]||het[a]-het[b]).slice(0,12);
+  for(const [k,start] of starts.entries()){
+    if(k>=4&&performance.now()-t0>limit/2)return null;
     const left=limit-(performance.now()-t0);if(left<=0)return null;
     const r=mapAtomsFrom(g,G,budget,left,start,relax,ghosts);if(r)return r;
   }
@@ -579,6 +634,11 @@ let poseWhy='',poseGhosts=0,poseExtra=0,trustDrawn=false;
 // A pose whose double bonds do not all fall on drawn double lines (benzene and diene halves of a dimer swapped)
 // is compared with the equivalents, and the one with the most double bonds on drawn lines is kept.
 function tracedPose(r,t){
+  // the generic labels of this candidate (R, PG, Anth) are those the drawn labels are read against
+  if(typeof GENERIC==='undefined'||!r.style?.generic)return tracedPoseOf(r,t);
+  const old=GENERIC;GENERIC=new Map(r.style.generic);try{return tracedPoseOf(r,t)}finally{GENERIC=old}
+}
+function tracedPoseOf(r,t){
   let pose=tracedPoseAs(r,t,null);
   if(pose?pose.dblMiss===0:!['p9','p10','p12'].includes(poseWhy))return pose;
   const why=poseWhy,g=parseBlock(r.block);let autos=symmetries(g,12);
@@ -665,7 +725,7 @@ function tracedPoseAs(r,t,sigma){
           // the letter the dashes point at (the O of BnO), among the heavy atoms of the label
           const heavy=[...lab.text].map((ch,k)=>'ONSPFBIC'.includes(ch)&&lab.boxes[k]?k:-1).filter(k=>k>=0),gap=k=>{const b=lab.boxes[k];return Math.hypot(b.x+b.w/2-p.x,b.y+b.h/2-p.y)};
           const b=lab.boxes[heavy.length?heavy.reduce((x,y)=>gap(y)<gap(x)?y:x):0];
-          labNode.set(lab,add({x:b.x+b.w/2,y:b.y+b.h/2,kind:'label',text,lab}))}
+          labNode.set(lab,add({x:b.x+b.w/2,y:b.y+b.h/2,kind:'label',text:vocabFix(text),lab}))}
         return labNode.get(best.lab)};
       // dashes that do not grow toward one end: the end that touches the structure is the stereocentre
       if(!h.known&&end(h.narrow,h.wide,false)===null&&end(h.wide,h.narrow,false)!==null)[h.narrow,h.wide]=[h.wide,h.narrow];
@@ -680,15 +740,18 @@ function tracedPoseAs(r,t,sigma){
     const inHash=new Set(hashBonds(t,L).flatMap(h=>h.blobs));
     (t.blobs||[]).forEach((bl,k)=>{if(inHash.has(k)||bl.len<2.2*bl.thick||bl.len>.9*L||bl.len<.15*L)return;
       const p={x:bl.x+bl.ux*bl.len/2,y:bl.y+bl.uy*bl.len/2},q={x:bl.x-bl.ux*bl.len/2,y:bl.y-bl.uy*bl.len/2};
-      const near=e=>{let best=null;for(const lab of t.labels){const d=gapTo(lab,e);if(d<.45*cap&&(!best||d<best.d))best={d,lab}}return best?.lab};
-      const la=near(p),lb=near(q);if(!la||!lb||la===lb)return;
+      // (a mark that stops a little further from a label, but points straight at it, also reaches it)
+      const near=(e,o)=>{let best=null;const ul=Math.hypot(e.x-o.x,e.y-o.y)||1,ux=(e.x-o.x)/ul,uy=(e.y-o.y)/ul;
+        for(const lab of t.labels){const d=gapTo(lab,e);if(!(d<.45*cap||d<.7*cap&&gapTo(lab,{x:e.x+ux*(d+.15*cap),y:e.y+uy*(d+.15*cap)})<.05*cap))continue;
+          if(!best||d<best.d)best={d,lab}}return best?.lab};
+      const la=near(p,q),lb=near(q,p);if(!la||!lb||la===lb)return;
       // (a piece of a line already traced, as of a bond that passes behind another one near two labels, is not such a mark)
       const segD=(A,B)=>{const vx=B.x-A.x,vy=B.y-A.y,l2=vx*vx+vy*vy||1,u=Math.max(0,Math.min(1,((bl.x-A.x)*vx+(bl.y-A.y)*vy)/l2));
         return {d:Math.hypot(A.x+u*vx-bl.x,A.y+u*vy-bl.y),c:Math.abs(vx*bl.ux+vy*bl.uy)/Math.sqrt(l2)}};
       if(NN.some((nd,i)=>G.alive[i]&&[...G.adj[i]].some(j=>{if(j<i||!G.alive[j])return false;const r=segD(nd,NN[j]);return r.d<.12*L&&r.c>.94})))return;
       const node=lab=>{if(!labNode.has(lab)){const text=/^[oOH]+$/.test(lab.text)?lab.text.toUpperCase():joined(lab),
           heavy=[...text].map((ch,j)=>'ONSPFBIC'.includes(ch)&&lab.boxes[j]?j:-1).filter(j=>j>=0),b=lab.boxes[heavy.length?heavy[0]:0];
-          labNode.set(lab,add({x:b.x+b.w/2,y:b.y+b.h/2,kind:'label',text,lab}))}return labNode.get(lab)};
+          labNode.set(lab,add({x:b.x+b.w/2,y:b.y+b.h/2,kind:'label',text:vocabFix(text),lab}))}return labNode.get(lab)};
       const a=node(la),b=node(lb);if(a!==b){G.adj[a].add(b);G.adj[b].add(a)}});
     // an O beside an S or P label (a sulfonyl drawn small, its = too short to trace) is bonded when ink runs between them
     const mid=l=>{const b=l.boxes[0];return {x:b.x+b.w/2,y:b.y+b.h/2}},m0=t.mask0,W=t.W;
@@ -714,7 +777,8 @@ function tracedPoseAs(r,t,sigma){
     const box=l=>{const x0=Math.min(...l.boxes.map(b=>b.x)),x1=Math.max(...l.boxes.map(b=>b.x+b.w)),y0=Math.min(...l.boxes.map(b=>b.y)),y1=Math.max(...l.boxes.map(b=>b.y+b.h));return {x0,x1,y0,y1}};
     G.nodes.forEach((nd,i)=>{if(!G.alive[i]||nd.kind!=='label'||nd.text!=='N'||!nd.lab||G.adj[i].size<2)return;const n=box(nd.lab),cx=(n.x0+n.x1)/2;
       const o=t.labels.find(l=>{if(taken.has(l)||!TRACE_GROUPS[labelFix(l.text)])return false;const b=box(l);
-        return Math.abs((b.x0+b.x1)/2-cx)<.6*cap&&Math.max(b.y0-n.y1,n.y0-b.y1)<.5*cap&&Math.max(b.y0-n.y1,n.y0-b.y1)>-.2*cap});
+        // (centred on the N, or set with its first or last letter under it: N over SEM)
+        return (Math.abs((b.x0+b.x1)/2-cx)<.6*cap||cx>b.x0-.1*cap&&cx<b.x1+.1*cap&&Math.min(Math.abs(cx-b.x0),Math.abs(b.x1-cx))<.7*cap)&&Math.max(b.y0-n.y1,n.y0-b.y1)<.5*cap&&Math.max(b.y0-n.y1,n.y0-b.y1)>-.2*cap});
       if(!o)return;const b=box(o),k=G.nodes.push({x:(b.x0+b.x1)/2,y:(b.y0+b.y1)/2,kind:'label',text:labelFix(o.text),lab:o})-1;
       G.adj.push(new Set([i]));G.alive.push(true);G.adj[i].add(k);taken.add(o);stackEdge.add(ekey(i,k))})}
   const {linear,gm}=linearAlkynes(g);
@@ -765,7 +829,17 @@ function tracedPoseAs(r,t,sigma){
   const atomOf=new Map();for(const [a,i] of f)if(!covered.has(a))atomOf.set(i,a);
   const hs=[...reach].filter(i=>!usedNodes.has(i)&&N[i].kind==='label'&&N[i].text==='H'&&G.adj[i].size===1&&atomOf.has([...G.adj[i]][0]))
     .map(i=>({node:i,atom:atomOf.get([...G.adj[i]][0])})).filter(h=>g.types[h.atom]!=='H');
-  const extra=[...reach].filter(i=>!usedNodes.has(i)).length-hs.length;
+  // the wavy line drawn across the bond at an attachment point (an R atom written as *) is no part of the structure
+  const attachAt=[];if(typeof GENERIC!=='undefined')g.types.forEach((ty,a)=>{if(ty!=='R'||!f.has(a)||covered.has(a))return;
+    const k=+(g.l[4+a]||'').slice(34).trim().split(/\s+/)[9];if(GENERIC.get(k)===ATTACH)attachAt.push(N[f.get(a)])});
+  // (an attachment point missing from the match: the rest of its bond and the wavy line, reached from its neighbour
+  // through points of no other atom)
+  const loose=new Set();if(typeof GENERIC!=='undefined')for(const a of ghost){if(g.types[a]!=='R'||g.adj[a].length!==1||!f.has(g.adj[a][0]))continue;
+    const k=+(g.l[4+a]||'').slice(34).trim().split(/\s+/)[9];if(GENERIC.get(k)!==ATTACH)continue;
+    const P=N[f.get(g.adj[a][0])],st=[f.get(g.adj[a][0])],seen=new Set(st);
+    while(st.length){const i=st.pop();for(const j of G.adj[i])if(G.alive[j]&&!seen.has(j)&&!usedNodes.has(j)&&N[j].kind!=='label'&&Math.hypot(N[j].x-P.x,N[j].y-P.y)<1.6*G.L){seen.add(j);loose.add(j);st.push(j)}}}
+  const hsNodes=new Set(hs.map(h=>h.node)),acrossAttach=i=>loose.has(i)||attachAt.some(P=>Math.hypot(N[i].x-P.x,N[i].y-P.y)<.8*G.L);
+  const extra=[...reach].filter(i=>!usedNodes.has(i)&&!hsNodes.has(i)&&!acrossAttach(i)).length;
   poseExtra=extra;if(extra>Math.max(2,.1*n))return (poseWhy='p5',null);
   // the drawn H atoms join the structure before the bond styles are read, so that a wedge or a hash to H is kept as drawn
   hs.forEach((h,i)=>{const k=g.types.length;g.types.push('H');g.adj.push([h.atom]);g.adj[h.atom].push(k);g.bonds.push([h.atom,k]);f.set(k,h.node)});
@@ -776,7 +850,11 @@ function tracedPoseAs(r,t,sigma){
   const ink=(x,y)=>{x=Math.round(x);y=Math.round(y);for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){const X=x+dx,Y=y+dy;if(X>=0&&Y>=0&&X<t.W&&Y<t.H&&t.weak[Y*t.W+X])return true}return false};
   let total=0,onInk=0;
   const onLine=(a,b)=>{
-    const A=N[f.get(a)],B=N[f.get(b)];if(!A||!B||A===B)return;
+    let A=N[f.get(a)],B=N[f.get(b)];if(!A||!B||A===B)return;
+    // a bond to a long label (FmocHN) leaves it at the letter nearest the other end
+    const letter=(P,Q)=>{if(P.kind!=='label'||!P.lab||P.lab.boxes.length<3)return P;
+      const c=P.lab.boxes.map(q=>({x:q.x+q.w/2,y:q.y+q.h/2})).reduce((u,v)=>Math.hypot(v.x-Q.x,v.y-Q.y)<Math.hypot(u.x-Q.x,u.y-Q.y)?v:u);return {...P,x:c.x,y:c.y}};
+    [A,B]=[letter(A,B),letter(B,A)];
     const s0=A.kind==='label'?.4:.15,s1=B.kind==='label'?.6:.85;if(s1<=s0)return;
     // a double bond drawn centred has no ink on its axis, and a bond to a label points at the letter's edge, not its
     // centre: those are also found a little to either side
@@ -1466,8 +1544,10 @@ function subscripts(t,skip){
     return best[1]>=.45?best[0]:null};
   for(const lab of t.labels){
     const add=[];
+    // (the letters of a label can stand taller than the median mark of the drawing: the subscript is measured against them)
+    const top=Math.max(cap,...lab.boxes.map(q=>q.h));
     lab.boxes.forEach((b,k)=>{
-      for(const bl of marks){const s=bl.box;if(bl.lab===lab||out.gone.has(bl.lab)||skip?.has(bl)||!s||s.h<.35*cap||s.h>.85*cap||s.w>.7*cap||bl.len>=2.5*bl.thick)continue;
+      for(const bl of marks){const s=bl.box;if(bl.lab===lab||out.gone.has(bl.lab)||skip?.has(bl)||!s||s.h<.35*cap||s.h>.85*top||s.w>.7*top||bl.len>=2.5*bl.thick)continue;
         const gap=s.x-(b.x+b.w);if(gap<-.1*cap||gap>.35*cap)continue;
         if(s.y+s.h/2<b.y+.55*b.h||s.y+s.h>b.y+b.h+.7*cap||s.y>b.y+b.h)continue;
         const d=digit(s,bl.lab?t.weak:t.mask0);if(d){add.push({k,ch:d,box:s});if(bl.lab)out.gone.add(bl.lab)}}
