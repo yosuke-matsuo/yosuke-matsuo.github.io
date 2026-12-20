@@ -8,10 +8,10 @@
 //   ignored = other lines that are not coordinates, each { line, text }
 //   notices = things to tell the user, each { kind, ... }
 // Line numbers are 1-based. Coordinates are returned in angstrom.
-import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261219-4';
-import { readFormat } from './formats.js?v=20261219-4';
-import { findBonds } from './analyze.js?v=20261219-4';
-import { gaussianUnits } from './export.js?v=20261219-4';
+import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261220-2';
+import { readFormat } from './formats.js?v=20261220-2';
+import { findBonds } from './analyze.js?v=20261220-2';
+import { gaussianUnits } from './export.js?v=20261220-2';
 
 const DUMMY = new Set(['X', 'Xx', 'Bq', 'Tv', 'Q', 'Du', 'Lp', 'Gh']);
 const MINUS_CLASS = '−–—‐‑‒﹣˗➖';
@@ -34,6 +34,13 @@ export function cleanLine(raw) {
     if (m && m.index > 0 && reDownloaded.test(s.slice(m.index + m[0].length)) && ((s.slice(0, m.index).match(/\d\.\d/g) || []).length >= 3 || /^\s*[+\-−]?\d+\.\d+$/.test(s.slice(0, m.index)))) {
       fixes.add('downloadCut'); s = s.slice(0, m.index);
     }
+  }
+  // a running head of the page joined to the last coordinate of a row with no space ("C 3.828599 -1.572843
+  // -1.840154Supplementary Information (SI) for …"): the row is read without it. Only a row of a symbol or a number and
+  // three decimals of three or more places, followed by a capitalized word and two or more words.
+  {
+    const m = /^(\s*\S+(?:\s+[+\-−]?\d+\.\d{3,}){2}\s+[+\-−]?\d+\.\d{3,})([A-Z][a-z]+(?:\s+\S+){2,})\s*$/.exec(s);
+    if (m) { fixes.add('headGlued'); s = m[1]; }
   }
   // a heading with the atoms run on after it on the same line ("Optimized geometry coordinates: C -3.15 0.85 0.31 C ..."):
   // the atoms are read without the heading (at least two atoms, so that a title such as "Energy: H 1.0 2.0 3.0" is kept)
@@ -477,6 +484,12 @@ const energies = v => v.slice(3).some(big) && v.filter(big).length >= 2;
 // a row with a value of 1000 or more given to six or more decimals is a row of energies in hartree
 // ("Int2 -6097.562953177457 0.008855646095 5.56"), not coordinates
 const hartree = x => /^[+\-−]?\d{4,}\.\d{6,}$/.test(x);
+// a row with more values than x y z whose first three values have at most two decimals in different counts, one of
+// them 100 or more, and decimals after them, or that have one decimal with two or more values after them, is a row of a table of other values ("O(5) 858.1 0.02 863.3 0.04" of
+// wavenumbers and intensities, "C4 112.2 116.5 4.3 115.7 0.9" of NMR shifts), not coordinates ("C 6.5 1.0 2.0 0.3" and
+// coordinates times 10^4 of a crystal structure, "H 4520.27 5114.03 7794.27 20", are read)
+const placesOf = x => (String(x).split('.')[1] || '').length;
+const fewPlaces = v => { const p = v.slice(0, 3).map(placesOf), most = Math.max(...p); return (most <= 2 && new Set(p).size > 1 && v.slice(0, 3).some(big) && v.slice(3).some(x => x.includes('.'))) || (most <= 1 && v.length >= 5); };
 export function readAtom(t) {
   const a = readAtomRow(t);
   return a && a.coords && a.coords.some(hartree) ? null : a;
@@ -509,14 +522,14 @@ function readAtomRow(t) {
     // (a row of a table of wavenumbers and intensities, "O(6) 1138.90 0.01 1050.5 0.00", has values of 1000 or more and
     // below 1 side by side; coordinates times 10^4 of a crystal structure, "H 4520.27 5114.03 7794.27 20", are read)
     const v3 = t.slice(1, 4).map(x => Math.abs(+x));
-    if (n >= 5 && dots(1, 4) && nums(4, n) && !energies(t.slice(1)) && !(v3.some(x => x >= 1000) && v3.some(x => x < 1))) return atom(e0, t.slice(1, 4), { extraColumns: true });
+    if (n >= 5 && dots(1, 4) && nums(4, n) && !energies(t.slice(1)) && !fewPlaces(t.slice(1)) && !(v3.some(x => x >= 1000) && v3.some(x => x < 1))) return atom(e0, t.slice(1, 4), { extraColumns: true });
     return null;
   }
   if (e1 && !isNum(t[1]) && isIndex(t[0])) {
     if (n === 5 && nums(2, 5)) return atom(e1, t.slice(2, 5), { serial: indexOf(t[0]) });
     // ORCA: NO LB ZA FRAG MASS X Y Z (atomic units)
     if (n === 8 && hasDot(t[2]) && isInt(t[3]) && hasDot(t[4]) && dots(5, 8)) return atom(e1, t.slice(5, 8), { serial: indexOf(t[0]) + 1, bohr: true });
-    if (n >= 6 && dots(2, 5) && nums(5, n) && !energies(t.slice(2))) return atom(e1, t.slice(2, 5), { serial: indexOf(t[0]), extraColumns: true });
+    if (n >= 6 && dots(2, 5) && nums(5, n) && !energies(t.slice(2)) && !fewPlaces(t.slice(2))) return atom(e1, t.slice(2, 5), { serial: indexOf(t[0]), extraColumns: true });
     return null;
   }
   // x y z El ... (MOL block, Turbomole coord)
@@ -824,6 +837,7 @@ function parseLines(rawLines, options) {
   // (in the stages below, an integer is one of up to four digits)
   const isInt = t => /^-?\d{1,4}$/.test(t);
   const ctx = { rawLines, options, N, cleaned, tokens, rec, fixes, unread, ignored, notices, noteFixes, single, isInt };
+  readSpacedOrientationRows(ctx);
   joinCarriedZeros(ctx);
   readValueLines(ctx);
   const cellNames = readCellTables(ctx);
@@ -849,6 +863,50 @@ function parseLines(rawLines, options) {
   if (options.columns !== 'join') regroupColumnCopies(structures, notices, fixes);
   listLeftovers(ctx, doubleSpaced);
   return { structures, fixes, unread, ignored, notices, lines: N };
+}
+
+// Before stage 0 of parseLines: rows of a Gaussian orientation table whose digits a PDF copy (PDF.js with some fonts)
+// set apart with spaces ("1 0 1 0 2 . 1 5 0 83 5 -3 . 3 6 1 4 1 0 - 0 . 8 8 1 0 6 1" for "10 1 0 2.150835 -3.361410
+// -0.881061"). Without the spaces the coordinates are fixed by their six decimals; the center number, the atomic number,
+// the atomic type 0 and the whole part of X run together, and are told apart by the center number, which goes on from
+// the row above (or is 1 under the column headings). Read only inside such a table, and only when one split remains;
+// other rows are left as they are and listed as unreadable.
+function readSpacedOrientationRows(ctx) {
+  const { N, cleaned, tokens, fixes, rawLines } = ctx;
+  const reRow = /^(\d{1,4})\s+(\d{1,3})\s+(-?\d)\s+-?\d+\.\d{6}\s+-?\d+\.\d{6}\s+-?\d+\.\d{6}$/;
+  const whole = x => /^(?:0|[1-9]\d{0,2})$/.test(x);
+  const decode = (text, center) => {
+    const s = text.replace(/\s+/g, ''), dot = s.indexOf('.');
+    if (!/^[\d.-]+$/.test(s) || (s.match(/\./g) || []).length !== 3 || dot < 0) return null;
+    const rest = /^\.(\d{6})(-?\d+)\.(\d{6})(-?\d+)\.(\d{6})$/.exec(s.slice(dot));
+    if (!rest || !whole(rest[2].replace('-', '')) || !whole(rest[4].replace('-', ''))) return null;
+    const head = s.slice(0, dot), minus = head.indexOf('-');
+    if (minus >= 0 && (head.indexOf('-', minus + 1) >= 0 || !whole(head.slice(minus + 1)))) return null;
+    const lead = minus >= 0 ? head.slice(0, minus) : head, c = String(center);
+    if (!lead.startsWith(c)) return null;
+    const r = lead.slice(c.length), found = [];
+    for (let n = 1; n <= 3 && n < r.length; n++) {
+      const zt = r.slice(0, n), z = +zt;
+      if (!/^[1-9]/.test(zt) || z > 118 || r[n] !== '0') continue;
+      const xi = r.slice(n + 1);
+      if (minus >= 0 ? xi === '' : whole(xi)) found.push([zt, minus >= 0 ? `-${head.slice(minus + 1)}` : xi]);
+    }
+    if (found.length !== 1) return null;
+    const [zt, xi] = found[0];
+    return `${c} ${zt} 0 ${xi}.${rest[1]} ${rest[2]}.${rest[3]} ${rest[4]}.${rest[5]}`;
+  };
+  let center = null;
+  for (let i = 0; i < N; i++) {
+    const t = cleaned[i].text;
+    if (/\bnumber\s+number\s+type\b/i.test(t)) { center = 0; continue; }
+    if (t === '' || reSeparator.test(t) || rePageJunk.test(t)) continue;
+    const m = reRow.exec(t);
+    if (m) { center = +m[1]; continue; }
+    if (center === null) continue;
+    const d = decode(t, center + 1);
+    if (d) { cleaned[i].text = d; tokens[i] = d.split(' '); fixes.push({ line: i + 1, kind: 'spacedDigits', text: rawLines[i].trim() }); center++; }
+    else center = null;
+  }
 }
 
 // Stage 0 of parseLines: a last digit carried to the next line by a PDF copy.
@@ -1580,8 +1638,11 @@ function buildStructures(ctx, runs) {
         // a page break: page numbers and running heads, with the empty lines a copy puts around them (a form feed
         // marks the break in text from some readers); at least one page number or form feed
         const pageLine = k => rec[k].kind === 'page' || (rec[k].kind === 'count' && rec[k].page);
+        // (a page number right after a publisher's download line is not a number of atoms, even when it equals the
+        // number of rows after it: the rows must still be bonded to the atoms above, as checked below)
+        const stampPage = g.some(k => rec[k].stamp) && g.filter(k => rec[k].cls !== 'blank').every(k => rec[k].stamp || pageLine(k));
         const pageOnly = g.length >= 1 && g.filter(k => rec[k].cls !== 'blank').length <= 4 && g.length <= 10 && g.every(k => pageLine(k) || rec[k].pageHead || rec[k].cls === 'blank')
-          && g.some(k => pageLine(k) || rec[k].stamp || /\f/.test(rawLines[k])) && (g.some(pageLine) || g.every(k => rec[k].cls === 'blank' || rec[k].pageHead)) && !nextDeclared && declared === null
+          && g.some(k => pageLine(k) || rec[k].stamp || /\f/.test(rawLines[k])) && (g.some(pageLine) || g.every(k => rec[k].cls === 'blank' || rec[k].pageHead)) && (!nextDeclared || stampPage) && declared === null
           // over a running head (which may also be the name of a structure) only when the rows after it are bonded
           // to the atoms above it and none coincide
           && (!g.some(k => rec[k].pageHead) || joins(members.flatMap(m => m.atoms), next.atoms));
@@ -1624,6 +1685,9 @@ function buildStructures(ctx, runs) {
           // of them 100 or more with decimals
           const nums = tokens[k].filter(isNum);
           if (nums.length >= 3 && nums.some(x => /\./.test(x) && Math.abs(+x) >= 100)) return false;
+          // a line of running text (a footnote under the table, "… was confirmed by animating the normal mode."): eight
+          // words or more that end with a full stop after a small letter or start with a small letter
+          if (cleaned[k].text.split(/\s+/).length >= 8 && (/[a-z]\.$/.test(cleaned[k].text) || /^[a-z]/.test(cleaned[k].text))) return false;
           if (!reBasisSet.test(cleaned[k].text)) return nameOf(rawLines[k]) !== '';
           const rest = methodRest(rawLines[k]); return rest !== '' && nameOf(rest) !== ''; } return false; };
         const headingBetween = () => g.some(k => rec[k].cls !== 'blank' && (chargeMultOf(rawLines[k]) !== null || reGapFile.test(rawLines[k])));
@@ -1667,7 +1731,10 @@ function buildStructures(ctx, runs) {
     }
     // a first column that runs 1, 2, 3, … without element symbols is a serial number (a table of NMR shifts, say), not
     // atomic numbers: such a molecule would hold He and Li. The rows are listed as unread, as their elements are unknown.
-    const serialZ = rows.length >= 3 && rows.every(a => a.zOnly) && rows.every((a, k) => a.el.z === k + 1);
+    // The run may start at 0 (a table of normal modes, "0 51.93 43.69 0.8414") or, with five rows or more, go on from
+    // an earlier page ("27 1481.11 1437.85 0.9708": Co, Ni, Cu, Zn, … in a row is no molecule either).
+    const zRow = a => (a.el.dummy ? 0 : a.el.z);
+    const serialZ = rows.length >= 3 && rows.every(a => a.zOnly) && rows.every((a, k) => zRow(a) === zRow(rows[0]) + k) && (zRow(rows[0]) <= 1 || rows.length >= 5);
     if (serialZ) for (const a of rows) unread.push({ line: a.line, text: rawLines[a.line - 1].trim(), reason: 'serialNumber' });
     if (atoms.length && !serialZ) {
       const s = { name, atoms, unit, unitStated: stated, declared, charge, mult, from: start + 1, to: last.to + 1 };
