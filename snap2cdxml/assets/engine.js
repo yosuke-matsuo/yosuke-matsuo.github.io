@@ -239,12 +239,15 @@ function chargesDrawn(info,t){
   return [ch,ch.filter(x=>!implied.has(x[1]))].some(l=>{const [p,m]=count(l);return l.length>0&&p===s.plus&&m===s.minus});
 }
 // R-C#N written as R-[N+]#[C-]: the C and N of each nitrile change places
-function toIsocyanides(rd,mol,info){
+// (mark: the atom of a repeat bracket, written as C and returned with its position in the new SMILES)
+function toIsocyanides(rd,mol,info,mark=-1){
   const block=mol.get_molblock().split('\n'),swap=nitriles(info);
   for(const [c,n] of swap){block[4+c]=block[4+c].slice(0,31)+'N  '+block[4+c].slice(34);block[4+n]=block[4+n].slice(0,31)+'C  '+block[4+n].slice(34)}
+  if(mark>=0)block[4+mark]=block[4+mark].slice(0,60)+'999'+block[4+mark].slice(63);
   const chg='M  CHG'+String(2*swap.length).padStart(3)+swap.map(([c,n])=>String(c+1).padStart(4)+'   1'+String(n+1).padStart(4)+'  -1').join('');
   block.splice(block.indexOf('M  END'),0,chg);
-  let m;try{m=rd.get_mol(block.join('\n'));return m&&m.is_valid()?m.get_smiles():null}finally{m?.delete()}
+  let m;try{m=rd.get_mol(block.join('\n'));if(!m||!m.is_valid())return null;const smi=m.get_smiles();if(mark<0)return smi;
+    const at=smi.indexOf('[CH2:999]');return at<0?null:{smi:smi.slice(0,at)+'C'+smi.slice(at+9),at}}finally{m?.delete()}
 }
 // Stereocentres written with an explicit H in the recognized SMILES (an H drawn in the original), as indexes of the
 // heavy atoms (removing hydrogens keeps the order of the other atoms)
@@ -271,7 +274,11 @@ function convert(rd,smi,seen=[],rep=null){
     if(!mol||!mol.is_valid())fail('有効な構造を認識できませんでした。切り抜き方を変えてください。');
     const info=JSON.parse(mol.get_json()).molecules[0];
     // as many nitriles as NC/CN labels joined at N: all are isocyanides (with other nitriles, which one is which is not guessed)
-    if(ISO_HINT&&nitriles(info).length===ISO_HINT){const iso=toIsocyanides(rd,mol,info);if(iso){const h=ISO_HINT;ISO_HINT=0;try{return convert(rd,iso+(hcl?'.Cl'.repeat(hcl):''),seen,rep)}finally{ISO_HINT=h}}}
+    if(ISO_HINT&&nitriles(info).length===ISO_HINT){
+      // a repeat bracket is carried to its atom in the converted SMILES, and its expansion rebuilt from that SMILES
+      const k=rep?[...rep.smi.slice(0,rep.at).matchAll(/\[[^\]]+\]|Br|Cl|[BCNOPSFI]|[bcnops]|\*/g)].length:-1,iso=toIsocyanides(rd,mol,info,k);
+      if(rep&&!iso)fail('括弧の繰り返し単位を確認できませんでした。構造式だけを切り抜いてください。');
+      if(iso){const h=ISO_HINT,salt=hcl?'.Cl'.repeat(hcl):'',next=rep?iso.smi+salt:iso+salt;ISO_HINT=0;try{return convert(rd,next,seen,rep?{...rep,smi:next,at:iso.at,len:1}:null)}finally{ISO_HINT=h}}}
     // R atoms only for the generic groups read from labels (R, X, PG), each once
     const dummies=info.atoms.filter(a=>a.z===0).length,maps=[...main.matchAll(/\[\*:(\d+)\]/g)].map(m=>+m[1]);
     if(dummies&&(dummies!==maps.length||dummies!==GENERIC.size||!maps.every(n=>GENERIC.has(n))))fail('略号・可変基などの未対応の表記があります。構造式だけを切り抜いてください。');
