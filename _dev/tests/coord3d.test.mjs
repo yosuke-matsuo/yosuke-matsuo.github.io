@@ -2046,4 +2046,7 @@ test('rows of a Gaussian orientation table with spaces between the digits (PDF.j
   // a row whose center number does not go on from the row above is not read
   const wrong = [...head, plain(R[0]), apart([5, 6, 1.0, 2.0, 3.0])].join('\n');
   assert.equal(one(wrong).atoms.length, 1);
+  // a row that already reads as six values, with fewer decimals in one coordinate, is kept as it is
+  const fewer = one([...head, '1 6 0 0.12345 12.345678 0.123456', apart([2, 1, 1.0, 0.5, 0.25])].join('\n'));
+  same(fewer, [['C', 0.12345, 12.345678, 0.123456], ['H', 1, 0.5, 0.25]]);
 });

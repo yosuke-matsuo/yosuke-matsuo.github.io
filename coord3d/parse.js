@@ -8,10 +8,10 @@
 //   ignored = other lines that are not coordinates, each { line, text }
 //   notices = things to tell the user, each { kind, ... }
 // Line numbers are 1-based. Coordinates are returned in angstrom.
-import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261220-2';
-import { readFormat } from './formats.js?v=20261220-2';
-import { findBonds } from './analyze.js?v=20261220-2';
-import { gaussianUnits } from './export.js?v=20261220-2';
+import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261220-3';
+import { readFormat } from './formats.js?v=20261220-3';
+import { findBonds } from './analyze.js?v=20261220-3';
+import { gaussianUnits } from './export.js?v=20261220-3';
 
 const DUMMY = new Set(['X', 'Xx', 'Bq', 'Tv', 'Q', 'Du', 'Lp', 'Gh']);
 const MINUS_CLASS = '−–—‐‑‒﹣˗➖';
@@ -873,7 +873,8 @@ function parseLines(rawLines, options) {
 // other rows are left as they are and listed as unreadable.
 function readSpacedOrientationRows(ctx) {
   const { N, cleaned, tokens, fixes, rawLines } = ctx;
-  const reRow = /^(\d{1,4})\s+(\d{1,3})\s+(-?\d)\s+-?\d+\.\d{6}\s+-?\d+\.\d{6}\s+-?\d+\.\d{6}$/;
+  // (a row that already reads as center, atomic number, type and three coordinates is kept as it is, whatever its decimals)
+  const reRow = /^(\d{1,4})\s+(\d{1,3})\s+(-?\d)\s+-?\d+(?:\.\d+)?\s+-?\d+(?:\.\d+)?\s+-?\d+(?:\.\d+)?$/;
   const whole = x => /^(?:0|[1-9]\d{0,2})$/.test(x);
   const decode = (text, center) => {
     const s = text.replace(/\s+/g, ''), dot = s.indexOf('.');
