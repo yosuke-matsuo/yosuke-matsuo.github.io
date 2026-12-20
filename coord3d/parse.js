@@ -585,7 +585,7 @@ const rePageTail = /(?:^|\s)(?:S\d{1,4}\s*(?:\/|of)\s*S\d{1,4}|page\s+S?\d{1,4}(
 const reEnergyWord = /hartree|\ba\.u\.|kcal|kj\b|\bev\b|cm-1|cm−1|scf done|\bSCF\s*(?:\([^)]*\)\s*)?[=:]|energy|energies|enthalp(?:y|ies)|gibbs|imaginary|frequenc|nimag|zpe|zpve|\bE\s*[(=:]|\b(?:HF|MP2|CCSD\(T\))\s*=|\bG\s*[(=:]|\bH\s*[(=:]|エネルギー|振動数/i;
 const reEnergyLead = /^[Δ∆]?(?:E|G|H|U|S|HF|MP2|CCSD|ZPE|ZPVE|SCF|energy|energies|electronic|gibbs|free|enthalpy|sum|total|thermal|zero|imaginary|lowest|freq|nimag|number|charge|multiplicity|エネルギー|電荷)/i;
 // a.u. is "a.u.", "au" or "AU"; "Au" is gold ("Cartesian coordinates of the Au complex")
-const reBohr = /\bbohrs?\b|ボーア/i, reAu = /(?<![\w])(?:[aA]\.\s?[uU]\.?|au|AU)(?![\w])|[Aa]tomic\s+[Uu]nits|原子単位/, reCoordWord = /coordinat|cartesian|geometr|xyz|座標/i;
+const reBohr = /\bbohrs?\b|ボーア/i, reAu = /(?<![\w])(?:[aA]\.\s?[uU]\.?|au|AU)(?![\w])|[Aa][Tt][Oo][Mm][Ii][Cc]\s+[Uu][Nn][Ii][Tt][Ss]?|原子単位/, reCoordWord = /coordinat|cartesian|geometr|xyz|座標/i;
 const reAngstrom = /angstr|angstroem|Ångstr|[ÅÅ]|オングストローム/i;
 const reNotCoordUnit = /hartrees?\s*\/\s*bohr|force|gradient|勾配/i;
 // headings of tables that have the layout of coordinates but hold other values
@@ -1631,8 +1631,10 @@ function atomRuns(ctx, doubleSpaced) {
       const h = cleaned[k].text;
       if (tokens[k].length > 8 || /[.\u3002]$/.test(h)) continue;
       if (reOtherTable.test(h)) { other = true; break; }
+      // a heading of coordinates ends the search: a title of NMR above it is not the heading of these rows
+      if (reCoordWord.test(h)) break;
       // (rows of these tables are reported as not read)
-      if (reValueTable.test(h) && !xyzComment && !reCoordWord.test(h) && !/^[#!%]/.test(h)) { other = 'valueTable'; break; }
+      if (reValueTable.test(h) && !xyzComment && !/^[#!%]/.test(h)) { other = 'valueTable'; break; }
     }
     if (other) { for (let k = i; k < j; k++) rec[k] = { cls: 'text', kind: 'other', ...(other === 'valueTable' && rec[k].cls !== 'cont' ? { suspect: 'valueTable' } : {}) }; i = j - 1; continue; }
     runs.push({ from: i, to: j - 1, lastAtom: last, atoms });

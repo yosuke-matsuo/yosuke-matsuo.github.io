@@ -2109,6 +2109,8 @@ test('review 1.0.0: units, gold and a.u., titles written out without another uni
   assert.equal(brief('The coordinates are given in nm\nO 0.00000 0.00000 0.01173\nH 0.00000 0.07572 -0.04692\nH 0.00000 -0.07572 -0.04692')[0].unit, 'nm');
   // an energy in a.u. is not the unit of the coordinates
   assert.equal(brief('E = -76.4 a.u.\n' + WROWS)[0].unit, 'angstrom');
+  // the unit spelled out in capitals (Codex review of PR 223)
+  assert.equal(brief('3\nATOMIC UNITS\nO 0 0 0.2217\nH 0 1.4309 -0.8867\nH 0 -1.4309 -0.8867')[0].unit, 'bohr');
   // Molpro geometry table (bohr), its header not the name
   assert.deepEqual(brief('nr atom charge x y z\n1 O 8.00 0.000000 0.000000 0.221664\n2 H 1.00 0.000000 1.430900 -0.886656\n3 H 1.00 0.000000 -1.430900 -0.886656')[0], { name: '', unit: 'bohr', charge: null, mult: null, n: 3 });
   // a title with another unit than the file is written without it
@@ -2158,6 +2160,8 @@ test('review 1.0.0: rows broken in copying, labelled rows and tables of other va
     const r = parseCoordinates(t);
     assert.equal(r.structures.length, 0); assert.ok(r.unread.length >= 2 && r.unread.every(u => u.reason === 'valueTable'));
   }
+  // a heading of coordinates under a title about NMR: the rows are coordinates (Codex review of PR 223)
+  same(one('NMR shielding\nCartesian coordinates (Angstrom)\n' + WROWS), WATER);
   // other lines that start with a symbol and hold three decimals are listed as not read
   const h = parseCoordinates('Table\nH = -0.9400 0.0000 -0.5400\ntext');
   assert.equal(h.structures.length, 0); assert.equal(h.unread.length, 1);
