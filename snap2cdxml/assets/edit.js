@@ -105,7 +105,10 @@ function editedRow(old,m,p){
    const added=m.groups.some(G=>G.shown&&(G.atoms[0].k<0||G.atoms[0].t));
    const pose={plain:(st.plain||[]).filter(k=>same(k)&&!m.atoms[ix.get(k)].sw).map(k=>ix.get(k)),bold:pairs(st.bold),persp:pairs(st.persp),
      wavy:m.bonds.filter(b=>b.w&&b.o===1&&!b.st).map(b=>[b.a,b.b]),perspWarn:!!st.perspWarn};
-   const style={...st,...pose,behind:pairs(st.behind),groups,generic,labs:byAtom(st.labs),hdir:byAtom(st.hdir),dbl,
+   // a repeat bracket stays on its atom when that atom and its two bonds are unchanged; the expanded structure was made
+   // before the edit, so the option to expand is not offered
+   const bk=st.bracket,ba=bk&&same(bk.atom)?ix.get(bk.atom):-1,bracket=ba>=0&&adj[ba]?.length===2?{...bk,atom:ba,expanded:null}:null;
+   const style={...st,...pose,bracket,behind:pairs(st.behind),groups,generic,labs:byAtom(st.labs),hdir:byAtom(st.hdir),dbl,
      abbr:added&&st.abbr==='full'?'':st.abbr,auto:kept.map((_,i)=>i).filter(i=>m.groups[i].shown)};
    const out=outputs(rd,block,mol,core,old.hcl,style);
    if((out.cdxml.match(/ Charge="/g)||[]).length!==m.atoms.filter(a=>a.c).length)fail('この配置では電荷を CDXML に書き出せません。');

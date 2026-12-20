@@ -100,8 +100,8 @@ function renderPreview(){
  const br=r.style.bracket;
  const miss=r.edited?[]:missingDrawn(r);
  el('saltNote').textContent=(miss.length?'原図のラベル '+miss.map(t=>'「'+t+'」').join('')+' の元素が出力に含まれていません。原図と確認してください。':'')+(r.kept?.length?'ラベル '+r.kept.map(t=>'「'+t+'」').join('')+' は構造に展開せず、文字のまま出力しています。内容を確認してください。':'')+(br?'括弧の繰り返し単位は原図どおり出力しています。'+(br.checked?'':'括弧の位置と'+(br.numeric?'数':'添字')+'を原図と確認してください。'):r.unexpanded?'括弧の繰り返し単位を展開しています。鎖の長さを原図と確認してください。':'')+(r.hcl?'HCl × '+r.hcl+' を含めて出力します。':'')+(chair?(r.mode===4?'原図でくさびのない立体中心（'+r.style.plain.length+' か所）は CDXML では実線のままなので、ChemDraw では立体配置として読まれません。立体配置は SMILES と MOL ファイルに含めます。':'イス形の環の立体配置は、CDXML では図の形だけで表します（MOL ファイルにはくさびで含めます）。'):'')+(r.drawnStereo&&r.mode===4?'原図のくさびに合わせ、認識した候補と立体配置が異なる '+r.drawnStereo+' か所を原図どおりにしました'+(rows.includes(r.alt)?'（候補 '+LETTERS[rows.indexOf(r.alt)]+' は認識したとおりの立体配置）':'')+'。':'')+(r.mode===4&&r.style.perspWarn?'遠近法のくさびは原図どおり表します。ChemDraw はくさびを立体配置として読むため、立体配置は MOL ファイルで確認してください。':'');
- el('info').hidden=!ids.length&&!r.drawnStereo&&!r.hcl&&!r.bridges&&!r.hasMe&&!r.abbrs&&!chair&&!br&&!r.unexpanded&&!r.kept?.length;
- el('expandLabel').hidden=!(br?.numeric||r.unexpanded);el('expand').checked=!!r.unexpanded;
+ el('info').hidden=!ids.length&&!miss.length&&!r.drawnStereo&&!r.hcl&&!r.bridges&&!r.hasMe&&!r.abbrs&&!chair&&!br&&!r.unexpanded&&!r.kept?.length;
+ el('expandLabel').hidden=!(br?.numeric&&br.expanded||r.unexpanded);el('expand').checked=!!r.unexpanded;
  el('meLabel').hidden=!r.hasMe;el('abLabel').hidden=!r.abbrs;el('abbr').value=r.style.abbr||'';el('bridgeLabel').hidden=!r.bridges;
  el('me').value=r.style.me||'';el('bridge').checked=!!r.style.bridge;
  el('bridgeCount').textContent=r.style.bridge&&r.bridges?(r.added+' / '+r.bridges+' か所を反映'):'';

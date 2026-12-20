@@ -49,7 +49,11 @@ function outputs(rd,block,mol,core,count,style={}){
   }finally{a?.delete();b?.delete()}
  }
  // a repeat bracket: the atom in brackets and its label, as a CXSMILES note
- if(style.bracket)smiles+=' |Sg:n:'+style.bracket.atom+':'+style.bracket.label+':ht|';
+ // (its index in the atom order of the SMILES written, which RDKit may have reordered)
+ if(style.bracket){let at=style.bracket.atom,q,t;
+  try{q=rd.get_mol(block);t=rd.get_mol(smiles);const m=q&&t?JSON.parse(t.get_substruct_match(q)||'{}'):{};if(m.atoms?.[at]!==undefined)at=m.atoms[at];else fail('括弧の位置を確認できません。')}
+  finally{q?.delete();t?.delete()}
+  smiles+=' |Sg:n:'+at+':'+style.bracket.label+':ht|'}
  const svg=acsPreview(cdxml);
  return {cdxml,svg,smiles,molExport,core,hcl:count,style,hasMe:methyl,bridges:sites.length,added:draw.added,abbrs:(style.groups||[]).length};
 }
