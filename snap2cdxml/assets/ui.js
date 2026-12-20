@@ -239,6 +239,14 @@ async function handle(file,label){
       const w=r=>r.poses[4]?.wedged||0,c=x=>(x.match(/@+/g)||[]).length,f0=flat(rows[0].core);
       const k=rows.findIndex((r,i)=>i&&r.poses[4]&&w(r)>w(rows[0])&&c(r.core)>=c(rows[0].core)&&flat(r.core)===f0);
       if(k>0)rows.unshift(...rows.splice(k,1))}
+    // a candidate that became the built structure once laid on the drawing (its configuration set from the drawn wedges) comes first
+    if(built&&same<0){const k=rows.findIndex(r=>genericKey(r)===genericKey(built));if(k>0&&rows[k].poses[4]){rows.unshift(...rows.splice(k,1));builtNote='原図の線と文字から組み立てた構造と一致した候補を A にしました。'}}
+    // when A cannot be laid on the lines of the drawing, a candidate that can, made of the same atoms (a part of the structure
+    // also fits, and an atom placed on a line of another one can make a wrong structure fit), comes first
+    if(rows.length>1&&!rows[0].poses[4]){const rd=rows[0].rd,heavy=x=>{let m;try{m=rd.get_mol(x);if(!m||!m.is_valid())return '';const l=m.get_molblock().split('\n'),n=parseInt(l[3].slice(0,3));
+        return l.slice(4,4+n).map(r=>r.slice(31,34).trim()).sort().join()}catch{return ''}finally{m?.delete()}};
+      const n0=heavy(genericKey(rows[0])),k=rows.findIndex((r,i)=>i&&r.poses[4]&&n0&&heavy(genericKey(r))===n0);
+      if(k>0){rows.unshift(...rows.splice(k,1));for(const r of rows)r.note=(r.note||'')+'原図の線に重なる候補を A にしました。'}}
     // the built structure may be the row that follows the drawn wedges (added in place)
     if(built&&same<0&&!alone&&!rows.some(r=>genericKey(r)===genericKey(built))){
       // The readings disagree. When no recognized candidate can be laid on the drawing, the built structure comes first;
