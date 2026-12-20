@@ -1,5 +1,8 @@
 'use strict';
 const el=id=>document.getElementById(id);
+// the help in the image box shows the paste keys of this computer only; on a phone or tablet, choosing an image
+{const pf=navigator.userAgentData?.platform||navigator.platform||'',touch=matchMedia('(pointer:coarse)').matches&&!matchMedia('(hover:hover)').matches;
+  document.documentElement.dataset.os=touch?'touch':/Mac/i.test(pf)?'mac':'win'}
 let busy=false,rows=[],chosen=null,lastInput=null,lastWork=null,lastTrace=null,filename='structure',source='';
 const LETTERS='ABC';
 // Use the structure built from the drawing itself (trace.js, buildFromTrace) to order, add to or replace the recognized candidates.
@@ -214,6 +217,11 @@ async function handle(file,label){
     if(!rows.length&&!built)throw err;
     const same=built?rows.findIndex(r=>genericKey(r)===genericKey(built)):-1,alone=built&&!rows.length;
     // the skeleton without stereo marks, written again by RDKit ([C@H] stripped to [CH] is not C)
+    // the same atoms joined the same way, whatever the elements and bond orders, and the same formula
+    const sameSkeleton=(x,y)=>{const rd=built.rd,canon=z=>{let m;try{m=rd.get_mol(z);return m&&m.is_valid()?m.get_smiles():null}catch{return null}finally{m?.delete()}},
+      mw=z=>{let m;try{m=rd.get_mol(z);return m&&m.is_valid()?JSON.parse(m.get_descriptors()).exactmw:NaN}catch{return NaN}finally{m?.delete()}},
+      skel=z=>{z=canon(z);return z&&canon(z.replace(/\[[^\]]*\]/g,'C').replace(/Cl|Br/g,'C').replace(/[A-Z]/g,'C').replace(/[a-z]/g,'C').replace(/[=#@\/\\]/g,''))};
+      const a=skel(x),b=skel(y);return !!a&&a===b&&canon(x)!==canon(y)&&Math.abs(mw(x)-mw(y))<1e-3};
     const flat=x=>{const rd=built.rd;let m;try{m=rd.get_mol(x.replace(/@+/g,'').replace(/[\/\\]/g,''));return m&&m.is_valid()?m.get_smiles():x}catch{return x}finally{m?.delete()}},
       centres=x=>(x.match(/@+/g)||[]).length,moreCentres=(r,b)=>flat(genericKey(r))===flat(genericKey(b))&&centres(r.core)>centres(b.core);
     let builtNote='';
@@ -237,9 +245,16 @@ async function handle(file,label){
       // otherwise it is offered as one more candidate.
       // A candidate with the same atoms and bonds but more stereocentres than the built structure keeps its place: a wedge may have been missed.
       const fewer=rows.some(r=>moreCentres(r,built));
-      if(!fewer&&!rows.some(r=>r.poses[4])){rows.unshift(built);rows.length=Math.min(rows.length,3);builtNote='認識モデルの候補は原図の線に重ならないため、原図の線と文字から組み立てた構造を候補 A にしました。'}
+      // (a candidate laid on the drawing with fewer atoms than the built structure leaves drawn atoms unexplained, while the
+      // built structure accounts for every mark: it does not count as lying on the drawing)
+      const atomsOf=x=>{const rd=built.rd;let m;try{m=rd.get_mol(x);return m&&m.is_valid()?parseInt(m.get_molblock().split('\n')[3].slice(0,3)):0}catch{return 0}finally{m?.delete()}};
+      const nb=atomsOf(genericKey(built)),onDrawing=r=>r.poses[4]&&!(nb&&atomsOf(genericKey(r))<nb);
+      if(!fewer&&!rows.some(onDrawing)){rows.unshift(built);rows.length=Math.min(rows.length,3);builtNote='認識モデルの候補は原図の線に重ならないため、原図の線と文字から組み立てた構造を候補 A にしました。'}
       // A lies on the drawing with the same atoms and bonds but another configuration: the wedges read from the drawing decide
       else if(!fewer&&flat(genericKey(rows[0]))===flat(genericKey(built))){rows.unshift(built);rows.length=Math.min(rows.length,3);builtNote='原図のくさびから読み取った立体配置が認識モデルの候補と異なるため、原図の線と文字から組み立てた構造を候補 A にしました。'}
+      // A lies on the drawing on the same skeleton and formula, but with its double bonds or heteroatoms elsewhere (a ketone and a
+      // C=C changing places): the double lines and letters read from the drawing decide
+      else if(!fewer&&rows[0].poses[4]&&sameSkeleton(genericKey(rows[0]),genericKey(built))){rows.unshift(built);rows.length=Math.min(rows.length,3);builtNote='原図の二重結合と原子の位置が認識モデルの候補と異なるため、原図の線と文字から組み立てた構造を候補 A にしました。'}
       // (not when candidate A already lies on every line of the drawing: the other reading adds only a doubtful choice)
       else if(rows.length<3&&!rows[0].poses[4]){rows.push(built);builtNote='原図の線と文字から組み立てた構造を候補 '+LETTERS[rows.length-1]+' に加えました。'}
       if(rows.includes(built))place(work,lastTrace,[built]);
@@ -400,6 +415,13 @@ el('drop').onclick=el('swap').onclick=()=>{if(!busy)el('file').click()};
 el('file').onchange=e=>{const f=e.target.files[0];if(f)handle(f);e.target.value=''};
 el('reset').onclick=clearAll; el('save').onclick=()=>download('cdxml'); el('png').onclick=()=>savePNG(); el('mol').onclick=()=>download('mol');
 document.querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>handle(null,b.dataset.id));
+// a phone has no paste key: an image copied in another app is read from the clipboard (the browser asks to allow it)
+if(navigator.clipboard?.read)el('pasteBtn').hidden=false;
+el('pasteBtn').onclick=async e=>{e.stopPropagation();if(busy)return;
+  try{for(const item of await navigator.clipboard.read()){const type=item.types.find(t=>t.startsWith('image/'));
+      if(type){const b=await item.getType(type);handle(new File([b],'pasted.'+type.split('/')[1],{type}));return}}
+    status('クリップボードに画像がありません。',true)}
+  catch{status('クリップボードを読めませんでした。「画像を選択」から選んでください。',true)}};
 window.addEventListener('paste',e=>{
   const f=Array.from(e.clipboardData.files).find(f=>f.type.startsWith('image/'));
   if(f){e.preventDefault();handle(f)}

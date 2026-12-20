@@ -14,8 +14,8 @@
 <meta property="og:description" content="構造式の画像を貼り付けて、ChemDraw で開ける CDXML と MOL に変換します。画像の認識はブラウザー内で行います。">
 <meta property="og:url" content="https://yosuke-matsuo.github.io/snap2cdxml/">
 <meta property="og:locale" content="ja_JP">
-<link rel="icon" href="icon.svg?v=20261220-5" type="image/svg+xml">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=20261220-5">
+<link rel="icon" href="icon.svg?v=20261220-6" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=20261220-6">
 <style>
 :root{--bg:#fbfaf5;--surface:#f0f3ec;--line:#d9dfd3;--text:#24302a;--muted:#5d6a62;--blue:#2c6a54;--blue-dark:#1f4c3c;--header:#2d5545;--header-text:#cfe0d6;--warn:#8a4b00;--max-width:1100px;font-family:"Segoe UI","Yu Gothic UI","Hiragino Kaku Gothic ProN",system-ui,sans-serif;color:var(--text);background:var(--bg)}
 *{box-sizing:border-box}[hidden]{display:none!important}
@@ -29,7 +29,7 @@ h1,h2,p{margin:0}a{color:var(--blue);text-underline-offset:.18em}a:hover{color:v
 .home-link{margin-left:auto;color:var(--header-text);font-size:.88rem;white-space:nowrap;text-decoration:none}.home-link:hover{color:#fff;text-decoration:underline}
 main{width:min(var(--max-width),calc(100% - 2.5rem));margin:auto}
 .intro{padding:1.2rem 0 1rem}.lead{max-width:45em;color:var(--muted)}
-.paste-help{display:grid;grid-template-columns:auto 1fr;gap:.2rem 1rem;max-width:45em;margin:.7rem 0 0}.paste-help dt{font-weight:600}.paste-help dd{margin:0}
+.pick{display:flex;gap:.6rem;justify-content:center}html:not([data-os=mac]) .mac,html[data-os=mac] .win,html[data-os=touch] .desk,html:not([data-os=touch]) .touch{display:none}
 kbd{border:1px solid #b6c0c9;border-bottom-width:2px;border-radius:.2rem;background:#fff;padding:0 .35em;font:600 .85em/1.5 ui-monospace,Consolas,monospace;white-space:nowrap}
 .privacy-note{margin:.5rem 0 0;font-size:.88rem;color:var(--muted)}
 .grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1.4rem}
@@ -73,29 +73,24 @@ footer{margin-top:2rem;padding:1.6rem 0 2.2rem;border-top:1px solid var(--line);
 @media(prefers-reduced-motion:reduce){*{transition:none!important}.spin{animation-duration:3s}}
 .opt{display:flex;gap:.4rem;align-items:center;margin-top:.5rem;font-size:.9rem}
 </style>
-<script defer src="assets/data.js?v=20261220-5"></script><script defer src="assets/molparser-mobile-v2.js?v=20261220-5"></script><script defer src="assets/molparser-mobile-v2-write.js?v=20261220-5"></script><script defer src="assets/rdkit.js?v=20261220-5"></script><script defer src="assets/abbrev.js?v=20261220-5"></script>
-<script defer src="assets/chair.js?v=20261220-5"></script>
-<script defer src="assets/trace.js?v=20261220-5"></script><script defer src="assets/labels.js?v=20261220-5"></script><script defer src="assets/salt.js?v=20261220-5"></script><script defer src="assets/preview.js?v=20261220-5"></script><script defer src="assets/engine.js?v=20261220-5"></script><script defer src="assets/samples.js?v=20261220-5"></script><script defer src="assets/layout.js?v=20261220-5"></script><script defer src="assets/ui.js?v=20261220-5"></script><script defer src="assets/edit.js?v=20261220-5"></script><script defer src="assets/overlay.js?v=20261220-5"></script>
+<script defer src="assets/data.js?v=20261220-6"></script><script defer src="assets/molparser-mobile-v2.js?v=20261220-6"></script><script defer src="assets/molparser-mobile-v2-write.js?v=20261220-6"></script><script defer src="assets/rdkit.js?v=20261220-6"></script><script defer src="assets/abbrev.js?v=20261220-6"></script>
+<script defer src="assets/chair.js?v=20261220-6"></script>
+<script defer src="assets/trace.js?v=20261220-6"></script><script defer src="assets/labels.js?v=20261220-6"></script><script defer src="assets/salt.js?v=20261220-6"></script><script defer src="assets/preview.js?v=20261220-6"></script><script defer src="assets/engine.js?v=20261220-6"></script><script defer src="assets/samples.js?v=20261220-6"></script><script defer src="assets/layout.js?v=20261220-6"></script><script defer src="assets/ui.js?v=20261220-6"></script><script defer src="assets/edit.js?v=20261220-6"></script><script defer src="assets/overlay.js?v=20261220-6"></script>
 </head>
 <body>
 <a class="skip-link" href="#main">本文へ移動</a>
 <header class="site-header">
-<h1 class="brand"><img class="brand-icon" src="icon.svg?v=20261220-5" alt="" width="26" height="26">Snap2CDXML<span class="brand-sub">（構造式の画像を CDXML に変換）</span></h1>
+<h1 class="brand"><img class="brand-icon" src="icon.svg?v=20261220-6" alt="" width="26" height="26">Snap2CDXML<span class="brand-sub">（構造式の画像を CDXML に変換）</span></h1>
 <a class="home-link" href="../tools.html">← ツール</a>
 </header>
 <main id="main">
 <div class="intro">
 <p class="lead">構造式を1つだけ切り取って貼り付けると、ChemDraw で開ける CDXML と MOL に変換します。</p>
-<dl class="paste-help">
-<dt>Windows</dt><dd><kbd>Win</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd> で範囲を選び、この画面で <kbd>Ctrl</kbd> + <kbd>V</kbd></dd>
-<dt>Mac</dt><dd><kbd>Command</kbd> + <kbd>Control</kbd> + <kbd>Shift</kbd> + <kbd>4</kbd> で範囲を選び、この画面で <kbd>Command</kbd> + <kbd>V</kbd></dd>
-</dl>
-<p class="lead">PDF などは拡大表示してから切り取ると、小さな文字や短い結合を読み取りやすくなります。</p>
 <p class="privacy-note">画像の認識はすべてブラウザー内で行い、貼り付けた画像はどこにも送信しません。</p>
 </div>
 <div class="grid"><div class="pane"><div class="bar"><h2>元の画像</h2><button id="reset" class="link" disabled>クリア</button></div>
 <div id="drop" class="stage drop"><img id="original" hidden alt="入力画像"><div id="prompt" class="hint">
-<strong>貼り付け、またはドロップ</strong><button id="open">画像を選択</button><small>PNG・JPEG・WebP・GIF</small></div></div>
+<strong class="desk">ここに貼り付け（<span class="win"><kbd>Ctrl</kbd> + <kbd>V</kbd></span><span class="mac"><kbd>Command</kbd> + <kbd>V</kbd></span>）またはドロップ</strong><span class="desk"><span class="win"><kbd>Win</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd></span><span class="mac"><kbd>Command</kbd> + <kbd>Control</kbd> + <kbd>Shift</kbd> + <kbd>4</kbd></span> で範囲を選んでから貼り付け</span><span class="touch">構造式の部分だけをトリミングした画像を選ぶか、コピーした画像をペーストしてください</span><span class="desk">PDF などは拡大表示してから切り取ると、読み取りやすくなります</span><span class="pick"><button id="open">画像を選択</button><button id="pasteBtn" class="touch" hidden>ペースト</button></span><small>PNG・JPEG・WebP・GIF</small></div></div>
 <input type="file" id="file" hidden accept="image/png,image/jpeg,image/webp,image/gif"><label class="opt"><input type="checkbox" id="nocolor"> 色付きの線（矢印など）を除いて読み取る</label></div>
 <div class="pane"><div class="bar"><h2>プレビュー（ACS 1996）</h2><div id="tabs" role="group" aria-label="認識候補" hidden><button id="first">候補 A</button> <button id="second">候補 B</button> <button id="third" hidden>候補 C</button></div><button class="link" id="swap" hidden>画像を変更</button></div>
 <div class="stage" id="previewFrame"><img id="result" hidden alt="認識した構造の2Dプレビュー"><div class="hint" id="notice"><div class="spin" hidden id="spin"></div><span id="message">ここに構造式が表示されます</span></div></div>

@@ -111,7 +111,8 @@ function traceImage(img){
   for(let i=0;i<W*H;i++)dark[i]=255-Math.min(d[i*4],d[i*4+1],d[i*4+2]);
   const vals=[];for(let i=0;i<dark.length;i+=3)if(dark[i]>40)vals.push(dark[i]);
   vals.sort((a,b)=>a-b);const top=vals.length?vals[Math.floor(vals.length*.9)]:255;
-  const weak=new Uint8Array(W*H),strong=new Uint8Array(W*H),tw=Math.max(55,.38*top),ts=Math.max(110,.6*top);
+  const weak=new Uint8Array(W*H),strong=new Uint8Array(W*H),tw=Math.max(55,.38*top),ts=Math.min(Math.max(110,.6*top),.75*top);
+  // (grey ink, as in a drawing set in grey: the letters are read at three quarters of its own darkness, not cut thin)
   for(let i=0;i<W*H;i++){weak[i]=dark[i]>tw?1:0;strong[i]=dark[i]>ts?1:0}
   // letters on the darker image
   let S=components(strong,W,H);const big=Math.max(W,H);
@@ -366,7 +367,8 @@ function cleanGraph(t){
         if(q===p||q===np||nodes[q].kind!=='pt'||adj[np].has(q))continue;
         const vx=nodes[q].x-P.x,vy=nodes[q].y-P.y,tt=vx*px+vy*py,perp=Math.abs(px*vy-py*vx);
         // the joined line must stay a bond length: a short end pointing across a ring at an atom is a methyl, not a break
-        if(tt>0&&tt<.7*L&&perp<.2*L&&tdist(nodes[np],nodes[q])<1.3*L){const cost=tt+perp+.1*L;if(!best||cost<best.cost)best={cost,p,q,node:true,np}}
+        // (from a label the line is measured from the middle of the letter, a little longer)
+        if(tt>0&&tt<.7*L&&perp<.2*L&&tdist(nodes[np],nodes[q])<(nodes[np].kind==='label'?1.45:1.3)*L){const cost=tt+perp+.1*L;if(!best||cost<best.cost)best={cost,p,q,node:true,np}}
       }
     }
     if(!best)break;
@@ -375,6 +377,11 @@ function cleanGraph(t){
     if(!best.X){if(crosses(nodes[best.p],nodes[best.q]))behind.push([best.np,best.nq]);link(best.np,best.nq)}
     else{nodes.push({x:best.X.x,y:best.X.y,kind:'pt'});adj.push(new Set());alive.push(true);const id=nodes.length-1;link(best.np,id);link(id,best.nq)}
   }
+  // a loose end lying on another line from the same atom to a point (the near piece of a line drawn behind another bond,
+  // after the line was joined whole) is not a bond of its own (a line to a label runs to the label's middle, not along its ink)
+  for(const p of live()){if(nodes[p].kind!=='pt'||adj[p].size!==1)continue;const [v]=[...adj[p]],P=nodes[p],V=nodes[v];
+    if([...adj[v]].some(w=>{if(w===p||nodes[w].kind!=='pt')return false;const W=nodes[w],vx=W.x-V.x,vy=W.y-V.y,l=Math.hypot(vx,vy)||1,
+      u=((P.x-V.x)*vx+(P.y-V.y)*vy)/l;return u>0&&u<l-.1*L&&Math.abs((P.x-V.x)*vy-(P.y-V.y)*vx)/l<.1*L}))del(p)}
   // a short stroke on its own beside a label (the 2 of NH2 read as a line) is not part of the structure
   {const seen=new Set();
     for(let i=0;i<nodes.length;i++){if(!alive[i]||seen.has(i))continue;const comp=[i];seen.add(i);
@@ -427,6 +434,8 @@ function vocabFix(text){
   return text}
 function labelFormula(text){
   text=labelCase(text);
+  // OPP (PPO) on its own is a diphosphate, not O with two P atoms (OPPh2 is read letter by letter)
+  if(/^(OPP|PPO)$/.test(text))return [...'OPOOOPOOO'].sort();
   const out=[],keys=Object.keys(TRACE_GROUPS).sort((a,b)=>b.length-a.length);let i=0;
   while(i<text.length){
     const k=keys.find(k=>text.startsWith(k,i));
@@ -604,6 +613,8 @@ function tracedPoseAs(r,t,sigma){
   // (the index of a generic group, R1, belongs to its label as in buildFromTrace)
   const SUBS=subscripts(t);genericIndex(t,G,SUBS,new Set(hashBonds(t,G.L).flatMap(h=>h.blobs.map(i=>t.blobs[i]))));
   // a label read in two pieces around a subscript (HOH and C of HOH2C) is joined into the piece that has the bond
+  // (a piece joined into a node without bonds yet is remembered: hashed dashes to that piece end at the joined node)
+  const mergedTo=new Map();
   {const subs=SUBS,txt=l=>subs.get(l)?.text||l.text,boxes=l=>[...l.boxes,...(subs.get(l)?.boxes||[])],cap=t.cap,nodeOf=new Map();
     G.nodes.forEach((nd,i)=>{if(G.alive[i]&&nd.kind==='label'&&nd.lab)nodeOf.set(nd.lab,i)});
     // the subscript digits of a label belong to its text (NH2 against an NH2 group, not NH)
@@ -617,7 +628,7 @@ function tracedPoseAs(r,t,sigma){
         const L0=lab.boxes[0],L1=lab.boxes[lab.boxes.length-1],lb=boxes(lab),lr=Math.max(...lb.map(b=>b.x+b.w)),ll=Math.min(...lb.map(b=>b.x)),ob=boxes(o),right=Math.max(...ob.map(b=>b.x+b.w)),left=Math.min(...ob.map(b=>b.x));
         const before=row(o.boxes[o.boxes.length-1],L0)&&ll-right>-.1*cap&&ll-right<.6*cap,after=row(o.boxes[0],L1)&&left-lr>-.1*cap&&left-lr<.6*cap;
         if(free?!after:!before&&!after)continue;
-        G.nodes[i]={...G.nodes[i],text:labelFix(before?txt(o)+(G.nodes[i].text||''):(G.nodes[i].text||'')+txt(o))};if(j!==undefined)G.alive[j]=false;break}}}
+        G.nodes[i]={...G.nodes[i],text:labelFix(before?txt(o)+(G.nodes[i].text||''):(G.nodes[i].text||'')+txt(o))};if(j!==undefined)G.alive[j]=false;if(free)mergedTo.set(o,i);break}}}
   // Hashed bonds drawn as separate dashes (to an H, an OH or a methyl) are not lines in the graph: they are added here,
   // joining the atom at the narrow end to the atom or label at the wide end, and remembered as hashed.
   const hashEdge=new Map(),ekey=(a,b)=>a<b?a+','+b:b+','+a;
@@ -640,6 +651,9 @@ function tracedPoseAs(r,t,sigma){
           if(along>0&&along<.75*L&&off<.12*L&&(!best||along<best.d))best={d:along,i}});
         if(labels)for(const lab of t.labels){const d=gapTo(lab,{x:p.x+ux/ul*.1*L,y:p.y+uy/ul*.1*L});if(d<.9*cap&&(!best||d<best.d))best={d,lab}}
         if(!best)return null;if(best.i!==undefined)return best.i;
+        // the piece the dashes reach was joined into a label without bonds (MeO, 2 and C of MeO2C): that label, placed at the piece
+        {const i=mergedTo.get(best.lab);if(!labNode.has(best.lab)&&i!==undefined&&G.alive[i]&&!G.adj[i].size){const bx=best.lab.boxes,b=bx[bx.length-1];
+          NN[i]={...NN[i],x:b.x+b.w/2,y:b.y+b.h/2};labNode.set(best.lab,i);return i}}
         if(!labNode.has(best.lab)){const lab=best.lab,text=/^[oOH]+$/.test(lab.text)?lab.text.toUpperCase():joined(lab);
           // the letter the dashes point at (the O of BnO), among the heavy atoms of the label
           const heavy=[...lab.text].map((ch,k)=>'ONSPFBIC'.includes(ch)&&lab.boxes[k]?k:-1).filter(k=>k>=0),gap=k=>{const b=lab.boxes[k];return Math.hypot(b.x+b.w/2-p.x,b.y+b.h/2-p.y)};
@@ -661,6 +675,10 @@ function tracedPoseAs(r,t,sigma){
       const p={x:bl.x+bl.ux*bl.len/2,y:bl.y+bl.uy*bl.len/2},q={x:bl.x-bl.ux*bl.len/2,y:bl.y-bl.uy*bl.len/2};
       const near=e=>{let best=null;for(const lab of t.labels){const d=gapTo(lab,e);if(d<.45*cap&&(!best||d<best.d))best={d,lab}}return best?.lab};
       const la=near(p),lb=near(q);if(!la||!lb||la===lb)return;
+      // (a piece of a line already traced, as of a bond that passes behind another one near two labels, is not such a mark)
+      const segD=(A,B)=>{const vx=B.x-A.x,vy=B.y-A.y,l2=vx*vx+vy*vy||1,u=Math.max(0,Math.min(1,((bl.x-A.x)*vx+(bl.y-A.y)*vy)/l2));
+        return {d:Math.hypot(A.x+u*vx-bl.x,A.y+u*vy-bl.y),c:Math.abs(vx*bl.ux+vy*bl.uy)/Math.sqrt(l2)}};
+      if(NN.some((nd,i)=>G.alive[i]&&[...G.adj[i]].some(j=>{if(j<i||!G.alive[j])return false;const r=segD(nd,NN[j]);return r.d<.12*L&&r.c>.94})))return;
       const node=lab=>{if(!labNode.has(lab)){const text=/^[oOH]+$/.test(lab.text)?lab.text.toUpperCase():joined(lab),
           heavy=[...text].map((ch,j)=>'ONSPFBIC'.includes(ch)&&lab.boxes[j]?j:-1).filter(j=>j>=0),b=lab.boxes[heavy.length?heavy[0]:0];
           labNode.set(lab,add({x:b.x+b.w/2,y:b.y+b.h/2,kind:'label',text,lab}))}return labNode.get(lab)};
@@ -765,7 +783,13 @@ function tracedPoseAs(r,t,sigma){
     // (an abbreviation of the structure that covers only part of the label, OMe in OMOM, does not replace it;
     // a lowercase o read before capitals is the letter O: oPMB is OPMB)
     // (an abbreviation of the same atoms keeps its place and takes the drawn text: CH3O in place of MeO)
-    {const text=labelCase(N[f.get(head)].text||''),same=(r.groups||[]).find(k=>k.first===head&&k.atoms.length===atoms.length+1);
+    // (a Pr or Bu whose i- or t- was not read is written as the structure has it: i-PrO2C for an isopropyl ester, never PrO2C)
+    {const grp=[head,...atoms],methyls=a=>g.adj[a].filter(b=>g.types[b]==='C'&&g.adj[b].length===1).length,
+      branched=k=>grp.some(a=>g.types[a]==='C'&&g.adj[a].length===k+1&&methyls(a)===k);
+      let text=labelCase(N[f.get(head)].text||'');
+      if(/(^|[^A-Za-z-])Pr(?![a-z])/.test(text)&&branched(2))text=text.replace(/(^|[^A-Za-z-])Pr(?![a-z])/,'$1i-Pr');
+      if(/(^|[^A-Za-z-])Bu(?![a-z])/.test(text)&&branched(3))text=text.replace(/(^|[^A-Za-z-])Bu(?![a-z])/,'$1t-Bu');
+      const same=(r.groups||[]).find(k=>k.first===head&&k.atoms.length===atoms.length+1);
       if(text&&(!same||same.label!==text&&same.rev!==text&&labelFormula(text)?.length===atoms.length+1))drawnGroups.push({label:text,rev:text,attach:p,first:head,atoms:[head,...atoms]})}
     const v0=[old[head][0]-old[p][0],old[head][1]-old[p][1]],v1=[pts[head][0]-pts[p][0],pts[head][1]-pts[p][1]];
     const ang=Math.atan2(v1[1],v1[0])-Math.atan2(v0[1],v0[0]),c=Math.cos(ang),s=Math.sin(ang);
@@ -795,6 +819,18 @@ function tracedPoseAs(r,t,sigma){
   for(const q of rings6){const P=q.map(a=>pts[a]);if(q.length===6&&isPyr(q)&&fitChair(P))kind.set(q,'chair');else if(regularGap(P)<TRACE_REGULAR)kind.set(q,'regular')}
   if(kind.size)snapRings(g,pts,kind);
   tidyLayout(g,pts,kind);
+  // a bond to an end atom (H, Me, OH, a label) drawn shorter or longer than the others takes the usual length (ACS 1996)
+  // along its drawn direction, unless the end would then come near another atom or cross a bond; chairs keep their own
+  {const ends=[];for(let a=0;a<n;a++)if(g.adj[a].length===1&&!covered.has(a)&&!inRun.has(a))ends.push([a,g.adj[a][0]]);
+    hs.forEach((h,i)=>ends.push([n+i,h.atom]));
+    const all=pts.length,bl=[...g.bonds.map(([a,b])=>[a,b]),...hs.map((h,i)=>[h.atom,n+i])],len=median(g.bonds.map(([a,b])=>Math.hypot(pts[a][0]-pts[b][0],pts[a][1]-pts[b][1])));
+    const inChair=new Set([...kind].filter(([,k])=>k==='chair').flatMap(([q])=>q));
+    const cross=(P,Q,A,B)=>{const sd=(U,V,W)=>(V[0]-U[0])*(W[1]-U[1])-(V[1]-U[1])*(W[0]-U[0]);return sd(P,Q,A)*sd(P,Q,B)<0&&sd(A,B,P)*sd(A,B,Q)<0};
+    for(const [a,p] of ends){if(inChair.has(p))continue;const d=Math.hypot(pts[a][0]-pts[p][0],pts[a][1]-pts[p][1]);if(!d||Math.abs(d-len)<.1*len)continue;
+      const T=[pts[p][0]+(pts[a][0]-pts[p][0])*len/d,pts[p][1]+(pts[a][1]-pts[p][1])*len/d];
+      let ok=true;for(let b=0;b<all&&ok;b++)if(b!==a&&b!==p&&Math.hypot(T[0]-pts[b][0],T[1]-pts[b][1])<.7*len)ok=false;
+      for(const [u,v] of bl){if(!ok)break;if(u===a||v===a||u===p||v===p)continue;if(cross(pts[p],T,pts[u],pts[v]))ok=false}
+      if(ok)pts[a]=T}}
   // two atoms on one spot (O over O in a cage read wrongly): the drawing was not followed
   // (atoms written in a label are not drawn and are not compared)
   // atoms of one in-line run sit evenly on its line, however short it is drawn
@@ -1011,6 +1047,8 @@ function bondStyles(t,g,f,covered,N,L,fine){
   // wavy line: the ink swings from one side of the bond to the other at least three times, well beyond a line width
   const wavyOf=off=>{const near=off.filter(x=>x===undefined).length,v=off.filter(x=>x!==null&&x!==undefined);if(near>.2*off.length||v.length<.8*(off.length-near)||v.length<12)return false;
     const lo=Math.min(...v),hi=Math.max(...v),mid=(lo+hi)/2,band=.3*(hi-lo);if(hi-lo<1.5*w0)return false;
+    // the ink stays off the middle for much of the length (lines that cross or join the bond bend it only in a few places)
+    const cen=med(v);if(v.filter(x=>Math.abs(x-cen)>.25*(hi-lo)).length<.45*v.length)return false;
     let side=0,swings=0;for(const x of v){const s=x>mid+band?1:x<mid-band?-1:0;if(s&&s!==side){if(side)swings++;side=s}}return swings>=3};
   // 1 or 2: an even wedge narrow at the first or the second atom; -1: widening, but not clearly a wedge; 0: a plain line.
   // Where the bond leaves a junction of heavy lines the ink of the other bonds is left out.
@@ -1327,7 +1365,8 @@ function hashBonds(t,L){
   const par=[...Array(n).keys()],find=i=>{while(par[i]!==i)i=par[i]=par[par[i]];return i};
   const idx=par.filter(i=>dash[i]);
   for(let p=0;p<idx.length;p++)for(let q=p+1;q<idx.length;q++){const a=B[idx[p]],b=B[idx[q]],dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);
-    if(d>0&&d<.25*L&&Math.abs(a.ux*b.ux+a.uy*b.uy)>.9&&Math.abs(dx*a.ux+dy*a.uy)<.5*d)par[find(idx[p])]=find(idx[q])}
+    // (dashes set wider apart, as in a small drawing enlarged, when one is clearly longer: a hashed wedge, not a dashed line)
+    if(d>0&&(d<.25*L||d<.32*L&&Math.max(a.len,b.len)>=1.25*Math.min(a.len,b.len))&&Math.abs(a.ux*b.ux+a.uy*b.uy)>.9&&Math.abs(dx*a.ux+dy*a.uy)<.5*d)par[find(idx[p])]=find(idx[q])}
   const groups=new Map();for(const i of idx){const r=find(i);if(!groups.has(r))groups.set(r,[]);groups.get(r).push(i)}
   const taken=new Set();
   for(const g of groups.values()){
@@ -1624,9 +1663,13 @@ function buildFromTrace(t,rd){
   // (not the bonds of a group label's atoms: they are placed without a drawing and may lie across other lines)
   {const inkAt=(x,y)=>{x=Math.round(x);y=Math.round(y);return x>=0&&y>=0&&x<t.W&&y<t.H&&t.mask[y*t.W+x]===1};
     const pairs=[];N.forEach((_,v)=>{if(G.alive[v])for(const w of G.adj[v])if(w>v&&tdist(N[v],N[w])>1.6*L&&N[v].kind!=='frag'&&N[w].kind!=='frag')pairs.push([v,w])});
+    // ink on another bond of the graph (one leaving the same atom at a small angle, or one crossing behind) is not a parallel line
+    const edges=[];N.forEach((_,v)=>{if(G.alive[v])for(const w of G.adj[v])if(w>v)edges.push([v,w])});
+    const onEdge=(x,y,v,w)=>edges.some(([a,b])=>{if(a===v&&b===w||a===w&&b===v)return false;const P=N[a],Q=N[b],dx=Q.x-P.x,dy=Q.y-P.y,l2=dx*dx+dy*dy||1,
+      u=Math.max(0,Math.min(1,((x-P.x)*dx+(y-P.y)*dy)/l2));return Math.hypot(x-P.x-u*dx,y-P.y-u*dy)<.12*L});
     for(const [v,w] of pairs){const A=N[v],B=N[w],len=tdist(A,B),ux=(B.x-A.x)/len,uy=(B.y-A.y)/len,step=.04*L,cnt=[];
       for(let d=.1*L;d<=len-.1*L;d+=step){const cx=A.x+ux*d,cy=A.y+uy*d;let runs=0,on=false;
-        for(let o=-.3*L;o<=.3*L;o++){const i=inkAt(cx-uy*o,cy+ux*o);if(i&&!on)runs++;on=i}
+        for(let o=-.3*L;o<=.3*L;o++){const x=cx-uy*o,y=cy+ux*o,i=inkAt(x,y)&&!onEdge(x,y,v,w);if(i&&!on)runs++;on=i}
         cnt.push(Math.min(3,runs))}
       // runs of equal count at least a third of a bond long
       const runs=[];for(let i=0;i<cnt.length;){let j=i;while(j<cnt.length&&cnt[j]===cnt[i])j++;if(cnt[i]>0&&(j-i)*step>=.35*L)runs.push({c:cnt[i],i,j});i=j}
@@ -1832,6 +1875,16 @@ function buildFromTrace(t,rd){
   // where the line from atom w was traced to end at the label of atom v
   const toTip=(c,l)=>{const T=tipAt(l,c);return T&&tdist(atoms[c],T)>=.3*L?[atoms[c],T,thin]:null};
   // [from, to, half-width at from, half-width at to]: a wedge is narrow at one end
+  // a point where three lines meet may be traced a little off the ink (a coloured line, a line joined across a gap):
+  // (when they do not all run on ink, the place within .15 bond length where they run on the most ink, each on most of its length)
+  const onInk=(P,Q)=>{let h=0;for(let s=.1;s<=.9;s+=.1){const x=Math.round(P.x+(Q.x-P.x)*s),y=Math.round(P.y+(Q.y-P.y)*s);
+    let f=0;for(let dy=-1;dy<=1&&!f;dy++)for(let dx=-1;dx<=1;dx++)if(t.mask[(y+dy)*t.W+x+dx]){f=1;break}h+=f}return h};
+  const moved=atoms.map((A,i)=>{if(N[part[i]].kind!=='pt'||g.adj[i].length<3)return null;const R=Math.round(.15*L);
+    const score=P=>g.adj[i].reduce((s,j)=>s+onInk(P,atoms[j]),0);let best=null,b0=score(A);
+    const full=9*g.adj[i].length;if(b0===full)return null;
+    for(let dy=-R;dy<=R;dy+=2)for(let dx=-R;dx<=R;dx+=2){const P={x:A.x+dx,y:A.y+dy},v=score(P),d=Math.hypot(dx,dy);
+      if(v>b0&&g.adj[i].every(j=>onInk(P,atoms[j])>=7)&&(!best||v>best.v||v===best.v&&d<best.d))best={P,v,d}}
+    return best?best.P:null});
   const thin=Math.max(3,.09*L),segs=bonds.map(([a,b],k)=>{const d=drawn.get(k);
     if(order[k]>1)return [atoms[a],atoms[b],.32*L,.32*L];
     // a wedge to a long label (TBSO, BocHN) ends at the letter it joins: the place where its stroke was traced to end
@@ -1840,6 +1893,7 @@ function buildFromTrace(t,rd){
     // near the carbon end (within 15 degrees, ink at nine of ten places along the first half), or it runs to its traced end (toTip)
     const lb=v=>N[part[v]].kind!=='pt',[c,l]=lb(a)&&!lb(b)?[b,a]:lb(b)&&!lb(a)?[a,b]:[],T=c===undefined?null:tipAt(l,c);
     const fit=d?[]:c===undefined?[inkLine(atoms[a],atoms[b])]:[toLabel(atoms[c],atoms[l]),toTip(c,l),T&&inkLine(atoms[c],T,.25),inkLine(atoms[a],atoms[b])];
+    if(!d&&(moved[a]||moved[b]))fit.push([moved[a]||atoms[a],moved[b]||atoms[b],thin]);
     return [atoms[a],atoms[b],d?.28*L:thin,d?.28*L:thin,fit.filter(Boolean)]});
   for(const h of hashSeg)segs.push([h.narrow,h.wide,thin,.22*L]);
   for(const [p,q] of labSeg)segs.push([p,q,thin,thin]);

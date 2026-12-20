@@ -311,7 +311,14 @@ function doubleScore(g,p,target){
  }
  return count?total/count:null;
 }
+// the fit of a block to a drawing depends on nothing else: the same block met again (from another seed or label set) is not fitted twice
+const registered=new WeakMap();
 function register(block,target,quick=false){
+ let done=registered.get(target);if(!done)registered.set(target,done=new Map());
+ const key=(quick?'q':'f')+block;if(!done.has(key))done.set(key,registerOnce(block,target,quick));
+ return {...done.get(key)};
+}
+function registerOnce(block,target,quick){
  const g=parseBlock(block),{points,bonds}=g,{n,near}=target;
  const pts=[];
  const steps=quick?3:6;
@@ -322,7 +329,7 @@ function register(block,target,quick=false){
    }
  }
  const stride=Math.max(1,Math.ceil(pts.length/(quick?72:220))),samples=pts.filter((_,i)=>i%stride===0);
- const len=samples.length,rx=new Float32Array(len),ry=new Float32Array(len);
+ const len=samples.length,rx=new Float32Array(len),ry=new Float32Array(len),qx=new Int32Array(len),qy=new Int32Array(len);
  function orient(angle){
     const cs=Math.cos(Math.PI*angle/180),sn=Math.sin(Math.PI*angle/180);
     const bb=box(points.map(([x,y])=>[x*cs-y*sn,x*sn+y*cs]));
@@ -334,8 +341,9 @@ function register(block,target,quick=false){
  }
  function score(scale,x0,y0){
    let total=0;
+   // (v+.5)|0 rounds as Math.round for every place inside the grid (a negative value is outside either way)
    for(let i=0;i<len;i++){
-     const x=Math.round(rx[i]*scale+x0),y=Math.round(ry[i]*scale+y0);
+     const x=(rx[i]*scale+x0+.5)|0,y=(ry[i]*scale+y0+.5)|0;
      if(x>0&&x<n-1&&y>0&&y<n-1)total+=near[y*n+x];
    }
    return total/len;
@@ -343,9 +351,14 @@ function register(block,target,quick=false){
  const best=[],moves=quick?[-5,0,5]:[-8,-4,0,4,8],scales=quick?[.89,.985]:[.82,.91,.99,1.05];
  for(let angle=-180;angle<180;angle+=quick?8:5){
    const base=orient(angle);let current={value:-1};
-   for(const f of scales)for(const dx of moves)for(const dy of moves){
-     const scale=base*f,x=target.x+dx,y=target.y+dy,value=score(scale,x,y);
-     if(value>current.value)current={angle,scale,x,y,value};
+   // the moves are whole pixels: each sample is rounded once per scale and moved by whole steps
+   for(const f of scales){const scale=base*f;
+     for(let i=0;i<len;i++){qx[i]=Math.floor(rx[i]*scale+target.x+.5);qy[i]=Math.floor(ry[i]*scale+target.y+.5)}
+     for(const dx of moves)for(const dy of moves){
+       let total=0;for(let i=0;i<len;i++){const x=qx[i]+dx,y=qy[i]+dy;if(x>0&&x<n-1&&y>0&&y<n-1)total+=near[y*n+x]}
+       const value=total/len;
+       if(value>current.value)current={angle,scale,x:target.x+dx,y:target.y+dy,value};
+     }
    }
    best.push(current);
  }

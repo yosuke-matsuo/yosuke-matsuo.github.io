@@ -40,9 +40,9 @@ function acsPreview(xml,highlight=[]){
   const s=a.s,left=a.right;
   // a charge typed after the symbol (N+, C-) is set as a superscript
   const tail=a.chg?(/[+-]+$/.exec(s)?.[0]||''):'',body=tail?s.slice(0,-tail.length):s;
-  // the t of t-Bu is set in italics
-  const chunks=(body.match(/(?<![A-Za-z])t(?=-[A-Z])|[0-9]+|(?:(?!(?<![A-Za-z])t-[A-Z])[^0-9])+/g)||[]).map(t=>{
-   const sub=/^\d+$/.test(t),size=a.font*(sub?.72:1),it=t==='t';
+  // the t of t-Bu (and i-, s-, n-) is set in italics
+  const chunks=(body.match(/(?<![A-Za-z])[tisn](?=-[A-Z])|[0-9]+|(?:(?!(?<![A-Za-z])[tisn]-[A-Z])[^0-9])+/g)||[]).map(t=>{
+   const sub=/^\d+$/.test(t),size=a.font*(sub?.72:1),it=/^[tisn]$/.test(t);
    return {t,sub,it,size,w:tw(t,size)};
   });
   if(tail){const t=tail.replace(/-/g,'\u2212'),size=a.font*.72;chunks.push({t,sup:true,size,w:tw(t,size)})}
