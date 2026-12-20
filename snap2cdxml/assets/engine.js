@@ -447,7 +447,7 @@ function toXML(block,info,methyl=false,groups=[],plain=[],bold=[],persp=[],labs=
   const isBehind=({a,b})=>behind.some(([p,q])=>p===a-1&&q===b-1||p===b-1&&q===a-1)?1:0;
   bonds.map((x,i)=>[x,i]).sort((p,q)=>isBehind(q[0])-isBehind(p[0])).forEach(([{a,b,o,d},i])=>{
     if(hidden.has(a-1)||hidden.has(b-1))return;
-    xml+='<b id="'+(10+na+i)+'" B="'+(9+a)+'" E="'+(9+b)+'" Order="'+o+'"'+(d&&!plain.includes(a-1)?' Display="'+(d===1?'WedgeBegin':'WedgedHashBegin')+'"':o===1&&persp.some(([p,q])=>p===a-1&&q===b-1)?' Display="WedgeBegin"':o===1&&persp.some(([p,q])=>p===b-1&&q===a-1)?' Display="WedgeEnd"':bold.some(([p,q])=>p===a-1&&q===b-1||p===b-1&&q===a-1)?' Display="Bold"':o===1&&wavy.some(([p,q])=>p===a-1&&q===b-1||p===b-1&&q===a-1)?' Display="Wavy"':'')+(o===2&&(dbl[i]||autoDbl({a,b}))?' DoublePosition="'+cdxSide(dbl[i]||autoDbl({a,b}))+'"':'')+'/>\n';
+    xml+='<b id="'+(10+na+i)+'" B="'+(9+a)+'" E="'+(9+b)+'" Order="'+o+'"'+(d&&o===1&&!plain.includes(a-1)?' Display="'+(d===1?'WedgeBegin':'WedgedHashBegin')+'"':o===1&&persp.some(([p,q])=>p===a-1&&q===b-1)?' Display="WedgeBegin"':o===1&&persp.some(([p,q])=>p===b-1&&q===a-1)?' Display="WedgeEnd"':bold.some(([p,q])=>p===a-1&&q===b-1||p===b-1&&q===a-1)?' Display="Bold"':o===1&&wavy.some(([p,q])=>p===a-1&&q===b-1||p===b-1&&q===a-1)?' Display="Wavy"':'')+(o===2&&(dbl[i]||autoDbl({a,b}))?' DoublePosition="'+cdxSide(dbl[i]||autoDbl({a,b}))+'"':'')+'/>\n';
   });
   // A repeat bracket around one chain atom: two round brackets across its bonds and the group they enclose
   // (a number is a repeat count, a letter an SRU label; ChemDraw writes the label at the closing bracket)

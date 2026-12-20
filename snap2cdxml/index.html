@@ -14,8 +14,8 @@
 <meta property="og:description" content="構造式の画像を貼り付けて、ChemDraw で開ける CDXML と MOL に変換します。画像の認識はブラウザー内で行います。">
 <meta property="og:url" content="https://yosuke-matsuo.github.io/snap2cdxml/">
 <meta property="og:locale" content="ja_JP">
-<link rel="icon" href="icon.svg?v=20261220-6" type="image/svg+xml">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=20261220-6">
+<link rel="icon" href="icon.svg?v=20261220-7" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=20261220-7">
 <style>
 :root{--bg:#fbfaf5;--surface:#f0f3ec;--line:#d9dfd3;--text:#24302a;--muted:#5d6a62;--blue:#2c6a54;--blue-dark:#1f4c3c;--header:#2d5545;--header-text:#cfe0d6;--warn:#8a4b00;--max-width:1100px;font-family:"Segoe UI","Yu Gothic UI","Hiragino Kaku Gothic ProN",system-ui,sans-serif;color:var(--text);background:var(--bg)}
 *{box-sizing:border-box}[hidden]{display:none!important}
@@ -73,14 +73,14 @@ footer{margin-top:2rem;padding:1.6rem 0 2.2rem;border-top:1px solid var(--line);
 @media(prefers-reduced-motion:reduce){*{transition:none!important}.spin{animation-duration:3s}}
 .opt{display:flex;gap:.4rem;align-items:center;margin-top:.5rem;font-size:.9rem}
 </style>
-<script defer src="assets/data.js?v=20261220-6"></script><script defer src="assets/molparser-mobile-v2.js?v=20261220-6"></script><script defer src="assets/molparser-mobile-v2-write.js?v=20261220-6"></script><script defer src="assets/rdkit.js?v=20261220-6"></script><script defer src="assets/abbrev.js?v=20261220-6"></script>
-<script defer src="assets/chair.js?v=20261220-6"></script>
-<script defer src="assets/trace.js?v=20261220-6"></script><script defer src="assets/labels.js?v=20261220-6"></script><script defer src="assets/salt.js?v=20261220-6"></script><script defer src="assets/preview.js?v=20261220-6"></script><script defer src="assets/engine.js?v=20261220-6"></script><script defer src="assets/samples.js?v=20261220-6"></script><script defer src="assets/layout.js?v=20261220-6"></script><script defer src="assets/ui.js?v=20261220-6"></script><script defer src="assets/edit.js?v=20261220-6"></script><script defer src="assets/overlay.js?v=20261220-6"></script>
+<script defer src="assets/data.js?v=20261220-7"></script><script defer src="assets/molparser-mobile-v2.js?v=20261220-7"></script><script defer src="assets/molparser-mobile-v2-write.js?v=20261220-7"></script><script defer src="assets/rdkit.js?v=20261220-7"></script><script defer src="assets/abbrev.js?v=20261220-7"></script>
+<script defer src="assets/chair.js?v=20261220-7"></script>
+<script defer src="assets/trace.js?v=20261220-7"></script><script defer src="assets/labels.js?v=20261220-7"></script><script defer src="assets/salt.js?v=20261220-7"></script><script defer src="assets/preview.js?v=20261220-7"></script><script defer src="assets/engine.js?v=20261220-7"></script><script defer src="assets/samples.js?v=20261220-7"></script><script defer src="assets/layout.js?v=20261220-7"></script><script defer src="assets/ui.js?v=20261220-7"></script><script defer src="assets/edit.js?v=20261220-7"></script><script defer src="assets/overlay.js?v=20261220-7"></script>
 </head>
 <body>
 <a class="skip-link" href="#main">本文へ移動</a>
 <header class="site-header">
-<h1 class="brand"><img class="brand-icon" src="icon.svg?v=20261220-6" alt="" width="26" height="26">Snap2CDXML<span class="brand-sub">（構造式の画像を CDXML に変換）</span></h1>
+<h1 class="brand"><img class="brand-icon" src="icon.svg?v=20261220-7" alt="" width="26" height="26">Snap2CDXML<span class="brand-sub">（構造式の画像を CDXML に変換）</span></h1>
 <a class="home-link" href="../tools.html">← ツール</a>
 </header>
 <main id="main">
@@ -92,7 +92,7 @@ footer{margin-top:2rem;padding:1.6rem 0 2.2rem;border-top:1px solid var(--line);
 <div id="drop" class="stage drop"><img id="original" hidden alt="入力画像"><div id="prompt" class="hint">
 <strong class="desk">ここに貼り付け（<span class="win"><kbd>Ctrl</kbd> + <kbd>V</kbd></span><span class="mac"><kbd>Command</kbd> + <kbd>V</kbd></span>）またはドロップ</strong><span class="desk"><span class="win"><kbd>Win</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd></span><span class="mac"><kbd>Command</kbd> + <kbd>Control</kbd> + <kbd>Shift</kbd> + <kbd>4</kbd></span> で範囲を選んでから貼り付け</span><span class="touch">構造式の部分だけをトリミングした画像を選ぶか、コピーした画像をペーストしてください</span><span class="desk">PDF などは拡大表示してから切り取ると、読み取りやすくなります</span><span class="pick"><button id="open">画像を選択</button><button id="pasteBtn" class="touch" hidden>ペースト</button></span><small>PNG・JPEG・WebP・GIF</small></div></div>
 <input type="file" id="file" hidden accept="image/png,image/jpeg,image/webp,image/gif"><label class="opt"><input type="checkbox" id="nocolor"> 色付きの線（矢印など）を除いて読み取る</label></div>
-<div class="pane"><div class="bar"><h2>プレビュー（ACS 1996）</h2><div id="tabs" role="group" aria-label="認識候補" hidden><button id="first">候補 A</button> <button id="second">候補 B</button> <button id="third" hidden>候補 C</button></div><button class="link" id="swap" hidden>画像を変更</button></div>
+<div class="pane"><div class="bar"><h2>プレビュー（ACS Document 1996）</h2><div id="tabs" role="group" aria-label="認識候補" hidden><button id="first">候補 A</button> <button id="second">候補 B</button> <button id="third" hidden>候補 C</button></div><button class="link" id="swap" hidden>画像を変更</button></div>
 <div class="stage" id="previewFrame"><img id="result" hidden alt="認識した構造の2Dプレビュー"><div class="hint" id="notice"><div class="spin" hidden id="spin"></div><span id="message">ここに構造式が表示されます</span></div></div>
 <div class="tools"><div><p id="status" role="status">元の画像と見比べてから保存してください。</p><small>配置は推定です。置換位置、くさび結合、二重結合の立体配置を確認してください。</small></div>
 <div class="actions"><button id="copy" class="primary" disabled>CDXML をコピー</button><button id="save" disabled>CDXML を保存</button><button id="png" disabled>PNG を保存</button></div></div>
@@ -105,7 +105,7 @@ footer{margin-top:2rem;padding:1.6rem 0 2.2rem;border-top:1px solid var(--line);
 <div class="sample">サンプルで試す<button class="link" data-id="asp">アスピリン</button><button class="link" data-id="03">L-バリン</button><button class="link" data-id="09">カテキン</button><button class="link" data-id="14">ミノサイクリン</button></div>
 <details id="given" hidden><summary>SMILES を指定して原図に揃える</summary><p>読み取りが誤っているときは、表示中の候補の SMILES を直すか、正しい構造の SMILES を入力すると、原図の向きに揃えて表示します。</p><div class="opt"><input id="givenSmiles" aria-label="SMILES" spellcheck="false" autocomplete="off"><button id="givenGo">表示</button></div><p>認識モデルを使わずに、原図の線と文字から構造を組み立てることもできます（試作。読み取れない図も多くあります）。</p><div class="opt"><button id="traceBuild">原図の線から組み立てる</button></div></details>
 <details id="more" hidden><summary>SMILES と MOL ファイル</summary><code id="smiles"></code><button class="link" id="mol" disabled>MOL を保存</button></details>
-<details><summary>使い方と対応範囲</summary><p>白地の鮮明な構造式が適しています。初回はモデルの準備に数秒かかります。</p><p>最初の2通りで読み取れなかった場合や、構造が異なった場合は余白を変えて再試行します。候補の選択はご自身で行ってください。一致しても誤読はあり得ます。どちらも違う場合は切り抜き直してください。表示できる場合は、末端の CH₃ や縮合環の接合部の H をチェックして出力に含められます。原図の結合線や文字の位置を手掛かりに、全体の向き、側鎖の配置、原子位置を推定します。原図の結合と原子記号をすべて読み取れた場合は、原図どおりの原子位置で表示します（「原図の原子位置」。イス形や遠近法の図など）。「原図に重ねて修正」では、配置のほか、元素・電荷・結合の種類の変更、原子と結合の削除・追加ができます。略記やくさびを置く結合が変わる場合があります。回転は選んだ配置からの調整量です。プレビューは出力用 CDXML の原子座標と ACS 1996 の設定を用いて描画します。表示の 100% はブラウザの 1 pt を基準にしています。ChemDraw 独自の文字組み、くさびの形、二重結合の位置などには差が残ります。</p><p>中性の単一分子と、中性の本体に HCl が 1～2 分子付いた表記に対応しています。イオン表記、その他の塩、反応式、一般式、略号、同位体には未対応です。画像内の一部を認識せずに結果を出す場合があります。CDXML は ACS 1996 に合わせた設定で出力します。</p></details>
+<details><summary>使い方と対応範囲</summary><p>白地の鮮明な構造式が適しています。初回はモデルの準備に数秒かかります。</p><p>最初の2通りで読み取れなかった場合や、構造が異なった場合は余白を変えて再試行します。候補の選択はご自身で行ってください。一致しても誤読はあり得ます。どちらも違う場合は切り抜き直してください。表示できる場合は、末端の CH₃ や縮合環の接合部の H をチェックして出力に含められます。原図の結合線や文字の位置を手掛かりに、全体の向き、側鎖の配置、原子位置を推定します。原図の結合と原子記号をすべて読み取れた場合は、原図どおりの原子位置で表示します（「原図の原子位置」。イス形や遠近法の図など）。「原図に重ねて修正」では、配置のほか、元素・電荷・結合の種類の変更、原子と結合の削除・追加ができます。略記やくさびを置く結合が変わる場合があります。回転は選んだ配置からの調整量です。プレビューは出力用 CDXML の原子座標と ACS Document 1996 の設定を用いて描画します。表示の 100% はブラウザの 1 pt を基準にしています。ChemDraw 独自の文字組み、くさびの形、二重結合の位置などには差が残ります。</p><p>中性の単一分子と、中性の本体に HCl が 1～2 分子付いた表記に対応しています。イオン表記、その他の塩、反応式、一般式、略号、同位体には未対応です。画像内の一部を認識せずに結果を出す場合があります。CDXML は ACS Document 1996 に合わせた設定で出力します。</p></details>
 <footer><p>© 2026 <a href="../index.html">Yosuke Matsuo</a> · <a href="../tools.html">ツール</a></p>
 <p>画像認識：<a href="https://huggingface.co/UniParser/MolParser-Mobile-V2" target="_blank" rel="noopener noreferrer">MolParser Mobile V2</a>（<a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-NC-SA 4.0</a>、<a href="assets/licenses/MolParser-Mobile-V2.txt" target="_blank" rel="noopener noreferrer">出典と変更内容</a>）· 構造処理：RDKit.js · 画像認識の実行：ONNX Runtime Web</p>
 </footer>
