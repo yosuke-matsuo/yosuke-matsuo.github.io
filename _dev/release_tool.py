@@ -1,6 +1,8 @@
 """Write a release copy of a web tool for its own repository (archived by Zenodo on each GitHub Release).
 
-    python3 _dev/release_tool.py hrms-calc <output folder> <version> <release date YYYY-MM-DD>
+    python3 _dev/release_tool.py <tool> <output folder> <version> <release date YYYY-MM-DD>
+
+<tool> is hrms-calc or coord3d.
 
 Copies the tool folder as published on the site, points the links that leave the tool folder (the site's top page and
 tool list) at the live site, adds the tool's tests, and writes README.md, CITATION.cff, package.json and LICENSE from
@@ -11,7 +13,8 @@ from pathlib import Path
 
 SITE = Path(__file__).resolve().parent.parent
 LIVE = 'https://yosuke-matsuo.github.io/'
-TOOLS = {'hrms-calc': {'tests': ['unit.test.mjs', 'features.test.mjs'], 'license': 'LICENSE.txt'}}
+TOOLS = {'hrms-calc': {'tests': ['unit.test.mjs', 'features.test.mjs'], 'license': 'LICENSE.txt'},
+         'coord3d': {'tests': ['coord3d.test.mjs'], 'license': 'LICENSE.txt'}}
 
 
 def main(tool, out, version, date):

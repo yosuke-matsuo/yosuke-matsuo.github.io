@@ -1,0 +1,67 @@
+# Coord3D
+
+A browser tool that reads Cartesian coordinates pasted from the supporting information (SI) of papers, shows the structures in 3D, and saves them in common file formats.
+
+- **Web version:** https://yosuke-matsuo.github.io/coord3d/ (Japanese) and https://yosuke-matsuo.github.io/coord3d/en/ (English)
+- **Version:** {{VERSION}} ({{DATE}})
+
+Everything runs in the browser, and nothing you paste or open is sent anywhere.
+
+## Features
+
+- Reading coordinates pasted as text: lines of an element symbol (or atomic number) and *x*, *y*, *z*, XYZ files, Gaussian and ORCA input, Gaussian orientation tables, and tables with atoms in two or three columns
+- Repair of text copied from PDF files: line breaks inside rows, minus signs, page numbers and running heads between rows, and side-by-side tables. Corrections and unreadable lines are listed
+- Reading MOL, SDF, MOL2, PDB, CIF (asymmetric unit only; symmetry operations are not applied), CML, cube, fchk, Molden and Chemical JSON files
+- Checks: bonds from interatomic distances (1.2 times the sum of the covalent radii), pairs of atoms closer than 0.5 Å, atoms bonded to no other atom, formula and molecular weight
+- Bond orders and formal charges from the bonds and the charge and multiplicity, in the manner of xyz2mol; structures that cannot be assigned are not saved as MOL, SDF or MOL2, and the reason is shown
+- Saving as XYZ, Gaussian input, ORCA input, CSV, PDB, MOL, SDF and MOL2, and as PNG images of the 3D view
+- Comparing two structures side by side or overlaid, with the RMSD when the atoms are in the same order
+
+Internal coordinates (Z-matrix) and binary files (.chk and others) are not read.
+
+## Methods and data
+
+- 3D view: 3Dmol.js 2.5.5 (Rego, N.; Koes, D. *Bioinformatics* **2015**, *31*, 1322–1324), bundled in `coord3d/vendor/`
+- Covalent radii: Cordero et al., *Dalton Trans.* **2008**, 2832–2838
+- Radii of the space-filling view: Bondi, *J. Phys. Chem.* **1964**, *68*, 441–451
+- Standard atomic weights: CIAAW abridged values (2024)
+- Bohr radius: CODATA 2022
+- Bond-order assignment: Kim, Y.; Kim, W. Y. *Bull. Korean Chem. Soc.* **2015**, *36*, 1769–1777
+
+## Files
+
+- `coord3d/`: the tool as published on the web (`index.html` in Japanese, `en/index.html` in English)
+- `coord3d/vendor/`: 3Dmol.js and its license notices, including those of the libraries bundled in it
+- `coord3d/structures/`: computed conformers from the SI of the author's papers, opened from links on the page (the source is given at the top of each file)
+- `tests/`: tests of reading, checks, bond orders and written files (the page script `app.js` is tested in the browser in the website repository)
+- `package.json`: declares the JavaScript files as ES modules for the tests
+
+`en/index.html` is generated from `index.html` and `text.js` in the website repository; edit those instead.
+
+The tool is developed in the website repository (https://github.com/yosuke-matsuo/yosuke-matsuo.github.io). This repository holds the released versions.
+
+## Running locally
+
+The page loads JavaScript modules, so serve the folder instead of opening the file directly:
+
+```bash
+python3 -m http.server 8000
+```
+
+Then open http://localhost:8000/coord3d/.
+
+Run the tests with Node.js 18 or later (checked with Node.js 22):
+
+```bash
+node --test tests/*.test.mjs
+```
+
+Two tests that need the website repository (the atomic weights shared with HRMS Calc and the generated English page) are skipped here.
+
+## Citation
+
+See `CITATION.cff`, or use "Cite this repository" on GitHub. Each release is archived on Zenodo with its own DOI.
+
+## License
+
+MIT License (see `LICENSE`) for the Coord3D code. 3Dmol.js (`coord3d/vendor/`) is under the BSD 3-Clause License, and the libraries bundled in it under their own licenses (see the files in `coord3d/vendor/`).

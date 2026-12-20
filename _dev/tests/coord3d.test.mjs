@@ -1,24 +1,30 @@
 // Coord3D: reading pasted coordinates, checks and written files (Node, no browser).
-//   node --test _dev/tests/coord3d.test.mjs
+//   node --test _dev/tests/coord3d.test.mjs   (in the website repository)
+//   node --test tests/*.test.mjs              (in a release copy, where coord3d/ is next to tests/)
+// Checks that need the rest of the website (the atomic weights of HRMS Calc, the script that writes the English page)
+// are skipped where it is not there.
 // All samples are made up for these tests (textbook molecules); no text from a real SI is used.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
-import { parseCoordinates, cleanLine, elementOf, readAtom } from '../../coord3d/parse.js';
-import { analyze, formulaText, molecularWeight, findBonds, spinPossible, summarizeFixes, lineRanges, distance, angle, dihedral, mirrorImage, superpose } from '../../coord3d/analyze.js';
-import { toXyz, toXyzAll, toGjf, toOrca, toCsv, toPdb, toMol, toSdf, toMol2, fileName } from '../../coord3d/export.js';
-import { perceiveBondOrders, checkInputBonds } from '../../coord3d/bondorder.js';
-import { setPngDpi, crc32, paletteColor } from '../../coord3d/figure.js';
-import { BOHR, SYMBOLS, covalentRadius } from '../../coord3d/elements.js';
-import { ATOMIC_WEIGHTS } from '../../coord3d/atomic-weights.js';
-import { ATOMIC_WEIGHTS as HRMS_WEIGHTS } from '../../hrms-calc/atomic-weights.js';
-import { strings } from '../../coord3d/text.js';
-import { trimCif } from '../../coord3d/formats.js';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+// the folder that holds coord3d/: the website repository (two levels up) or a release copy (one level up)
+const root = (() => { let d = path.dirname(fileURLToPath(import.meta.url)); for (let i = 0; i < 3; i++, d = path.dirname(d)) if (fs.existsSync(path.join(d, 'coord3d', 'parse.js'))) return d; throw Error('coord3d/ not found'); })();
+const load = f => import(pathToFileURL(path.join(root, ...f.split('/'))).href);
+const { parseCoordinates, cleanLine, elementOf, readAtom } = await load('coord3d/parse.js');
+const { analyze, formulaText, molecularWeight, findBonds, spinPossible, summarizeFixes, lineRanges, distance, angle, dihedral, mirrorImage, superpose } = await load('coord3d/analyze.js');
+const { toXyz, toXyzAll, toGjf, toOrca, toCsv, toPdb, toMol, toSdf, toMol2, fileName } = await load('coord3d/export.js');
+const { perceiveBondOrders, checkInputBonds } = await load('coord3d/bondorder.js');
+const { setPngDpi, crc32, paletteColor } = await load('coord3d/figure.js');
+const { BOHR, SYMBOLS, covalentRadius } = await load('coord3d/elements.js');
+const { ATOMIC_WEIGHTS } = await load('coord3d/atomic-weights.js');
+const { strings } = await load('coord3d/text.js');
+const { trimCif } = await load('coord3d/formats.js');
+const inSite = fs.existsSync(path.join(root, 'hrms-calc', 'atomic-weights.js')) && fs.existsSync(path.join(root, '_dev', 'build_coord3d_en.mjs'));
+const siteOnly = inSite ? {} : { skip: 'needs the website repository' };
 const close = (a, b, eps = 1e-9) => Math.abs(a - b) <= eps;
 // expected: [symbol, x, y, z] per atom
 function same(structure, expected, eps = 1e-9) {
@@ -516,7 +522,7 @@ test('checks: composition in Hill order, molecular weight, bonds, close and isol
   assert.deepEqual(odd.close.map(([i, j]) => [i, j]), [[0, 1]]); assert.ok(close(odd.close[0][2], 0.3)); assert.deepEqual(odd.isolated, [3]);
   assert.equal(formulaText(one('Na 0 0 0\nCl 0 0 2.4\n').atoms), 'ClNa'); assert.equal(formulaText(one('Br 0 0 0\nC 0 0 1.9\nH 0 1 2\nO 3 3 3\nH 4 4 4\n').atoms), 'CH2BrO');
   assert.equal(molecularWeight(one('Pb 0 0 0\nO 0 0 1.9\n').atoms), '223.2'); assert.equal(molecularWeight(one('Tc 0 0 0\nO 0 0 1.7\n').atoms), null);
-  assert.deepEqual(ATOMIC_WEIGHTS, HRMS_WEIGHTS); assert.equal(SYMBOLS[6], 'C'); assert.equal(SYMBOLS[118], 'Og'); assert.equal(SYMBOLS.length, 119);
+  assert.equal(SYMBOLS[6], 'C'); assert.equal(SYMBOLS[118], 'Og'); assert.equal(SYMBOLS.length, 119);
   // multiplicity: ethane has 18 electrons
   assert.ok(spinPossible(18, 0, 1) && spinPossible(18, 0, 3) && spinPossible(18, 1, 2) && spinPossible(18, -1, 2));
   assert.ok(!spinPossible(18, 0, 2) && !spinPossible(18, 1, 1) && !spinPossible(18, 0, 0) && !spinPossible(18, 0, NaN) && !spinPossible(2, 0, 5));
@@ -684,7 +690,6 @@ test('files: one version string, pages up to date, licenses present', () => {
   const versions = new Set();
   for (const f of ['index.html', 'en/index.html', 'app.js']) for (const m of fs.readFileSync(path.join(root, 'coord3d', f), 'utf8').matchAll(/\?v=([\w-]+)/g)) versions.add(m[1]);
   assert.equal(versions.size, 1, `one version: ${[...versions]}`);
-  assert.match(execFileSync('node', [path.join(root, '_dev', 'build_coord3d_en.mjs'), '--check'], { encoding: 'utf8' }), /up to date/);
   assert.match(fs.readFileSync(path.join(root, 'coord3d', 'LICENSE.txt'), 'utf8'), /^MIT License/);
   assert.match(fs.readFileSync(path.join(root, 'coord3d', 'vendor', '3Dmol-LICENSE.txt'), 'utf8'), /BSD-3-Clause/);
   assert.match(fs.readFileSync(path.join(root, 'coord3d', 'vendor', '3Dmol-min.js.LICENSE.txt'), 'utf8'), /3dmol v2\.5\.5/);
@@ -692,6 +697,12 @@ test('files: one version string, pages up to date, licenses present', () => {
   const third = fs.readFileSync(path.join(root, 'coord3d', 'vendor', '3Dmol-third-party-LICENSES.txt'), 'utf8');
   for (const who of ['Vitaly Puzrin and Andrei Tuputcyn', 'Photopea', 'cheminfo', 'Michaël Zasso', 'Jean-loup Gailly and Mark Adler']) assert.ok(third.includes(who), who);
   for (const page of ['index.html', 'en/index.html']) assert.match(fs.readFileSync(path.join(root, 'coord3d', page), 'utf8'), /href="(\.\.\/)?vendor\/3Dmol-third-party-LICENSES\.txt"/);
+});
+
+test('site: the same atomic weights as HRMS Calc, and the English page written from index.html and text.js', siteOnly, async () => {
+  const { ATOMIC_WEIGHTS: HRMS_WEIGHTS } = await load('hrms-calc/atomic-weights.js');
+  assert.deepEqual(ATOMIC_WEIGHTS, HRMS_WEIGHTS);
+  assert.match(execFileSync('node', [path.join(root, '_dev', 'build_coord3d_en.mjs'), '--check'], { encoding: 'utf8' }), /up to date/);
 });
 
 test('figure: element colors by palette', () => {
@@ -1573,15 +1584,15 @@ test('structures of published papers: each one listed in app.js is a file of thi
     assert.equal(key, file);
     // the DOI linked in the note is the paper named in the provenance comment of the file
     assert.ok(fs.readFileSync(path.join(root, `coord3d/structures/${file}.js`), 'utf8').split('\n')[0].includes(`doi:${doi}`), file);
-    const { default: text } = await import(`../../coord3d/structures/${file}.js`);
+    const { default: text } = await load(`coord3d/structures/${file}.js`);
     const r = parseCoordinates(text);
     assert.ok(r.structures.length >= 1); assert.equal(r.fixes.length, 0); assert.equal(r.unread.length, 0);
     for (const st of r.structures) { const a = analyze(st); assert.equal(a.close.length, 0); assert.equal(a.isolated.length, 0); }
   }
-  const { default: trimer } = await import('../../coord3d/structures/epicatechin-trimer.js');
+  const { default: trimer } = await load('coord3d/structures/epicatechin-trimer.js');
   assert.equal(formulaText(parseCoordinates(trimer).structures[0].atoms), 'C45H36O18');
   // mallotusinin: the 1C4 and 3S1 conformers, the same atoms in the same order (superposed in the comparison)
-  const { default: mal } = await import('../../coord3d/structures/mallotusinin.js');
+  const { default: mal } = await load('coord3d/structures/mallotusinin.js');
   const [c1, c2] = parseCoordinates(mal).structures;
   assert.equal(formulaText(c1.atoms), 'C41H26O25'); assert.ok(superpose(c1, c2).rmsd > 0.5);
 });
