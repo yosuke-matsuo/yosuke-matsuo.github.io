@@ -173,7 +173,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     const si = await p.textContent('#siText');
     ok(si === 'HRMS m/z: [M + HCOO]− Calcd for C7H13O8 225.0616; Found 225.0614.' && !(await p.$('[data-si=method]')), `statement without ionization method: ${si}`);
     const guide = await p.$eval('#calcSi .si-source a', a => [a.href, a.target]);
-    ok(guide[0].includes('author_guidelines') && guide[0].includes('joceah') && guide[1] === '_blank' && !(await p.$('select[data-si]')), 'statement: one format, with a link to the J. Org. Chem. guidelines');
+    ok(guide[0] === 'https://pubs.acs.org/joceah/pages/info-for-authors' && guide[1] === '_blank' && !(await p.$('select[data-si]')), 'statement: one format, with a link to the J. Org. Chem. guidelines');
     await p.click('#siCopy'); await p.waitForTimeout(150);
     ok((await p.evaluate(() => navigator.clipboard.readText())).startsWith('HRMS m/z: [M + HCOO]−') && (await p.textContent('#siCopyStatus')).includes('コピー'), 'statement copied');
     const iso = await p.$$eval('#isoTable tbody tr', rs => rs.map(r => r.textContent));
