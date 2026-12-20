@@ -27,6 +27,7 @@ const ABBREVIATIONS=[
  ['TMS','TMS','*-[Si;D4]('+ME+')('+ME+')'+ME],
  ['t-Bu','t-Bu','*-'+TBU],
  ['CF3','F3C','*-[CX4;D4]([F;D1])([F;D1])[F;D1]'],
+ ['SF5','F5S','*-[SX6;D6]([F;D1])([F;D1])([F;D1])([F;D1])[F;D1]'],
  ['iPr','iPr','*-'+IPR],
  ['OMe','MeO','*-[OX2;D2]-'+ME],
  ['SMe','MeS','*-[SX2;D2]-'+ME],
@@ -163,6 +164,16 @@ function supMOL(block,groups){
  l.splice(end<0?l.length:end,0,...out);
  return l.join('\n');
 }
+// A repeat bracket in a MOL file: an SRU Sgroup around the bracketed atom, with the label as its subscript
+function sruMOL(block,bracket){
+ if(!bracket)return block;
+ const l=block.split('\n'),end=l.findIndex(s=>s.startsWith('M  END')),g=parseBlock(block),p=(v,w)=>String(v).padStart(w);
+ const id=l.filter(s=>s.startsWith('M  STY')).reduce((n,s)=>n+ +s.slice(6,9),0)+1,k=bracket.atom;
+ const cross=g.bonds.map(([a,b],i)=>a===k||b===k?i+1:0).filter(Boolean);
+ if(cross.length!==2)return block;
+ l.splice(end<0?l.length:end,0,'M  STY  1 '+p(id,3)+' SRU','M  SAL '+p(id,3)+'  1 '+p(k+1,3),'M  SBL '+p(id,3)+'  2 '+p(cross[0],3)+' '+p(cross[1],3),'M  SMT '+p(id,3)+' '+bracket.label,'M  SCN  1 '+p(id,3)+' HT ');
+ return l.join('\n');
+}
 // Generic groups in a MOL file: an R atom with its text as an alias (A line); the map number is not written
 function genericMOL(block,generic=GENERIC){
  const l=block.split('\n'),n=+l[3].slice(0,3),out=[];
@@ -181,9 +192,9 @@ function labelGroups(style){
 const REVERSED={MeO:'OMe',EtO:'OEt',PhO:'OPh',BnO:'OBn',AcO:'OAc',BzO:'OBz',PivO:'OPiv',TsO:'OTs',MsO:'OMs',TfO:'OTf',TMSO:'OTMS',
   TESO:'OTES',TBSO:'OTBS',TBDMSO:'OTBDMS',TIPSO:'OTIPS',TBDPSO:'OTBDPS',MOMO:'OMOM',PMBO:'OPMB',THPO:'OTHP',BocO:'OBoc',AcS:'SAc',
   MeS:'SMe',PhS:'SPh',HO:'OH',HS:'SH',H2N:'NH2',MeHN:'NHMe',Me2N:'NMe2',BocHN:'NHBoc',AcHN:'NHAc',TsHN:'NHTs',CbzHN:'NHCbz',
-  NC:'CN',F3C:'CF3',HO2C:'CO2H',HOOC:'CO2H',MeO2C:'CO2Me',MeOOC:'CO2Me',EtO2C:'CO2Et',EtOOC:'CO2Et',tBuO2C:'CO2tBu','t-BuO2C':'CO2tBu','CO2t-Bu':'CO2tBu',BnO2C:'CO2Bn',
+  NC:'CN',F3C:'CF3',F5S:'SF5',HO2C:'CO2H',HOOC:'CO2H',MeO2C:'CO2Me',MeOOC:'CO2Me',EtO2C:'CO2Et',EtOOC:'CO2Et',tBuO2C:'CO2tBu','t-BuO2C':'CO2tBu','CO2t-Bu':'CO2tBu',BnO2C:'CO2Bn',
   OHC:'CHO',F3CO:'OCF3',MeO2S:'SO2Me',FmocHN:'NHFmoc',O2N:'NO2',PhthN:'NPhth',TrS:'STr',TrtS:'STrt',EEO:'OEE',PhHN:'NHPh',
-  BnHN:'NHBn',NAPO:'ONAP',pinB:'Bpin'};
+  BnHN:'NHBn',NAPO:'ONAP',pinB:'Bpin',PPO:'OPP'};
 // Labels the recognizer writes as "*" with an <a>index:label</a> note. Each fragment's first atom
 // bonds to the rest of the molecule. Only unambiguous groups are expanded; nitro is the one charged group.
 const EXPANSIONS=(()=>{
@@ -192,7 +203,7 @@ const EXPANSIONS=(()=>{
   Piv:'C(=O)C(C)(C)C',Boc:'C(=O)OC(C)(C)C',Cbz:'C(=O)OCc%91ccccc%91',Ts:'S(=O)(=O)c%91ccc(C)cc%91',Ms:'S(=O)(=O)C',Tf:'S(=O)(=O)C(F)(F)F',
   TMS:'[Si](C)(C)C',TES:'[Si](CC)(CC)CC',TBS:'[Si](C)(C)C(C)(C)C',TBDMS:'[Si](C)(C)C(C)(C)C',TIPS:'[Si](C(C)C)(C(C)C)C(C)C',
   TBDPS:'[Si](c%91ccccc%91)(c%91ccccc%91)C(C)(C)C',PMB:'Cc%91ccc(OC)cc%91',PMP:'c%91ccc(OC)cc%91',MOM:'COC',THP:'C%91CCCCO%91',
-  CF3:'C(F)(F)F',CN:'C#N',CO2H:'C(=O)O',COOH:'C(=O)O',CO2Me:'C(=O)OC',COOMe:'C(=O)OC',CO2Et:'C(=O)OCC',COOEt:'C(=O)OCC',
+  CF3:'C(F)(F)F',SF5:'S(F)(F)(F)(F)F',CN:'C#N',CO2H:'C(=O)O',COOH:'C(=O)O',CO2Me:'C(=O)OC',COOMe:'C(=O)OC',CO2Et:'C(=O)OCC',COOEt:'C(=O)OCC',
   CO2tBu:'C(=O)OC(C)(C)C',CO2Bn:'C(=O)OCc%91ccccc%91',CHO:'C=O',NH2:'N',NHMe:'NC',NMe2:'N(C)C',NHBoc:'NC(=O)OC(C)(C)C',
   NHAc:'NC(C)=O',NHTs:'NS(=O)(=O)c%91ccc(C)cc%91',NHCbz:'NC(=O)OCc%91ccccc%91',OH:'O',SH:'S',SMe:'SC',SPh:'Sc%91ccccc%91',
   OMe:'OC',OEt:'OCC',OPh:'Oc%91ccccc%91',OBn:'OCc%91ccccc%91',OAc:'OC(C)=O',OBz:'OC(=O)c%91ccccc%91',OPiv:'OC(=O)C(C)(C)C',
@@ -206,6 +217,7 @@ const EXPANSIONS=(()=>{
   STr:'SC(c%91ccccc%91)(c%91ccccc%91)c%91ccccc%91',STrt:'SC(c%91ccccc%91)(c%91ccccc%91)c%91ccccc%91',
   EE:'C(C)OCC',OEE:'OC(C)OCC',NHPh:'Nc%91ccccc%91',NHBn:'NCc%91ccccc%91',
   NAP:'Cc%91ccc%92ccccc%92c%91',ONAP:'OCc%91ccc%92ccccc%92c%91',
+  OPP:'OP(=O)(O)OP(=O)(O)O', // diphosphate
   'p-BrC6H4':'c%91ccc(Br)cc%91','p-Br-C6H4':'c%91ccc(Br)cc%91',C6H5:'c%91ccccc%91'};
  for(const [a,b] of Object.entries(REVERSED))t[a]=t[b];
  return t;
@@ -214,8 +226,17 @@ const EXPANSIONS=(()=>{
 let SEEN_LABELS=[];
 // Generic groups written as labels (R, R1, X, Ar, PG, C9H19): kept as R atoms with these texts, by atom map number
 let GENERIC=new Map();
+// A repeat bracket read by the recognizer around one chain atom (<g>[13:14]:[13:12]:|Sg:13|</g>): where that atom stands in the
+// SMILES returned by expandLabels ({at, len, label}); the atom is written once, as drawn (the label is a number or a letter such as n)
+let BRACKET=null;
+// text of an attachment point (the end of a fragment, drawn as a wavy line across the bond) in GENERIC
+const ATTACH='*';
 const genericText=l=>{const t=l.replace(/\[(\d+)\]/g,'$1');
   return /^(R|X|Y|Z|Ar|Het|Hal|PG|Nu|E|L)(\d{0,2}|'{1,2})$/.test(t)||/^C(\d{1,2})H(\d{1,2})$/.test(t)&&+RegExp.$2===2*+RegExp.$1+1?t:null};
+// a variable group (R1, X, PG), as opposed to a label kept as written because its structure is not known (C9H19, Anth, M)
+const isVariable=t=>/^(R|X|Y|Z|Ar|Het|Hal|PG|Nu|E|L)(\d{0,2}|'{1,2})$/.test(t);
+// Any other label is kept as written on an R atom: its structure is not guessed ([2] is a raised or lowered 2)
+const keptText=l=>{const t=l.replace(/\[(\d+)\]/g,'$1');return /^[A-Za-z][A-Za-z0-9()'-]{0,11}$/.test(t)?t:null};
 // Labels read from the drawing itself (OTBDPS, OPMB written in the original while the recognizer gave the full
 // structure) join the recognizer's labels; a name counts as often as the more frequent of the two reads it.
 function withDrawnLabels(seen,t){
@@ -230,16 +251,25 @@ function withDrawnLabels(seen,t){
 // Returns plain SMILES, or null when a label or annotation cannot be expanded safely.
 function expandLabels(raw){
  const [smi,notes='']=raw.split('<sep>');
- const labels=new Map();SEEN_LABELS=[];GENERIC=new Map();
- const rest=notes.replace(/<a>(\d+):([^<]+)<\/a>/g,(_,i,l)=>{labels.set(+i,l.replace(/[\s_]/g,''));return ''});
- if(rest.trim()||/[<>|{}\s]/.test(smi))return null;
- if(!smi.includes('*'))return labels.size?null:smi;
+ const labels=new Map();SEEN_LABELS=[];GENERIC=new Map();BRACKET=null;
+ // <d>i:<dum></d>: atom i is an attachment point
+ const dums=new Set();
+ const rest=notes.replace(/<a>(\d+):([^<]+)<\/a>/g,(_,i,l)=>{labels.set(+i,l.replace(/[\s_]/g,''));return ''}).replace(/<d>(\d+):<dum><\/d>/g,(_,i)=>{dums.add(+i);return ''});
+ // one bracket with a number or a letter (n)
+ let rep=null,rest2=rest;
+ {const g=[...rest.matchAll(/<g>\[(\d+):\d+\]:\[(\d+):\d+\]:\|Sg:([^|<]*)\|<\/g>/g)];
+   if(g.length){if(g.length>1||g[0][1]!==g[0][2]||!/^([1-9]\d?|[a-z])$/.test(g[0][3])||+g[0][3]<2||+g[0][3]>50)return null;rep={atom:+g[0][1],label:g[0][3]};rest2=rest.replace(g[0][0],'')}}
+ if(rest2.trim()||/[<>|{}\s]/.test(smi))return null;
+ if(rep){const m=[...smi.matchAll(/\[[^\]]+\]|Br|Cl|[BCNOPSFI]|[bcnops]|\*/g)][rep.atom];if(!m||!/^(C|\[CH2\])$/.test(m[0])||smi.includes('.'))return null;rep.index=m.index;rep.len=m[0].length}
+ if(!smi.includes('*')){if(labels.size||dums.size)return null;if(rep)BRACKET={at:rep.index,len:rep.len,label:rep.label};return smi}
  const atom=/\[[^\]]+\]|Br|Cl|[BCNOPSFI]|[bcnops]|\*/g;let k=-1,out='',last=0,bad=false;
  for(const m of smi.matchAll(atom)){
    k++;
+   if(rep&&m.index===rep.index){out+=smi.slice(last,m.index);rep.at=out.length;out+=m[0];last=m.index+m[0].length;continue}
    if(m[0]!=='*'&&!/^\[\d*\*\]$/.test(m[0]))continue;
    const text=labels.get(k),frag=EXPANSIONS[text];
-   if(!frag){const g=text&&genericText(text);if(!g){bad=true;break}
+   if(!frag){const g=dums.has(k)&&!text?ATTACH:text&&(genericText(text)||keptText(text));if(!g){bad=true;break}
+     dums.delete(k);
      const n=GENERIC.size+1;GENERIC.set(n,g);const digits=smi.slice(m.index+m[0].length).match(/^(%\d\d|\d)*/)[0];
      out+=smi.slice(last,m.index)+'[*:'+n+']'+digits;last=m.index+m[0].length+digits.length;labels.delete(k);continue}
    SEEN_LABELS.push({name:REVERSED[text]||text,text});
@@ -255,6 +285,7 @@ function expandLabels(raw){
    out+=smi.slice(last,m.index)+head+digits+own+branches+(tail?'('+tail+')':'');
    last=m.index+m[0].length+digits.length;labels.delete(k);
  }
- if(bad||labels.size){SEEN_LABELS=[];GENERIC=new Map();return null}
+ if(bad||labels.size||dums.size){SEEN_LABELS=[];GENERIC=new Map();return null}
+ if(rep)BRACKET={at:rep.at,len:rep.len,label:rep.label};
  return out+smi.slice(last);
 }

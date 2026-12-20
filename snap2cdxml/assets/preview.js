@@ -17,7 +17,7 @@ function acsPreview(xml,highlight=[]){
  // Nodes inside an abbreviation fragment are hidden behind its label.
  for(const e of root.querySelectorAll('page > fragment > n')){
   const [x,y]=at(e),t=e.querySelector(':scope > t'),label=t?.querySelector('s');
-  const a={x,y,id:e.id,z:read(e,'Element',6),s:t?.textContent||'',font:read(label||root,'size',font),right:t?.getAttribute('Justification')==='Right',frag:e.getAttribute('NodeType')==='Fragment',stack:e.getAttribute('LabelDisplay'),chg:read(e,'Charge',0),adj:[],i:atoms.length};
+  const a={x,y,id:e.id,z:read(e,'Element',6),s:t?.textContent||'',font:read(label||root,'size',font),right:t?.getAttribute('Justification')==='Right',frag:e.getAttribute('NodeType')==='Fragment',ecp:e.getAttribute('NodeType')==='ExternalConnectionPoint',stack:e.getAttribute('LabelDisplay'),chg:read(e,'Charge',0),adj:[],i:atoms.length};
   atoms.push(a);nodes.set(a.id,a);
  }
  for(const e of root.querySelectorAll('page > fragment > b')){
@@ -163,6 +163,18 @@ function acsPreview(xml,highlight=[]){
     for(let o=-1;o<=1;o++)line(start,o*gap,end,o*gap);
   }else line(start,0,end,0);
  }
+ // an attachment point: a wavy line across the end of its bond
+ for(const a of atoms){if(!a.ecp||a.adj.length!==1)continue;const o=a.adj[0],l=Math.hypot(o.x-a.x,o.y-a.y),u=-(o.y-a.y)/l,v=(o.x-a.x)/l,n=4,r=length*.9/n/2;
+   const pt=d=>f(a.x+u*d)+','+f(a.y+v*d);let d='M'+pt(-n*r);for(let i=0;i<n;i++)d+=' A'+f(r)+','+f(r)+' 0 0 '+(i%2)+' '+pt(-n*r+2*r*(i+1));
+   shapes.push('<path d="'+d+'" stroke-width="'+width+'"/>');bound(a.x-n*r,a.y-n*r,2*n*r,2*n*r)}
+ // repeat brackets: a round bracket across each crossing bond, bulging away from the atom inside; the label after the last one
+ for(const g of root.querySelectorAll('page > bracketedgroup')){let last=null;
+   for(const t of g.querySelectorAll('bracketattachment')){const gr=root.querySelector('graphic[id="'+t.getAttribute('GraphicID')+'"]'),inner=nodes.get(t.querySelector('crossingbond')?.getAttribute('InnerAtomID'));
+     if(!gr||!inner)continue;const [x1,y1,x2,y2]=gr.getAttribute('BoundingBox').trim().split(/\s+/).map(Number),mx=(x1+x2)/2,my=(y1+y2)/2,l=Math.hypot(mx-inner.x,my-inner.y)||1,cx=mx+(mx-inner.x)/l*5,cy=my+(my-inner.y)/l*5;
+     shapes.push('<path d="M'+f(x1)+','+f(y1)+' Q'+f(cx)+','+f(cy)+' '+f(x2)+','+f(y2)+'" stroke-width="'+width+'"/>');bound(Math.min(x1,x2,cx),Math.min(y1,y2,cy),Math.abs(x1-x2)+5,Math.abs(y1-y2)+5);
+     if(!last||mx>last.mx)last={mx,x:y1>y2?x1:x2,y:Math.max(y1,y2)}}
+   const text=g.getAttribute('RepeatCount')||g.getAttribute('SRULabel')||'';
+   if(last&&text){labels.push('<text x="'+f(last.x+2.5)+'" y="'+f(last.y+3.5)+'" font-size="7.5">'+esc(text)+'</text>');bound(last.x+2.5,last.y-4,tw(text,7.5),8)}}
  for(const i of highlight){
    const a=atoms[i];if(!a)continue;
    marks.push('<circle cx="'+a.x+'" cy="'+a.y+'" r="5.3" stroke="#cc6305" stroke-width=".55" fill="#ffb84c" fill-opacity=".36"/>');

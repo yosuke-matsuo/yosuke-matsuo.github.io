@@ -63,6 +63,18 @@ function changeLabels(){
  renderPreview();
 }
 el('me').onchange=el('abbr').onchange=el('bridge').onchange=changeLabels;
+// A bracket with a number can be written out as that many CH2 groups (and put back as drawn)
+el('expand').onchange=()=>{
+ const r=chosen,i=rows.indexOf(r);
+ if(!r||busy||i<0)return;
+ try{
+   if(r.unexpanded)rows[i]=r.unexpanded;
+   else{const b=r.style.bracket;if(!b?.numeric)return;
+     GENERIC=new Map(r.style.generic);const x=convert(r.rd,b.expanded,b.seen);x.note=r.note;x.unexpanded=r;
+     rows[i]=x;try{place(lastWork,lastTrace,[x],true)}catch(e){rows[i]=r;throw e}}
+   show(i);
+ }catch{el('expand').checked=!!r.unexpanded;status('構造を確認できないため、直前の表記を保持しました。',true)}
+};
 // groups written as labels in the drawing join the abbreviations, shown as drawn (the abbreviation list keeps the others)
 // (an abbreviation of the same atoms takes the drawn text in place, and the text it had comes back for another layout)
 function drawnGroups(style,pose){
@@ -72,12 +84,24 @@ function drawnGroups(style,pose){
  const extra=all.filter(x=>!base.some(k=>same(x,k)));
  return {groups:groups.concat(extra),auto:[...new Set([...(pose.abbr||[]),...relabel])].concat(extra.map((_,i)=>base.length+i))};
 }
+// Metal and other two-letter element symbols read in a drawn label (ONa, Me3Sn, Cr) that the candidate does not contain:
+// the recognizer can leave out a counterion or a ligand, so the drawn label is named for checking
+const DRAWN_ELEMENTS=/(Li|Na|K|Mg|Ca|Cs|Rb|Sr|Ba|Zn|Cu|Ag|Au|Pd|Pt|Rh|Ru|Ir|Os|Sn|Cr|Fe|Ni|Mn|Al|Se|Te|Ge|Hg|Zr|Hf|Mo|Bi|Sb|Ga)(?![a-zH])/g;// (not before H: CsH is C6H read in small print)
+function missingDrawn(r){
+ const labels=lastTrace?.labels||[],have=new Set((r.smiles||'').match(/[A-Z][a-z]?/g)||[]);for(const t of r.kept||[])for(const e of t.match(/[A-Z][a-z]?/g)||[])have.add(e);
+ const out=[];for(const L of labels){const t=(L.text||'').replace(/Ne(?![a-z])/g,'Na');// (a noble gas is never drawn: Ne is Na read in small print)
+ if(!/^[A-Za-z0-9]{1,8}$/.test(t))continue;
+  for(const m of t.matchAll(DRAWN_ELEMENTS))if(!have.has(m[1])&&!out.includes(t))out.push(t)}
+ return out}
 function renderPreview(){
  const r=chosen,ids=differences();
  el('diff').hidden=!ids.length;
  const chair=!!r.style.plain?.length;
- el('saltNote').textContent=(r.hcl?'HCl × '+r.hcl+' を含めて出力します。':'')+(chair?(r.mode===4?'原図でくさびのない立体中心（'+r.style.plain.length+' か所）は CDXML では実線のままなので、ChemDraw では立体配置として読まれません。立体配置は SMILES と MOL ファイルに含めます。':'イス形の環の立体配置は、CDXML では図の形だけで表します（MOL ファイルにはくさびで含めます）。'):'')+(r.drawnStereo&&r.mode===4?'原図のくさびに合わせ、認識した候補と立体配置が異なる '+r.drawnStereo+' か所を原図どおりにしました'+(rows.includes(r.alt)?'（候補 '+LETTERS[rows.indexOf(r.alt)]+' は認識したとおりの立体配置）':'')+'。':'')+(r.mode===4&&r.style.perspWarn?'遠近法のくさびは原図どおり表します。ChemDraw はくさびを立体配置として読むため、立体配置は MOL ファイルで確認してください。':'');
- el('info').hidden=!ids.length&&!r.drawnStereo&&!r.hcl&&!r.bridges&&!r.hasMe&&!r.abbrs&&!chair;
+ const br=r.style.bracket;
+ const miss=r.edited?[]:missingDrawn(r);
+ el('saltNote').textContent=(miss.length?'原図のラベル '+miss.map(t=>'「'+t+'」').join('')+' の元素が出力に含まれていません。原図と確認してください。':'')+(r.kept?.length?'ラベル '+r.kept.map(t=>'「'+t+'」').join('')+' は構造に展開せず、文字のまま出力しています。内容を確認してください。':'')+(br?'括弧の繰り返し単位は原図どおり出力しています。'+(br.checked?'':'括弧の位置と'+(br.numeric?'数':'添字')+'を原図と確認してください。'):r.unexpanded?'括弧の繰り返し単位を展開しています。鎖の長さを原図と確認してください。':'')+(r.hcl?'HCl × '+r.hcl+' を含めて出力します。':'')+(chair?(r.mode===4?'原図でくさびのない立体中心（'+r.style.plain.length+' か所）は CDXML では実線のままなので、ChemDraw では立体配置として読まれません。立体配置は SMILES と MOL ファイルに含めます。':'イス形の環の立体配置は、CDXML では図の形だけで表します（MOL ファイルにはくさびで含めます）。'):'')+(r.drawnStereo&&r.mode===4?'原図のくさびに合わせ、認識した候補と立体配置が異なる '+r.drawnStereo+' か所を原図どおりにしました'+(rows.includes(r.alt)?'（候補 '+LETTERS[rows.indexOf(r.alt)]+' は認識したとおりの立体配置）':'')+'。':'')+(r.mode===4&&r.style.perspWarn?'遠近法のくさびは原図どおり表します。ChemDraw はくさびを立体配置として読むため、立体配置は MOL ファイルで確認してください。':'');
+ el('info').hidden=!ids.length&&!r.drawnStereo&&!r.hcl&&!r.bridges&&!r.hasMe&&!r.abbrs&&!chair&&!br&&!r.unexpanded&&!r.kept?.length;
+ el('expandLabel').hidden=!(br?.numeric||r.unexpanded);el('expand').checked=!!r.unexpanded;
  el('meLabel').hidden=!r.hasMe;el('abLabel').hidden=!r.abbrs;el('abbr').value=r.style.abbr||'';el('bridgeLabel').hidden=!r.bridges;
  el('me').value=r.style.me||'';el('bridge').checked=!!r.style.bridge;
  el('bridgeCount').textContent=r.style.bridge&&r.bridges?(r.added+' / '+r.bridges+' か所を反映'):'';
@@ -109,12 +133,14 @@ function show(i){
   ['first','second','third'].forEach((id,k)=>{
     el(id).hidden=k>=rows.length;
     el(id).setAttribute('aria-pressed',String(k===i));
-    el(id).textContent='候補 '+LETTERS[k];
+    el(id).textContent='候補 '+LETTERS[k]+(rows[k]?.edited?'（修正）':'');
   });
   if(rows.length>1){
     const names=LETTERS.slice(0,rows.length).split('').join('・');
     status((chosen.note||'')+'候補 '+names+' を原図と比べ、正しい候補を表示してからコピー・保存してください。',true);
   }
+  // a structure corrected in the overlay (edit.js) says so whenever it is on display
+  if(chosen.edited)status('画面で修正した構造を表示しています。原図と見比べてから保存してください。',rows.length>1);
 }
 // Colored annotations (NOE arrows, highlights) can be whitened before reading. Black structures are kept.
 async function decolor(img){
@@ -165,13 +191,19 @@ async function handle(file,label){
       if(extra){
         const hit=rows.findIndex(r=>r.smiles===extra.smiles);if(hit>=0)hitRow=rows[hit];
         add(extra);
-        if(rows.length===3)note='3通りの読み取りがすべて異なりました。切り抜き直すことをお勧めします。3候補では立体配置の違いを表示しません。';
+        if(rows.length===3){note='3通りの読み取りがすべて異なりました。切り抜き直すことをお勧めします。3候補では立体配置の違いを表示しません。';
+          // the first reading alone has another number of rings than the two others, which agree: it becomes C
+          try{const {rd}=await ready,rc=rows.map(r=>{let m;try{m=rd.get_mol(r.smiles);return m?JSON.parse(m.get_descriptors()).NumRings:null}catch{return null}finally{m?.delete()}});
+            if(rc.every(n=>n!=null)&&rc[1]===rc[2]&&rc[0]!==rc[1]){rows.push(rows.shift());note+='環の数がほかの2つの読み取りと異なる候補を C にしました。'}}catch{}}
         else if(before===1&&rows.length===2)note='再試行で異なる候補が得られました。';
         else if(hit>=0&&before===2)note='追加の読み取りは候補 '+LETTERS[hit]+' と一致しました。';
         else note='';
       }
       if(rows.length>1)for(const r of rows){r.note=note;r.hitRow=before===2?hitRow:null}
     }
+    // a reading that names every atom comes before one with a label kept as text
+    if(rows.some(r=>r.kept?.length)&&rows.some(r=>!r.kept?.length)){rows.sort((a,b)=>!!a.kept?.length-!!b.kept?.length);
+      for(const r of rows)if(r.hitRow){const k=rows.indexOf(r.hitRow);r.note=k<0?'':r.note.replace(/候補 [A-C] と一致/,'候補 '+LETTERS[k]+' と一致')}}
     el('message').textContent='原図の原子の位置を読み取り中…';
     await new Promise(resolve=>setTimeout(resolve,16));
     // A second, independent reading: the structure built from the lines and letters of the drawing alone.
@@ -263,7 +295,7 @@ function place(work,traced,only,given){
       // A drawing that the regular layout already reproduces keeps the regular bond lengths and angles.
       // Its labels and double-bond lines as drawn are still used (the same atoms, nearly the same places).
       if(r.mode>=0&&shapeGap(r.block,pose.block)<.12){const style=r.style;let m;r.traced='regular';
-        try{r.style={...r.style,me:'drawn',auto:pose.abbr,labs:pose.labs,dbl:pose.dbl,wavy:pose.wavy||[],...drawnGroups(r.style,pose)};m=r.rd.get_mol(r.block);Object.assign(r,outputs(r.rd,r.block,m,r.core,r.hcl,r.style))}catch{r.style=style}finally{m?.delete()}
+        const block=r.block;try{r.block=alignBlock(r.block,pose.block);r.style={...r.style,me:'drawn',auto:pose.abbr,labs:pose.labs,dbl:pose.dbl,wavy:pose.wavy||[],...drawnGroups(r.style,pose)};m=r.rd.get_mol(r.block);Object.assign(r,outputs(r.rd,r.block,m,r.core,r.hcl,r.style))}catch{r.style=style;r.block=block}finally{m?.delete()}
         pose=null}
     }
     if(pose){
@@ -333,7 +365,7 @@ el('traceBuild').onclick=async()=>{
   if(await fromSmiles(b))status('原図の線と文字から組み立てた構造を表示しています（試作）。原図と見比べてから保存してください。');
 };
 // The field starts from the candidate on display so that a misread part can be corrected.
-el('given').ontoggle=()=>{if(el('given').open&&!el('givenSmiles').value&&chosen)el('givenSmiles').value=chosen.smiles};
+el('given').ontoggle=()=>{if(el('given').open&&!el('givenSmiles').value&&chosen)el('givenSmiles').value=chosen.smiles.split(' ')[0]};
 el('givenSmiles').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();fromSmiles()}};
 function download(format){
   if(!canExport())return;
