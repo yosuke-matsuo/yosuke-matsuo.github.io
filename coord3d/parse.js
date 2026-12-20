@@ -8,10 +8,10 @@
 //   ignored = other lines that are not coordinates, each { line, text }
 //   notices = things to tell the user, each { kind, ... }
 // Line numbers are 1-based. Coordinates are returned in angstrom.
-import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261220-3';
-import { readFormat } from './formats.js?v=20261220-3';
-import { findBonds } from './analyze.js?v=20261220-3';
-import { gaussianUnits } from './export.js?v=20261220-3';
+import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261220-4';
+import { readFormat } from './formats.js?v=20261220-4';
+import { findBonds } from './analyze.js?v=20261220-4';
+import { gaussianUnits } from './export.js?v=20261220-4';
 
 const DUMMY = new Set(['X', 'Xx', 'Bq', 'Tv', 'Q', 'Du', 'Lp', 'Gh']);
 const MINUS_CLASS = '−–—‐‑‒﹣˗➖';
@@ -441,6 +441,8 @@ export function elementOf(token) {
   // a bond ("C-Pd 2.20 2.12 2.18" in a table of distances) is not an atom label
   if (m[2] && /^-[A-Z][a-z]?$/.test(m[2]) && Z_OF[m[2].slice(1)] && /[a-z]/.test(m[2])) return null;
   const letters = m[1], label = m[2] ? token.replace(/[:.]$/, '') : '';
+  // a small letter before a capital ("nN", "nO": numbers of N and O atoms in a table of descriptors) is no symbol
+  if (/^[a-z][A-Z]/.test(letters)) return null;
   const cap = letters[0].toUpperCase() + letters.slice(1).toLowerCase();
   // "TS", "TS1", "ts2" name a transition state ("TS -6074.34 0.022 14.04" in a table of energies): tennessine only as "Ts";
   // "HF" is Hartree-Fock ("HF -6.85 +0.85 7.70"), hafnium is "Hf"
@@ -454,7 +456,8 @@ export function elementOf(token) {
   if (DUMMY.has(cap) || (m[2] && /^-bq$/i.test(m[2]))) return { dummy: true, sym: cap };
   const ghost = !m[2] && token.endsWith(':') ? { ghost: true } : {};
   if (Z_OF[cap]) return { z: Z_OF[cap], sym: cap, label, ...ghost, ...(PDB_NAMES.has(letters) ? { ambiguous: letters } : {}) };
-  if (cap === 'D' || cap === 'T') return { z: 1, sym: 'H', label, isotope: cap, ...ghost };
+  // (small "d" and "t" are distances and times in tables: "d 2.4387 2.4148 0.024")
+  if (letters === 'D' || letters === 'T') return { z: 1, sym: 'H', label, isotope: cap, ...ghost };
   // PDB-style labels: an element letter followed by a capital letter (CA, HB)
   // (atom names in PDB files start with C, H, N, O, S or P; "IM1" is an intermediate, not iodine)
   if (letters.length === 2 && /[A-Z]/.test(letters[1]) && /^[CHNOSP]$/i.test(letters[0])) return { z: Z_OF[letters[0].toUpperCase()], sym: letters[0].toUpperCase(), label: token };
@@ -484,6 +487,8 @@ const energies = v => v.slice(3).some(big) && v.filter(big).length >= 2;
 // a row with a value of 1000 or more given to six or more decimals is a row of energies in hartree
 // ("Int2 -6097.562953177457 0.008855646095 5.56"), not coordinates
 const hartree = x => /^[+\-−]?\d{4,}\.\d{6,}$/.test(x);
+// two of x y z of 100 or more given to six or more decimals are energies too ("15 -807.157374 0.241721 -806.870487")
+const hartrees = c => c.filter(x => /^[+\-−]?\d{3,}\.\d{6,}$/.test(x)).length >= 2;
 // a row with more values than x y z whose first three values have at most two decimals in different counts, one of
 // them 100 or more, and decimals after them, or that have one decimal with two or more values after them, is a row of a table of other values ("O(5) 858.1 0.02 863.3 0.04" of
 // wavenumbers and intensities, "C4 112.2 116.5 4.3 115.7 0.9" of NMR shifts), not coordinates ("C 6.5 1.0 2.0 0.3" and
@@ -492,7 +497,7 @@ const placesOf = x => (String(x).split('.')[1] || '').length;
 const fewPlaces = v => { const p = v.slice(0, 3).map(placesOf), most = Math.max(...p); return (most <= 2 && new Set(p).size > 1 && v.slice(0, 3).some(big) && v.slice(3).some(x => x.includes('.'))) || (most <= 1 && v.length >= 5); };
 export function readAtom(t) {
   const a = readAtomRow(t);
-  return a && a.coords && a.coords.some(hartree) ? null : a;
+  return a && a.coords && (a.coords.some(hartree) || hartrees(a.coords)) ? null : a;
 }
 function readAtomRow(t) {
   const n = t.length, e0 = n ? elementOf(t[0]) : null, e1 = n > 1 ? elementOf(t[1]) : null;
@@ -855,6 +860,7 @@ function parseLines(rawLines, options) {
   readAtomLines(ctx);
   dropTableRows(ctx);
   classifyText(ctx);
+  dropCrystalRows(ctx);
   markPageHeads(ctx);
   markRouteUnits(ctx);
   const doubleSpaced = isDoubleSpaced(ctx);
@@ -1415,6 +1421,8 @@ function dropTableRows(ctx) {
   for (const i of drop) rec[i] = { cls: 'text' };
 }
 
+const reEsd = /^[+\-−]?\d*\.\d+\(\d{1,3}\)$/;
+
 // Stage 3 of parseLines: what the lines of text are.
 function classifyText(ctx) {
   const { rawLines, options, N, cleaned, tokens, rec, fixes, unread, ignored, notices, noteFixes, single, isInt } = ctx;
@@ -1439,7 +1447,10 @@ function classifyText(ctx) {
     // lines that look like coordinates but are not readable; those that start with an element (r.bad) do not end
     // the structure around them
     const e0 = elementOf(t[0]), numeric = t.filter(isNum).length, dotted = t.filter(hasDot).length;
-    if (e0 && !isNum(t[0]) && t.length >= 2 && t.length <= 8 && numeric === t.length - 1) { r.suspect = numeric < 3 ? 'tooFew' : 'unclear'; r.bad = true; }
+    // coordinates with standard uncertainties ("C4 0.61248(16) -0.03662(11) 0.89072(9)"): fractional coordinates of a
+    // crystal structure, which need the cell
+    if (e0 && !isNum(t[0]) && t.length >= 4 && t.slice(1, 4).every(x => reEsd.test(x))) r.suspect = 'esd';
+    else if (e0 && !isNum(t[0]) && t.length >= 2 && t.length <= 8 && numeric === t.length - 1) { r.suspect = numeric < 3 ? 'tooFew' : 'unclear'; r.bad = true; }
     else if (e0 && !isNum(t[0]) && t.length >= 3 && t.length <= 6 && numeric >= 2 && t.slice(1).every(x => /\d/.test(x))) { r.suspect = 'badNumber'; r.bad = true; }
     // an element with something attached ("Na+", "13C") or a line with more after the coordinates ("C 0 0 0 text")
     else if (((e0 && !isNum(t[0])) || elementLike(t[0])) && t.length >= 4 && t.slice(1, 4).every(isNum)) { r.suspect = 'unclear'; r.bad = true; }
@@ -1447,6 +1458,20 @@ function classifyText(ctx) {
     else if (/^[A-Z][a-z]?[+-]?\d*\.\d+$/.test(t[0]) && elementOf(/^[A-Z][a-z]?/.exec(t[0])[0]) && t.length >= 3 && t.length <= 4 && t.slice(1).every(isNum)) { r.suspect = 'unclear'; r.bad = true; }
     else if (t.length <= 6 && t.every(isNum) && dotted >= 3) r.near = 'noElement';
     else if (t.length >= 4 && t.length <= 6 && /^[A-Za-z]{1,3}\d*$/.test(t[0]) && !e0 && t.slice(1).every(isNum) && dotted >= 3) r.near = 'unknownElement';
+  }
+}
+
+// After stage 3 of parseLines: rows of hydrogen atoms without uncertainties (riding atoms, "H4 0.5489 -0.0856 0.9366")
+// between rows with uncertainties belong to the same table of fractional coordinates, and are not read either. Up to
+// four rows in a row, next to a row with uncertainties above or below.
+function dropCrystalRows(ctx) {
+  const { N, rec } = ctx;
+  const esd = k => k >= 0 && k < N && rec[k].cls === 'text' && rec[k].suspect === 'esd';
+  for (let i = 0; i < N; i++) {
+    if (rec[i].cls !== 'atom') continue;
+    let j = i; while (j + 1 < N && rec[j + 1].cls === 'atom') j++;
+    if (j - i < 4 && (esd(i - 1) || esd(j + 1))) for (let k = i; k <= j; k++) rec[k] = { cls: 'text', kind: 'other', suspect: 'esd' };
+    i = j;
   }
 }
 
@@ -1737,7 +1762,11 @@ function buildStructures(ctx, runs) {
     const zRow = a => (a.el.dummy ? 0 : a.el.z);
     const serialZ = rows.length >= 3 && rows.every(a => a.zOnly) && rows.every((a, k) => zRow(a) === zRow(rows[0]) + k) && (zRow(rows[0]) <= 1 || rows.length >= 5);
     if (serialZ) for (const a of rows) unread.push({ line: a.line, text: rawLines[a.line - 1].trim(), reason: 'serialNumber' });
-    if (atoms.length && !serialZ) {
+    // one row with more values than x y z, alone between lines of text and without a number of atoms above it, is a row of
+    // another table ("N1 68.68 26.10 73.20 0.69" of an NBO analysis, "b 3.05 2.28 90.00 180.00 -90.00 -42.80"), not a structure
+    const lone = rows.length === 1 && declared === null && rows[0].extraColumns;
+    if (lone) unread.push({ line: rows[0].line, text: rawLines[rows[0].line - 1].trim(), reason: 'unclear' });
+    if (atoms.length && !serialZ && !lone) {
       const s = { name, atoms, unit, unitStated: stated, declared, charge, mult, from: start + 1, to: last.to + 1 };
       if (unitProblem) { s.unitProblem = unitProblem; notices.push({ kind: 'unitProblem', structure: structures.length, unit: unitProblem, line: problemAt + 1, text: rawLines[problemAt].trim() }); }
       const pdbNames = [...new Set(rows.filter(a => a.el.ambiguous && !(orca && a.el.ghost)).map(a => a.el.ambiguous))];

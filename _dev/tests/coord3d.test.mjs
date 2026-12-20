@@ -2050,3 +2050,29 @@ test('rows of a Gaussian orientation table with spaces between the digits (PDF.j
   const fewer = one([...head, '1 6 0 0.12345 12.345678 0.123456', apart([2, 1, 1.0, 0.5, 0.25])].join('\n'));
   same(fewer, [['C', 0.12345, 12.345678, 0.123456], ['H', 1, 0.5, 0.25]]);
 });
+
+test('rows of other tables read as lone atoms (drive2, epmc and real sets, 2026-12-20; samples made up)', () => {
+  // a table of fractional coordinates with uncertainties: the rows of riding hydrogen atoms between them are not read
+  const cryst = ['Table S1. Atomic coordinates', 'C1 0.50853(15) 0.18592(11) 0.65644(9)', 'C2 0.60461(15) 0.10776(10) 0.74364(9)', 'H2 0.5489 -0.0856 0.9366',
+    'C3 0.79826(17) -0.03645(11) 0.89791(9)', 'H3A 0.7469 0.3514 0.798', 'H3B 0.7536 0.3989 0.681', 'C4 0.88910(16) 0.03341(11) 0.82960(9)'].join('\n');
+  const r = parseCoordinates(cryst);
+  assert.equal(r.structures.length, 0);
+  assert.deepEqual(r.unread.filter(u => u.reason === 'esd').map(u => u.line), [2, 3, 4, 5, 6, 7, 8]);
+  // a structure after such a table is read
+  assert.equal(parseCoordinates(cryst + '\n\nWater\n' + rows(WATER)).structures.length, 1);
+  // rows of an NBO table, one at a time between lines of text, and a row of angles: not structures
+  const nbo = ['Occupation Number % %s %p %d', 'P-N1 1.96 P 31.32 17.93 81.65 0.38', 'N1 68.68 26.10 73.20 0.69', 'N1-N2 1.99 N1 49.49 28.63 70.76 0.57', 'N2 50.51 29.67 70.18 0.14'].join('\n');
+  const rn = parseCoordinates(nbo);
+  assert.equal(rn.structures.length, 0); assert.equal(rn.unread.filter(u => u.reason === 'unclear').length, 2);
+  assert.equal(parseCoordinates('Table S5\nb 3.0521 2.2791 90.00 180.00 -90.00 -42.80\nnote').structures.length, 0);
+  // a lone atom with an extra column under a number of atoms is still read
+  assert.equal(parseCoordinates('1\nOxygen atom\nO 0.000000 0.000000 0.000000 0\n').structures.length, 1);
+  // labels of descriptors with a small letter before a capital ("nN", "nO") and small "d" (a distance) are no symbols
+  assert.equal(elementOf('nN'), null); assert.equal(elementOf('nO'), null); assert.equal(elementOf('d'), null);
+  assert.equal(elementOf('D').isotope, 'D'); assert.equal(elementOf('CB').sym, 'C'); assert.equal(elementOf('cl').sym, 'Cl');
+  assert.equal(parseCoordinates('Descriptors PC1 PC2 PC3\nnN 0.166556 0.342351 -0.318838\nnO 0.373606 -0.033044 0.060165\n').structures.length, 0);
+  assert.equal(parseCoordinates('Table S3\nd 2.4387 2.4148 0.024\nnote').structures.length, 0);
+  // energies in hartree after an atomic number: not an atom; coordinates of 100 A or more with fewer decimals are read
+  assert.equal(readAtom(['15', '-807.157374', '0.241721', '-806.870487']), null);
+  assert.ok(readAtom(['C', '112.345', '101.226', '3.100']));
+});
