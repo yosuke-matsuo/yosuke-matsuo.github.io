@@ -20,15 +20,17 @@
 // Open-shell structures (multiplicity above 1, odd electron count) and elements other than H, B, C, N, O, F, Si, P, S,
 // Cl, Se, Br, I are refused.
 
-import { covalentRadius } from './elements.js?v=20261220-6';
-import { IONIC } from './analyze.js?v=20261220-6';
+import { covalentRadius } from './elements.js?v=20261220-7';
+import { IONIC } from './analyze.js?v=20261220-7';
 
+const HALOGEN = new Set([9, 17, 35, 53]);
 const SUPPORTED = new Set([1, 5, 6, 7, 8, 9, 14, 15, 16, 17, 34, 35, 53]);
 const NEUTRAL = { 1: 1, 5: 3, 6: 4, 7: 3, 8: 2, 9: 1, 14: 4, 15: 3, 16: 2, 17: 1, 34: 2, 35: 1, 53: 1 };
 // valence with a formal charge of +1 / -1 (undefined: not tried)
 const PLUS = { 6: 3, 7: 4, 8: 3, 15: 4, 16: 3, 34: 3 };
 const MINUS = { 5: 4, 6: 3, 7: 2, 8: 1, 16: 1, 34: 1 };
-// higher valences of uncharged atoms (P=O, S=O, sulfoximine S=N, P=S, I(III)); tried lowest first
+// higher valences of uncharged atoms (P=O, S=O, sulfoximine S=N, P=S, I(III)); tried lowest first. A halogen with one
+// neighbour keeps valence 1 (no N≡Cl, no Cl=O on a terminal Cl)
 const HIGHER = { 15: [5], 16: [4, 6], 34: [4, 6], 17: [3, 5, 7], 35: [3, 5, 7], 53: [3, 5, 7] };
 const CHOICE_LIMIT = 729;
 // order in which charges are tried: heteroatoms before carbon
@@ -37,6 +39,17 @@ const SHAPE_CHECKED = new Set([5, 6, 7, 8]);
 const SP_MIN_ANGLE = 150, SP2_MIN_ANGLE_SUM = 340;
 const LENGTH_CHECKED = new Set([6, 7, 8]), DOUBLE_MAX = 1, TRIPLE_MAX = 0.85;
 const STEP_LIMIT = 400000;
+// the search also stops after this many milliseconds (a structure without its hydrogen atoms can take long)
+const TIME_LIMIT = 1500;
+const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+let deadline = Infinity;
+// a C=O with an uncharged terminal O must be shorter than this (a carbonyl is 1.19–1.29 Å; a phenol C–O, 1.36 Å, is not
+// read as C=O when the H of the OH is missing)
+const CO_DOUBLE_MAX = 1.32;
+// atoms closer than this are one atom read twice: no bond orders
+const OVERLAP = 0.5;
+// connected parts (fragments) of a structure: each is tried with charges from -MAX_PART_CHARGE to +MAX_PART_CHARGE
+const MAX_PARTS = 12, MAX_PART_CHARGE = 4;
 
 // pairs of opposite formal charges tried beyond the net charge
 const MAX_PAIRS = 3;
@@ -70,7 +83,7 @@ function share(free, open, nAtoms, counter) {
   const atoms = [...new Set(open.flatMap(e => [e[0], e[1]]))];
   if (free.some((f, i) => f > 0 && !around[i].length)) return null;
   function solve() {
-    if (++counter.steps > STEP_LIMIT) throw new TooComplex();
+    if (++counter.steps > STEP_LIMIT || (counter.steps % 256 === 0 && now() > counter.deadline)) throw new TooComplex();
     const undo = [];
     const rollback = () => { for (let k = undo.length - 1; k >= 0; k--) add(undo[k][0], -undo[k][1]); };
     // propagation: an atom whose free valence equals what its bonds can still take uses all of it
@@ -108,13 +121,14 @@ function angle(a, c, b) {
 }
 
 // True when every sp atom of B, C, N, O is nearly linear and every sp2 one with three neighbours nearly planar.
-function fitsShape(atoms, bonds, orders) {
+function fitsShape(atoms, bonds, orders, charges) {
   const nb = atoms.map(() => []);
   bonds.forEach(([i, j], k) => { nb[i].push([j, orders[k]]); nb[j].push([i, orders[k]]); });
   const tooLong = bonds.some(([i, j], k) => {
     const a = atoms[i], b = atoms[j];
     if (orders[k] < 2 || !LENGTH_CHECKED.has(a.z) || !LENGTH_CHECKED.has(b.z)) return false;
     const d = Math.hypot(a.x - b.x, a.y - b.y, a.zc - b.zc), single = covalentRadius(a.z) + covalentRadius(b.z);
+    if (orders[k] === 2 && a.z + b.z === 14 && a.z !== b.z) { const o = a.z === 8 ? i : j; if (nb[o].length === 1 && !charges[o] && d >= CO_DOUBLE_MAX) return true; }
     return d >= single * (orders[k] === 3 ? TRIPLE_MAX : DOUBLE_MAX);
   });
   if (tooLong) return false;
@@ -136,20 +150,29 @@ const combinations = function* (items, k, start = 0, chosen = []) {
 };
 
 // atoms: [{ z, x, y, zc }], bonds: [[i, j]] (from findBonds). Returns
-//   { ok: true, orders: [1|2|3 per bond], charges: [per atom], ions?: [indices of the metal cations] }
-//   { ok: false, reason: 'openShell' | 'oddElectrons' | 'element' | 'hydrogen' | 'valence' | 'noStructure' | 'shape' | 'tooComplex', sym? }
-// Metals of groups 1 and 2 (IONIC) are cations (K+, Mg2+) with no bonds (findBonds gives their contacts separately):
-// the bond orders are found for the other atoms, with the charge of the cations taken from the total charge.
+//   { ok: true, orders: [1|2|3 per bond], charges: [per atom], ions?: [indices of the ions] }
+//   { ok: false, reason: 'openShell' | 'oddElectrons' | 'element' | 'hydrogen' | 'valence' | 'noStructure' | 'shape' |
+//     'tooComplex' | 'overlap' | 'fragments', sym? }
+// Metals of groups 1 and 2 (IONIC) are cations (K+, Mg2+) with no bonds (findBonds gives their contacts separately), and
+// a halogen atom without bonds is a halide ion (Cl-): the bond orders are found for the other atoms, with the charge of
+// the ions taken from the total charge.
 export function perceiveBondOrders(atoms, bonds, charge = 0, mult = 1) {
-  if (!atoms.some(a => IONIC.has(a.z))) return perceiveCovalent(atoms, bonds, charge, mult);
+  deadline = now() + TIME_LIMIT;
+  for (let i = 0; i < atoms.length; i++) for (let j = i + 1; j < atoms.length; j++) {
+    const a = atoms[i], b = atoms[j];
+    if (Math.abs(a.x - b.x) < OVERLAP && Math.abs(a.y - b.y) < OVERLAP && Math.abs(a.zc - b.zc) < OVERLAP && Math.hypot(a.x - b.x, a.y - b.y, a.zc - b.zc) < OVERLAP) return { ok: false, reason: 'overlap' };
+  }
+  const bonded = new Set(bonds.flat());
+  const ionCharge = (a, i) => IONIC.get(a.z) ?? (HALOGEN.has(a.z) && !bonded.has(i) && atoms.length > 1 ? -1 : null);
+  if (!atoms.some((a, i) => ionCharge(a, i) != null)) return perceiveCovalent(atoms, bonds, charge, mult);
   if (!Number.isInteger(charge)) return { ok: false, reason: 'noStructure' };
   const keep = [], place = new Map();
-  atoms.forEach((a, i) => { if (!IONIC.has(a.z)) { place.set(i, keep.length); keep.push(i); } });
+  atoms.forEach((a, i) => { if (ionCharge(a, i) == null) { place.set(i, keep.length); keep.push(i); } });
   if (!keep.length || bonds.some(([i, j]) => !place.has(i) || !place.has(j))) return { ok: false, reason: 'noStructure' };
-  const ions = atoms.reduce((s, a) => s + (IONIC.get(a.z) || 0), 0);
+  const ions = atoms.reduce((s, a, i) => s + (ionCharge(a, i) || 0), 0);
   const r = perceiveCovalent(keep.map(i => atoms[i]), bonds.map(([i, j]) => [place.get(i), place.get(j)]), charge - ions, mult);
   if (!r.ok) return r;
-  return { ok: true, orders: r.orders, charges: atoms.map((a, i) => (place.has(i) ? r.charges[place.get(i)] : IONIC.get(a.z))), ions: atoms.map((a, i) => i).filter(i => !place.has(i)) };
+  return { ok: true, orders: r.orders, charges: atoms.map((a, i) => (place.has(i) ? r.charges[place.get(i)] : ionCharge(a, i))), ions: atoms.map((a, i) => i).filter(i => !place.has(i)) };
 }
 
 function perceiveCovalent(atoms, bonds, charge, mult) {
@@ -164,10 +187,76 @@ function perceiveCovalent(atoms, bonds, charge, mult) {
   const degree = nb.map(l => l.length);
   if (atoms.some((a, i) => a.z === 1 && degree[i] !== 1)) return { ok: false, reason: 'hydrogen' };
   if (atoms.some((a, i) => degree[i] === 0) && n > 1) return { ok: false, reason: 'noStructure' };
+  // fragments: the charge of each is not known, only the total. Every fragment is tried with each charge; the
+  // charges that add up to the total with the smallest sum of their sizes are used. When two ways tie (sulfite with
+  // N2 at -2: SO3 2- with N2, or SO3 with N2 2-), the structure is refused.
+  const part = atoms.map(() => -1); let parts = 0;
+  for (let i = 0; i < n; i++) if (part[i] < 0) { const stack = [i]; part[i] = parts; while (stack.length) { const c = stack.pop(); for (const [j] of nb[c]) if (part[j] < 0) { part[j] = parts; stack.push(j); } } parts++; }
+  if (parts >= 2 && parts <= MAX_PARTS) return byFragments(atoms, bonds, charge, part, parts);
+  return wholeStructure(atoms, bonds, charge, nb, degree);
+}
+
+function wholeStructure(atoms, bonds, charge, nb, degree) {
   const first = assign(atoms, bonds, charge, nb, degree, false);
   if (first.ok || first.reason !== 'noStructure' || !first.sulfur4) return first;
   const second = assign(atoms, bonds, charge, nb, degree, true);
   return second.ok ? second : first;
+}
+
+function byFragments(atoms, bonds, charge, part, parts) {
+  const groups = Array.from({ length: parts }, () => []);
+  atoms.forEach((a, i) => groups[part[i]].push(i));
+  const frags = groups.map(g => {
+    const place = new Map(g.map((i, k) => [i, k])), sub = g.map(i => atoms[i]);
+    const subBonds = [], index = [];
+    bonds.forEach(([i, j], k) => { if (place.has(i) && place.has(j)) { subBonds.push([place.get(i), place.get(j)]); index.push(k); } });
+    const nb = sub.map(() => []);
+    subBonds.forEach(([i, j], k) => { nb[i].push([j, k]); nb[j].push([i, k]); });
+    return { g, index, sub, subBonds, nb, degree: nb.map(l => l.length), electrons: sub.reduce((t, a) => t + a.z, 0), out: new Map() };
+  });
+  // the result of a fragment with charge q, worked out only when a sum of charges needs it, so that charged states
+  // that are not needed (a neutral molecule beside another one) cost no time
+  const state = (k, q) => {
+    const f = frags[k];
+    if (!f.out.has(q)) f.out.set(q, (f.electrons - q) % 2 ? { ok: false } : wholeStructure(f.sub, f.subBonds, q, f.nb, f.degree));
+    return f.out.get(q);
+  };
+  // the ways to give each fragment a charge that add up to the total, by the sum of their sizes, smallest first: the
+  // first sum with a way decides (one way: that one; several: the charges are not known)
+  let complex = false;
+  for (let size = Math.abs(charge); size <= parts * MAX_PART_CHARGE; size++) {
+    const found = [];
+    const walk = (k, left, budget, chosen) => {
+      if (complex || found.length > 1) return;
+      if (k === parts) { if (left === 0 && budget === 0) found.push([...chosen]); return; }
+      for (let a = 0; a <= Math.min(budget, MAX_PART_CHARGE); a++) for (const q of a ? [a, -a] : [0]) {
+        // the fragments after this one must still be able to make up the rest of the charge and of the size
+        if (Math.abs(left - q) > budget - a || (parts - k - 1) * MAX_PART_CHARGE < budget - a) continue;
+        const r = state(k, q);
+        if (r.reason === 'tooComplex') { complex = true; return; }
+        if (r.ok) walk(k + 1, left - q, budget - a, [...chosen, q]);
+      }
+    };
+    walk(0, charge, size, []);
+    if (complex) return { ok: false, reason: 'tooComplex' };
+    if (found.length > 1) return { ok: false, reason: 'fragments' };
+    if (found.length === 1) {
+      const pick = found[0], orders = bonds.map(() => 1), charges = atoms.map(() => 0);
+      frags.forEach((f, k) => { const x = f.out.get(pick[k]); f.index.forEach((b, m) => { orders[b] = x.orders[m]; }); f.g.forEach((i, m) => { charges[i] = x.charges[m]; }); });
+      return { ok: true, orders, charges };
+    }
+  }
+  // no way: the reason of a fragment that has no charge at all that fits
+  for (let k = 0; k < parts; k++) {
+    let reason = null, any = false;
+    for (let q = -MAX_PART_CHARGE; q <= MAX_PART_CHARGE; q++) {
+      const r = state(k, q);
+      if (r.reason === 'tooComplex') return { ok: false, reason: 'tooComplex' };
+      if (r.ok) any = true; else if (r.reason === 'valence' || r.reason === 'shape') reason ??= r;
+    }
+    if (!any) return reason || { ok: false, reason: 'noStructure' };
+  }
+  return { ok: false, reason: 'noStructure' };
 }
 
 // Steps 1 to 3 of perceiveBondOrders; sulfur4: the S(IV) form for sulfur with three neighbours (see fixedForm).
@@ -207,19 +296,20 @@ function assign(atoms, bonds, charge, nb, degree, sulfur4) {
   // a positive one on the atom with the most
   const plusSites = PLUS_ORDER.flatMap(z => rest.filter(i => atoms[i].z === z && !forced.has(i) && degree[i] <= PLUS[z]).sort((p, q) => degree[q] - degree[p]));
   const minusSites = MINUS_ORDER.flatMap(z => rest.filter(i => atoms[i].z === z && !forced.has(i) && degree[i] <= MINUS[z]).sort((p, q) => degree[p] - degree[q]));
-  const counter = { steps: 0 };
+  const counter = { steps: 0, deadline };
   // uncharged atoms that may take a higher valence: every choice is tried, the lowest total first
   const choosers = rest.filter(i => HIGHER[atoms[i].z]);
   const attempt = extraCharges => {
     const q = new Map(forced); for (const [i, s] of extraCharges) q.set(i, s);
     const base = atoms.map(() => 0);
     for (const i of rest) { const v = valenceOf(i, q.get(i) || 0); if (v == null) return null; base[i] = v; }
-    const options = choosers.filter(i => !q.get(i)).map(i => [base[i], ...HIGHER[atoms[i].z]].filter(v => v >= degree[i]));
+    const options = choosers.filter(i => !q.get(i)).map(i => [base[i], ...(HALOGEN.has(atoms[i].z) && degree[i] < 2 ? [] : HIGHER[atoms[i].z])].filter(v => v >= degree[i]));
     let choices = [[]];
     for (const o of options) { if (!o.length) return null; choices = choices.flatMap(c => o.map(v => [...c, v])); if (choices.length > CHOICE_LIMIT) { choices = [options.map(x => x[0])]; break; } }
     choices.sort((a, b) => a.reduce((s, v) => s + v, 0) - b.reduce((s, v) => s + v, 0));
     const who = choosers.filter(i => !q.get(i));
     for (const c of choices) {
+      if (++counter.steps > STEP_LIMIT || now() > counter.deadline) throw new TooComplex();
       const free = atoms.map(() => 0), v = base.slice();
       who.forEach((i, k) => { v[i] = c[k]; });
       let bad = false;
@@ -253,24 +343,27 @@ function assign(atoms, bonds, charge, nb, degree, sulfur4) {
   if (!found) return { ok: false, reason: 'noStructure', sulfur4: couldBeSulfur4 };
   for (const [k, e] of found.extra) orders[k] = 1 + e;
   for (const [i, s] of found.q) charges[i] = s;
-  if (!fitsShape(atoms, bonds, orders)) return { ok: false, reason: 'shape' };
+  if (!fitsShape(atoms, bonds, orders, charges)) return { ok: false, reason: 'shape' };
   return { ok: true, orders, charges };
 }
 
 // Compares the result of perceiveBondOrders with the bond table and formal charges written in a MOL/SDF or MOL2 file
-// (input: { bonds: [[i, j, type]], charges: [per atom], unchecked }; type 1-3, 4 aromatic). The file's table is not
-// used for the output; a result that contradicts it is refused. Kekulé forms of a ring are not a contradiction:
-// for each atom the sum of bond orders and the formal charge are compared, and atoms with aromatic (type 4) bonds
-// only by charge (an aromatic bond must then be single or double).
+// (input: { bonds: [[i, j, type]], charges: [per atom], unchecked }; type 1-3, 4 aromatic; atoms: the atoms, for their elements). The file's table is not
+// used for the output; a result that contradicts it is refused. What is not a contradiction:
+//   - Kekulé forms of a ring: for each atom the sum of bond orders and the formal charge are compared; an aromatic
+//     (type 4) bond must be single or double, and the other bonds of an atom with aromatic bonds must be as written;
+//   - another form of a group of terminal atoms on one centre (carboxylate with =O on the other O, N(=O)=O for
+//     N+(=O)O-, S=O for S+-O-): the group (centre and its terminal atoms other than H) has the same total charge and
+//     the centre's other bonds are as written;
+//   - a bond to a metal of IONIC written in the file (some programs write K-O as a bond): it is left out, and the atom
+//     at its other end is compared by its other bonds only (not by its charge).
 // Returns null when they agree, otherwise { reason, ... } for the message:
 //   inputUnchecked (bond types other than 1-4, or bonds to atoms not read), inputBond { a, b, missing } (a bond only
 //   in the file, or only in the bonds found from distances), inputCharge { total, written }, inputAtomCharge { a,
 //   written, found }, inputOrder { a, b, written, found }.
-export function checkInputBonds(bonds, input, result, charge) {
+export function checkInputBonds(bonds, input, result, charge, atoms = []) {
   if (!input) return null;
   if (input.unchecked) return { reason: 'inputUnchecked' };
-  // a bond to a metal of IONIC written in the file (some programs write K-O as a bond) is a contact here: it is left out,
-  // and the atoms at its ends are compared only through the total charge
   const ionic = i => (result.ions || []).includes(i);
   const metalBond = input.bonds.filter(([i, j]) => ionic(i) || ionic(j)), loose = new Set(metalBond.flatMap(([i, j]) => [i, j]));
   if (metalBond.length) input = { ...input, bonds: input.bonds.filter(([i, j]) => !ionic(i) && !ionic(j)) };
@@ -283,17 +376,44 @@ export function checkInputBonds(bonds, input, result, charge) {
   const total = input.charges ? input.charges.reduce((x, y) => x + y, 0) : charge;
   if (total !== charge) return { reason: 'inputCharge', total: charge, written: total };
   const n = result.charges.length, sumIn = Array(n).fill(0), sumOut = Array(n).fill(0), aromatic = Array(n).fill(false);
+  const order = (i, j) => result.orders[found.get(key(i, j))];
+  const nb = Array.from({ length: n }, () => []);
   for (const [i, j, t] of input.bonds) {
-    const o = result.orders[found.get(key(i, j))];
+    nb[i].push(j); nb[j].push(i);
+    const o = order(i, j);
     if (t === 4) { aromatic[i] = aromatic[j] = true; if (o > 2) return { reason: 'inputOrder', a: i, b: j, written: 4, found: o }; continue; }
     sumIn[i] += t; sumIn[j] += t; sumOut[i] += o; sumOut[j] += o;
   }
-  for (let i = 0; i < n; i++) {
-    if (aromatic[i] || loose.has(i) || sumIn[i] === sumOut[i]) continue;
-    // name a bond of this atom whose order differs
-    const b = input.bonds.find(([x, y, t]) => (x === i || y === i) && t !== 4 && t !== result.orders[found.get(key(x, y))]);
-    if (b) return { reason: 'inputOrder', a: b[0], b: b[1], written: b[2], found: result.orders[found.get(key(b[0], b[1]))] };
+  const differs = ([i, j, t]) => t !== 4 && t !== order(i, j);
+  const orderError = b => ({ reason: 'inputOrder', a: b[0], b: b[1], written: b[2], found: order(b[0], b[1]) });
+  // the bonds other than aromatic ones of an atom with aromatic bonds are compared one by one
+  { const b = input.bonds.find(x => (aromatic[x[0]] || aromatic[x[1]]) && differs(x)); if (b) return orderError(b); }
+  const qIn = i => (input.charges ? input.charges[i] : result.charges[i]);
+  const bad = i => !aromatic[i] && (sumIn[i] !== sumOut[i] || (!loose.has(i) && qIn(i) !== result.charges[i]));
+  // a usual valence for the written charge (a nitro N written as N(=O)=O has 5)
+  const usual = i => {
+    const e = atoms[i]?.z, q = qIn(i), v = sumIn[i];
+    if (e == null || aromatic[i]) return false;
+    if (q === 0) return v === NEUTRAL[e] || (HIGHER[e] || []).includes(v) || (e === 7 && v === 5);
+    return q === 1 ? v === PLUS[e] : q === -1 ? v === MINUS[e] : false;
+  };
+  // groups of terminal atoms on a centre that are another form of the same group
+  const same = new Set();
+  const terminal = j => nb[j].length === 1 && result.charges.length > j && !loose.has(j);
+  for (let c = 0; c < n; c++) {
+    const T = nb[c].filter(terminal);
+    if (!T.length || loose.has(c) || ![c, ...T].some(bad)) continue;
+    const others = input.bonds.filter(([i, j]) => (i === c || j === c) && !T.includes(i === c ? j : i));
+    const q = g => g.reduce((s, i) => s + i, 0);
+    // (and the file's group is itself a usual structure: no carbene C=O for a CO whose H atoms are missing)
+    if (others.every(x => !differs(x)) && [c, ...T].every(i => usual(i)) && q([c, ...T].map(qIn)) === q([c, ...T].map(i => result.charges[i]))) for (const i of [c, ...T]) same.add(i);
   }
-  if (input.charges) for (let i = 0; i < n; i++) if (!loose.has(i) && input.charges[i] !== result.charges[i]) return { reason: 'inputAtomCharge', a: i, written: input.charges[i], found: result.charges[i] };
+  for (let i = 0; i < n; i++) {
+    if (same.has(i) || aromatic[i] || sumIn[i] === sumOut[i]) continue;
+    // name a bond of this atom whose order differs
+    const b = input.bonds.find(x => (x[0] === i || x[1] === i) && differs(x) && !(same.has(x[0]) && same.has(x[1])));
+    if (b) return orderError(b);
+  }
+  if (input.charges) for (let i = 0; i < n; i++) if (!loose.has(i) && !same.has(i) && input.charges[i] !== result.charges[i]) return { reason: 'inputAtomCharge', a: i, written: input.charges[i], found: result.charges[i] };
   return null;
 }
