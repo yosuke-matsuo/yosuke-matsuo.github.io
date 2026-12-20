@@ -18,7 +18,8 @@ abstract: >-
   spectrometry, taking the electron mass into account. It finds candidate
   formulas, calculates in batches, shows isotope patterns, and writes and
   checks HRMS statements for papers and supporting information. All
-  calculations run in the browser.
+  calculations run in the browser. Web version:
+  https://yosuke-matsuo.github.io/hrms-calc/
 keywords:
   - mass spectrometry
   - HRMS
