@@ -1,6 +1,6 @@
 // Composition, molecular weight, bonds from distances, and checks of a structure read by parse.js.
-import { SYMBOLS, covalentRadius, BOND_TOLERANCE, BOHR } from './elements.js?v=20261221-5';
-import { ATOMIC_WEIGHTS } from './atomic-weights.js?v=20261221-5';
+import { SYMBOLS, covalentRadius, BOND_TOLERANCE, BOHR } from './elements.js?v=20261221-6';
+import { ATOMIC_WEIGHTS } from './atomic-weights.js?v=20261221-6';
 
 export const CLOSE_LIMIT = 0.5; // angstrom: two atoms closer than this are reported
 // Metals of groups 1 and 2 (Li, Na, K, Rb, Cs; Mg, Ca, Sr, Ba) with the charge of their ion: their contacts with other

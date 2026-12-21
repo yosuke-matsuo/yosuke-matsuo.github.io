@@ -2799,6 +2799,15 @@ test('values in Bohr under a heading in Å are reported; a year joined to the sy
   assert.deepEqual(c.map(x => [x.sym, x.x, x.y, x.zc]), two.map(([e, x, y, z]) => [e, +x, +y, +z]));
 });
 
+test('a structure in one line, with column headings after the title and a page number joined to the year of the publisher', () => {
+  // benzene, split by the line of the publisher after the seventh atom
+  const two = [1.397, 2.481].flatMap((r, k) => [0, 1, 2, 3, 4, 5].map(i => [k ? 'H' : 'C', (r * Math.cos(i * Math.PI / 3)).toFixed(6), (r * Math.sin(i * Math.PI / 3)).toFixed(6), '0.000000']));
+  const head = 'Table S8. Calculated orientation for intermediate R5 (E = -2105.017847 hartree). Atomic Coordinates (Angstroms) Name X Y Z';
+  const line = `${head} ${two.slice(0, 7).map(c => c.join(' ')).join(' ')} Downloaded from the publisher by a reader on 1 January 2026S21  ${two.slice(7).map(c => c.join(' ')).join(' ')}`;
+  const r = parseCoordinates(line).structures;
+  assert.deepEqual(r.map(s => [s.name, s.atoms.length]), [['Table S8. Calculated orientation for intermediate R5', 12]]);
+});
+
 test('structures set in two columns per page and copied row by row are put back in column order', () => {
   const a = ETH2.split('\n').map(l => l.split(' '));
   const conf = k => a.map(r => [r[0], (+r[1] + 5 * k).toFixed(4), r[2], r[3]]);
@@ -2852,4 +2861,72 @@ test('rows of a Gaussian orientation table copied out of their lines are put bac
   }
   // rows on lines of their own are read as before
   assert.ok(!parseCoordinates(`${head}\n${rows.map(r => r.join(' ')).join('\n')}`).fixes.some(f => f.kind === 'gaussianRows'));
+});
+
+test('a table copied page by page as a column of symbols, then of x, y and z, with minus signs in place of spaces', () => {
+  // benzene tilted out of the plane; the first page row by row, the second as columns with the page number between y and z
+  const rows = [1.397, 2.481].flatMap((r, k) => [0, 1, 2, 3, 4, 5].map(i => [k ? 'H' : 'C', (r * Math.cos(i * Math.PI / 3)).toFixed(6), (r * Math.sin(i * Math.PI / 3)).toFixed(6), (-0.3 * Math.cos(i * Math.PI / 3)).toFixed(6)]));
+  const glue = v => v.join(' ').replace(/ (?=-)/g, '');
+  const first = rows.slice(0, 5).map(c => c[0] + glue(c.slice(1)).replace(/^(?=\d)/, ' ')).join(' '), rest = rows.slice(5);
+  const text = `Table S4. Cartesian Coordinates (Å) of 1. Coordinates (Angstroms) Atomic Type x y z ${first} Downloaded from the publisher by a reader on 1 January 2026${rest.map(c => c[0]).join(' ')} ${glue(rest.map(c => c[1]))} ${glue(rest.map(c => c[2]))} S47${glue(rest.map(c => c[3]))}`;
+  const r = parseCoordinates(text).structures;
+  assert.equal(r.length, 1);
+  assert.deepEqual(r[0].atoms.map(a => [a.sym, a.x, a.y, a.zc]), rows.map(c => [c[0], +c[1], +c[2], +c[3]]));
+});
+
+test('rows that a table prints twice after a page break are kept with the structure and reported as overlapping', () => {
+  const rows = [1.397, 2.481].flatMap((r, k) => [0, 1, 2, 3, 4, 5].map(i => `${k ? 'H' : 'C'} ${(r * Math.cos(i * Math.PI / 3)).toFixed(6)} ${(r * Math.sin(i * Math.PI / 3)).toFixed(6)} 0.000000`));
+  // (the line of the publisher on every page is a running head: the rows after it must be bonded to the rows above)
+  const stamp = n => ['Downloaded from the publisher by a reader on 1 January 2026', `S${n}`];
+  const text = ['Table S2. Cartesian coordinates of 1', ...rows.slice(0, 3), ...stamp(41), ...rows.slice(3, 6), ...stamp(42), ...rows.slice(6, 9), ...stamp(43), ...rows.slice(9), ...rows.slice(7, 9)].join('\n');
+  const r = parseCoordinates(text).structures;
+  assert.deepEqual(r.map(s => s.atoms.length), [14]);
+  assert.deepEqual(analyze(r[0]).close.map(c => c.slice(0, 2)), [[7, 12], [8, 13]]);
+  // a second structure on the same place after a page break is still a structure of its own
+  const two = ['Table S2. Cartesian coordinates of 1', ...rows, 'Downloaded from the publisher by a reader on 1 January 2026', 'S43', ...rows].join('\n');
+  assert.deepEqual(parseCoordinates(two).structures.map(s => s.atoms.length), [12, 12]);
+});
+
+test('a Gaussian table in one line whose last row is joined to the year of the publisher and to the dashes after it', () => {
+  const rows = [1.397, 2.481].flatMap((r, k) => [0, 1, 2, 3, 4, 5].map(i => [k ? 1 : 6, (r * Math.cos(i * Math.PI / 3)).toFixed(6), (r * Math.sin(i * Math.PI / 3)).toFixed(6), '0.000000']));
+  const row = (c, k) => `${k + 1} ${c[0]} 0 ${c.slice(1).join(' ')}`, dashes = '-'.repeat(60);
+  const text = `TS1 of benzene E = −232.123456 Hartree ${dashes} Center Atomic Atomic Coordinates (Angstroms) Number Number Type X Y Z${dashes} ${rows.slice(0, 11).map(row).join(' ')} Downloaded from the publisher by a reader on 1 January 2026${row(rows[11], 11)}${dashes}`;
+  const r = parseCoordinates(text).structures;
+  assert.deepEqual(r.map(s => [s.name, s.atoms.length]), [['TS1 of benzene', 12]]);
+  assert.deepEqual(r[0].atoms.map(a => [a.z, a.x, a.y]), rows.map(c => [c[0], +c[1], +c[2]]));
+});
+
+test('a Gaussian table with spaces inside its numbers and headings, over a page break with the line of the publisher', () => {
+  const rows = [1.397, 2.481].flatMap((r, k) => [0, 1, 2, 3, 4, 5].map(i => [k ? 1 : 6, (r * Math.cos(i * Math.PI / 3)).toFixed(6), (r * Math.sin(i * Math.PI / 3)).toFixed(6), '0.000000']));
+  // "1 6 0 1 .397000 ...", "3 6 0 - 0.698500 ..." as a PDF copy gives them
+  const row = (c, k) => `${k + 1} ${c[0]} 0 ${c[1].replace(/^-/, '- ').replace(/^(-? ?\d)\./, '$1 .')} ${c[2]} ${c[3]}`;
+  const dashes = '-'.repeat(60);
+  const text = ['2 (B3LYP/6-31G(d,p), gas phase) E = −232.123456 Hartree', dashes, 'Center Atomic A tomic C o ordinates (Angstroms)', 'Number Number T ype X Y Z', dashes,
+    ...rows.slice(0, 7).map(row), 'Downloaded from the publisher by a reader on 1 January 2026', 'S6', ...rows.slice(7).map((c, k) => row(c, k + 7))].join('\n');
+  const r = parseCoordinates(text).structures;
+  assert.deepEqual(r.map(s => [s.name, s.atoms.length]), [['2 (B3LYP/6-31G(d,p), gas phase)', 12]]);
+  assert.deepEqual(r[0].atoms.map(a => [a.z, a.x, a.y]), rows.map(c => [c[0], +c[1], +c[2]]));
+});
+
+test('a table of numbers and X, Y, Z in two columns, without elements, is not read as atomic numbers', () => {
+  // "Number X Y Z Number X Y Z" from a Word table: 1–63 on the left, 64–126 on the right
+  const v = k => [Math.sin(k), Math.cos(2 * k), Math.sin(3 * k)].map(x => (4 * x).toFixed(6));
+  const lines = ['Total Energy = -2475.978 Hartree', 'Number\tX\tY\tZ\tNumber\tX\tY\tZ', ...Array.from({ length: 63 }, (_, k) => [k + 1, ...v(k), k + 64, ...v(k + 63)].join('\t'))];
+  const r = parseCoordinates(lines.join('\n'));
+  assert.equal(r.structures.length, 0);
+  assert.ok(r.unread.length >= 100 && r.unread.every(u => u.reason === 'serialNumber'));
+  assert.ok(!r.notices.some(x => x.kind === 'sideBySide'));
+});
+
+test('the comment line of an XYZ block between exclamation marks names the structure; an ORCA keyword line does not', () => {
+  const block = title => `3\n${title}\nO 0.000000 0.000000 0.117300\nH 0.000000 0.757200 -0.469200\nH 0.000000 -0.757200 -0.469200`;
+  const r = parseCoordinates(`${block('!2-Dy-cis, s=5/2!')}\n\n${block('!4-Dy, s=4, large core!')}`).structures;
+  assert.deepEqual(r.map(s => s.name), ['2-Dy-cis, s=5/2', '4-Dy, s=4, large core']);
+  assert.equal(parseCoordinates(block('! B3LYP def2-SVP')).structures[0].name, '');
+});
+
+test('a page number with the number of pages ("149 / 279") between atoms run on in one line', () => {
+  const rows = [1.397, 2.481].flatMap((r, k) => [0, 1, 2, 3, 4, 5].map(i => [k ? 'H' : 'C', (r * Math.cos(i * Math.PI / 3)).toFixed(6), (r * Math.sin(i * Math.PI / 3)).toFixed(6), '0.000000']));
+  const text = `TS3-B ${rows.slice(0, 10).map(c => c.join(' ')).join(' ')} 149 / 279  150 / 279  ${rows.slice(10).map(c => c.join(' ')).join(' ')}`;
+  assert.deepEqual(parseCoordinates(text).structures.map(s => [s.name, s.atoms.length]), [['TS3-B', 12]]);
 });
