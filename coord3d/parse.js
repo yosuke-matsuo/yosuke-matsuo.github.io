@@ -1684,8 +1684,8 @@ function atomRuns(ctx, doubleSpaced) {
       // a heading of coordinates ends the search: a title of NMR above it is not the heading of these rows
       if (reCoordWord.test(h)) break;
       // (rows of these tables are reported as not read; rows that make a molecule are read as a structure under a title
-      // with these words)
-      if ((reValueTable.test(h) || reOtherWord.test(h)) && !/^[#!%]/.test(h)) { if (!(xyzComment && short) && !looksMolecule(atoms)) other = 'valueTable'; break; }
+      // with these words. A sentence of a footnote that mentions gradients is not a heading.)
+      if ((reValueTable.test(h) || (reOtherWord.test(h) && tokens[k].length <= 12)) && !/^[#!%]/.test(h)) { if (!(xyzComment && short) && !looksMolecule(atoms)) other = 'valueTable'; break; }
     }
     if (other) { for (let k = i; k < j; k++) rec[k] = { cls: 'text', kind: 'other', ...(other === 'valueTable' && rec[k].cls !== 'cont' ? { suspect: 'valueTable' } : {}) }; i = j - 1; continue; }
     runs.push({ from: i, to: j - 1, lastAtom: last, atoms });

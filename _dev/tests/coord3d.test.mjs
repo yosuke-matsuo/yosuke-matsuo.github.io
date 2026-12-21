@@ -2278,6 +2278,13 @@ test('review 2: coordinates under a title with words of other tables are read; t
   }
 });
 
+test('review 2: a footnote that mentions gradients above the rest of a structure after a page break', () => {
+  const rows = ['C 0.0000 0.0000 0.0000', 'C 1.3900 0.0000 0.0000', 'C 2.0850 1.2038 0.0000', 'C 1.3900 2.4077 0.0000', 'C 0.0000 2.4077 0.0000', 'C -0.6950 1.2038 0.0000', 'H -0.5400 -0.9353 0.0000', 'H 1.9300 -0.9353 0.0000', 'H 3.1650 1.2038 0.0000', 'H 1.9300 3.3430 0.0000', 'H -0.5400 3.3430 0.0000', 'H -1.7750 1.2038 0.0000'];
+  const t = ['Benzene', ...rows.slice(0, 8).map((r, i) => r.replace(' ', `${i + 1} `)), 'a) Frequencies were computed semi-numerically in this solvent model (numerical differentiation of analytical gradients). The', 'nature of the stationary point was confirmed by animating the mode of the imaginary frequency.', 'S 7', ...rows.slice(8)].join('\n');
+  const s = read2(t);
+  assert.equal(s.length, 1); assert.equal(s[0].atoms.length, 12);
+});
+
 test('review 2: units (Au, AU, a U, jobs after --Link1--, ORCA comments, fixed units of formats)', () => {
   const d = s => distance(s.atoms[0], s.atoms[1]);
   // gold is not the atomic unit
