@@ -10,7 +10,7 @@ const BUILT_AUTO=true;
 let builtInfo=null;
 // Copy and save always export the candidate on display.
 const canExport=()=>!!chosen&&!busy;
-function status(text,bad=false){el('status').textContent=text;el('status').classList.toggle('warn',bad)}
+function status(text,bad=false){el('status').textContent=text;el('status').title='';el('status').classList.toggle('warn',bad)}
 function lock(value){
   busy=value; document.body.classList.toggle('busy',value);
   document.querySelectorAll('[data-id], #open, #reset').forEach(x=>x.disabled=value);
@@ -142,7 +142,9 @@ function show(i){
   });
   if(rows.length>1){
     const names=LETTERS.slice(0,rows.length).split('').join('・');
-    status((chosen.note||'')+'候補 '+names+' を原図と比べ、正しい候補を表示してからコピー・保存してください。',true);
+    // one short line: the candidates, and a warning only when the readings call for a new crop; why A is A stays in the tooltip
+    const note=chosen.note||'',warn=note.split('。').filter(x=>/切り抜き直す|表示しません/.test(x)).map(x=>x+'。').join('');
+    status(warn+'候補 '+names+' を原図と比べて選んでください。',true);el('status').title=note;
   }
   // a structure corrected in the overlay (edit.js) says so whenever it is on display
   if(chosen.edited)status('画面で修正した構造を表示しています。原図と見比べてから保存してください。',rows.length>1);
@@ -279,8 +281,8 @@ async function handle(file,label){
     if(same>0&&!rows[0].poses[4]){const k=rows.findIndex(r=>genericKey(r)===genericKey(built));if(k>0&&rows[k].poses[4]){rows.unshift(...rows.splice(k,1));builtNote='原図の線と文字から組み立てた構造と一致した候補を A にしました。'}}
     // a candidate on the same skeleton whose configuration turns more bold lines of the drawing into wedges comes first
     if(rows.length>1&&rows[0].poses[4]){const rd=rows[0].rd,flat=x=>{let m;try{m=rd.get_mol(x.replace(/@+/g,''));return m&&m.is_valid()?m.get_smiles():x}catch{return x}finally{m?.delete()}};
-      const w=r=>r.poses[4]?.wedged||0,c=x=>(x.match(/@+/g)||[]).length,f0=flat(rows[0].core);
-      const k=rows.findIndex((r,i)=>i&&r.poses[4]&&w(r)>w(rows[0])&&c(r.core)>=c(rows[0].core)&&flat(r.core)===f0);
+      const w=r=>r.poses[4]?.wedged||0,c=x=>(x.match(/@+/g)||[]).length,f0=flat(genericKey(rows[0]));
+      const k=rows.findIndex((r,i)=>i&&r.poses[4]&&w(r)>w(rows[0])&&c(r.core)>=c(rows[0].core)&&flat(genericKey(r))===f0);
       if(k>0)rows.unshift(...rows.splice(k,1))}
     // a candidate that became the built structure once laid on the drawing (its configuration set from the drawn wedges) comes first
     if(built&&same<0){const k=rows.findIndex(r=>genericKey(r)===genericKey(built));if(k>0&&rows[k].poses[4]){rows.unshift(...rows.splice(k,1));builtNote='原図の線と文字から組み立てた構造と一致した候補を A にしました。'}}
@@ -361,7 +363,7 @@ function place(work,traced,only,given){
     // (one such row, from the first candidate that gives it; not for a structure given as SMILES, which keeps its configuration).
     if(pose?.core&&pose.core!==r.core){
       const r2={...r,core:pose.core,poses:[],note:r.note,drawnStereo:pose.drawnStereo.length,alt:r,chairConflict:false};r2.poses[4]=pose;
-      if(!given&&!drawnRows.length&&!rows.some(x=>x.core===pose.core))try{r2.style={...r.style,plain:pose.plain,bold:pose.bold,wavy:pose.wavy||[],persp:pose.persp,behind:pose.behind||[],perspWarn:pose.perspWarn,auto:pose.abbr,me:'drawn',labs:pose.labs,dbl:pose.dbl,...drawnGroups(r.style,pose)};applyPose(r2,pose.block,0);r2.mode=4;r2.offset=0;drawnRows.push([r,r2])}catch{}
+      if(!given&&!drawnRows.length&&!rows.some(x=>x.core===pose.core&&saltKey(x)===saltKey(r)))try{r2.style={...r.style,plain:pose.plain,bold:pose.bold,wavy:pose.wavy||[],persp:pose.persp,behind:pose.behind||[],perspWarn:pose.perspWarn,auto:pose.abbr,me:'drawn',labs:pose.labs,dbl:pose.dbl,...drawnGroups(r.style,pose)};applyPose(r2,pose.block,0);r2.mode=4;r2.offset=0;drawnRows.push([r,r2])}catch{}
       pose=null;r.poses.length=Math.min(r.poses.length,4);
     }
     if(pose){
@@ -404,7 +406,11 @@ function convertBuilt(rd,b){const old=GENERIC;GENERIC=b.generic||new Map();try{r
 // Candidates with generic groups are compared by the texts of the groups, not by the order they were numbered in:
 // the SMILES with each R atom marked by its text (as an isotope number, the same for the same text)
 const GENERIC_IDS=new Map(),GENERIC_KEYS=new Map();
-function genericKey(r){
+// (with every other component: the HCl molecules or the counterions written after the structure, so that candidates
+// that differ only in them are not taken for the same structure)
+function saltKey(r){const h=r.hcl;return !h?'':'.'+(typeof h==='string'?h.split('.').sort().join('.'):Array(h).fill('Cl').join('.'))}
+function genericKey(r){return coreKey(r)+saltKey(r)}
+function coreKey(r){
   const g=r.style?.generic;if(!/\[\*:\d+\]/.test(r.core)||!g)return r.core;
   const src=r.core.replace(/\[\*:(\d+)\]/g,(_,n)=>{const x=g.get(+n)??'?'+n;if(!GENERIC_IDS.has(x))GENERIC_IDS.set(x,GENERIC_IDS.size+1);return '['+GENERIC_IDS.get(x)+'*]'});
   if(!GENERIC_KEYS.has(src)){let m,key=src;try{m=r.rd.get_mol(src);if(m&&m.is_valid())key=m.get_smiles()}catch{}finally{m?.delete()}GENERIC_KEYS.set(src,key)}
