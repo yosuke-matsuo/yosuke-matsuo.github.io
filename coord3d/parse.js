@@ -1712,6 +1712,9 @@ function buildStructures(ctx, runs) {
   const scanUnits = upTo => {
     for (let k = unitLine + 1; k < upTo; k++) if (rec[k].cls === 'text' && rec[k].unit) {
       const text = cleaned[k].text;
+      // ("AU" alone on a line in capitals is the unit only right above the atoms, as the comment line of an XYZ block: far
+      // from them it is more likely a column heading of a table of energies)
+      if (unitOnly(text) && !/[a-z.]/.test(text) && gapOf(k, upTo).length > 2) continue;
       // (the unit of an input, on its route or keyword line or in its %coords block, holds for that input only: a second
       // job after --Link1-- is read in its own unit)
       if ((!reCoordWord.test(text) && !unitOnly(text)) || /^[#!]|^units\s/i.test(text)) { localUnit = rec[k].unit; localAt = k; }

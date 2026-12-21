@@ -2323,6 +2323,9 @@ test('review 2 (Codex): a line with only AU is the unit; AU over a column of ene
   const t = ['Table 1', 'G(gas)', '[AU]', '-460.1324', '-460.4935', '', 'Coordinates', 'water', '3', '', 'O 0.0000 0.0000 0.1173', 'H 0.0000 0.7572 -0.4692', 'H 0.0000 -0.7572 -0.4692'].join('\n');
   const [w] = read2(t);
   assert.equal(w.unit, 'angstrom'); assert.equal(w.atoms[1].y, 0.7572);
+  // (a table heading copied one cell to a line, far above the coordinates)
+  const [v] = read2(['Compound', 'Form', 'G(gas)', '[AU]', 'GB', '[kcal/mol]', 'SCF(gas)', '[AU]', '1', 'Cation', '-460.1324', '-12.3', '-460.4935', '', 'Coordinates', 'water', '3', '', 'O 0.0000 0.0000 0.1173', 'H 0.0000 0.7572 -0.4692', 'H 0.0000 -0.7572 -0.4692'].join('\n'));
+  assert.equal(v.unit, 'angstrom'); assert.equal(v.atoms[1].y, 0.7572);
 });
 
 test('review 2: lines copied from PDFs', () => {
