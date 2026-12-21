@@ -8,10 +8,10 @@
 //   ignored = other lines that are not coordinates, each { line, text }
 //   notices = things to tell the user, each { kind, ... }
 // Line numbers are 1-based. Coordinates are returned in angstrom.
-import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261221-6';
-import { readFormat } from './formats.js?v=20261221-6';
-import { findBonds, IONIC } from './analyze.js?v=20261221-6';
-import { gaussianUnits } from './export.js?v=20261221-6';
+import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261221-7';
+import { readFormat } from './formats.js?v=20261221-7';
+import { findBonds, IONIC } from './analyze.js?v=20261221-7';
+import { gaussianUnits } from './export.js?v=20261221-7';
 
 const DUMMY = new Set(['X', 'Xx', 'Bq', 'Tv', 'Q', 'Du', 'Lp', 'Gh']);
 const MINUS_CLASS = '−–—‐‑‒﹣˗➖';
@@ -912,6 +912,24 @@ const reGluedSymbol = new RegExp(`^([A-Z][a-z]?)([\\-${MINUS_CLASS}]\\d*\\.\\d+.
 const reGluedValues = new RegExp(`^[\\-${MINUS_CLASS}]?\\d+\\.\\d{2,}(?:[\\-${MINUS_CLASS}]\\d+\\.\\d{2,})+$`);
 const reBeforeMinus = new RegExp(`(?=[\\-${MINUS_CLASS}])`);
 const reRunValue = new RegExp(`^[+\\-${MINUS_CLASS}]?(?:\\d*\\.\\d+|0\\.?)$`);
+// The atoms of rows ([symbol, x, y, z] as text) bonded to another of them or of the rows read before them, none too close.
+function bondedCount(rows, before) {
+  const at = r => { const e = elementOf(r[0]), p = r.slice(1, 4).map(v => parseFloat(String(v).replace(/[\u2212\u2013]/, '-'))); return e && e.z && p.every(Number.isFinite) ? { z: e.z, p } : null; };
+  const mine = rows.map(at), all = [...mine, ...before.map(at)].filter(Boolean);
+  let n = 0;
+  for (const a of mine) {
+    if (!a) continue;
+    let bonded = false;
+    for (const b of all) {
+      if (b === a) continue;
+      const d = Math.hypot(a.p[0] - b.p[0], a.p[1] - b.p[1], a.p[2] - b.p[2]), r = covalentRadius(a.z) + covalentRadius(b.z);
+      if (d < 0.5 * r) return -1;
+      if (d < 1.2 * r) bonded = true;
+    }
+    if (bonded) n++;
+  }
+  return n;
+}
 function splitRunOnLines(lines, options) {
   const out = [], origin = [], runs = [];
   // a line of atoms only after a split line goes on in the text order too (the next page of the same copy)
@@ -934,7 +952,7 @@ function splitRunOnLines(lines, options) {
     // (a row of a table of several structures side by side has 6, 9, ... values: "C x1 y1 z1 x2 y2 z2")
     const width = k => { let n = 0; while (k + 1 + n < t.length && reRunValue.test(t[k + 1 + n])) n++; return n >= 6 && n % 3 === 0 ? n : 3; };
     // the pieces: names (text before a group), groups, and page numbers between groups
-    const pieces = []; let head = [], groups = 0, wide = 0, cells = 0, block = false, k = 0;
+    const pieces = [], seen = []; let head = [], groups = 0, wide = 0, cells = 0, block = false, k = 0;
     // a long text before a group is a paragraph or a heading followed by the name: the last word goes on a line of its own
     const flush = () => {
       // the column headings at the end ("... hartree). Atomic Coordinates (Angstroms) Name X Y Z") go on a line of their own
@@ -965,12 +983,21 @@ function splitRunOnLines(lines, options) {
         if (v === 3 * n && page >= 0) t.splice(page, 1);
         if (v === 3 * n) {
           flush();
-          pieces.push(t.slice(k, k + n).join(' '));
+          // (or the symbols, then x y z of each row in turn, as Chrome copies some pages: the order whose atoms are bonded
+          // to more atoms is taken)
+          const syms = t.slice(k, k + n), vals = t.slice(k + n, k + 4 * n);
+          const byRow = syms.map((e, i) => [e, ...vals.slice(3 * i, 3 * i + 3)]), byColumn = syms.map((e, i) => [e, vals[i], vals[n + i], vals[2 * n + i]]);
+          if (bondedCount(byRow, seen) > bondedCount(byColumn, seen)) {
+            for (const r of byRow) { pieces.push(r.join(' ')); seen.push(r); }
+            groups += n; cells += n; k += 4 * n; continue;
+          }
+          pieces.push(syms.join(' '));
           for (let c = 0; c < 3; c++) pieces.push(t.slice(k + n + c * n, k + 2 * n + c * n).join(' '));
+          seen.push(...byColumn);
           groups += n; cells += 4; block = true; k += 4 * n; continue;
         }
       }
-      if (isGroup(k)) { const n = width(k); flush(); pieces.push(t.slice(k, k + 1 + n).join(' ')); groups++; cells++; if (n > 3) wide++; k += 1 + n; continue; }
+      if (isGroup(k)) { const n = width(k); flush(); pieces.push(t.slice(k, k + 1 + n).join(' ')); if (n === 3) seen.push(t.slice(k, k + 4)); groups++; cells++; if (n > 3) wide++; k += 1 + n; continue; }
       // (a page number and the number of pages, "149 / 279", is one page number)
       if (groups && !head.length && /^\d{1,4}$/.test(t[k]) && /^(?:\/|of)$/i.test(t[k + 1] || '') && /^\d{1,4}$/.test(t[k + 2] || '')) { pieces.push(t.slice(k, k + 3).join(' ')); k += 3; continue; }
       if (groups && !head.length && rePageJunk.test(t[k])) { pieces.push(t[k]); k++; continue; }

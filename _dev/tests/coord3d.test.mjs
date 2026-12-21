@@ -2930,3 +2930,11 @@ test('a page number with the number of pages ("149 / 279") between atoms run on 
   const text = `TS3-B ${rows.slice(0, 10).map(c => c.join(' ')).join(' ')} 149 / 279  150 / 279  ${rows.slice(10).map(c => c.join(' ')).join(' ')}`;
   assert.deepEqual(parseCoordinates(text).structures.map(s => [s.name, s.atoms.length]), [['TS3-B', 12]]);
 });
+
+test('a page copied as a run of symbols, then x y z of each row in turn, is read row by row', () => {
+  const rows = [1.397, 2.481].flatMap((r, k) => [0, 1, 2, 3, 4, 5].map(i => [k ? 'H' : 'C', (r * Math.cos(i * Math.PI / 3)).toFixed(8), (r * Math.sin(i * Math.PI / 3)).toFixed(8), (0.2 * Math.sin(i)).toFixed(8)]));
+  const text = `Product ${rows.slice(0, 4).map(c => c.join(' ')).join(' ')} ${rows.slice(4).map(c => c[0]).join(' ')} ${rows.slice(4).map(c => c.slice(1).join(' ')).join(' ')}`;
+  const r = parseCoordinates(text).structures;
+  assert.equal(r.length, 1);
+  assert.deepEqual(r[0].atoms.map(a => [a.sym, a.x, a.y, a.zc]), rows.map(c => [c[0], +c[1], +c[2], +c[3]]));
+});
