@@ -20,8 +20,8 @@
 // Open-shell structures (multiplicity above 1, odd electron count) and elements other than H, B, C, N, O, F, Si, P, S,
 // Cl, Se, Br, I are refused.
 
-import { covalentRadius } from './elements.js?v=20261220-8';
-import { IONIC } from './analyze.js?v=20261220-8';
+import { covalentRadius } from './elements.js?v=20261220-9';
+import { IONIC } from './analyze.js?v=20261220-9';
 
 const HALOGEN = new Set([9, 17, 35, 53]);
 const SUPPORTED = new Set([1, 5, 6, 7, 8, 9, 14, 15, 16, 17, 34, 35, 53]);
@@ -121,6 +121,22 @@ function angle(a, c, b) {
 }
 
 // True when every sp atom of B, C, N, O is nearly linear and every sp2 one with three neighbours nearly planar.
+// Terminal O (or S) atoms on the same atom that are either double bonded (X=O) or single bonded with charge -1 (X-O-),
+// as in a carboxylate, carbonate, nitro group or sulfonate, are equivalent forms: the double bonds go to the shortest
+// bonds, so that a C=O is not placed on the longer C-O of a structure that is not symmetric.
+function shortestDoubles(atoms, bonds, orders, charges) {
+  const ends = new Map();
+  bonds.forEach(([i, j], k) => { for (const [c, t] of [[i, j], [j, i]]) { if (!ends.has(c)) ends.set(c, []); ends.get(c).push([t, k]); } });
+  const degree = i => ends.get(i)?.length || 0;
+  for (const [c, list] of ends) for (const z of [8, 16]) {
+    const group = list.filter(([t, k]) => atoms[t].z === z && degree(t) === 1 && ((orders[k] === 2 && !charges[t]) || (orders[k] === 1 && charges[t] === -1)));
+    const doubles = group.filter(([, k]) => orders[k] === 2).length;
+    if (group.length < 2 || !doubles || doubles === group.length) continue;
+    const length = t => Math.hypot(atoms[t].x - atoms[c].x, atoms[t].y - atoms[c].y, atoms[t].zc - atoms[c].zc);
+    group.sort((p, q) => length(p[0]) - length(q[0])).forEach(([t, k], m) => { orders[k] = m < doubles ? 2 : 1; charges[t] = m < doubles ? 0 : -1; });
+  }
+}
+
 function fitsShape(atoms, bonds, orders, charges) {
   const nb = atoms.map(() => []);
   bonds.forEach(([i, j], k) => { nb[i].push([j, orders[k]]); nb[j].push([i, orders[k]]); });
@@ -343,6 +359,7 @@ function assign(atoms, bonds, charge, nb, degree, sulfur4) {
   if (!found) return { ok: false, reason: 'noStructure', sulfur4: couldBeSulfur4 };
   for (const [k, e] of found.extra) orders[k] = 1 + e;
   for (const [i, s] of found.q) charges[i] = s;
+  shortestDoubles(atoms, bonds, orders, charges);
   if (!fitsShape(atoms, bonds, orders, charges)) return { ok: false, reason: 'shape' };
   return { ok: true, orders, charges };
 }
