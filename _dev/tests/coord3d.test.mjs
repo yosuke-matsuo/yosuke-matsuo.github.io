@@ -2367,6 +2367,22 @@ test('review 2: elements and bond tables of file formats', () => {
   const ch2 = read2(v3)[0]; assert.equal(checkInputBonds(analyze(ch2).bonds, ch2.input, { ok: true, orders: [1, 1], charges: [0, 0, 0] }, 0, ch2.atoms).reason, 'inputRadical');
 });
 
+test('review 2: the compact atomArray of CML and cube files with grid vectors written as integers', () => {
+  const cml = '<cml><molecule id="water"><atomArray atomID="a1 a2 a3" elementType="O H H" x3="0.0 0.0 0.0" y3="0.0 0.7572 -0.7572" z3="0.1173 -0.4692 -0.4692"/></molecule></cml>';
+  const [w] = read2(cml);
+  assert.deepEqual(w.atoms.map(a => [a.sym, a.y, a.zc]), [['O', 0, 0.1173], ['H', 0.7572, -0.4692], ['H', -0.7572, -0.4692]]);
+  assert.equal(w.name, 'water'); assert.equal(w.format, 'CML');
+  // lists of different lengths: the line is reported as not read, not passed on to be read as text
+  const bad = parseCoordinates(cml.replace('x3="0.0 0.0 0.0"', 'x3="0.0 0.0"'));
+  assert.equal(bad.structures.length, 0); assert.equal(bad.unread[0].reason, 'tooFew');
+  const cube = 'title\ncube\n2 0 0 0\n1 1 0 0\n1 0 1 0\n1 0 0 1\n8 8.0 0.0 0.0 0.0\n1 1.0 1.8 0.0 0.0\n0.1\n';
+  const [c] = read2(cube);
+  assert.equal(c.format, 'cube'); assert.equal(c.unit, 'bohr'); assert.deepEqual(c.atoms.map(a => a.sym), ['O', 'H']);
+  // integer lines alone (no decimals in the atom rows, or a zero grid vector) are not taken for a cube file
+  assert.notEqual(parseCoordinates(cube.replace('8 8.0 0.0 0.0 0.0\n1 1.0 1.8 0.0 0.0', '8 8 0 0 0\n1 1 1 0 0')).notices.find(n => n.kind === 'format')?.format, 'cube');
+  assert.notEqual(parseCoordinates(cube.replace('1 1 0 0\n', '1 0 0 0\n')).notices.find(n => n.kind === 'format')?.format, 'cube');
+});
+
 test('review 2: bond orders', () => {
   const run = (t, q = 0) => { const s = read2(t)[0]; return perceiveBondOrders(s.atoms, analyze(s).bonds, q, 1); };
   // a divinyliodonium ion is I+, not I=C with a carbocation

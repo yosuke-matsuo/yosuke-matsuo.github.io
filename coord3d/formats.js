@@ -495,13 +495,22 @@ function readCml(lines) {
   const lineAt = pos => { let lo = 0, hi = starts.length - 1; while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (starts[mid] <= pos) lo = mid; else hi = mid - 1; } return lo + 1; };
   const attrs = tag => { const a = {}; const re = /([\w:.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g; let m; while ((m = re.exec(tag))) a[m[1]] = m[2] ?? m[3]; return a; };
   // the charge and multiplicity of a molecule (formalCharge, spinMultiplicity), or the sum of the formal charges of its atoms
-  const re = /<(?:\w+:)?(molecule|atom)\b[^>]*>/g; let m, name = '', fresh = true, mol = {}, atomCharge = null;
+  const re = /<(?:\w+:)?(molecule|atom|atomArray)\b[^>]*>/g; let m, name = '', fresh = true, mol = {}, atomCharge = null;
   const close = () => { if (!B.current) return; const q = mol.formalCharge != null && /^[+-]?\d+$/.test(mol.formalCharge) ? parseInt(mol.formalCharge, 10) : atomCharge; if (q != null) B.current.charge = q; if (/^\d+$/.test(mol.spinMultiplicity || '') && +mol.spinMultiplicity >= 1) B.current.mult = parseInt(mol.spinMultiplicity, 10); };
   while ((m = re.exec(text))) {
     const a = attrs(m[0]), line = lineAt(m.index);
     if (m[1] === 'molecule') { if (!fresh) close(); name = a.title || a.id || ''; fresh = true; mol = a; atomCharge = null; continue; }
     if (!a.elementType) continue;
     if (fresh || !B.current) { B.open(name, line); fresh = false; }
+    if (m[1] === 'atomArray') {
+      // the compact form: the elements and coordinates of all atoms as lists in attributes of one atomArray
+      const list = k => (a[k] == null ? null : a[k].trim().split(/\s+/)), els = list('elementType'), flat = a.x3 == null && a.x2 != null;
+      const xs = list(flat ? 'x2' : 'x3'), ys = list(flat ? 'y2' : 'y3'), zs = flat ? els.map(() => '0') : list('z3'), ids = list('atomID') || [], qs = list('formalCharge');
+      if (!xs || !ys || !zs || [xs, ys, zs].some(v => v.length !== els.length)) { B.out.unread.push({ line, text: (lines[line - 1] || '').trim().slice(0, 200), reason: 'tooFew' }); continue; }
+      if (qs && qs.length === els.length && qs.every(v => /^[+-]?\d+$/.test(v))) atomCharge = (atomCharge || 0) + qs.reduce((t, v) => t + parseInt(v, 10), 0);
+      els.forEach((e, k) => B.add(el(e), num(xs[k]), num(ys[k]), num(zs[k]), line, ids[k] || ''));
+      continue;
+    }
     if (/^[+-]?\d+$/.test(a.formalCharge || '')) atomCharge = (atomCharge || 0) + parseInt(a.formalCharge, 10);
     const flat = a.x3 == null && a.x2 != null;
     B.add(el(a.elementType), num(flat ? a.x2 : a.x3 ?? ''), num(flat ? a.y2 : a.y3 ?? ''), flat ? 0 : num(a.z3 ?? ''), line, a.id || '');
@@ -513,13 +522,17 @@ function readCml(lines) {
 // ---- Gaussian cube ----
 function cubeHeader(lines) {
   if (lines.length < 7) return null;
-  // the origin may be written without decimals ("2 0 0 0"); the grid vectors have them
-  const t = k => lines[k].trim().split(/\s+/), ok = (a, n, dots) => a.length >= n && /^-?\d+$/.test(a[0]) && a.slice(1, 4).every(v => (!dots || /\./.test(v)) && Number.isFinite(num(v)));
+  // the origin and the grid vectors may be written without decimals ("2 0 0 0", "40 1 0 0"); then the atom rows must
+  // have them, and each grid vector must not be zero
+  const t = k => lines[k].trim().split(/\s+/), ok = a => a.length >= 4 && a.length <= 5 && /^-?\d+$/.test(a[0]) && a.slice(1, 4).every(v => Number.isFinite(num(v)));
   const h = [2, 3, 4, 5].map(t);
-  if (!h.every((a, k) => ok(a, 4, k > 0) && a.length <= 5)) return null;
+  if (!h.every(ok)) return null;
   const n = Math.abs(parseInt(h[0][0], 10));
   if (!n || lines.length < 6 + n) return null;
-  for (let k = 0; k < Math.min(n, 3); k++) { const a = t(6 + k); if (a.length !== 5 || !/^\d+$/.test(a[0]) || !a.slice(1).every(v => Number.isFinite(num(v)))) return null; }
+  const rows = [];
+  for (let k = 0; k < Math.min(n, 3); k++) { const a = t(6 + k); if (a.length !== 5 || !/^\d+$/.test(a[0]) || !a.slice(1).every(v => Number.isFinite(num(v)))) return null; rows.push(a); }
+  const dots = h.slice(1).every(a => a.slice(1, 4).every(v => /\./.test(v)));
+  if (!dots && !(h.slice(1).every(a => a.slice(1, 4).some(v => num(v) !== 0)) && rows.every(a => a.slice(1).some(v => /\./.test(v))))) return null;
   // a positive number of grid points means Bohr, a negative one angstrom (the convention of Gaussian's cubegen and Open
   // Babel; cubegen itself writes Bohr)
   return { n, bohr: parseInt(h[1][0], 10) > 0 };
@@ -601,7 +614,7 @@ export function detectFormat(lines) {
   }
   if (pdb) return 'pdb';
   // CML: attributes of an atom tag may be on lines of their own
-  if (lines.some(L => /<(?:\w+:)?atom\b/.test(L)) && /<(?:\w+:)?atom\b[^>]*\belementType\s*=/.test(lines.join('\n'))) return 'cml';
+  if (lines.some(L => /<(?:\w+:)?atom(?:Array)?\b/.test(L)) && /<(?:\w+:)?atom(?:Array)?\b[^>]*\belementType\s*=/.test(lines.join('\n'))) return 'cml';
   if (cubeHeader(lines)) return 'cube';
   return null;
 }
@@ -616,6 +629,6 @@ export function readFormat(lines) {
   // structures drawn in two dimensions (all z = 0) are common in MOL and CML files
   if (kind === 'mol' || kind === 'cml') out.structures.forEach((s, i) => { if (s.rows.length >= 3 && s.rows.every(a => a.zc === 0)) out.notices.push({ kind: 'flat', structure: i }); });
   // fractional coordinates without a cell are not passed on to be read as Cartesian coordinates
-  // nor is Chemical JSON with coordinates that are not numbers
-  return out.structures.length || out.notices.some(n => n.kind === 'cifNoCell') || (kind === 'cjson' && out.unread.length) ? out : null;
+  // nor are Chemical JSON and CML with atoms that could not be read
+  return out.structures.length || out.notices.some(n => n.kind === 'cifNoCell') || ((kind === 'cjson' || kind === 'cml') && out.unread.length) ? out : null;
 }
