@@ -8,10 +8,10 @@
 //   ignored = other lines that are not coordinates, each { line, text }
 //   notices = things to tell the user, each { kind, ... }
 // Line numbers are 1-based. Coordinates are returned in angstrom.
-import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261220-9';
-import { readFormat } from './formats.js?v=20261220-9';
-import { findBonds } from './analyze.js?v=20261220-9';
-import { gaussianUnits } from './export.js?v=20261220-9';
+import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261221-1';
+import { readFormat } from './formats.js?v=20261221-1';
+import { findBonds } from './analyze.js?v=20261221-1';
+import { gaussianUnits } from './export.js?v=20261221-1';
 
 const DUMMY = new Set(['X', 'Xx', 'Bq', 'Tv', 'Q', 'Du', 'Lp', 'Gh']);
 const MINUS_CLASS = '−–—‐‑‒﹣˗➖';
@@ -64,7 +64,9 @@ export function cleanLine(raw) {
   {
     const m = /^( *[A-Z][a-z]? +(?:[+\-−]?\d+\.\d+ +){2}[+\-−]?\d+\.\d+) *\t+\s*([^\t]*[A-Za-z][^\t]*?)\s*$/.exec(s);
     // (not when the text after the tab is itself a row: the right half of a table of two columns)
-    if (m && !/^[+\-−]?\d/.test(m[2]) && !/^[A-Z][a-z]?\s+(?:[+\-−]?\d*\.?\d+\s+){2}[+\-−]?\d*\.?\d+$/.test(m[2])) { fixes.add('tailCut'); tail = m[2]; s = m[1]; }
+    // (a right half with a numbered label or another minus sign, "O1 5.0000 0.0000 –0.4692", is a row too)
+    const right = m && m[2].replace(new RegExp(`[${MINUS_CLASS}]`, 'g'), '-').trim().split(/\s+/);
+    if (m && !/^[+\-−]?\d/.test(m[2]) && !readAtom(right)) { fixes.add('tailCut'); tail = m[2]; s = m[1]; }
   }
   s = s.replace(/[！-～]/g, c => { if (/[０-９＋－．]/.test(c)) fixes.add('fullwidth'); return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); });
   // cells copied from a spreadsheet (separated by tabs): a decimal comma in a cell ("0,1173") and a coordinate that the
@@ -87,6 +89,8 @@ export function cleanLine(raw) {
   // a minus sign of a PDF that joins two numbers or a symbol and a number ("0.046520−0.758279", "C−1.234567"): as "-",
   // split below (an exponent "1.0E−03" has no decimal after the sign and is not changed)
   s = s.replace(new RegExp(`(\\d|^\\s*[A-Z][a-z]?)[${MINUS_CLASS}](?=\\d*\\.\\d)`, 'g'), (m, a) => { fixes.add('minus'); return a + '-'; });
+  // a minus sign of a PDF in an exponent ("1.173E−01", "1.5D−03")
+  s = s.replace(new RegExp(`(\\d[eEdD])[${MINUS_CLASS}](?=\\d)`, 'g'), (m, a) => { fixes.add('minus'); return a + '-'; });
   // a minus sign copied twice ("--1.572863", the sign drawn twice in some PDFs): one minus sign
   s = s.replace(/(^|[\s,;(|])--(?=\.?\d)/g, (m, pre) => { fixes.add('minusDoubled'); return pre + '-'; });
   // a decimal of a Gaussian table row split by a space ("3 6 0 0.092 765 2.439432 0.736018", "1.47241 0"): the two parts
@@ -121,6 +125,20 @@ export function cleanLine(raw) {
       const re = new RegExp(`^([+-]?\\d+\\.\\d{${d}})(\\d{1,3}\\.\\d{1,${d}})$`);
       const split = parts.map(p => { const m = re.exec(p); return m ? m[1] + ' ' + m[2] : p; });
       if (split.some((p, k) => p !== parts[k])) { fixes.add('numbersJoined'); s = split.join(' '); }
+    }
+  }
+  // three positive numbers joined with no sign between them ("H 1.2213000.8867000.889500"): split where each of the first
+  // two has the same number of decimals (three or more) and the rest is a number with at most as many, when exactly one
+  // number of decimals does so
+  {
+    const m = /^(\s*[A-Z][a-z]?\s+)(\d+\.\d+\.\d+\.\d+)\s*$/.exec(s);
+    if (m && elementOf(m[1].trim())) {
+      const ways = [];
+      for (let d = 3; d <= 10; d++) {
+        const w = new RegExp(`^(\\d+\\.\\d{${d}})((?:0|[1-9]\\d{0,2})\\.\\d{${d}})((?:0|[1-9]\\d{0,2})\\.\\d{1,${d}})$`).exec(m[2]);
+        if (w) ways.push(w.slice(1, 4).join(' '));
+      }
+      if (ways.length === 1) { fixes.add('numbersJoined'); s = m[1] + ways[0]; }
     }
   }
   // a symbol joined to a negative first coordinate ("C-2.519495 1.791979 -1.000084"), in a row of three numbers
@@ -516,13 +534,15 @@ export function readAtom(t) {
 function readAtomRow(t) {
   const n = t.length, e0 = n ? elementOf(t[0]) : null, e1 = n > 1 ? elementOf(t[1]) : null;
   const nums = (a, b) => t.slice(a, b).every(isNum), dots = (a, b) => t.slice(a, b).every(hasDot);
+  // (in a layout that names the element twice, a coordinate on an axis may be written "0": "O1 O 0 0 0.1173")
+  const someDots = (a, b) => nums(a, b) && t.slice(a, b).some(hasDot);
   if (e0 && !isNum(t[0])) {
     // internal coordinates (Z-matrix): H 1 1.09 / H 1 1.09 2 109.5 / H 1 1.09 2 109.5 3 180.0
     const ref = x => /^\d+$/.test(x) && parseInt(x, 10) >= 1;
     if ((n === 3 || n === 5 || n === 7 || n === 8) && ref(t[1]) && hasDot(t[2]) && Number(t[2]) > 0 && (n === 3 || (ref(t[3]) && isNum(t[4]) && (n === 5 || (ref(t[5]) && isNum(t[6])))))) return { zmatrix: true };
     if (n === 4 && nums(1, 4)) return atom(e0, t.slice(1, 4));
     // a label and the symbol of the same element ("C1 C x y z")
-    if (n === 5 && e1 && !isNum(t[1]) && e1.sym === e0.sym && /\d/.test(t[0]) && dots(2, 5)) return atom(e1, t.slice(2, 5), { extraColumns: true, known: true });
+    if (n === 5 && e1 && !isNum(t[1]) && e1.sym === e0.sym && /\d/.test(t[0]) && someDots(2, 5)) return atom(e1, t.slice(2, 5), { extraColumns: true, known: true });
     // Gaussian ONIOM: El[-type[-charge]] [freeze code] x y z layer [link atom: El[-type[-charge]] host atom [scale
     // factors]] ("O-OH--0.622300 -1 17.045 1.756 14.822 L", "C-CT 0 1.2 3.4 5.6 L H-HC 12"); the layer and the link atom
     // are not used
@@ -532,7 +552,7 @@ function readAtomRow(t) {
         return atom(e0, t.slice(1 + fz, at), { layer: t[at].toUpperCase(), ...(fz ? { frozen: parseInt(t[1], 10) } : {}) });
     }
     // GAMESS: C 6.0 x y z (nuclear charge after the symbol)
-    if (n === 5 && e0.z && /^\d+\.0*$/.test(t[1]) && Number(t[1]) === e0.z && dots(2, 5)) return atom(e0, t.slice(2, 5), { extraColumns: true, known: true });
+    if (n === 5 && e0.z && /^\d+\.0*$/.test(t[1]) && Number(t[1]) === e0.z && someDots(2, 5)) return atom(e0, t.slice(2, 5), { extraColumns: true, known: true });
     // MOPAC: C x 1 y 1 z 1 (optimization flags after each coordinate)
     if (n === 7 && [1, 3, 5].every(k => hasDot(t[k])) && [2, 4, 6].every(k => /^(?:0|1|-1)$/.test(t[k]))) return atom(e0, [t[1], t[3], t[5]], { extraColumns: true, known: true });
     // C 0 x y z and C -1 x y z (Gaussian freeze codes), C 12 x y z (serial number)
@@ -549,7 +569,7 @@ function readAtomRow(t) {
   if (e1 && !isNum(t[1]) && isIndex(t[0])) {
     if (n === 5 && nums(2, 5)) return atom(e1, t.slice(2, 5), { serial: indexOf(t[0]) });
     // number, symbol, nuclear charge or atomic number, x y z (NWChem "1 C 6.0000 x y z", Molpro, CP2K "1 C 6 x y z")
-    if (n === 6 && e1.z && /^\d+(?:\.0*)?$/.test(t[2]) && Number(t[2]) === e1.z && dots(3, 6)) return atom(e1, t.slice(3, 6), { serial: indexOf(t[0]), extraColumns: true, known: true });
+    if (n === 6 && e1.z && /^\d+(?:\.0*)?$/.test(t[2]) && Number(t[2]) === e1.z && someDots(3, 6)) return atom(e1, t.slice(3, 6), { serial: indexOf(t[0]), extraColumns: true, known: true });
     // ORCA: NO LB ZA FRAG MASS X Y Z (atomic units)
     if (n === 8 && hasDot(t[2]) && isInt(t[3]) && hasDot(t[4]) && dots(5, 8)) return atom(e1, t.slice(5, 8), { serial: indexOf(t[0]) + 1, bohr: true });
     if (n >= 6 && dots(2, 5) && nums(5, n) && !energies(t.slice(2)) && !fewPlaces(t.slice(2))) return atom(e1, t.slice(2, 5), { serial: indexOf(t[0]), extraColumns: true });
@@ -593,8 +613,27 @@ const reNotCoordUnit = /hartrees?\s*\/\s*bohr|force|gradient|勾配/i;
 // frequency calculation ("Frequencies --", "IR Inten --", "Atom  AN  X  Y  Z")
 // tables of NMR shifts, atomic charges or energies per atom under their heading ("1H NMR chemical shifts (ppm)", "NBO
 // charges", "Energy (Hartree)"); not on a line about coordinates or a Gaussian route line ("# B3LYP/6-31G(d) NMR")
-const reValueTable = /chemical\s+shifts?|shielding|\bppm\b|\bnmr\b|\bnbo\b|mulliken|hirshfeld|natural\s+(?:population|charges?)|\b(?:atomic|partial|esp|cm5|apt)\s+charges?\b|^(?:\S+\s+)?charges\s*(?:\([^)]*\))?$|^(?:electronic\s+|total\s+|relative\s+|free\s+)?energ(?:y|ies)\s*[(\[]\s*(?:hartrees?|a\.?u\.?|kcal\s*\/\s*mol|kj\s*\/\s*mol|ev)\s*[)\]]$/i;
-const reOtherTable = /hartrees?\s*\/\s*bohr|\bforces?\b|gradient|displacement|velocit|勾配|frequencies\s*--|red\.\s*masses\s*--|frc\s+consts\s*--|ir\s+inten\s*--|^\s*atom\s+an\b/i;
+const reValueTable = /chemical\s+shifts?|shielding|\bppm\b|\bnmr\b|\bnbo\b|mulliken|hirshfeld|natural\s+(?:population|charges?)|\b(?:atomic|partial|esp|cm5|apt)\s+charges?\b|^(?:\S+\s+)?charges\s*(?:\([^)]*\))?$|^(?:electronic\s+|total\s+|relative\s+|free\s+)?energ(?:y|ies)\s*[(\[]\s*(?:hartrees?|a\.?u\.?|(?:kcal|kj)\s*(?:\/\s*mol|mol\s*(?:-|−|\^-)?\s*1|mol⁻¹)|ev)\s*[)\]]$/i;
+const reOtherTable = /hartrees?\s*\/\s*bohr|frequencies\s*--|red\.\s*masses\s*--|frc\s+consts\s*--|ir\s+inten\s*--|^\s*atom\s+an\b/i;
+const reEnergyHead = /^(?:electronic\s+|total\s+|relative\s+|free\s+)?energ(?:y|ies)\s*[(\[]\s*(?:hartrees?|a\.?u\.?|(?:kcal|kj)\s*(?:\/\s*mol|mol\s*(?:-|−|\^-)?\s*1|mol⁻¹)|ev)\s*[)\]]$/i;
+const reOtherWord = /\bforces?\b|gradient|displacement|velocit|勾配/i;
+// Whether rows under the heading of a table of other values are the coordinates of a molecule all the same ("Conformer 1
+// for NMR calculation", "MMFF force field"): no two atoms closer than half the sum of their radii, and each atom bonded to
+// another (in angstrom or in Bohr). The three values of a table of shifts, charges or forces give points far apart or
+// on top of each other.
+function looksMolecule(atoms) {
+  const list = atoms.filter(a => a.el && a.el.z);
+  if (list.length < 2 || list.length > 2000) return false;
+  return [1, BOHR].some(f => {
+    const g = pieceGraph(f), p = list.map(a => coordsOf(a).map(v => v * f));
+    for (let i = 0; i < p.length; i++) for (let j = 0; j < i; j++) {
+      const d = Math.hypot(p[i][0] - p[j][0], p[i][1] - p[j][1], p[i][2] - p[j][2]);
+      if (d <= 0.5 * (covalentRadius(list[i].el.z) + covalentRadius(list[j].el.z))) return false;
+    }
+    g.add(list);
+    return g.degree.every(d => d > 0) && g.count <= Math.ceil(list.length / 3);
+  });
+}
 
 // Units written after a quantity: "coordinates (Å)", "E (a.u.)", "energy in atomic units", "Units=nm". A unit after a
 // coordinate word is the unit of the coordinates; one after an energy, dipole or length word is not, wherever it stands
@@ -605,24 +644,29 @@ const reCoordUnit = new RegExp(String.raw`(?:coordinat\w*|cartesian|geometr\w*|x
 const reAxisUnit = new RegExp(String.raw`(?<![\w])[XYZxyz]\s*(?:\(\s*(${UNIT})\s*\)|\[\s*(${UNIT})\s*\]|/\s*(${UNIT})(?![\w]))`, 'gi');
 const reOtherUnit = new RegExp(String.raw`(?<![\w])(?:[ΔΔ∆]?[EGH]|energ(?:y|ies)|enthalp(?:y|ies)|dipole(?:\s+moments?)?|(?:bond\s+)?lengths?|distances?|frequenc(?:y|ies)|wavelengths?)\s*(?:\(\s*(?:in\s+)?${UNIT}\s*\)|\[\s*(?:in\s+)?${UNIT}\s*\]|(?:in|/)\s*${UNIT}(?![\w]))`, 'gi');
 const reUnitsIs = /\bunits?\s*[=:]\s*(nm|pm)(?![\w])/i;
-const unitKind = u => /^(?:a\.?\s?u\.?|atomic|bohr)/i.test(u) ? 'bohr' : /^(?:[\u00C5\u212B]|angstr|\u00C5ngstr)/i.test(u) ? 'angstrom' : /^(?:nm|nanomet)/i.test(u) ? 'nm' : /^(?:pm|picomet)/i.test(u) ? 'pm' : null;
+// (written without points, the atomic unit is "au" or "AU": "Au" is gold, and "a U" is not a unit: "Coordinates in a U-shaped
+// pocket")
+const notAu = u => /^[aA]\s*[uU]$/.test(u) && u !== 'au' && u !== 'AU';
+const unitKind = u => notAu(u) ? null : /^(?:a\.?\s?u\.?|atomic|bohr)/i.test(u) ? 'bohr' : /^(?:[\u00C5\u212B]|angstr|\u00C5ngstr)/i.test(u) ? 'angstrom' : /^(?:nm|nanomet)/i.test(u) ? 'nm' : /^(?:pm|picomet)/i.test(u) ? 'pm' : null;
 // The unit of coordinates a line states: 'angstrom', 'bohr', 'nm', 'pm', null (none stated) or 'conflict' (two units
 // given for the coordinates). nm and pm count only after a coordinate word ("Coordinates (nm)") or as "Units = nm", so
 // a wavelength ("589.3 nm") is never taken for the unit.
 function unitOf(text) {
-  if (reNotCoordUnit.test(text)) return null;
-  if (/^\$coord/i.test(text)) return /angs/i.test(text) ? 'angstrom' : 'bohr';
-  // Gaussian route line with Units=AU or Units=Ang (not in a comment after !)
-  if (/^#/.test(text)) { text = text.replace(/!.*/, ''); if (gaussianUnits(text)) return gaussianUnits(text); }
-  // Molpro's table of atomic coordinates ("NR  ATOM  CHARGE  X  Y  Z") is in Bohr
-  if (/^nr\s+atom\s+charge\s+x\s+y\s+z$/i.test(text)) return 'bohr';
-  // the unit of an ORCA %coords block ("Units Angs")
-  if (/^units\s+angs$/i.test(text)) return 'angstrom';
-  // ORCA keyword line with Bohrs or Angs (a comment runs from # to the next # or the end of the line)
+  // ORCA keyword line with Bohrs or Angs (a comment runs from # to the next # or the end of the line); nothing else on
+  // the line is read ("! HF def2-SVP # Bohrs was tried #" is in angstrom)
   if (/^!/.test(text)) {
     const k = text.replace(/#[^#]*(?:#|$)/g, ' '), b = /(?:^|[\s!])bohrs(?=\s|$)/i.test(k), a = /(?:^|[\s!])angs(?=\s|$)/i.test(k);
-    if (a || b) return a && b ? 'conflict' : b ? 'bohr' : 'angstrom';
+    return a && b ? 'conflict' : b ? 'bohr' : a ? 'angstrom' : null;
   }
+  // a Gaussian route line with Units=AU or Units=Ang (not in a comment after !); a line starting with # says nothing
+  // else about the unit (an ORCA comment "# Bohrs")
+  if (/^#/.test(text)) return gaussianUnits(text.replace(/!.*/, ''));
+  // the unit of an ORCA %coords block ("Units Angs", "Units Bohrs # comment")
+  if (/^units\s+\w+(?:\s*#.*)?$/i.test(text)) { const w = /^units\s+(\w+)/i.exec(text)[1]; return /^angs/i.test(w) ? 'angstrom' : /^bohr/i.test(w) ? 'bohr' : null; }
+  if (reNotCoordUnit.test(text)) return null;
+  if (/^\$coord/i.test(text)) return /angs/i.test(text) ? 'angstrom' : 'bohr';
+  // Molpro's table of atomic coordinates ("NR  ATOM  CHARGE  X  Y  Z") is in Bohr
+  if (/^nr\s+atom\s+charge\s+x\s+y\s+z$/i.test(text)) return 'bohr';
   const said = new Set([...text.matchAll(reCoordUnit)].map(m => unitKind(m[1] || m[2] || m[3] || m[4])).filter(Boolean));
   for (const m of text.matchAll(reAxisUnit)) { const u = unitKind(m[1] || m[2] || m[3]); if (u) said.add(u); }
   const m = reUnitsIs.exec(text); if (m) said.add(m[1].toLowerCase());
@@ -635,7 +679,9 @@ function unitOf(text) {
   // "a.u." with a word about coordinates, or alone on a line (an XYZ comment line "a.u."); not on a line about an
   // energy where it does not follow the coordinate word ("Geometry of water; free energy is given in a.u.")
   const energyToo = reEnergyWord.test(au.replace(/a\.u\./gi, ' '));
-  if (reBohr.test(rest) || (reAu.test(au) && ((reCoordWord.test(rest) && !energyToo) || unitOnly(rest)))) return 'bohr';
+  // ("AU" without points in a line written in capitals is as likely gold: "CARTESIAN COORDINATES OF THE AU COMPLEX")
+  const auHere = reAu.test(au) && !(!/[a-z]/.test(au) && !/[aA]\.\s?[uU]|ATOMIC\s+UNIT|原子単位/.test(au));
+  if (reBohr.test(rest) || (auHere && ((reCoordWord.test(rest) && !energyToo) || unitOnly(rest)))) return 'bohr';
   if (reAngstrom.test(rest)) return 'angstrom';
   return null;
 }
@@ -649,12 +695,12 @@ export function plainTitle(name, unit) {
   const u = unitOf(s.replace(/\s+/g, ' ').trim());
   if (u === null || u === unit) return s;
   // "(coordinates in Bohr)" leaves "(coordinates )": the brackets go too
-  const out = s.replace(reUnitWord, ' ').replace(/[(\[]\s*(?:(?:cartesian|xyz)\s+)?(?:coordinates?|geometry)?\s*[)\]]/gi, ' ').replace(/\s+/g, ' ').replace(/^[\s,;:]+|[\s,;:]+$/g, '');
+  const out = s.replace(reUnitWord, w => { const u = /([aA]\s*[uU])\s*[)\]]?\s*$/.exec(w); return u && notAu(u[1]) ? w : ' '; }).replace(/[(\[]\s*(?:(?:cartesian|xyz)\s+)?(?:coordinates?|geometry)?\s*[)\]]/gi, ' ').replace(/\s+/g, ' ').replace(/^[\s,;:]+|[\s,;:]+$/g, '');
   return unitOf(out) === null ? out : 'structure';
 }
 
 // "All coordinates are in Bohr.", "Cartesian coordinates (Å)": a statement of the unit, not a name.
-const unitOnly = text => !/[A-Za-z0-9\u3040-\u30FF\u4E00-\u9FFF]/.test(text.replace(/\b(?:all|are|is|in|of|the|given|reported|listed|units?|cartesian|coordinates?|optimized|geometr(?:y|ies)|xyz|bohrs?|angstroe?ms?|nm|pm|\u00C5ngstr\u00F6ms?|atomic|a\.?u\.?)\b/gi, '').replace(/[\u00C5\u212B]|座標|単位|ボーア|オングストローム|原子単位|直交|は|の|で|す|を|示|。/g, ''));
+const unitOnly = text => !/[A-Za-z0-9\u3040-\u30FF\u4E00-\u9FFF]/.test(text.replace(/(?<![\w])(?:[aA]\.\s?[uU]\.?|au|AU)(?![\w])/g, '').replace(/\b(?:all|are|is|in|of|the|given|reported|listed|units?|cartesian|coordinates?|optimized|geometr(?:y|ies)|xyz|bohrs?|angstroe?ms?|nm|pm|\u00C5ngstr\u00F6ms?|atomic)\b/gi, '').replace(/[\u00C5\u212B]|座標|単位|ボーア|オングストローム|原子単位|直交|は|の|で|す|を|示|。/g, ''));
 
 // a method and basis set ("B3LYP/6-31G(d)", "ωB97X-D/def2-TZVP (SMD, DCM)")
 const reGapFile = /\.(?:log|out|gjf|com|xyz|fchk|chk)\b/i;
@@ -879,8 +925,9 @@ function parseSegment(lines, options, file) {
   if (f) {
     r = { structures: [], fixes: f.fixes, unread: f.unread, ignored: [], notices: [{ kind: 'format', format: f.format }, ...f.notices], lines: lines.length };
     for (const s of f.structures) {
-      const unit = options.unit === 'angstrom' || options.unit === 'bohr' ? options.unit : s.unit, k = unit === 'bohr' ? BOHR : 1;
-      r.structures.push({ name: s.name, atoms: s.rows.map(a => ({ ...a, x: a.x * k, y: a.y * k, zc: a.zc * k })), unit, unitStated: true, declared: s.declared ?? null, input: s.input ?? null, charge: s.charge, mult: s.mult, from: s.from, to: s.to, format: f.format });
+      // (the unit of a file format is fixed: a unit chosen on the page does not change it)
+      const unit = s.unit, k = unit === 'bohr' ? BOHR : 1;
+      r.structures.push({ name: s.name, atoms: s.rows.map(a => ({ ...a, x: a.x * k, y: a.y * k, zc: a.zc * k })), unit, unitStated: true, unitFixed: true, declared: s.declared ?? null, input: s.input ?? null, charge: s.charge, mult: s.mult, from: s.from, to: s.to, format: f.format });
     }
   } else r = parseLines(lines, options);
   if (file) { const base = file.replace(/\.[A-Za-z0-9]{1,6}$/, ''); for (const s of r.structures) { if (!s.name) s.name = base; s.file = file; } }
@@ -1491,7 +1538,7 @@ function classifyText(ctx) {
     // a charge and multiplicity line may end with a comment ("0 3 ! triplet") and the charge may have a plus sign
     // ("+1 2", Gaussian input)
     let t = tokens[i];
-    const bang = t.findIndex(x => x.startsWith('!'));
+    const bang = t.findIndex(x => x.startsWith('!') || x.startsWith('#'));
     if (bang === 2 && /^[+-]?\d{1,2}$/.test(t[0]) && /^\d{1,2}$/.test(t[1])) t = t.slice(0, 2);
     const isInt = x => /^[+-]?\d{1,4}$/.test(x);
     if (reSeparator.test(s)) r.kind = 'separator';
@@ -1589,6 +1636,8 @@ function markRouteUnits(ctx) {
     for (; k < N && rec[k].cls === 'text' && rec[k].kind !== 'chargeMult' && k - i <= 20; k++) parts.push(cleaned[k].text.replace(/!.*/, ''));
     if (k < N && rec[k].kind === 'chargeMult' && parts.length > 1) parts.pop();
     const u = gaussianUnits(parts.join(' ')); if (u) rec[i].unit = u;
+    // (a continuation line "Units=AU" is part of the route, not a heading for the inputs after it)
+    if (u) for (let c = i + 1; c < i + parts.length; c++) if (!/^!/.test(cleaned[c].text)) delete rec[c].unit;
     i = k - 1;
   }
 }
@@ -1630,12 +1679,13 @@ function atomRuns(ctx, doubleSpaced) {
       if (rec[k].kind === 'chargeMult' || (rec[k].kind === 'count' && rec[k].count === atoms.length)) break;
       seen++;
       const h = cleaned[k].text;
-      if (tokens[k].length > 8 || /[.\u3002]$/.test(h)) continue;
-      if (reOtherTable.test(h)) { other = true; break; }
+      const short = tokens[k].length <= 8 && !/[.\u3002]$/.test(h);
+      if (short && reOtherTable.test(h)) { other = true; break; }
       // a heading of coordinates ends the search: a title of NMR above it is not the heading of these rows
       if (reCoordWord.test(h)) break;
-      // (rows of these tables are reported as not read)
-      if (reValueTable.test(h) && !xyzComment && !/^[#!%]/.test(h)) { other = 'valueTable'; break; }
+      // (rows of these tables are reported as not read; rows that make a molecule are read as a structure under a title
+      // with these words)
+      if ((reValueTable.test(h) || reOtherWord.test(h)) && !/^[#!%]/.test(h)) { if (!(xyzComment && short) && !looksMolecule(atoms)) other = 'valueTable'; break; }
     }
     if (other) { for (let k = i; k < j; k++) rec[k] = { cls: 'text', kind: 'other', ...(other === 'valueTable' && rec[k].cls !== 'cont' ? { suspect: 'valueTable' } : {}) }; i = j - 1; continue; }
     runs.push({ from: i, to: j - 1, lastAtom: last, atoms });
@@ -1658,7 +1708,9 @@ function buildStructures(ctx, runs) {
   const scanUnits = upTo => {
     for (let k = unitLine + 1; k < upTo; k++) if (rec[k].cls === 'text' && rec[k].unit) {
       const text = cleaned[k].text;
-      if (!reCoordWord.test(text) && !unitOnly(text)) { localUnit = rec[k].unit; localAt = k; }
+      // (the unit of an input, on its route or keyword line or in its %coords block, holds for that input only: a second
+      // job after --Link1-- is read in its own unit)
+      if ((!reCoordWord.test(text) && !unitOnly(text)) || /^[#!]|^units\s/i.test(text)) { localUnit = rec[k].unit; localAt = k; }
       else { unitNow = rec[k].unit; unitAt = k; localUnit = null; }
     }
     unitLine = Math.max(unitLine, upTo - 1);
@@ -1682,19 +1734,26 @@ function buildStructures(ctx, runs) {
     }
     let chargeLine = false;
     for (let k = start - 1, seen = 0; k > prevEnd && seen < 12; k--) { if (rec[k].cls === 'blank') continue; seen++; if (rec[k].kind === 'chargeMult') { charge = rec[k].charge; mult = rec[k].mult; orca = !!rec[k].orca; chargeLine = true; break; } }
+    // the atoms of an ORCA %coords block ("%coords ⏎ CTyp xyz ⏎ ... ⏎ coords"): its ghost atoms (H:) are left out too
+    if (start > 0 && /^coords$/i.test(cleaned[start - 1].text.trim())) orca = true;
     for (let k = start - 1, seen = 0; k > prevEnd && seen < 8; k--) {
       const q = rec[k]; if (q.cls !== 'text') continue;
-      if (q.kind !== 'other' || q.suspect || reNotCoordUnit.test(cleaned[k].text)) { if (q.kind !== 'separator') seen++; continue; }
+      if (q.kind !== 'other' || q.suspect || reOtherTable.test(cleaned[k].text)) { if (q.kind !== 'separator') seen++; continue; }
+      // the heading of an energy whose value is on the next line ("Energy (Hartree) ⏎ -79.823456") is not the name
+      if (reEnergyHead.test(cleaned[k].text.trim())) continue;
       // column headings copied one per line ("Symbol ⏎ X ⏎ Y ⏎ Z", Gaussian's "Center ⏎ Atomic ⏎ ... ⏎ Z") or in one
       // line ("Atom X Y Z") are not the name, and the title above them is still looked for
       if (reColumnHead.test(cleaned[k].text.trim()) || reXYZHeads.test(cleaned[k].text.trim())) continue;
       // the lines of an ORCA %coords block ("%coords", "CTyp xyz", "Units Angs", "coords") are not the name
       if (/^(?:%coords|ctyp\s+\w+|units\s+\w+|coords|end)$/i.test(cleaned[k].text.trim())) continue;
+      // nor the keyword line of an ORCA input or the Link 0 lines of a Gaussian input ("! B3LYP def2-SVP", "%mem=8GB")
+      if (/^[!%]/.test(cleaned[k].text.trim())) continue;
       seen++;
       if (q.unit && unitOnly(cleaned[k].text)) continue;
       // charge and multiplicity in the title line are taken from the whole line, before an energy is cut off the name
       const cm = chargeMultOf(rawLines[k]);
-      name = nameOf(cm ? cm.rest : rawLines[k]);
+      // (the comment line above an ORCA input, "# Water dimer", names it without the #)
+      name = nameOf((cm ? cm.rest : rawLines[k]).replace(orca ? /^\s*#\s*/ : /^$/, ''));
       // used when no "0 1" line gives them; a charge and a multiplicity on lines of their own ("Charge = -2 ⏎
       // Multiplicity = 1") are both taken. What is not stated stays null.
       if (cm && !chargeLine) { charge ??= cm.charge; mult ??= cm.mult; }
@@ -1702,7 +1761,15 @@ function buildStructures(ctx, runs) {
       if (/^[+\-−](?:\s|$)/.test(name) && k > prevEnd + 1 && rec[k - 1].cls === 'text' && rec[k - 1].kind === 'other' && !rec[k - 1].pageHead) {
         const above = nameOf(rawLines[k - 1]); if (above) { name = `${above}${name[0]} ${name.slice(1).trim()}`.trim().slice(0, 120); rec[k - 1].usedAsName = true; }
       }
-      if (name) { q.usedAsName = true; break; }
+      if (name) {
+        q.usedAsName = true;
+        // a charge or a multiplicity on a line of its own just above the name ("Charge = -1 ⏎ Multiplicity = 2 ⏎ Water anion")
+        if (!chargeLine) for (let a = k - 1; a > prevEnd && a >= k - 2 && rec[a].cls === 'text' && rec[a].kind === 'other'; a--) {
+          const c = chargeMultOf(rawLines[a]); if (!c || /[A-Za-z0-9]/.test(c.rest.replace(/\b(?:and|with)\b/gi, ''))) break;
+          charge ??= c.charge; mult ??= c.mult; rec[a].usedAsName = true;
+        }
+        break;
+      }
       // lines of energies do not use up the lines looked through (a title above six energies and their units)
       if (reEnergyWord.test(cleaned[k].text) || /^\(\s*(?:au|a\.u\.|hartrees?)\s*\)/i.test(cleaned[k].text)) seen--;
       // a line with only the charge and multiplicity ("Charge = +1 Multiplicity = 1"): the name is looked for above it
@@ -1720,6 +1787,9 @@ function buildStructures(ctx, runs) {
         // (a lone number right above atom lines, with no comment line as an XYZ block has, is a page number when the atoms
         // after it are still short of the count above)
         if (g.length > 6 || g.some(k => rec[k].kind === 'count' && (!rec[k].page || (rec[k].count === runs[e + 1].atoms.length && !(k + 1 === runs[e + 1].from && total + runs[e + 1].atoms.length <= declared))))) break;
+        // past a number (a page number, or the number of another compound: "12 ⏎ water ⏎ 13 ⏎ ethanol" with 3 + 9
+        // atoms), the rows go on only when they are bonded to the atoms above
+        if (g.some(k => rec[k].kind === 'count') && ![1, BOHR].some(f => joinsOn(runs.slice(r, e + 1).flatMap(x => x.atoms), runs[e + 1].atoms, f))) break;
         e++; total += runs[e].atoms.length;
       }
       if (total === declared) { for (let k = r + 1; k <= e; k++) members.push(runs[k]); end = e; count = total; }
@@ -1828,9 +1898,12 @@ function buildStructures(ctx, runs) {
     let unit = unitRead(), stated = unit !== null, unitProblem = unitCur() === 'conflict' ? 'conflict' : null;
     const problemAt = unitCurAt();
     const rows = members.flatMap(m => m.atoms);
+    // (the unit of ORCA's table in atomic units, Turbomole's $coord and Molpro's table is fixed by the program: a unit chosen
+    // on the page does not change it)
+    const fixedUnit = rows.some(a => a.bohr) || (problemAt >= 0 && unit && /^\$coord|^nr\s+atom\s+charge\s/i.test(cleaned[problemAt].text));
     if (rows.some(a => a.bohr)) { unit = 'bohr'; stated = true; unitProblem = null; }
     // a unit chosen on the page settles two units given for the coordinates
-    if (options.unit === 'angstrom' || options.unit === 'bohr') { unit = options.unit; stated = true; unitProblem = null; }
+    if ((options.unit === 'angstrom' || options.unit === 'bohr') && !fixedUnit) { unit = options.unit; stated = true; unitProblem = null; }
     if (!unit) unit = 'angstrom';
     const f = unitScale(unit), atoms = [], partOf = new Map();
     for (const a of rows) {
@@ -1860,7 +1933,7 @@ function buildStructures(ctx, runs) {
     const lone = declared === null && ((rows.length === 1 && rows[0].extraColumns && !rows[0].known) || (rows.length && rows.every(a => a.zOnly && hartrees(a.coords))));
     if (lone) for (const a of rows) unread.push({ line: a.line, text: rawLines[a.line - 1].trim(), reason: 'unclear' });
     if (atoms.length && !serialZ && !lone) {
-      const s = { name, atoms, unit, unitStated: stated, declared, charge, mult, from: start + 1, to: last.to + 1 };
+      const s = { name, atoms, unit, unitStated: stated, declared, charge, mult, from: start + 1, to: last.to + 1, ...(fixedUnit ? { unitFixed: true } : {}) };
       if (unitProblem) { s.unitProblem = unitProblem; notices.push({ kind: 'unitProblem', structure: structures.length, unit: unitProblem, line: problemAt + 1, text: rawLines[problemAt].trim() }); }
       const pdbNames = [...new Set(rows.filter(a => a.el.ambiguous && !(orca && a.el.ghost)).map(a => a.el.ambiguous))];
       if (pdbNames.length) notices.push({ kind: 'pdbName', structure: structures.length, names: pdbNames });

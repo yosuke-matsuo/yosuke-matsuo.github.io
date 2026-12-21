@@ -14,9 +14,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 // the folder that holds coord3d/: the website repository (two levels up) or a release copy (one level up)
 const root = (() => { let d = path.dirname(fileURLToPath(import.meta.url)); for (let i = 0; i < 3; i++, d = path.dirname(d)) if (fs.existsSync(path.join(d, 'coord3d', 'parse.js'))) return d; throw Error('coord3d/ not found'); })();
 const load = f => import(pathToFileURL(path.join(root, ...f.split('/'))).href);
-const { parseCoordinates, cleanLine, elementOf, readAtom } = await load('coord3d/parse.js');
-const { analyze, formulaText, molecularWeight, findBonds, spinPossible, summarizeFixes, lineRanges, distance, angle, dihedral, mirrorImage, superpose } = await load('coord3d/analyze.js');
-const { toXyz, toXyzAll, toGjf, toOrca, toCsv, toPdb, toMol, toSdf, toMol2, fileName } = await load('coord3d/export.js');
+const { parseCoordinates, cleanLine, elementOf, readAtom, plainTitle } = await load('coord3d/parse.js');
+const { analyze, formulaText, molecularWeight, findBonds, spinPossible, summarizeFixes, lineRanges, distance, angle, dihedral, mirrorImage, superpose, FIX_ORDER } = await load('coord3d/analyze.js');
+const { toXyz, toXyzAll, toGjf, toOrca, toCsv, toPdb, toMol, toSdf, toMol2, fileName, gaussianUnits } = await load('coord3d/export.js');
 const { perceiveBondOrders, checkInputBonds } = await load('coord3d/bondorder.js');
 const { setPngDpi, crc32, paletteColor } = await load('coord3d/figure.js');
 const { BOHR, SYMBOLS, covalentRadius } = await load('coord3d/elements.js');
@@ -695,7 +695,7 @@ test('files: one version string, pages up to date, licenses present', () => {
   assert.match(fs.readFileSync(path.join(root, 'coord3d', 'vendor', '3Dmol-min.js.LICENSE.txt'), 'utf8'), /3dmol v2\.5\.5/);
   // dependencies bundled in 3Dmol-min.js, whose notices are not in the 3Dmol.js license file
   const third = fs.readFileSync(path.join(root, 'coord3d', 'vendor', '3Dmol-third-party-LICENSES.txt'), 'utf8');
-  for (const who of ['Vitaly Puzrin and Andrei Tuputcyn', 'Photopea', 'cheminfo', 'Michaël Zasso', 'Jean-loup Gailly and Mark Adler']) assert.ok(third.includes(who), who);
+  for (const who of ['Vitaly Puzrin and Andrei Tuputcyn', 'Photopea', 'cheminfo', 'Michaël Zasso', 'Jean-loup Gailly and Mark Adler', 'mmtf-javascript', 'msgpack-js-browser', 'Rendu', 'Mol*']) assert.ok(third.includes(who), who);
   for (const page of ['index.html', 'en/index.html']) assert.match(fs.readFileSync(path.join(root, 'coord3d', page), 'utf8'), /href="(\.\.\/)?vendor\/3Dmol-third-party-LICENSES\.txt"/);
 });
 
@@ -2100,8 +2100,8 @@ const WROWS = rows(WATER);
 const brief = text => { const r = parseCoordinates(text); return r.structures.map(s => ({ name: s.name, unit: s.unit, charge: s.charge, mult: s.mult, n: s.atoms.length })); };
 
 test('review 1.0.0: units, gold and a.u., titles written out without another unit', async () => {
-  const { plainTitle } = await load('coord3d/parse.js');
-  const { gaussianUnits, orcaUnits } = await load('coord3d/export.js');
+
+  const { orcaUnits } = await load('coord3d/export.js');
   // Au is gold, not a.u.
   assert.equal(brief('Water Au cluster\n' + WROWS)[0].unit, 'angstrom');
   assert.equal(brief('Coordinates in a.u.\n' + WROWS)[0].unit, 'bohr');
@@ -2252,4 +2252,168 @@ test('review 1.0.0: bonds of a MOL file that are equivalent to the inferred ones
   assert.equal(check(mol(F, [[1, 2, 2], [1, 3, 2], [1, 4, 1]]), -1), 'inputCharge');
   assert.equal(check(mol([['C', 0, 0, 0], ['O', 1.128, 0, 0]], [[1, 2, 2]]), 0), 'inputOrder');
   assert.equal(check(mol([['C', 0, 0, 0], ['O', 1.128, 0, 0]], [[1, 2, 3]], [[1, -1], [2, 1]]), 0), null);
+});
+
+// ---- second review before 1.0.0 (all inputs made up) ----
+const W2 = 'O 0.0000 0.0000 0.1173\nH 0.0000 0.7572 -0.4692\nH 0.0000 -0.7572 -0.4692';
+const ETH2 = 'C -0.0476 0.5638 0.0000\nC -1.2332 -0.3818 0.0000\nO 1.1497 -0.2050 0.0000\nH -0.0897 1.2116 0.8826\nH -0.0897 1.2116 -0.8826\nH -2.1709 0.1781 0.0000\nH -1.2077 -1.0216 0.8818\nH -1.2077 -1.0216 -0.8818\nH 1.9011 0.3940 0.0000';
+const read2 = (t, o) => parseCoordinates(t, o).structures;
+
+test('review 2: coordinates under a title with words of other tables are read; the tables are not', () => {
+  for (const title of ['Conformer 1 for NMR calculation', '1a-conf2 (NMR)', 'TS2 (NBO analysis performed)', 'Conformer 2, MMFF force field', 'TS1 after displacement along the imaginary mode']) {
+    const s = read2(`${title}\n${ETH2}`);
+    assert.equal(s.length, 1, title); assert.equal(s[0].atoms.length, 9, title); assert.equal(s[0].name, title);
+  }
+  // the heading of an energy whose value is on the next line is not the name
+  assert.equal(read2(`Compound 1\nEnergy (Hartree)\n-79.823456\n${ETH2}`)[0].name, 'Compound 1');
+  // an XYZ block whose comment line has such words, also one Coord3D wrote
+  assert.equal(read2(`3\nforce calculation on water\n${W2}`)[0].atoms.length, 3);
+  assert.equal(read2(toXyz(read2(W2)[0], 'MMFF force field conformer 3'))[0].atoms.length, 3);
+  assert.equal(read2(`9\n\nEthanol (NMR)\n${ETH2}`)[0].atoms.length, 9);
+  // tables of charges and shifts, also under a long heading or one ending with a period, are reported as not read
+  for (const t of ['Mulliken charges.\nO -0.6543 0.1234 0.2345\nH 0.3271 0.1111 0.2222\nH 0.3272 0.1111 0.2222',
+    'Table S3. Calculated and experimental 13C NMR chemical shifts for compounds 1 and 2\nC1 12.3456 23.4567 34.5678\nC2 22.3456 33.4567 44.5678',
+    'Relative energies (kcal mol-1)\nC 12.3456 23.4567 34.5678\nC 22.3456 33.4567 44.5678']) {
+    const r = parseCoordinates(t); assert.equal(r.structures.length, 0, t); assert.ok(r.unread.length >= 2, t);
+  }
+});
+
+test('review 2: units (Au, AU, a U, jobs after --Link1--, ORCA comments, fixed units of formats)', () => {
+  const d = s => distance(s.atoms[0], s.atoms[1]);
+  // gold is not the atomic unit
+  for (const t of ['Geometry in Au cluster\nAu 0.0000 0.0000 0.0000\nAu 2.8800 0.0000 0.0000', 'CARTESIAN COORDINATES OF THE AU COMPLEX\nAu 0.0 0.0 0.0\nAu 2.88 0.0 0.0'])
+    { const s = read2(t)[0]; assert.equal(s.unit, 'angstrom', t); assert.ok(close(d(s), 2.88, 1e-9)); }
+  assert.equal(read2('Coordinates in a U-shaped pocket\nC 0 0 0\nO 1.23 0 0')[0].unit, 'angstrom');
+  // "Au (Bohr)" names the structure, and its unit holds for it only
+  const two = read2('1\nAu (Bohr)\nAu 0.0000 0.0000 0.0000\n2\nH2\nH 0.0000 0.0000 0.0000\nH 0.0000 0.0000 0.7400');
+  assert.equal(two[0].name, 'Au (Bohr)'); assert.equal(two[0].unit, 'bohr'); assert.equal(two[1].unit, 'angstrom');
+  assert.equal(plainTitle('Water Au cluster (Bohr)', 'angstrom'), 'Water Au cluster');
+  assert.equal(plainTitle('Geometry in Au cluster (Bohr)', 'angstrom'), 'Geometry in Au cluster');
+  // the unit of a Gaussian job holds for that job only
+  const jobs = read2('#p HF/STO-3G\nUnits=AU\n\nJob1\n\n0 1\nH 0.0 0.0 0.0\nH 0.0 0.0 1.4\n\n--Link1--\n#p HF/STO-3G\n\nJob2\n\n0 1\nH 0.0 0.0 0.0\nH 0.0 0.0 0.74');
+  assert.equal(jobs[0].unit, 'bohr'); assert.equal(jobs[1].unit, 'angstrom'); assert.ok(close(d(jobs[1]), 0.74, 1e-9));
+  assert.equal(gaussianUnits('# B3LYP/6-31G(d) Units=AU Units=Ang'), 'conflict');
+  assert.equal(gaussianUnits('# HF Units=Ang Units=AU'), 'conflict');
+  assert.equal(toGjf(read2(W2)[0], 'w', { route: '# HF Units=AU Units=Ang' }), null);
+  // ORCA: Bohrs in a comment is not read; Bohrs before a comment is
+  assert.equal(read2(`! HF def2-SVP # Bohrs was tried #\n* xyz 0 1\n${W2}\n*`)[0].unit, 'angstrom');
+  assert.equal(read2(`! Bohrs # force calculation #\n* xyz 0 1\n${W2}\n*`)[0].unit, 'bohr');
+  // the unit chosen on the page does not change the unit of a file format, $coord or an ORCA table in atomic units
+  const mol = 'water\n  made\n\n  3  2  0  0  0  0  0  0  0  0999 V2000\n    0.0000    0.0000    0.1173 O   0  0  0  0  0  0  0  0  0  0  0  0\n    0.0000    0.7572   -0.4692 H   0  0  0  0  0  0  0  0  0  0  0  0\n    0.0000   -0.7572   -0.4692 H   0  0  0  0  0  0  0  0  0  0  0  0\n  1  2  1  0\n  1  3  1  0\nM  END\n';
+  const m = read2(mol, { unit: 'bohr' })[0]; assert.equal(m.unit, 'angstrom'); assert.ok(close(distance(m.atoms[0], m.atoms[1]), 0.9584, 1e-3));
+  const c = read2('$coord\n 0.0 0.0 0.2217 o\n 0.0 1.4309 -0.8867 h\n 0.0 -1.4309 -0.8867 h\n$end', { unit: 'angstrom' })[0];
+  assert.equal(c.unit, 'bohr'); assert.ok(close(distance(c.atoms[0], c.atoms[1]), 0.9584, 1e-3));
+  // Molden: a unit in brackets with spaces
+  assert.equal(read2('[Molden Format]\n[Atoms] ( Angs )\nO 1 8 0.0000 0.0000 0.1173\nH 2 1 0.0000 0.7572 -0.4692\nH 3 1 0.0000 -0.7572 -0.4692')[0].unit, 'angstrom');
+});
+
+test('review 2: lines copied from PDFs', () => {
+  // a right half with numbered labels or another minus sign is a second structure
+  for (const t of ['O 0.0000 0.0000 0.1173\tO1 5.0000 0.0000 0.1173\nH 0.0000 0.7572 -0.4692\tH1 5.0000 0.7572 -0.4692\nH 0.0000 -0.7572 -0.4692\tH2 5.0000 -0.7572 -0.4692',
+    'O 0.0000 0.0000 0.1173\tO 5.0000 0.0000 0.1173\nH 0.0000 0.7572 \u20130.4692\tH 5.0000 0.7572 \u20130.4692\nH 0.0000 \u20130.7572 \u20130.4692\tH 5.0000 \u20130.7572 \u20130.4692'])
+    assert.deepEqual(read2(t).map(s => s.atoms.length), [3, 3], t);
+  // a minus sign of a PDF in an exponent
+  same(read2('O 0.0000 0.0000 1.173E\u221201\nH 0.0000 0.7572 -0.4692\nH 0.0000 -0.7572 -0.4692')[0], [['O', 0, 0, 0.1173], ['H', 0, 0.7572, -0.4692], ['H', 0, -0.7572, -0.4692]]);
+  // three positive numbers joined
+  const e = read2(ETH2.replace('H -0.0897 1.2116 0.8826', 'H 1.2213000.8867000.889500'));
+  assert.equal(e.length, 1); assert.equal(e[0].atoms.length, 9); assert.deepEqual([e[0].atoms[3].x, e[0].atoms[3].y, e[0].atoms[3].zc], [1.2213, 0.8867, 0.8895]);
+  // "0" for a coordinate on an axis in layouts that name the element twice
+  for (const t of ['O1 O 0 0 0.1173\nH1 H 0 0.7572 -0.4692\nH2 H 0.0000 -0.7572 -0.4692', '1 O 8 0.0000 0.0000 0.1173\n2 H 1 0 0.7572 -0.4692\n3 H 1 0.0000 -0.7572 -0.4692'])
+    same(read2(t)[0], [['O', 0, 0, 0.1173], ['H', 0, 0.7572, -0.4692], ['H', 0, -0.7572, -0.4692]]);
+  // the number of a compound is not a number of atoms that joins two structures
+  assert.deepEqual(read2(`12\n${W2}\n\n13\n${ETH2}`).map(s => s.atoms.length), [3, 9]);
+  // ghost atoms of an ORCA %coords block
+  assert.equal(read2(`%coords\n ctyp xyz\n charge 0\n mult 1\n units angs\n coords\n${W2}\nH: 3.0 3.0 3.0\n end\nend`)[0].atoms.length, 3);
+});
+
+test('review 2: names, charges and multiplicities', () => {
+  const s = read2(W2)[0];
+  // an ORCA input written by Coord3D keeps its name; the keyword line is not a name
+  const o = read2(toOrca(s, 'ethanol', { keywords: '! B3LYP def2-SVP', charge: 0, mult: 1 }))[0]; assert.equal(o.name, 'ethanol');
+  const k = read2(`! B3LYP def2-SVP Opt\n* xyz 0 1\n${W2}\n*`)[0]; assert.equal(k.name, '');
+  // a Gaussian title does not start with ! or @
+  assert.equal(toGjf(s, '! B3LYP def2-SVP Opt', { route: '# HF' }).split('\n')[2], 'B3LYP def2-SVP Opt');
+  assert.equal(toGjf(s, '@file', { route: '# HF' }).split('\n')[2], 'file');
+  // a charge or multiplicity on lines of their own on either side of the name
+  for (const t of [`Charge = -1\nMultiplicity = 2\nWater anion\n${W2}`, `Charge = -1\nwater\nMultiplicity = 2\n${W2}`, `charge -1 mult 2\nWater\n${W2}`]) {
+    const x = read2(t)[0]; assert.equal(x.charge, -1, t); assert.equal(x.mult, 2, t);
+  }
+  const c = read2(`Water\n0 3 # triplet\n${W2}`)[0]; assert.equal(c.name, 'Water'); assert.equal(c.mult, 3);
+});
+
+test('review 2: elements and bond tables of file formats', () => {
+  const syms = t => read2(t)[0].atoms.map(a => a.sym);
+  // PQR of Open Babel: the element is the last item
+  assert.deepEqual(syms('HETATM    1 CU   UNL     1       0.000   0.000   0.000  0.00000000   2.000 Cu  \nHETATM    2 CL   UNL     1       2.200   0.000   0.000  0.00000000   1.750 Cl  \nHETATM    3 LI   UNL     1       0.000   4.000   0.000  0.00000000   1.810 Li  \nHETATM    4 RH   UNL     2       0.000  -4.000   0.000  0.00000000   2.000 Rh  \nEND'), ['Cu', 'Cl', 'Li', 'Rh']);
+  // PDB whose columns were lost: HO1 is H, CF1 is not californium; an element before a charge
+  assert.deepEqual(syms('HETATM 1 C1 LIG A 1 0.000 0.000 0.000\nHETATM 2 HO1 LIG A 1 1.000 0.000 0.000\nHETATM 3 CF1 LIG A 1 2.000 0.000 0.000\nEND'), ['C', 'H', 'C']);
+  const q = read2('HETATM 1 SI LIG A 1 0.000 0.000 0.000 1.00 0.00 S 1+\nEND')[0]; assert.equal(q.atoms[0].sym, 'S'); assert.equal(q.charge, 1);
+  // MOL2: a metal with its own type, a numbered ion name, an unnamed molecule, an empty bond table
+  assert.deepEqual(syms('@<TRIPOS>MOLECULE\nheme\n 1 0 0 0 0\nSMALL\nNO_CHARGES\n\n@<TRIPOS>ATOM\n 1 FE 0.0000 0.0000 0.0000 fe 1 HEM 0.0000'), ['Fe']);
+  assert.deepEqual(syms('@<TRIPOS>MOLECULE\nsalt\n2 0 0 0 0\nSMALL\nNO_CHARGES\n@<TRIPOS>ATOM\n1 NA1 0.000 0.000 0.000 NA 1 NA\n2 CL1 2.800 0.000 0.000 CL 2 CL'), ['Na', 'Cl']);
+  const u = read2('@<TRIPOS>MOLECULE\n\n 3 2 0 0 0\nSMALL\nNO_CHARGES\n\n@<TRIPOS>ATOM\n 1 O1 0.0000 0.0000 0.1173 O.3 1 UNL1 0.0000\n 2 H1 0.0000 0.7572 -0.4692 H 1 UNL1 0.0000\n 3 H2 0.0000 -0.7572 -0.4692 H 1 UNL1 0.0000\n@<TRIPOS>BOND\n 1 1 2 1\n 2 1 3 1')[0];
+  assert.equal(u.name, ''); assert.equal(u.declared, 3); assert.equal(u.input.unchecked, false);
+  const h2 = read2('@<TRIPOS>MOLECULE\ntwo H atoms\n2 0 0 0 0\nSMALL\nNO_CHARGES\n@<TRIPOS>ATOM\n1 H1 0.000 0.000 0.000 H\n2 H2 0.740 0.000 0.000 H\n@<TRIPOS>BOND\n')[0];
+  const r = perceiveBondOrders(h2.atoms, analyze(h2).bonds, 0, 1); assert.equal(checkInputBonds(analyze(h2).bonds, h2.input, r, 0, h2.atoms).reason, 'inputBond');
+  // CIF without type symbols: the formula decides FE1, PD1, SI1; without it they are reported
+  const cif = f => `data_t\n${f}_cell_length_a 10\n_cell_length_b 10\n_cell_length_c 10\n_cell_angle_alpha 90\n_cell_angle_beta 90\n_cell_angle_gamma 90\nloop_\n_atom_site_label\n_atom_site_fract_x\n_atom_site_fract_y\n_atom_site_fract_z\nFE1 0 0 0\nPD1 0.3 0 0\nSI1 0 0.3 0\nC1 0 0 0.3`;
+  assert.deepEqual(syms(cif("_chemical_formula_sum 'C Fe Pd Si'\n")), ['Fe', 'Pd', 'Si', 'C']);
+  assert.deepEqual(parseCoordinates(cif('')).notices.find(n => n.kind === 'labelOne').names, ['FE', 'PD', 'SI']);
+  assert.deepEqual(syms('data_test\nloop_\n_atom_site.label_atom_id\n_atom_site.label_comp_id\n_atom_site.Cartn_x\n_atom_site.Cartn_y\n_atom_site.Cartn_z\nCA MSE 0 0 0\nSE MSE 2 0 0\nO MSE 0 2 0'), ['C', 'Se', 'O']);
+  // fchk with empty arrays: no exception
+  assert.equal(parseCoordinates('empty\nSP RHF STO-3G\nNumber of atoms I 0\nAtomic numbers I N= 0\nCurrent cartesian coordinates R N= 0').structures.length, 0);
+  // radicals written in a MOL file (RAD=1 of a singlet too): not written as a closed shell
+  const v3 = 'CH2\n  made\n\n  0  0  0     0  0            999 V3000\nM  V30 BEGIN CTAB\nM  V30 COUNTS 3 2 0 0 0\nM  V30 BEGIN ATOM\nM  V30 1 C 0 0 0 0 RAD=1\nM  V30 2 H 1.08 0 0 0\nM  V30 3 H -0.54 0.9353 0 0\nM  V30 END ATOM\nM  V30 BEGIN BOND\nM  V30 1 1 1 2\nM  V30 2 1 1 3\nM  V30 END BOND\nM  V30 END CTAB\nM  END\n';
+  const ch2 = read2(v3)[0]; assert.equal(checkInputBonds(analyze(ch2).bonds, ch2.input, { ok: true, orders: [1, 1], charges: [0, 0, 0] }, 0, ch2.atoms).reason, 'inputRadical');
+});
+
+test('review 2: bond orders', () => {
+  const run = (t, q = 0) => { const s = read2(t)[0]; return perceiveBondOrders(s.atoms, analyze(s).bonds, q, 1); };
+  // a divinyliodonium ion is I+, not I=C with a carbocation
+  const iod = run('C 2.9276 -1.1993 -0.2795\nC 2.1263 -0.1468 -0.2188\nI 0.0000 0.0000 0.3000\nC -2.1263 0.1468 -0.2188\nC -2.9276 1.1993 -0.2795\nH 3.9851 -1.0709 -0.4928\nH 2.5666 -2.2095 -0.1187\nH 2.5217 0.8515 -0.3841\nH -2.5217 -0.8515 -0.3841\nH -3.9851 1.0709 -0.4928\nH -2.5666 2.2095 -0.1187', 1);
+  assert.equal(iod.ok, true); assert.deepEqual(iod.charges, [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0]); assert.deepEqual(iod.orders.filter(o => o === 2).length, 2);
+  // ethanol missing two H atoms is not read as a zwitterion with C+ and O- apart
+  assert.equal(run('C 1.1663 -0.2504 0.0000\nC -0.0012 0.5677 0.0000\nO -1.1602 -0.2291 0.0000\nH 1.2213 -0.8867 -0.8895\nH 2.0687 0.3675 0.0000\nH -0.0192 1.2098 0.8899\nH -0.0192 1.2098 -0.8899').ok, false);
+  // a thiopyrylium ion is written with S+
+  const tp = run('S 0.0000 1.6900 0.0000\nC 1.4100 0.6900 0.0000\nC 1.2300 -0.6900 0.0000\nC 0.0000 -1.3000 0.0000\nC -1.2300 -0.6900 0.0000\nC -1.4100 0.6900 0.0000\nH 2.3700 1.1900 0.0000\nH 2.1100 -1.3200 0.0000\nH 0.0000 -2.3900 0.0000\nH -2.1100 -1.3200 0.0000\nH -2.3700 1.1900 0.0000', 1);
+  assert.equal(tp.ok, true); assert.equal(tp.charges[0], 1);
+  // a Kekulé form with a double bond too long is replaced by the other one (cyclobutadiene with 1.33 and 1.58 A sides,
+  // the atoms in the order that gave the long sides first)
+  const cb = run('C 0 0 0\nC 0 1.58 0\nC 1.33 1.58 0\nC 1.33 0 0\nH -0.75 -0.55 0\nH -0.75 2.13 0\nH 2.08 2.13 0\nH 2.08 -0.55 0');
+  assert.equal(cb.ok, true);
+  const s = read2('C 0 0 0\nC 0 1.58 0\nC 1.33 1.58 0\nC 1.33 0 0\nH -0.75 -0.55 0\nH -0.75 2.13 0\nH 2.08 2.13 0\nH 2.08 -0.55 0')[0], b = analyze(s).bonds;
+  b.forEach(([i, j], k) => { if (i < 4 && j < 4 && cb.orders[k] === 2) assert.ok(close(distance(s.atoms[i], s.atoms[j]), 1.33, 1e-9)); });
+  // ions only
+  assert.deepEqual(run('Cl 0 0 0', -1).charges, [-1]);
+  assert.deepEqual(run('Na 0 0 0', 1).charges, [1]);
+  assert.deepEqual(run('Na 0 0 0\nCl 2.4 0 0').charges, [1, -1]);
+  assert.equal(run('Cl 0 0 0').reason, 'oddElectrons');
+  // more parts than can be searched: refused unless every part is neutral with a total charge of 0
+  const n2 = n => Array.from({ length: n }, (_, i) => `N ${5 * i} 0 0\nN ${5 * i + 1.1} 0 0`).join('\n');
+  assert.equal(run(n2(12), -2).reason, 'fragments'); assert.equal(run(n2(101), -2).reason, 'fragments'); assert.equal(run(n2(101), 0).ok, true);
+  const water = n => Array.from({ length: n }, (_, i) => `O ${4 * i} 0 0.1173\nH ${4 * i} 0.7572 -0.4692\nH ${4 * i} -0.7572 -0.4692`).join('\n');
+  assert.equal(run(water(40) + '\nN -5 0 0\nH -5 0 1.02\nH -5 0.96 -0.34\nH -5.83 -0.48 -0.34\nH -4.17 -0.48 -0.34', 1).ok, true);
+});
+
+test('review 2: bond tables of MOL files compared with the bond orders', () => {
+  const mol = (atoms, bonds, chg = '') => `x\n  t\n\n${String(atoms.length).padStart(3)}${String(bonds.length).padStart(3)}  0  0  0  0  0  0  0  0999 V2000\n` + atoms.map(([e, x, y, z]) => `${x.toFixed(4).padStart(10)}${y.toFixed(4).padStart(10)}${z.toFixed(4).padStart(10)} ${e.padEnd(3)} 0  0  0  0  0  0  0  0  0  0  0  0`).join('\n') + '\n' + bonds.map(([a, b, t]) => `${String(a).padStart(3)}${String(b).padStart(3)}${String(t).padStart(3)}  0`).join('\n') + '\n' + chg + 'M  END\n';
+  const check = (t, q) => { const s = read2(t)[0], b = analyze(s).bonds, r = perceiveBondOrders(s.atoms, b, q, 1); return r.ok ? checkInputBonds(b, s.input, r, q, s.atoms) : r; };
+  // potassium formate with K-O written as a bond, in either order of the O atoms
+  assert.equal(check(mol([['C', 0, 0, 0], ['O', 1.25, 0, 0], ['O', -0.625, 1.0825, 0], ['H', -0.55, -0.95, 0], ['K', -2.8, 2.2, 0]], [[1, 2, 2], [1, 3, 1], [1, 4, 1], [3, 5, 1]]), 0), null);
+  assert.equal(check(mol([['C', 0, 0, 0], ['O', -0.625, 1.0825, 0], ['O', 1.25, 0, 0], ['H', -0.55, -0.95, 0], ['K', -2.8, 2.2, 0]], [[1, 3, 2], [1, 2, 1], [1, 4, 1], [2, 5, 1]]), 0), null);
+  // sulfate as PubChem writes it (S2+ and four O-)
+  const d = 1.49 / Math.sqrt(3);
+  assert.equal(check(mol([['S', 0, 0, 0], ['O', d, d, d], ['O', -d, -d, d], ['O', -d, d, -d], ['O', d, -d, -d]], [[1, 2, 1], [1, 3, 1], [1, 4, 1], [1, 5, 1]], 'M  CHG  5   1   2   2  -1   3  -1   4  -1   5  -1\n'), -2), null);
+  // a C-Cl bond written in the file is not dropped because the Cl was taken for a halide ion
+  assert.equal(check(mol([['C', 0, 0, 0], ['Cl', 0, 0, 2.4], ['H', 1.03, 0, -0.33], ['H', -0.515, 0.892, -0.33], ['H', -0.515, -0.892, -0.33]], [[1, 2, 1], [1, 3, 1], [1, 4, 1], [1, 5, 1]]), 0).reason, 'inputBond');
+});
+
+test('review 2: written files', () => {
+  // numbers too long for their field are still set apart
+  const far = read2('2\nCoordinates in nm\nCl -90000 -90000 -90000\nCl -90000 -90000 -89999.8')[0];
+  assert.equal(toXyz(far, 'x').split('\n')[2].split(/\s+/).length, 4);
+  // titles in ASCII
+  assert.equal(toMol(read2(W2)[0], 'Davidiin ¹C₄ – α′ Å', [[0, 1], [0, 2]], { orders: [1, 1], charges: [0, 0, 0] }).split('\n')[0], "Davidiin 1C4 - alpha' A");
+  // every kind of correction has its place in the summary
+  for (const k of Object.keys(strings.ja.fix)) assert.ok(FIX_ORDER.includes(k), k);
 });

@@ -565,6 +565,11 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
     await p.fill('#paste', '3\nnew\nO 0 0 0.2173\nH 0 0.7572 -0.4692\nH 0 -0.7572 -0.4692\n');
     const f = await saved(p, () => p.click('#saveFile'));
     ok(f.name === 'new.xyz' && f.text.includes('0.21730000'), `a file saved at once after an edit holds the edited structure (${f.name})`);
+    // the mirror image made right after typing is of the edited structure; clearing the box leaves nothing to save (second external review)
+    await p.fill('#paste', '3\nedited\nO 0 0 0.3173\nH 0 0.7572 -0.4692\nH 0 -0.7572 -0.4692\n'); await p.click('#mirror'); await p.waitForTimeout(300);
+    ok((await p.$$eval('#structureSelect option', o => o.map(x => x.textContent))).join(',') === 'edited,edited（鏡像）', 'the mirror image is made from the text as it is');
+    await p.fill('#paste', ''); let got = false; p.once('download', () => { got = true; }); await p.click('#saveFile', { force: true }).catch(() => {}); await p.waitForTimeout(300);
+    ok(!got, 'nothing is saved right after the box is cleared');
     ok(!p.errors.length && !p.other.length, `no errors and no outside requests (${p.errors} ${p.other})`); await p.close();
   }
   // 9. a structure of a published paper opened by a link (?s=), also in English; an unknown name opens the empty page
