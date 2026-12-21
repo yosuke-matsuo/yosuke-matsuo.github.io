@@ -441,7 +441,7 @@ ATOM N N 11.204 6.134 -6.504 2
   assert.equal(r.structures.length, 0); assert.ok(r.notices.some(n => n.kind === 'cifNoCell'));
 });
 
-test('formats: CML, Gaussian cube and fchk, Molden, Chemical JSON', () => {
+test('formats: CML, Gaussian cube, Molden, Chemical JSON', () => {
   let s = one(`<?xml version="1.0"?>
 <molecule id="m1" title="water" xmlns="http://www.xml-cml.org/schema">
  <atomArray>
@@ -470,20 +470,6 @@ made-up cube
 `);
   same(s, [['O', 0, 0, 0.221664 * BOHR], ['H', 0, 1.4309 * BOHR, -0.88666 * BOHR], ['H', 0, -1.4309 * BOHR, -0.88666 * BOHR]]);
   assert.equal(s.unit, 'bohr'); assert.equal(s.name, 'water density'); assert.equal(formatOf(s.result), 'cube');
-  s = one(`water anion test
-SP        UB3LYP                                                      6-31G(d)
-Number of atoms                            I                3
-Charge                                     I               -1
-Multiplicity                               I                2
-Atomic numbers                             I   N=           3
-           8           1           1
-Current cartesian coordinates              R   N=           9
-  0.00000000E+00  0.00000000E+00  2.21664084E-01  0.00000000E+00  1.43054369E+00
- -8.86656335E-01  0.00000000E+00 -1.43054369E+00 -8.86656335E-01
-Force Field                                I                0
-`);
-  same(s, [['O', 0, 0, 0.221664084 * BOHR], ['H', 0, 1.43054369 * BOHR, -0.886656335 * BOHR], ['H', 0, -1.43054369 * BOHR, -0.886656335 * BOHR]]);
-  assert.deepEqual([s.charge, s.mult, s.unit, s.name], [-1, 2, 'bohr', 'water anion test']);
   s = one('[Molden Format]\n[Atoms] AU\nO1 1 8 0.0 0.0 0.221664\nH2 2 1 0.0 1.4309 -0.88666\n[GTO]\n  1 0\n s 1 1.0\n  0.5 1.0\n');
   same(s, [['O', 0, 0, 0.221664 * BOHR], ['H', 0, 1.4309 * BOHR, -0.88666 * BOHR]]);
   same(one('[Molden Format]\n[Atoms] Angs\nO 1 8 0.0 0.0 0.1173\nH 2 1 0.0 0.7572 -0.4692\nH 3 1 0.0 -0.7572 -0.4692\n'), WATER);
@@ -1207,8 +1193,8 @@ test('isotope labels (Iso=, M  ISO, mass difference, V3000 MASS=) are reported a
 
 test('bond orders: a multiple bond as long as a single bond is refused (C2 of ethane without H)', () => {
   const B = atoms => { const a = atoms.map(([sym, z, x]) => ({ sym, z, x, y: 0, zc: 0 })); return perceiveBondOrders(a, findBonds(a).bonds, 0, 1); };
-  assert.equal(B([['C', 6, 0], ['C', 6, 1.54]]).reason, 'shape');
-  assert.equal(B([['C', 6, 0], ['C', 6, 1.33]]).reason, 'shape');
+  // (C2 with no H: refused, as too long for C≡C, or as no structure once C+ next to C- is not tried)
+  for (const d of [1.54, 1.33]) assert.ok(['shape', 'noStructure'].includes(B([['C', 6, 0], ['C', 6, d]]).reason), String(d));
   assert.deepEqual(B([['C', 6, 0], ['O', 8, 1.128]]), { ok: true, orders: [3], charges: [-1, 1] });
   assert.deepEqual(B([['N', 7, 0], ['N', 7, 1.128], ['O', 8, 2.312]]).orders, [3, 1]);
 });
@@ -2199,8 +2185,8 @@ test('review 1.0.0: file formats', () => {
   assert.equal(cj.structures.length, 0); assert.equal(cj.unread[0].reason, 'badNumber');
   // cube with an origin of integers
   assert.equal(read('made up\ncube\n    2    0    0    0\n    1    0.200000    0.000000    0.000000\n    1    0.000000    0.200000    0.000000\n    1    0.000000    0.000000    0.200000\n    1    1.000000    0.000000    0.000000    0.000000\n    1    1.000000    0.000000    0.000000    1.400000\n 0.1\n').s.atoms.length, 2);
-  // fchk: an atom with nuclear charge 0 (a ghost atom) is left out
-  assert.equal(read('water ghost\nSP RHF STO-3G\nNumber of atoms                            I                3\nAtomic numbers                             I   N=           3\n           8           1           1\nNuclear charges                            R   N=           3\n  8.00000000E+00  1.00000000E+00  0.00000000E+00\nCurrent cartesian coordinates              R   N=           9\n  0.00000000E+00  0.00000000E+00  0.22166400E+00  0.00000000E+00  1.43090000E+00 -0.88665600E+00\n  0.00000000E+00 -1.43090000E+00 -0.88665600E+00\n').s.atoms.map(a => a.sym).join(''), 'OH');
+  // a Gaussian fchk file is not read (the format is not supported)
+  assert.equal(parseCoordinates('water\nSP RHF STO-3G\nNumber of atoms                            I                3\nAtomic numbers                             I   N=           3\n           8           1           1\nCurrent cartesian coordinates              R   N=           9\n  0.00000000E+00  0.00000000E+00  0.22166400E+00  0.00000000E+00  1.43090000E+00 -0.88665600E+00\n  0.00000000E+00 -1.43090000E+00 -0.88665600E+00\n').structures.length, 0);
 });
 
 test('review 1.0.0: bond orders', () => {
@@ -2388,8 +2374,6 @@ test('review 2: elements and bond tables of file formats', () => {
   assert.deepEqual(syms(cif("_chemical_formula_sum 'C Fe Pd Si'\n")), ['Fe', 'Pd', 'Si', 'C']);
   assert.deepEqual(parseCoordinates(cif('')).notices.find(n => n.kind === 'labelOne').names, ['FE', 'PD', 'SI']);
   assert.deepEqual(syms('data_test\nloop_\n_atom_site.label_atom_id\n_atom_site.label_comp_id\n_atom_site.Cartn_x\n_atom_site.Cartn_y\n_atom_site.Cartn_z\nCA MSE 0 0 0\nSE MSE 2 0 0\nO MSE 0 2 0'), ['C', 'Se', 'O']);
-  // fchk with empty arrays: no exception
-  assert.equal(parseCoordinates('empty\nSP RHF STO-3G\nNumber of atoms I 0\nAtomic numbers I N= 0\nCurrent cartesian coordinates R N= 0').structures.length, 0);
   // radicals written in a MOL file (RAD=1 of a singlet too): not written as a closed shell
   const v3 = 'CH2\n  made\n\n  0  0  0     0  0            999 V3000\nM  V30 BEGIN CTAB\nM  V30 COUNTS 3 2 0 0 0\nM  V30 BEGIN ATOM\nM  V30 1 C 0 0 0 0 RAD=1\nM  V30 2 H 1.08 0 0 0\nM  V30 3 H -0.54 0.9353 0 0\nM  V30 END ATOM\nM  V30 BEGIN BOND\nM  V30 1 1 1 2\nM  V30 2 1 1 3\nM  V30 END BOND\nM  V30 END CTAB\nM  END\n';
   const ch2 = read2(v3)[0]; assert.equal(checkInputBonds(analyze(ch2).bonds, ch2.input, { ok: true, orders: [1, 1], charges: [0, 0, 0] }, 0, ch2.atoms).reason, 'inputRadical');
@@ -2471,8 +2455,8 @@ test('review 2: bond tables of MOL files compared with the bond orders', () => {
   // sulfate as PubChem writes it (S2+ and four O-)
   const d = 1.49 / Math.sqrt(3);
   assert.equal(check(mol([['S', 0, 0, 0], ['O', d, d, d], ['O', -d, -d, d], ['O', -d, d, -d], ['O', d, -d, -d]], [[1, 2, 1], [1, 3, 1], [1, 4, 1], [1, 5, 1]], 'M  CHG  5   1   2   2  -1   3  -1   4  -1   5  -1\n'), -2), null);
-  // a C-Cl bond written in the file is not dropped because the Cl was taken for a halide ion
-  assert.equal(check(mol([['C', 0, 0, 0], ['Cl', 0, 0, 2.4], ['H', 1.03, 0, -0.33], ['H', -0.515, 0.892, -0.33], ['H', -0.515, -0.892, -0.33]], [[1, 2, 1], [1, 3, 1], [1, 4, 1], [1, 5, 1]]), 0).reason, 'inputBond');
+  // a C-Cl bond written in the file is not dropped because the Cl was taken for a halide ion (a planar CH3+ with Cl-)
+  assert.equal(check(mol([['C', 0, 0, 0], ['Cl', 0, 0, 2.4], ['H', 1.08, 0, 0], ['H', -0.54, 0.9353, 0], ['H', -0.54, -0.9353, 0]], [[1, 2, 1], [1, 3, 1], [1, 4, 1], [1, 5, 1]]), 0).reason, 'inputBond');
 });
 
 test('review 2: written files', () => {
@@ -2483,4 +2467,161 @@ test('review 2: written files', () => {
   assert.equal(toMol(read2(W2)[0], 'Davidiin ¹C₄ – α′ Å', [[0, 1], [0, 2]], { orders: [1, 1], charges: [0, 0, 0] }).split('\n')[0], "Davidiin 1C4 - alpha' A");
   // every kind of correction has its place in the summary
   for (const k of Object.keys(strings.ja.fix)) assert.ok(FIX_ORDER.includes(k), k);
+});
+
+// ---- review 3 (2026-12-21; three reports, all samples synthetic) ----
+const pd = (s, i, j) => Math.hypot(s.atoms[i].x - s.atoms[j].x, s.atoms[i].y - s.atoms[j].y, s.atoms[i].zc - s.atoms[j].zc);
+const bo3 = (text, q = 0, m = 1) => { const s = parseCoordinates(text).structures[0], a = analyze(s); return { s, a, r: perceiveBondOrders(s.atoms, a.bonds, q, m) }; };
+
+test('review 3: units (cube header, XYZ comment and route lines, AU and gold, energies with a.u.)', () => {
+  // a table with a column of atomic numbers under "Cartesian coordinates (Angstrom)" is not a cube file
+  const ch4 = one('Cartesian coordinates (Angstrom)\nIndex AtomicNo X Y Z\n1 6 0.000 0.000 0.000\n2 1 0.630 0.630 0.630\n3 1 -0.630 -0.630 0.630\n4 1 -0.630 0.630 -0.630\n5 1 0.630 -0.630 -0.630');
+  assert.equal(ch4.atoms.length, 5); assert.equal(ch4.unit, 'angstrom');
+  // a comment line "# ... (Bohr)" of an XYZ block holds for that block
+  assert.equal(one('2\n# Cartesian coordinates (Bohr)\nH 0 0 0\nH 1.4 0 0').unit, 'bohr');
+  // a comment after ! or # on an input line is not a unit
+  assert.equal(one('#p HF/STO-3G Units=Ang\n\nH2\n\n0 1 ! Bohrs previously\nH 0 0 0\nH 0.74 0 0').unit, 'angstrom');
+  assert.equal(one('! HF Angs\n# Units=AU\n* xyz 0 1\nH 0 0 0\nH 0.74 0 0\n*').unit, 'angstrom');
+  // a unit on the route of a job with no atoms (Geom=AllCheck) does not hold for the next job
+  const jobs = read2('%chk=h2.chk\n# HF/STO-3G\n\nA\n\n0 1\nH 0 0 0\nH 0.74 0 0\n\n--Link1--\n%chk=h2.chk\n# HF/STO-3G Geom=AllCheck Units=AU\n\n--Link1--\n# HF/STO-3G\n\nB\n\n0 1\nH 0 0 0\nH 0.74 0 0');
+  assert.deepEqual(jobs.map(s => s.unit), ['angstrom', 'angstrom']);
+  // the unit on the comment line of an XYZ block ("AU", "a.u.") holds for that block only
+  for (const u of ['AU', 'a.u.']) assert.deepEqual(read2(`2\n${u}\nH 0 0 0\nH 1.4 0 0\n2\nH2\nH 0 0 0\nH 0.74 0 0`).map(s => s.unit), ['bohr', 'angstrom'], u);
+  // [AU] or [a.u.] over a column of energies far from the atoms is not the unit of the coordinates
+  for (const u of ['[AU]', '[a.u.]', '(a.u.)']) assert.equal(read2(`G (gas)\n${u}\nGB\n[kcal/mol]\n1\n-460.1324\n\nwater\n${W2}`).at(-1).unit, 'angstrom', u);
+  assert.equal(read2('G (gas)\n[AU]\n-4.1E+2\n-4.2E+2\nH 0 0 0\nH 0.74 0 0')[0].unit, 'angstrom');
+  // gold in capitals, and a.U. in mixed case, are not the atomic unit
+  for (const t of ['GEOMETRY IN AU CLUSTER', 'Coordinates (a.U.)']) assert.ok(close(pd(read2(`${t}\nAu 0 0 0\nAu 2.88 0 0`)[0], 0, 1), 2.88), t);
+  // "force field" in a title with the unit (Bohr) names the unit
+  assert.equal(one('Force field optimized coordinates (Bohr)\nH 0 0 0\nH 1.4 0 0').unit, 'bohr');
+  // a.u. of an energy carried to the line under its value is not the unit of the coordinates
+  for (const t of ['Compound 2\nE = -76.408953\na.u.', 'Compound 2: -76.408953\n(a.u.)']) assert.equal(read2(`${t}\n${W2}`)[0].unit, 'angstrom', t);
+  // headings that name the structure, atomic positions or the orientation with a.u. or atomic units
+  for (const t of ['Optimized structure (atomic units)', 'Atomic positions (a.u.)', 'Standard orientation (a.u.)']) assert.equal(read2(`${t}\nO 0.0000 0.0000 0.2217\nH 0.0000 1.4309 -0.8866\nH 0.0000 -1.4309 -0.8866`)[0].unit, 'bohr', t);
+  // a unit stated in a title: Units = nm, and a.u. of an energy that stays in the name
+  assert.equal(plainTitle('Conformer 1, Units = nm', 'angstrom'), 'Conformer 1');
+  assert.equal(plainTitle('Cluster (Units: pm)', 'angstrom'), 'Cluster');
+  assert.equal(plainTitle('Conformer 1 (E = -460.12 a.u., coordinates in Bohr)', 'angstrom'), 'Conformer 1 (E = -460.12 a.u.)');
+});
+
+test('review 3: tables of values and titles with words of other tables', () => {
+  // headings of quantities of each atom: not read even when the rows look like a molecule
+  for (const t of ['Table S2. Relative energies (kcal mol-1)\nC1 12.3456 23.4567 34.5678\nC2 22.3456 33.4567 44.5678', 'NMR chemical shifts (ppm)\nH1 3.1000 3.2000 3.3000\nH2 3.5000 3.6000 3.7300']) {
+    const r = parseCoordinates(t); assert.equal(r.structures.length, 0, t); assert.equal(r.unread.length, 2, t);
+  }
+  // a footnote sentence that mentions gradients does not take the H atom after it
+  assert.equal(read2('O 0.0000 0.0000 0.1173\nH 0.0000 0.7572 -0.4692\na) Analytical gradients were computed with tight convergence criteria.\nS 7\nH 0.0000 -0.7572 -0.4692')[0].atoms.length, 3);
+  // an XYZ block whose count matches its rows is read under any comment
+  assert.equal(one('2\nForce field.\nNa 0 0 0\nCl 8.0 0 0').atoms.length, 2);
+  // a salt and a structure split by a page break under a title with NMR
+  assert.equal(one('Pyridinium chloride (NMR)\nN 0.000 1.390 0.000\nC 1.200 0.700 0.000\nC 1.200 -0.700 0.000\nC 0.000 -1.390 0.000\nC -1.200 -0.700 0.000\nC -1.200 0.700 0.000\nH 0.000 2.410 0.000\nH 2.140 1.240 0.000\nH 2.140 -1.240 0.000\nH 0.000 -2.470 0.000\nH -2.140 -1.240 0.000\nH -2.140 1.240 0.000\nCl 0.000 4.500 0.000').atoms.length, 13);
+  assert.equal(one('Conformer 1 (NMR)\nO -1.8000 0.0000 0.0000\nO 1.8000 0.0000 0.0000\nS12\nC -0.7000 0.0000 0.0000\nC 0.7000 0.0000 0.0000\nH -0.7000 1.0800 0.0000\nH 0.7000 -1.0800 0.0000').atoms.length, 6);
+  // a short heading of forces with rows that make a molecule ("max gradient ... Hartree/Bohr"); Gaussian's forces are not read
+  assert.equal(one(`Optimized geometry (Å); max gradient 0.00003 Hartree/Bohr\n${ETH2}`).atoms.length, 9);
+  assert.equal(one(toXyz(one(W2), 'water, max force 1e-5 Hartree/Bohr')).atoms.length, 3);
+  assert.equal(parseCoordinates('Center Atomic Forces (Hartrees/Bohr)\n1 8 0.000000000 0.000000000 0.000123456\n2 1 0.000000000 0.000087654 -0.000061728\n3 1 0.000000000 -0.000087654 -0.000061728').structures.length, 0);
+});
+
+test('review 3: rows (atomic numbers, ghost atoms, compound numbers, side by side, exponents, Gaussian atoms, UFF types, CI)', () => {
+  // a column of atomic numbers: a coordinate without its leading zero, and the atom at the origin
+  same(one('Index Element Atomic Number X Y Z\n1 O 8 0.0000 0.0000 0.1173\n2 H 1 .7572 0.0000 -0.4692\n3 H 1 -.7572 0.0000 -0.4692'), [['O', 0, 0, 0.1173], ['H', 0.7572, 0, -0.4692], ['H', -0.7572, 0, -0.4692]]);
+  assert.equal(one('Index Element Atomic Number X Y Z\n1 O 8 0 0 0\n2 H 1 0.96 0 0\n3 H 1 -0.24 0.93 0').atoms.length, 3);
+  // a ghost atom of an ORCA %coords block after an empty line under "coords"
+  assert.equal(one('%coords\nctyp xyz\ncharge 0\nmult 1\ncoords\n\nH 0.0 0.0 0.0\nH 0.74 0.0 0.0\nHe: 3.0 0.0 0.0\nend\nend').atoms.length, 2);
+  // compound numbers: 11 and 12 over molecules that are not bonded, and 12 and 13 with names
+  assert.deepEqual(read2('11\nO 0.0 0.0 0.0\nH 0.96 0.0 0.0\nH -0.24 0.93 0.0\n\n12\nH 9.0 0.0 0.0\nH 9.74 0.0 0.0').map(s => s.atoms.length), [3, 2]);
+  assert.deepEqual(read2('12\nwater\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 -0.4692\nH 0.0000 -0.7572 -0.4692\n13\nethanol\nC 0.9524 1.5638 0.0000\nC -0.2332 0.6182 0.0000\nO 2.1497 0.7950 0.0000\nH 0.9103 2.2116 0.8826\nH 0.9103 2.2116 -0.8826\nH -1.1709 1.1781 0.0000\nH -0.2077 -0.0216 0.8818\nH -0.2077 -0.0216 -0.8818\nH 2.9011 1.3940 0.0000').map(s => s.name), ['water', 'ethanol']);
+  // side by side: a D exponent with a minus sign of a PDF, and numbers joined by a minus sign, in the right column
+  for (const t of ['O 0.0000 0.0000 0.1173\tO 5.0000 0.0000 1.173D\u221201\nH 0.0000 0.7572 -0.4692\tH 5.0000 0.7572 -0.4692\nH 0.0000 -0.7572 -0.4692\tH 5.0000 -0.7572 -0.4692',
+    'O 0.0000 0.0000 0.1173\tO 5.0000 0.0000 0.1173\nH 0.0000 0.7572 -0.4692\tH 5.0000 0.7572-0.4692\nH 0.0000 -0.7572 -0.4692\tH 5.0000 -0.7572 -0.4692'])
+    assert.deepEqual(read2(t).map(s => s.atoms.map(a => a.sym).join('')), ['OHH', 'OHH'], t);
+  // a soft hyphen as the minus sign of an exponent
+  assert.ok(close(one('O 0.0000 0.0000 1.173E\u00AD01\nH 0.0000 0.7572 -0.4692\nH 0.0000 -0.7572 -0.4692').atoms[0].zc, 0.1173));
+  // "Charge = − 2" with a space after the sign
+  assert.equal(one('Charge = \u2212 2\nMultiplicity = 1\nCarbonate\nC 0.0000 0.0000 0.0000\nO 1.2800 0.0000 0.0000\nO -0.6400 1.1085 0.0000\nO -0.6400 -1.1085 0.0000').charge, -2);
+  // three numbers joined, the first negative
+  same(one('O 0.000000 0.000000 0.117300\nH -1.2213000.8867000.889500\nH 0.000000 -0.757200 -0.469200'), [['O', 0, 0, 0.1173], ['H', -1.2213, 0.8867, 0.8895], ['H', 0, -0.7572, -0.4692]]);
+  // Gaussian atoms with several parameters in parentheses
+  const cd = one('#p HF/STO-3G\n\nCH2D2\n\n0 1\nC(Fragment=1) 0.0000 0.0000 0.0000\nH(Fragment=1,Iso=2) 0.6291 0.6291 0.6291\nH(Fragment=1,Iso=2) -0.6291 -0.6291 0.6291\nH(Fragment=1) -0.6291 0.6291 -0.6291\nH(Fragment=1) 0.6291 -0.6291 -0.6291');
+  assert.equal(cd.atoms.length, 5);
+  // UFF types H_ and C_R
+  assert.equal(one('C_3 0.000 0.000 0.000\nH_ 1.090 0.000 0.000\nC_R 0.000 1.500 0.000\nO_3 -1.400 -0.300 0.000').atoms.length, 4);
+  // CI (Cl with a capital I) is read as a carbon atom name, with a note
+  const ci = parseCoordinates('C 0.0000 0.0000 0.0000\nCI 0.0000 0.0000 1.7800\nH 1.0300 0.0000 -0.3600\nH -0.5150 0.8920 -0.3600\nH -0.5150 -0.8920 -0.3600');
+  assert.ok(ci.notices.some(n => n.kind === 'ciName' && n.structure === 0));
+  assert.equal(typeof strings.ja.warnCiName, 'function'); assert.equal(typeof strings.en.warnCiName, 'function');
+});
+
+test('review 3: file formats (cube, CIF, PDB, CML, MOL2, MOL radicals, empty records)', () => {
+  // CIF: IN1 and YB1 with the formula
+  const cif = (lab, f) => `data_x\n_chemical_formula_sum 'Cl3 ${f}'\nloop_\n_atom_site_label\n_atom_site_Cartn_x\n_atom_site_Cartn_y\n_atom_site_Cartn_z\n${lab} 0 0 0\nCL1 2.3 0 0\nCL2 -1.15 2.0 0\nCL3 -1.15 -2.0 0`;
+  assert.equal(one(cif('IN1', 'In')).atoms[0].sym, 'In'); assert.equal(one(cif('YB1', 'Yb')).atoms[0].sym, 'Yb');
+  // PDB: an element with its charge in one item ("S1+", "Ca2+"), a blank occupancy with a segment identifier
+  const s1 = one('HETATM 1 SI LIG A 1 0.000 0.000 0.000 S1+'); assert.equal(s1.atoms[0].sym, 'S'); assert.equal(s1.charge, 1);
+  assert.equal(one('HETATM 1 CA LIG A 1 0.000 0.000 0.000 C1-\nHETATM 2 O LIG A 1 1.400 0.000 0.000 O').atoms[0].sym, 'C');
+  assert.deepEqual(one('ATOM      1  O   TIP3    1       0.000   0.000   0.117        0.00      W   \nATOM      2  H1  TIP3    1       0.000   0.757  -0.469        0.00      W   \nATOM      3  H2  TIP3    1       0.000  -0.757  -0.469        0.00      W   \nEND').atoms.map(a => a.sym), ['O', 'H', 'H']);
+  // CML: atomID and formalCharge lists that do not match the atoms; a ">" in a quoted value
+  assert.equal(parseCoordinates('<molecule><atomArray atomID="a1 a2" elementType="O H" x3="0 0.97" y3="0 0" z3="0 0" formalCharge="-1"/></molecule>').structures.length, 0);
+  const t = one('<cml><molecule title="1a -> 1b" formalCharge="-1" spinMultiplicity="2">\n  <atomArray elementType="O H" x3="0.0 0.0" y3="0.0 0.0" z3="0.0 0.96"/>\n</molecule></cml>');
+  assert.deepEqual([t.name, t.charge, t.mult], ['1a -> 1b', -1, 2]);
+  // MOL2: AMBER ions (type Na+, name NA+ or residue NA1); names that start with # or @
+  const mol2 = rows => `@<TRIPOS>MOLECULE\nsalt\n${rows.length} 0 0 0 0\nSMALL\nNO_CHARGES\n@<TRIPOS>ATOM\n${rows.join('\n')}\n`;
+  assert.deepEqual(one(mol2(['1 NA 0.000 0.000 0.000 Na+ 1 NA1 1.0000', '2 CL 2.800 0.000 0.000 Cl- 2 CL1 -1.0000'])).atoms.map(a => a.sym), ['Na', 'Cl']);
+  assert.deepEqual(one(mol2([' 1 NA+ 0.0000 0.0000 0.0000 Na+ 1 NA+ 1.0000'])).atoms.map(a => a.sym), ['Na']);
+  const w = one(W2), wb = analyze(w).bonds, wr = perceiveBondOrders(w.atoms, wb, 0, 1);
+  for (const n of ['#1', '@1']) { const back = one(toMol2(w, n, wb, wr)); assert.equal(back.atoms.length, 3, n); assert.equal(back.declared, 3, n); }
+  // MOL: RAD=0 and M  RAD with 0 are no radicals
+  const v3 = 'w\n  made\n\n  0  0  0     0  0            999 V3000\nM  V30 BEGIN CTAB\nM  V30 COUNTS 3 2 0 0 0\nM  V30 BEGIN ATOM\nM  V30 1 O 0 0 0.1173 0 RAD=0\nM  V30 2 H 0 0.7572 -0.4692 0\nM  V30 3 H 0 -0.7572 -0.4692 0\nM  V30 END ATOM\nM  V30 BEGIN BOND\nM  V30 1 1 1 2\nM  V30 2 1 1 3\nM  V30 END BOND\nM  V30 END CTAB\nM  END\n';
+  const rv = one(v3), ra = analyze(rv), rr = perceiveBondOrders(rv.atoms, ra.bonds, 0, 1);
+  assert.equal(rv.input.radicals, undefined); assert.equal(checkInputBonds(ra.bonds, rv.input, rr, 0, rv.atoms), null);
+  // an empty record before a record with radicals: the notice points to the structure read
+  const rec = (n, atoms, extra) => `r${n}\n  made\n\n${String(atoms.length).padStart(3)}  0  0  0  0  0  0  0  0  0999 V2000\n${atoms.map(([e, x]) => `${x.toFixed(4).padStart(10)}    0.0000    0.0000 ${e.padEnd(3)} 0  0  0  0  0  0  0  0  0  0  0  0`).join('\n')}${atoms.length ? '\n' : ''}${extra}M  END\n$$$$\n`;
+  const sdf = parseCoordinates(rec(1, [], '') + rec(2, [['C', 0], ['C', 3]], 'M  RAD  2   1   2   2   2\n'));
+  assert.equal(sdf.structures.length, 1); assert.ok(sdf.notices.filter(n => n.structure != null).every(n => n.structure === 0));
+  // a Gaussian fchk file is not read
+  assert.equal(parseCoordinates('water\nSP RHF STO-3G\nNumber of atoms I 3\nAtomic numbers I N= 3\n 8 1 1\nCurrent cartesian coordinates R N= 9\n 0.0 0.0 0.2 0.0 1.4 -0.9\n 0.0 -1.4 -0.9').structures.length, 0);
+});
+
+test('review 3: bond orders (charged carbons, halonium, carbocations, SF6 and PF6-, ions only)', () => {
+  // -C≡C-CH2-N+≡C-: the acetylide carries the net charge
+  const iso = bo3('C -2.6600 0.0000 0.0000\nC -1.4600 0.0000 0.0000\nC 0.0000 0.0000 0.0000\nN 0.4800 1.3600 0.0000\nC 0.8600 2.4400 0.0000\nH 0.3600 -0.5100 0.8900\nH 0.3600 -0.5100 -0.8900', -1);
+  assert.equal(iso.r.ok, true); assert.deepEqual(iso.r.charges, [-1, 0, 0, 1, -1, 0, 0]);
+  // naphthalene without two H atoms is not a chain of C+ and C-
+  assert.equal(bo3('C 2.27793 1.10373 -0.04589\nC 2.51745 -0.26443 0.04298\nC 1.44663 -1.15876 0.08825\nC 0.12168 -0.69505 0.04514\nC -0.96697 -1.5812 0.08972\nC -2.27793 -1.10373 0.04588\nC -2.51745 0.26443 -0.04298\nC -1.44663 1.15876 -0.08826\nC -0.12168 0.69505 -0.04516\nC 0.96697 1.5812 -0.08972\nH 3.53768 -0.63735 0.07718\nH -0.79976 -2.65359 0.15919\nH -3.11083 -1.80098 0.08119\nH -3.53769 0.63734 -0.07717\nH -1.65367 2.22418 -0.15768\nH 0.79977 2.65359 -0.15916').r.ok, false);
+  // F-I+-F and [Ph-I-F]+: the charge on I
+  const fif = bo3('I 0 0 0\nF 1.90 0 0\nF 0 1.90 0', 1); assert.deepEqual([fif.r.ok, fif.r.charges], [true, [1, 0, 0]]);
+  const phif = bo3('C 1.390 0.000 0.000\nC 0.695 1.204 0.000\nC -0.695 1.204 0.000\nC -1.390 0.000 0.000\nC -0.695 -1.204 0.000\nC 0.695 -1.204 0.000\nH 1.235 2.140 0.000\nH -1.235 2.140 0.000\nH -2.470 0.000 0.000\nH -1.235 -2.140 0.000\nH 1.235 -2.140 0.000\nI 3.490 0.000 0.000\nF 3.490 1.950 0.000', 1);
+  assert.equal(phif.r.ok, true); assert.equal(phif.r.charges[11], 1); assert.ok(phif.r.charges.every((q, i) => i === 11 || q === 0));
+  // a tetrahedral carbon that lost an H is not C+; a planar one is
+  assert.equal(bo3('C 0.0000 0.0000 0.0000\nO 1.4300 0.0000 0.0000\nC -0.5067 1.2411 0.7165\nC -0.5067 -1.2411 0.7165\nH 1.7500 0.9045 0.0000\nH -1.5967 1.2411 0.7165\nH -0.1433 2.1311 0.1950\nH -0.1433 1.2411 1.7450\nH -1.5967 -1.2411 0.7165\nH -0.1433 -2.1311 0.1950\nH -0.1433 -1.2411 1.7450', 1).r.ok, false);
+  assert.equal(bo3('C 0 0 0\nC 1.5 0 0\nC -0.75 1.299 0\nC -0.75 -1.299 0\nH 1.9 1.0 0\nH 1.9 -0.5 0.87\nH 1.9 -0.5 -0.87\nH -0.3 2.3 0\nH -1.84 1.3 0\nH -1.2 1.0 0.95\nH -0.3 -2.3 0\nH -1.84 -1.3 0\nH -1.2 -1.0 0.95', 1).r.ok, true);
+  // SF6 is assigned (six single bonds); PF6- is not covered
+  const oct = c => `${c} 0 0 0\nF -1.57 0 0\nF 1.57 0 0\nF 0 -1.57 0\nF 0 1.57 0\nF 0 0 -1.57\nF 0 0 1.57`;
+  const sf6 = bo3(oct('S')); assert.deepEqual([sf6.r.ok, sf6.r.orders, sf6.r.charges], [true, [1, 1, 1, 1, 1, 1], [0, 0, 0, 0, 0, 0, 0]]);
+  assert.equal(bo3(oct('P'), -1).r.reason, 'valence');
+  // ions only: an open shell is named before odd electrons
+  assert.equal(perceiveBondOrders([{ sym: 'Cl', z: 17, x: 0, y: 0, zc: 0 }], [], 0, 2).reason, 'openShell');
+  // K+ and O- written with a K-O bond: another form of the carboxylate is not a contradiction
+  const kf = ['potassium formate', '  made', '', '  5  4  0  0  0  0  0  0  0  0999 V2000', '    0.0000    0.0000    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0', '   -0.6200    1.0739    0.0000 O   0  0  0  0  0  0  0  0  0  0  0  0', '    1.2600    0.0000    0.0000 O   0  0  0  0  0  0  0  0  0  0  0  0', '   -0.5500   -0.9500    0.0000 H   0  0  0  0  0  0  0  0  0  0  0  0', '   -2.8000    2.2000    0.0000 K   0  0  0  0  0  0  0  0  0  0  0  0', '  1  2  1  0', '  1  3  2  0', '  1  4  1  0', '  2  5  1  0', 'M  CHG  2   2  -1   5   1', 'M  END', ''].join('\n');
+  const k = bo3(kf); assert.equal(k.r.ok, true); assert.equal(checkInputBonds(k.a.bonds, k.s.input, k.r, 0, k.s.atoms), null);
+});
+
+test('review 3: written titles and texts', () => {
+  // MOL2 title without a leading # or @; ASCII titles with µ and ∆
+  assert.equal(toMol2(one(W2), '#1', analyze(one(W2)).bonds, perceiveBondOrders(one(W2).atoms, analyze(one(W2)).bonds, 0, 1)).split('\n')[1], '1');
+  assert.equal(toMol(one(W2), '\u2206G 5 \u00B5M', [[0, 1], [0, 2]], { orders: [1, 1], charges: [0, 0, 0] }).split('\n')[0], 'DeltaG 5 muM');
+  // the checks and the MOL2 note as the page says them
+  assert.match(strings.en.check1, /closer than 0\.5 Å are not bonded/); assert.match(strings.en.mol2Note, /may not be read/);
+  assert.ok(!/fchk/i.test(strings.ja.read2 + strings.en.read2));
+});
+
+test('review 3 (benchmark): tables under long headings, a page number in a structure, rows of excited states', () => {
+  // a long heading of NBO values and a heading of charges over a line of column names: not read
+  assert.equal(parseCoordinates('Table S4. NBO analysis of the chosen bonds of compound 2\nOccupation % s % p\nP–N 1.95\nP 30.10 18.00 81.00 0.40\nN 69.90 25.00 74.00 0.70').structures.length, 0);
+  assert.equal(parseCoordinates('Table S5. Natural charges of key atoms\n1a 2a 3a\nN1 -1.916 -1.919 -1.909\nN2 -1.912 -1.918 -1.906').structures.length, 0);
+  // a page number after an empty line inside a structure of two molecules (a transition state): one structure
+  const w2 = W2.split('\n').map(l => l.replace(/^(\S+) (\S+)/, (m, e, x) => `${e} ${(+x + 3).toFixed(4)}`)).join('\n');
+  assert.equal(one(`TS1\n${W2}\n\n2\n${w2}`).atoms.length, 6);
+  // a row of a table of excited states (number, wavelength, wavenumber, oscillator strength) is no atom
+  assert.equal(parseCoordinates('1  320.4636796 31204.7843  1.2752').structures.length, 0);
 });

@@ -1,5 +1,5 @@
 // Files written by Coord3D: XYZ, Gaussian input, ORCA input, CSV, PDB, MOL, SDF, MOL2. Coordinates are in angstrom.
-import { BOHR } from './elements.js?v=20261221-1';
+import { BOHR } from './elements.js?v=20261221-2';
 // (a value too long for its field is still set off by a space: "Cl -900000.00000000 -900000.00000000")
 const num = (v, d = 8, w = 16) => ' ' + (Object.is(Number(v.toFixed(d)), -0) ? 0 : v).toFixed(d).padStart(w - 1);
 const sym = a => a.sym.padEnd(2);
@@ -9,8 +9,9 @@ const oneLine = s => String(s || '').replace(/\s+/g, ' ').trim();
 // letters with marks become their ASCII forms (Davidiin ¹C₄ -> Davidiin 1C4, Å -> A), Greek letters their names; what
 // is left outside ASCII becomes "?".
 const GREEK = { α: 'alpha', β: 'beta', γ: 'gamma', δ: 'delta', ε: 'epsilon', ζ: 'zeta', η: 'eta', θ: 'theta', κ: 'kappa', λ: 'lambda', μ: 'mu', ν: 'nu', ξ: 'xi', π: 'pi', ρ: 'rho', σ: 'sigma', τ: 'tau', φ: 'phi', χ: 'chi', ψ: 'psi', ω: 'omega', Δ: 'Delta', Ω: 'Omega' };
-const asciiTitle = name => oneLine(name).replace(/[‐-―−]/g, '-').replace(/[′‘’]/g, "'").replace(/[″“”]/g, '"').replace(/[αβγδεζηθκλμνξπρστφχψωΔΩ]/g, c => GREEK[c])
-  .normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^\x20-\x7E]/g, '?');
+// (µ, the micro sign, is μ after NFKD; ∆, the increment sign, is Delta)
+const asciiTitle = name => oneLine(name).normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[‐-―−]/g, '-').replace(/[′‘’]/g, "'").replace(/[″“”]/g, '"')
+  .replace(/∆/g, 'Δ').replace(/[αβγδεζηθκλμνξπρστφχψωΔΩ]/g, c => GREEK[c]).replace(/[^\x20-\x7E]/g, '?');
 
 export const defaultName = index => `structure-${index + 1}`;
 
@@ -233,7 +234,8 @@ export function toMol2(structure, name, bonds, { orders, charges }) {
   const arAtom = new Set(), arBond = new Set();
   for (const ring of aromaticRings(atoms, nb)) ring.forEach((i, k) => { const j = ring[(k + 1) % 6]; arAtom.add(i); arBond.add(i < j ? `${i},${j}` : `${j},${i}`); });
   const typeOf = i => arAtom.has(i) && !charges[i] ? (atoms[i].sym === 'C' ? 'C.ar' : 'N.ar') : sybylType(i, atoms, nb, charges);
-  const title = asciiTitle(name) || 'structure';
+  // (a name starting with # or @ would be read as a comment or a section heading)
+  const title = asciiTitle(name).replace(/^[#@\s]+/, '') || 'structure';
   const lines = ['@<TRIPOS>MOLECULE', title, ` ${atoms.length} ${bonds.length} 1 0 0`, 'SMALL', 'NO_CHARGES', '', '@<TRIPOS>ATOM'];
   atoms.forEach((a, i) => {
     const n = (count[a.sym] = (count[a.sym] || 0) + 1);

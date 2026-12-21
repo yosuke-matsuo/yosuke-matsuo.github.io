@@ -602,5 +602,45 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
     ok((await u.$eval('#paste', e => e.value)) === '' && !u.errors.length, 'a name not listed is not loaded'); await u.close();
   }
 
+  // review 3: the structure selected stays selected when a save follows an edit at once; measurements of two structures
+  // compared; an angle that is not defined; the summary after a mirror image; restoring the input while a file is read
+  {
+    const p = await open('', { keepSettingsClosed: true });
+    const AB = '2\nAlpha\nH 0 0 0\nH 0.73 0 0\n2\nBeta\nF 0 0 0\nF 1.42 0 0\n';
+    await p.fill('#paste', AB); await p.waitForSelector('#structureTable tbody tr', { state: 'attached' }); await p.selectOption('#format', 'xyz');
+    await p.selectOption('#structureSelect', '1');
+    const edit = (to, click) => p.evaluate(([v, c]) => { const t = document.querySelector('#paste'); t.value = v; t.dispatchEvent(new Event('input')); if (c) document.querySelector('#saveFile').click(); }, [to, click]);
+    const [d] = await Promise.all([p.waitForEvent('download'), edit(AB.replace('1.42', '1.43'), true)]);
+    const text = fs.readFileSync(await d.path(), 'utf8');
+    ok(text.includes('Beta') && text.includes('F ') && text.includes('1.43') && (await p.inputValue('#structureSelect')) === '1', 'a save right after an edit saves the structure selected (Beta), not the first');
+    await p.selectOption('#structureSelect', '1'); let got = false; p.once('download', () => { got = true; });
+    await edit(AB.replace('F 0 0 0\nF 1.42', 'Cl 0 0 0\nCl 2.0').replace('Beta', 'Gamma'), true); await p.waitForTimeout(300);
+    ok(!got && (await p.textContent('#saveStatus')).includes('選び直して'), 'when the structure selected is not found again, nothing is saved and the page says so');
+    // two structures compared side by side: the distance of each
+    await p.fill('#paste', '2\nLeft\nF 0 0 0\nF 1.30 0 0\n2\nRight\nF 0 0 0\nF 1.50 0 0\n'); await p.waitForSelector('#structureTable tbody tr', { state: 'attached' }); await p.waitForTimeout(300);
+    await p.selectOption('#compareWith', '1'); await p.waitForTimeout(300); await p.click('#atomDetails summary');
+    await p.click('#atomTable tbody tr:nth-child(1) .pick'); await p.click('#atomTable tbody tr:nth-child(2) .pick'); await p.waitForTimeout(100);
+    const two = await p.textContent('#picked');
+    ok(two.includes('Left 1.300') && two.includes('Right 1.500'), `a distance in two structures compared shows both values (${two})`);
+    // an angle at two atoms in one place
+    await p.fill('#paste', 'O 0.0 0.0 0.0\nH 0.0 0.0 0.0\nH 0.96 0.0 0.0\n'); await p.waitForSelector('#structureTable tbody tr', { state: 'attached' }); await p.waitForTimeout(300);
+    for (const n of [1, 2, 3]) await p.click(`#atomTable tbody tr:nth-child(${n}) .pick`);
+    const ang = await p.textContent('#picked');
+    ok(!ang.includes('NaN') && ang.includes('—'), `an angle that is not defined is shown as — (${ang})`);
+    // a mirror image is not counted as a structure read
+    await p.fill('#paste', WATER); await p.waitForSelector('#structureTable tbody tr', { state: 'attached' }); await p.waitForTimeout(300);
+    await p.click('#mirror'); await p.fill('#name', 'water 2'); await p.waitForTimeout(100);
+    ok((await p.textContent('#summary')).startsWith('1 個の構造、3 個の原子'), `the summary counts the structures read, not the mirror image (${await p.textContent('#summary')})`);
+    // restoring the input before an example while a file is read: the file does not replace it afterwards
+    const file = (name, t) => ({ name, mimeType: 'text/plain', buffer: Buffer.from(t) });
+    await p.fill('#paste', AB); await p.waitForTimeout(300); await p.click('#example'); await p.click('[data-example="ethanol"]'); await p.waitForTimeout(200);
+    await p.evaluate(() => { const orig = File.prototype.text; File.prototype.text = function () { return new Promise(r => setTimeout(() => r(orig.call(this)), 700)); }; });
+    await p.setInputFiles('#file', [file('late.xyz', 'C 0 0 0\nO 0 0 1.13\n')]); await p.waitForTimeout(100);
+    await p.click('#undoExample'); await p.waitForTimeout(1100);
+    ok((await p.inputValue('#paste')) === AB, 'restoring the input is not undone by a file read that ends later');
+    await p.evaluate(() => { delete File.prototype.text; });
+    ok(!p.errors.length && !p.other.length, `no errors and no outside requests (${p.errors} ${p.other})`); await p.close();
+  }
+
   await browser.close(); console.log(fails ? `${fails} check(s) failed` : 'all Coord3D browser checks passed'); process.exit(fails ? 1 : 0);
 })();

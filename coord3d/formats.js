@@ -1,11 +1,11 @@
 // Readers for file formats with a fixed layout: MOL/SDF (V2000, V3000), MOL2, PDB/PQR, CIF/mmCIF, CML,
-// Gaussian cube, Gaussian formatted checkpoint, Molden and Chemical JSON.
+// Gaussian cube, Molden and Chemical JSON.
 // readFormat() recognizes the format from the text itself, so it also works on pasted text.
 // It returns null when the text is none of these; parse.js then reads it line by line.
 //
 // Result: { format, structures: [{ name, rows: [{ z, sym, x, y, zc, label, line }], unit, charge, mult, from, to }],
 //           fixes, unread, notices }. Coordinates are in the unit of the file ('angstrom' or 'bohr').
-import { SYMBOLS, Z_OF } from './elements.js?v=20261221-1';
+import { SYMBOLS, Z_OF } from './elements.js?v=20261221-2';
 
 const DUMMY = new Set(['X', 'Xx', 'Du', 'Lp', 'Q', 'A', 'L', 'R', 'Bq', 'Tv', 'Any', 'Het', 'Hev', 'Hal']);
 const cap = s => s[0].toUpperCase() + s.slice(1).toLowerCase();
@@ -74,7 +74,7 @@ function readMol(lines) {
     // (row: index in the file -> index of the atom read, or null for an atom left out)
     const row = new Map(), atomCharge = [], inBonds = [];
     // unpaired electrons of radical atoms (M  RAD, RAD= of V3000, charge code 4 of the atom block): index -> count
-    const unpaired = new Map(), RAD = { 1: 0, 2: 1, 3: 2 };
+    const unpaired = new Map(), RAD = { 1: 0, 2: 1, 3: 2 }; let radLines = false;
     let unchecked = false, nb = 0, nbDeclared = null, bondLines = 0;
     const bond = (a, b, type) => {
       const ia = row.get(a), ib = row.get(b);
@@ -120,7 +120,9 @@ function readMol(lines) {
         // isotopes (M  ISO): the mass numbers are not kept
         if (/^M\s+ISO\s/.test(A)) B.fix(j + 1, 'isotopeLabel');
         const rad = /^M\s+RAD\s+\d+\s+(.*)$/.exec(A);
-        if (rad) { const t = rad[1].trim().split(/\s+/); for (let k = 1; k < t.length; k += 2) { const r = row.get(parseInt(t[k - 1], 10)); if (r != null) unpaired.set(r, RAD[t[k]] ?? 0); } }
+        // (the M  RAD lines take the place of the radicals of the atom block, charge code 4; RAD 0 is no radical)
+        if (rad && !radLines) { radLines = true; unpaired.clear(); }
+        if (rad) { const t = rad[1].trim().split(/\s+/); for (let k = 1; k < t.length; k += 2) { const r = row.get(parseInt(t[k - 1], 10)); if (r == null) continue; if (RAD[t[k]] != null) unpaired.set(r, RAD[t[k]]); else unpaired.delete(r); } }
         const m = /^M\s+CHG\s+\d+\s+(.*)$/.exec(A);
         if (m) {
           const t = m[1].trim().split(/\s+/); chg = chg || 0; mChg = mChg || new Map();
@@ -146,7 +148,7 @@ function readMol(lines) {
       const before = s.rows.length;
       B.add(el(t[1]), num(t[2]), num(t[3]), num(t[4]), at + 1);
       const m = /\bCHG=(-?\d+)/.exec(A);
-      if (s.rows.length > before) { row.set(parseInt(t[0], 10), before); atomCharge[before] = m ? parseInt(m[1], 10) : 0; const r = /\bRAD=(\d)/.exec(A); if (r) unpaired.set(before, RAD[r[1]] ?? 0); }
+      if (s.rows.length > before) { row.set(parseInt(t[0], 10), before); atomCharge[before] = m ? parseInt(m[1], 10) : 0; const r = /\bRAD=(\d)/.exec(A); if (r && RAD[r[1]] != null) unpaired.set(before, RAD[r[1]]); }
       if (m && s.rows.length > before) charge += parseInt(m[1], 10);
       if (/\bMASS=/.test(A) && s.rows.length > before) B.fix(at + 1, 'isotopeLabel');
     }
@@ -183,7 +185,7 @@ const MOL2_BOND = { 1: 1, 2: 2, 3: 3, ar: 4, am: 1 };
 // force-field types of metals that are their symbol in lower case (GAFF types such as ca, cd, na, os are not)
 const METAL_TYPES = new Set(['fe', 'zn', 'mg', 'mn', 'ni', 'pt', 'pd', 'ru', 'rh', 'ir', 'au', 'ag', 'hg', 'li', 'al', 'ti', 'cr', 'sn', 'ga', 'ge', 'se']);
 // two-letter elements whose labels in capitals (FE1, PD1, SI1) can be read as a one-letter element
-const AMBIGUOUS_TWO = new Set(['Fe', 'Zn', 'Mg', 'Mn', 'Ni', 'Cu', 'Co', 'Pd', 'Pt', 'Ru', 'Rh', 'Ir', 'Au', 'Ag', 'Hg', 'Na', 'Ca', 'Li', 'Si', 'Se', 'Sn', 'Al', 'Ti', 'Cr', 'Cd', 'Ga', 'Ge', 'As', 'Sb', 'Bi', 'Te', 'Os', 'Re', 'Zr', 'Mo', 'Cs', 'Rb', 'Sr', 'Ba', 'La', 'Ce', 'Nb', 'Sc', 'Hf', 'Ta', 'Tl', 'Pb', 'Ne', 'Ar', 'Kr', 'Xe']);
+const AMBIGUOUS_TWO = new Set(['Fe', 'Zn', 'Mg', 'Mn', 'Ni', 'Cu', 'Co', 'Pd', 'Pt', 'Ru', 'Rh', 'Ir', 'Au', 'Ag', 'Hg', 'Na', 'Ca', 'Li', 'Si', 'Se', 'Sn', 'Al', 'Ti', 'Cr', 'Cd', 'Ga', 'Ge', 'As', 'Sb', 'Bi', 'Te', 'Os', 'Re', 'Zr', 'Mo', 'Cs', 'Rb', 'Sr', 'Ba', 'La', 'Ce', 'Nb', 'Sc', 'Hf', 'Ta', 'Tl', 'Pb', 'Ne', 'Ar', 'Kr', 'Xe', 'Be', 'In', 'Nd', 'Pr', 'Pm', 'Sm', 'Ho', 'Yb', 'Po']);
 function readMol2(lines) {
   const B = builder(lines, 'MOL2'), N = lines.length;
   let name = '', section = '', attrLeft = 0, attrAtom = null, m = null, counts = null;
@@ -191,13 +193,15 @@ function readMol2(lines) {
   for (let i = 0; i < N; i++) {
     const L = lines[i].trim();
     if (!L || L[0] === '#') continue;
-    if (L[0] === '@') {
+    if (/^@<TRIPOS>/i.test(L)) {
       section = L.replace(/^@<TRIPOS>/i, '').toUpperCase(); attrLeft = 0;
       if (section === 'MOLECULE') {
         name = ''; counts = null;
         // the line after the heading is the name (empty in some files), the next one the counts; comment lines are passed over
-        for (let k = i + 1, seen = 0; k < N && seen < 2 && !/^\s*@/.test(lines[k]); k++) {
-          if (/^\s*#/.test(lines[k])) continue;
+        // (a line starting with # right above the counts is the name: "#1")
+        const isCounts = k => k < N && /^\s*\d+(?:\s+\d+){0,4}\s*$/.test(lines[k]);
+        for (let k = i + 1, seen = 0; k < N && seen < 2 && !/^\s*@<TRIPOS>/i.test(lines[k]); k++) {
+          if (/^\s*#/.test(lines[k]) && !(!seen && isCounts(k + 1))) continue;
           if (!seen) name = lines[k].trim(); else { const t = lines[k].trim().split(/\s+/); if (/^\d+$/.test(t[0])) counts = [parseInt(t[0], 10), /^\d+$/.test(t[1] || '') ? parseInt(t[1], 10) : null]; }
           seen++;
         }
@@ -238,11 +242,13 @@ function readMol2(lines) {
     const type = t[5] || '';
     // SYBYL types (C.3, N.am, Cl, Br, H) give the element; other force-field types (AMBER CA, OH, HO; GAFF ca, c3)
     // do not, and the element comes from the atom name
-    const e = type && (type.includes('.') || Z_OF[type] || DUMMY.has(cap(type))) ? el(type.split('.')[0]) : null;
-    // an atom name of two capitals that is also the residue name (NA NA, NA1 NA, FE FE) is a two-letter element, and so
+    // (an ion type with its charge, Na+ or Cl- of AMBER, gives the element too)
+    const ion = /^([A-Z][a-z]?)[1-9]?[+-]$/.exec(type);
+    const e = type && (type.includes('.') || Z_OF[type] || DUMMY.has(cap(type))) ? el(type.split('.')[0]) : ion && Z_OF[ion[1]] ? el(ion[1]) : null;
+    // an atom name of two capitals that is also the residue name (NA NA, NA1 NA, NA NA1, FE FE) is a two-letter element, and so
     // is the name of a metal whose force-field type is its symbol (FE with type fe)
     const lead = t[1].replace(/\d+$/, '');
-    const two = !e && /^[A-Z]{2}$/.test(lead) && Z_OF[cap(lead)] && ((t[7] || '').toUpperCase() === lead || (METAL_TYPES.has(type) && type === lead.toLowerCase())) ? el(lead) : null;
+    const two = !e && /^[A-Z]{2}$/.test(lead) && Z_OF[cap(lead)] && ((t[7] || '').replace(/\d+$/, '').toUpperCase() === lead || (METAL_TYPES.has(type) && type === lead.toLowerCase())) ? el(lead) : null;
     const before = B.current.rows.length;
     const got = e || two || labelEl(t[1]);
     // a name whose first two capitals are a metal, read as a one-letter element (FE1 as F): reported
@@ -310,8 +316,10 @@ function readPdb(lines) {
       const res = L.slice(17, 20).trim().toUpperCase(); label = L.slice(12, 16).trim();
       // PQR (charge and radius in place of the occupancy and temperature factor, in other widths): the element, when
       // written, is the last item of the line (Open Babel puts it in columns 76-77, not 77-78)
-      const pqr = !/^\s*-?\d*\.\d{1,2}\s*-?\d*\.\d{1,2}\s*$/.test(L.slice(54, 66)) && /\d\.\d/.test(L.slice(54));
-      const tail = L.slice(54).trim().split(/\s+/), lastItem = tail[tail.length - 1];
+      // (two numbers with decimals after the coordinates: a PDB record with a blank occupancy, "0.00 W" with a segment
+      // identifier, is not PQR)
+      const tail = L.slice(54).trim().split(/\s+/), lastItem = tail.length >= 3 ? tail[tail.length - 1] : '';
+      const pqr = !/^\s*-?\d*\.\d{1,2}\s*-?\d*\.\d{1,2}\s*$/.test(L.slice(54, 66)) && tail.length >= 2 && tail.slice(0, 2).every(x => /^-?\d*\.\d+$/.test(x));
       // (an element in columns 77-78 after a blank column 76 is the element of a PDB record, also when the occupancy is
       // blank and the line has a charge, "1-")
       const fixed = L.slice(76, 78).trim(), fixedOk = L[75] === ' ' && /^[A-Za-z]{1,2}$/.test(fixed) && el(fixed) && !el(fixed).dummy;
@@ -333,7 +341,7 @@ function readPdb(lines) {
       // the element is the last item, or the one before a formal charge ("S 1+"), or written with it ("S1+")
       let last = t[t.length - 1]; const res = (t[3] || '').toUpperCase();
       const q = /^([A-Za-z]{1,2})?([1-9])([+-])$/.exec(last);
-      if (q && t.length > c + 4) { pdbCharge = (pdbCharge || 0) + parseInt(q[2], 10) * (q[3] === '-' ? -1 : 1); last = q[1] || t[t.length - 2]; }
+      if (q && t.length > c + 3) { pdbCharge = (pdbCharge || 0) + parseInt(q[2], 10) * (q[3] === '-' ? -1 : 1); last = q[1] || (t.length > c + 4 ? t[t.length - 2] : ''); }
       if (t.length > c + 3 && /^[A-Za-z]{1,2}$/.test(last) && el(last) && !el(last).dummy) e = el(last);
       else if (!het && BIO_RESIDUES.has(res)) e = res === 'MSE' && /^SE/i.test(label) ? el('Se') : labelEl(label.replace(/^\d+/, '')[0] || '');
       // an ion whose atom name is its residue name (NA NA, MG MG, FE FE) and other HETATM names as in the fixed columns
@@ -462,9 +470,9 @@ function readCif(lines) {
         const typed = si >= 0 && !/^[.?]$/.test(row[si].v) ? el(row[si].v) : null;
         let got = typed || two || (comp === 'MSE' && /^SE/i.test(label) ? el('Se') : null) || labelEl(label);
         // a label in capitals whose first two letters are also an element (FE1: F or Fe): the element of the formula
-        // (_chemical_formula_sum) is taken; without a formula that has one of them, the label is reported
+        // (_chemical_formula_sum) is taken; without a formula that has one of them, the label is reported (IN1 in InCl3)
         const lead2 = /^[A-Z]{2}/.test(label) ? cap(label.slice(0, 2)) : '';
-        if (!typed && !two && got && got.sym.length === 1 && lead2 && AMBIGUOUS_TWO.has(lead2) && !BIO_RESIDUES.has(comp)) {
+        if (!typed && !two && got && got.sym.length === 1 && lead2 && Z_OF[lead2] && !BIO_RESIDUES.has(comp)) {
           const f = formulaCounts(b.items.get('_chemical_formula_sum') ?? b.items.get('_chemical_formula.sum') ?? '');
           if (f[lead2] && !f[got.sym]) got = el(lead2);
           else if (!(f[got.sym] && !f[lead2])) (B.current.ambiguous ||= new Set()).add(label.slice(0, 2));
@@ -498,7 +506,8 @@ function readCml(lines) {
   const lineAt = pos => { let lo = 0, hi = starts.length - 1; while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (starts[mid] <= pos) lo = mid; else hi = mid - 1; } return lo + 1; };
   const attrs = tag => { const a = {}; const re = /([\w:.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g; let m; while ((m = re.exec(tag))) a[m[1]] = m[2] ?? m[3]; return a; };
   // the charge and multiplicity of a molecule (formalCharge, spinMultiplicity), or the sum of the formal charges of its atoms
-  const re = /<(?:\w+:)?(molecule|atom|atomArray)\b[^>]*>/g; let m, name = '', fresh = true, mol = {}, atomCharge = null;
+  // (a ">" inside a quoted value, title="1a -> 1b", does not end the tag)
+  const re = /<(?:\w+:)?(molecule|atom|atomArray)\b(?:[^>"']|"[^"]*"|'[^']*')*>/g; let m, name = '', fresh = true, mol = {}, atomCharge = null;
   const close = () => { if (!B.current) return; const q = mol.formalCharge != null && /^[+-]?\d+$/.test(mol.formalCharge) ? parseInt(mol.formalCharge, 10) : atomCharge; if (q != null) B.current.charge = q; if (/^\d+$/.test(mol.spinMultiplicity || '') && +mol.spinMultiplicity >= 1) B.current.mult = parseInt(mol.spinMultiplicity, 10); };
   while ((m = re.exec(text))) {
     const a = attrs(m[0]), line = lineAt(m.index);
@@ -507,9 +516,10 @@ function readCml(lines) {
     if (fresh || !B.current) { B.open(name, line); fresh = false; }
     if (m[1] === 'atomArray') {
       // the compact form: the elements and coordinates of all atoms as lists in attributes of one atomArray
-      const list = k => (a[k] == null ? null : a[k].trim().split(/\s+/)), els = list('elementType'), flat = a.x3 == null && a.x2 != null;
+      const list = k => (a[k] == null ? null : a[k].trim().split(/\s+/).filter(Boolean)), els = list('elementType'), flat = a.x3 == null && a.x2 != null;
       const xs = list(flat ? 'x2' : 'x3'), ys = list(flat ? 'y2' : 'y3'), zs = flat ? els.map(() => '0') : list('z3'), ids = list('atomID') || [], qs = list('formalCharge');
-      if (!xs || !ys || !zs || [xs, ys, zs].some(v => v.length !== els.length)) { B.out.unread.push({ line, text: (lines[line - 1] || '').trim().slice(0, 200), reason: 'tooFew' }); continue; }
+      // (every list given must have one item for each atom, and the charges must be integers)
+      if (!xs || !ys || !zs || [xs, ys, zs].some(v => v.length !== els.length) || (a.atomID != null && ids.length !== els.length) || (qs && (qs.length !== els.length || !qs.every(v => /^[+-]?\d+$/.test(v))))) { B.out.unread.push({ line, text: (lines[line - 1] || '').trim().slice(0, 200), reason: 'tooFew' }); continue; }
       if (qs && qs.length === els.length && qs.every(v => /^[+-]?\d+$/.test(v))) atomCharge = (atomCharge || 0) + qs.reduce((t, v) => t + parseInt(v, 10), 0);
       els.forEach((e, k) => B.add(el(e), num(xs[k]), num(ys[k]), num(zs[k]), line, ids[k] || ''));
       continue;
@@ -529,7 +539,9 @@ function cubeHeader(lines) {
   // have them, and each grid vector must not be zero
   const t = k => lines[k].trim().split(/\s+/), ok = a => a.length >= 4 && a.length <= 5 && /^-?\d+$/.test(a[0]) && a.slice(1, 4).every(v => Number.isFinite(num(v)));
   const h = [2, 3, 4, 5].map(t);
-  if (!h.every(ok)) return null;
+  // (the origin line may have a fifth item, the number of values at each point, a positive integer; the grid lines have
+  // four: "1 6 0.000 0.000 0.000" and "2 1 0.630 0.630 0.630" are rows of a table, not a cube header)
+  if (!h.every(ok) || h.slice(1).some(a => a.length !== 4) || (h[0].length === 5 && !/^[1-9]\d*$/.test(h[0][4]))) return null;
   const n = Math.abs(parseInt(h[0][0], 10));
   if (!n || lines.length < 6 + n) return null;
   const rows = [];
@@ -544,29 +556,6 @@ function readCube(lines) {
   const h = cubeHeader(lines), B = builder(lines, 'cube');
   B.open(lines[0], 7, h.bohr ? 'bohr' : 'angstrom');
   for (let k = 0; k < h.n; k++) { const a = lines[6 + k].trim().split(/\s+/); B.add(a.length === 5 ? byZ(parseInt(a[0], 10)) : null, num(a[2] ?? ''), num(a[3] ?? ''), num(a[4] ?? ''), 7 + k); }
-  return B.out;
-}
-
-// ---- Gaussian formatted checkpoint (.fchk) ----
-function readFchk(lines) {
-  const B = builder(lines, 'fchk'), N = lines.length;
-  const array = re => {
-    for (let i = 0; i < N; i++) {
-      const m = re.exec(lines[i]); if (!m) continue;
-      const n = parseInt(m[1], 10), vals = [];
-      for (let j = i + 1; j < N && vals.length < n; j++) for (const v of lines[j].trim().split(/\s+/)) if (v && vals.length < n) vals.push({ v, line: j + 1 });
-      return vals.length === n ? vals : null;
-    }
-    return null;
-  };
-  const scalar = re => { for (const L of lines) { const m = re.exec(L); if (m) return parseInt(m[1], 10); } return null; };
-  const zs = array(/^Atomic numbers\s+I\s+N=\s*(\d+)/), xyz = array(/^Current cartesian coordinates\s+R\s+N=\s*(\d+)/);
-  // ghost atoms (H-Bq): an atomic number with a nuclear charge of 0
-  const zn = array(/^Nuclear charges\s+R\s+N=\s*(\d+)/), ghost = k => zn && zn.length === zs.length && num(zn[k].v) === 0;
-  if (!zs || !xyz || !zs.length || xyz.length !== 3 * zs.length) return B.out;
-  const s = B.open(lines[0], xyz[0].line, 'bohr');
-  s.charge = scalar(/^Charge\s+I\s+(-?\d+)\s*$/); s.mult = scalar(/^Multiplicity\s+I\s+(\d+)\s*$/);
-  zs.forEach((z, k) => B.add(ghost(k) ? { dummy: true } : byZ(parseInt(z.v, 10)), num(xyz[3 * k].v), num(xyz[3 * k + 1].v), num(xyz[3 * k + 2].v), xyz[3 * k].line));
   return B.out;
 }
 
@@ -609,7 +598,6 @@ export function detectFormat(lines) {
   for (const L of lines) {
     if (/^@<TRIPOS>ATOM/i.test(L)) return 'mol2';
     if (/^[ \d]{6}.*\bV2000\s*$|^\s*\d+\s+\d+\s.*\bV2000\s*$|^\s*0\s+0\s.*\bV3000\s*$/.test(L)) return 'mol';
-    if (/^Current cartesian coordinates\s+R\s+N=/.test(L)) return 'fchk';
     if (/^\s*\[atoms\]/i.test(L)) return 'molden';
     // (also with the tags of a loop on one line: "_atom_site_label _atom_site_fract_x ...")
     if (/^\s*(?:loop_\s+)?(?:_\S+\s+)*_atom_site[_.](?:fract|cartn)_x\b/i.test(L)) return 'cif';
@@ -617,18 +605,22 @@ export function detectFormat(lines) {
   }
   if (pdb) return 'pdb';
   // CML: attributes of an atom tag may be on lines of their own
-  if (lines.some(L => /<(?:\w+:)?atom(?:Array)?\b/.test(L)) && /<(?:\w+:)?atom(?:Array)?\b[^>]*\belementType\s*=/.test(lines.join('\n'))) return 'cml';
+  if (lines.some(L => /<(?:\w+:)?atom(?:Array)?\b/.test(L)) && /<(?:\w+:)?atom(?:Array)?\b(?:[^>"']|"[^"]*"|'[^']*')*?\belementType\s*=/.test(lines.join('\n'))) return 'cml';
   if (cubeHeader(lines)) return 'cube';
   return null;
 }
 
-const READERS = { mol: readMol, mol2: readMol2, pdb: readPdb, cif: readCif, cml: readCml, cube: readCube, fchk: readFchk, molden: readMolden, cjson: readCjson };
+const READERS = { mol: readMol, mol2: readMol2, pdb: readPdb, cif: readCif, cml: readCml, cube: readCube, molden: readMolden, cjson: readCjson };
 
 export function readFormat(lines) {
   const kind = detectFormat(lines);
   if (!kind) return null;
   const out = READERS[kind](lines);
+  // (an empty record is left out; the notices point to the structures that are kept)
+  const at = new Map(); let n = 0;
+  out.structures.forEach((s, i) => { if (s.rows.length) at.set(i, n++); });
   out.structures = out.structures.filter(s => s.rows.length);
+  out.notices = out.notices.filter(x => x.structure == null || at.has(x.structure)).map(x => (x.structure == null ? x : { ...x, structure: at.get(x.structure) }));
   // structures drawn in two dimensions (all z = 0) are common in MOL and CML files
   if (kind === 'mol' || kind === 'cml') out.structures.forEach((s, i) => { if (s.rows.length >= 3 && s.rows.every(a => a.zc === 0)) out.notices.push({ kind: 'flat', structure: i }); });
   // fractional coordinates without a cell are not passed on to be read as Cartesian coordinates
