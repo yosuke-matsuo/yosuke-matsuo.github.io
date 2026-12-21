@@ -961,7 +961,8 @@ function splitRunOnLines(lines, options) {
 // Center Number ... 1 6 x y z 25 8 x y z 2 6 x y z ...", two columns of a page side by side, as Chrome copies a table),
 // the spaces before minus signs lost too ("25 8-3.059424 1.915169-1.077912"): eight or more such rows on a line are
 // put on lines of their own, in the order of the center numbers when they are 1 to n (a new table starts at 1).
-// The text before each table stays on a line of its own (without the column headings); text between its rows goes after.
+// The text before each table stays on a line of its own (the column headings on one before it only when they give a unit);
+// text between its rows goes after.
 const reGluedMinus = new RegExp(`^(?:\\d{1,3}|[-${MINUS_CLASS}]?\\d+\\.\\d{3,})(?:[-${MINUS_CLASS}]\\d+\\.\\d{3,})+$`);
 const reCenterHeads = /\s((?:Center|Centre)\s+Number\b.*)$/i;
 function splitCenterRows(lines) {
@@ -986,7 +987,9 @@ function splitCenterRows(lines) {
     if (n < 8 || tables.some(x => x.rows.length < 4)) { out.push(l); origin.push(i); return; }
     const put = text => { if (text) { out.push(text); origin.push(i); } };
     for (const x of tables) {
+      // (the column headings stay, on a line before the title, when they give the unit: "X (Bohr) Y (Bohr) Z (Bohr)")
       const h = x.head.join(' '), m = reCenterHeads.exec(' ' + h);
+      if (m && unitOf(m[1])) put(m[1]);
       put(m ? h.slice(0, Math.max(0, m.index - 1)) : h);
       const sorted = [...x.rows].sort((a, b) => a[0] - b[0]);
       for (const r of sorted.every((r, j) => +r[0] === j + 1) ? sorted : x.rows) put(r.join(' '));

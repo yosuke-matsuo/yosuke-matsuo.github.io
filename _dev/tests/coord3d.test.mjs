@@ -2745,6 +2745,9 @@ test('a Gaussian table of center number, atomic number and X, Y, Z in two column
   const u = parseCoordinates(`${chrome} ${chrome.replace('S7. Cartesian coordinates', 'S8. Cartesian coordinates (Bohr)')}`).structures;
   assert.deepEqual(u.map(s => [s.name.slice(0, 9), s.unit]), [['Table S7.', 'angstrom'], ['Table S8.', 'bohr']]);
   assert.ok(Math.abs(u[1].atoms[0].x - want[0][1] * BOHR) < 1e-9);
+  // the unit given in the column headings
+  const v = parseCoordinates(chrome.replace('X Y Z Center Number Atomic Number X Y Z', 'X (Bohr) Y (Bohr) Z (Bohr) Center Number Atomic Number X (Bohr) Y (Bohr) Z (Bohr)')).structures[0];
+  assert.deepEqual([v.name, v.unit], [head, 'bohr']); assert.ok(Math.abs(v.atoms[0].x - want[0][1] * BOHR) < 1e-9);
   // rows of atomic number and atomic type run on ("6 1 x y z 8 1 x y z"), not numbered 1 to n: Gaussian rows as before
   const gt = '6 1 0.000 0.000 0.000 8 1 1.400 0.000 0.000\n1 0 1.000 1.000 0.000 1 0 2.000 1.000 0.000\n1 0 1.000 -1.000 0.000 1 0 2.000 -1.000 0.000';
   assert.deepEqual(parseCoordinates(gt).structures.map(s => s.atoms.map(x => x.sym).join('')), ['COHHHH']);
