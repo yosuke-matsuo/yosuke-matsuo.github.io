@@ -117,7 +117,7 @@ test('8. text copied from a PDF: minus signs, full-width characters, split lines
   same(f, WATER); assert.ok(kinds(f.result).includes('fullwidth'));
   // an atom line split in two, and a number split after its sign
   const j = one('O 0.0000 0.0000\n0.1173\nH 0.0000 0.7572 -\n0.4692\nH\n0.0000 -0.7572 -0.4692\n');
-  same(j, WATER); assert.deepEqual(j.result.fixes.filter(x => x.kind === 'joined').map(x => x.line), [1, 3, 5]);
+  same(j, WATER); assert.deepEqual(j.result.fixes.filter(x => x.kind === 'joined' || x.kind === 'minusLine').map(x => [x.line, x.kind]).sort(), [[1, 'joined'], [3, 'minusLine'], [5, 'joined']]);
   // a page number, a running head and a footnote between atom lines of an XYZ block and of a Gaussian table
   const p = one(`8\nethane\n${rows(ETHANE.slice(0, 5))}\nS12\nSupporting Information\n${rows(ETHANE.slice(5))}\n`);
   same(p, ETHANE); assert.deepEqual(p.result.fixes.map(x => [x.line, x.kind]), [[8, 'skippedInside'], [9, 'skippedInside']]);
@@ -1671,7 +1671,7 @@ test('a Gaussian orientation table copied one value per line, row by row, is reb
   assert.equal(s.atoms.map(a => a.sym).join(''), 'OHH');
   assert.deepEqual(s.atoms.map(a => a.y), [0, 0.7572, -0.7572]);
   assert.equal(s.name, head[0]);
-  assert.ok(r.fixes.some(x => x.kind === 'valueLines'));
+  assert.ok(r.fixes.some(x => x.kind === 'valueLines' || x.kind === 'gaussianRows'));
   // without the atomic type column (older Gaussian)
   const five = parseCoordinates(rows.map(x => [x[0], x[1], x[3], x[4], x[5]]).flat().join('\n') + '\n');
   assert.equal(five.structures[0].atoms.map(a => a.sym).join(''), 'OHH');
@@ -2624,4 +2624,148 @@ test('review 3 (benchmark): tables under long headings, a page number in a struc
   assert.equal(one(`TS1\n${W2}\n\n2\n${w2}`).atoms.length, 6);
   // a row of a table of excited states (number, wavelength, wavenumber, oscillator strength) is no atom
   assert.equal(parseCoordinates('1  320.4636796 31204.7843  1.2752').structures.length, 0);
+});
+
+test('a table of several structures side by side with one column of elements is read as one structure per set of X, Y, Z', () => {
+  // ethanol and the same atoms moved by (5, 0, 0) and mirrored in x: three sets of X, Y, Z after the element
+  const rows = ETH2.split('\n').map(l => { const [e, x, y, z] = l.split(' '); return [e, x, y, z, (+x + 5).toFixed(4), y, z, (-x).toFixed(4), y, z].join(' '); });
+  const head = 'Table S1. Conformers of ethanol\nAtom conf_1 conf_2 conf_3\nX (Å) Y (Å) Z (Å) X (Å) Y (Å) Z (Å) X (Å) Y (Å) Z (Å)';
+  for (const text of [`${head}\n${rows.join('\n')}`,
+    // copied without line breaks, with the line of a page between the rows
+    `${head}\n${rows.slice(0, 5).join('\n')}\n\nDownloaded from the publisher on 1 January 2026\nS12\n${rows.slice(5).join('\n')}`.replace(/\n+/g, ' '),
+    // the names on a line of their own over "Atom" (pdftotext -layout)
+    `      conf_1      conf_2      conf_3\n Atom\n   X (Å)  Y (Å)  Z (Å)  X (Å)  Y (Å)  Z (Å)  X (Å)  Y (Å)  Z (Å)\n${rows.map(r => ' ' + r.replace(/ /g, '    ')).join('\n')}`]) {
+    const r = parseCoordinates(text), s = r.structures;
+    assert.deepEqual(s.map(x => x.name), ['conf_1', 'conf_2', 'conf_3'], text.slice(0, 40));
+    assert.deepEqual(s.map(x => x.atoms.length), [9, 9, 9]);
+    assert.equal(s[1].atoms[0].x, -0.0476 + 5); assert.equal(s[2].atoms[2].x, -1.1497); assert.equal(s[0].atoms[8].y, 0.394);
+    assert.ok(r.fixes.some(f => f.kind === 'structureColumns'));
+  }
+  // without names: (1), (2), (3); the rows numbered as in the input
+  const s = parseCoordinates(rows.join('\n')).structures;
+  assert.deepEqual(s.map(x => [x.name, x.from, x.to]), [['(1)', 1, 9], ['(2)', 1, 9], ['(3)', 1, 9]]);
+  // a set of three values that does not place the atoms as a molecule (forces after the coordinates): not split
+  const forces = ETH2.split('\n').map((l, i) => `${l} 0.00${i}1 -0.00${i}2 0.00${i}3`).join('\n');
+  assert.equal(parseCoordinates(forces).structures.length, 1);
+  // two rows only: not split
+  assert.equal(parseCoordinates(rows.slice(0, 2).join('\n')).structures.length <= 1, true);
+});
+
+test('a copy without line breaks whose second page is copied column by column (symbols, then X, Y and Z values)', () => {
+  const a = ETH2.split('\n').map(l => l.split(' ')), rest = a.slice(5);
+  const first = a.slice(0, 5).map(r => r.join('   ')).join(' ');
+  const cols = [1, 2, 3].map(c => rest.map(r => r[c]).join('      ')).join('      ');
+  // the year of the line of the publisher takes the first symbol ("2026H")
+  for (const glue of ['', ' ']) {
+    const text = `Table S3. Ethanol  Energy = -155.03 a.u.  ${first} Downloaded from the publisher on 1 January 2026${glue}${rest.map(r => r[0]).join('          ')}          ${cols}`;
+    const s = one(text);
+    assert.deepEqual(s.atoms.map(x => [x.sym, x.x, x.y, x.zc]), a.map(r => [r[0], +r[1], +r[2], +r[3]]));
+  }
+  // the numbers must be three for each symbol
+  assert.ok(!parseCoordinates(`Ethanol ${first} H H H H ${rest.map(r => r[1]).join(' ')}`).structures.some(s => s.atoms.length > 5));
+});
+
+test('a Gaussian table copied with a page line glued to a center number, and a page written twice', () => {
+  const Z = { C: 6, O: 8, H: 1 }, a = ETH2.split('\n').map(l => l.split(' '));
+  const rows = a.map((r, i) => [String(i + 1), String(Z[r[0]]), '0', r[1], r[2], r[3]]);
+  const want = a.map(r => [r[0], +r[1], +r[2], +r[3]]);
+  const atoms = s => s.atoms.map(x => [x.sym, x.x, x.y, x.zc]);
+  const foot = 'Downloaded from the publisher by guest on 21 December 2026';
+  const head = 'Table S5. Cartesian coordinates of ethanol at B3LYP/6-31G(d).  EtOH-1 Standard Orientation (Ångstroms) Center Number Atomic Number Atomic Type X Y Z';
+  // Chrome: one line; the year of the line of the publisher takes the next center number ("20267")
+  const chrome = `${head} ${rows.slice(0, 6).flat().join(' ')} ${foot}${rows.slice(6).flat().join(' ')}`;
+  const r1 = parseCoordinates(chrome);
+  assert.equal(r1.structures.length, 1); assert.deepEqual(atoms(r1.structures[0]), want); assert.equal(r1.structures[0].name, 'EtOH-1');
+  // a number that ends in the next center number after fewer than four other digits is not taken for it
+  assert.notEqual(parseCoordinates(`${head} ${rows.slice(0, 6).flat().join(' ')} ${rows.slice(6).flat().join(' ').replace(/^7/, '447')}`).structures[0]?.atoms.length, 9);
+  // Acrobat: one value per line, a minus sign on a line of its own; after the line of the publisher each value is
+  // written twice ("7", "7", ..., "-", "-1.20771.2077")
+  const one = v => v.startsWith('-') ? ['-', v.slice(1)] : [v];
+  const twice = v => v.startsWith('-') ? ['-', `${v}${v.slice(1)}`] : [v, v];
+  const acrobat = ['EtOH-1 Standard Orientation (Ångstroms)', 'Center', 'Number', 'Atomic', 'Number', 'Atomic', 'Type', 'X', 'Y', 'Z',
+    ...rows.slice(0, 6).flat().flatMap(one), foot, ...rows.slice(6).flat().flatMap(twice)].join('\n');
+  const r2 = parseCoordinates(acrobat);
+  assert.equal(r2.structures.length, 1, acrobat); assert.deepEqual(atoms(r2.structures[0]), want);
+  assert.ok(['doubled', 'minusLine', 'gaussianRows'].every(k => r2.fixes.some(f => f.kind === k)));
+  // the line of the publisher, cut at the edge of the page, is not the name
+  const layout = parseCoordinates(`${foot.slice(0, -1)}\nEtOH-2            Standard Orientation (Ångstroms)\n${rows.map(r => r.join('  ')).join('\n')}`);
+  assert.equal(layout.structures[0].name, 'EtOH-2');
+  assert.equal(parseCoordinates(`${foot.slice(0, -1)}\n${rows.map(r => r.join('  ')).join('\n')}`).structures[0].name, '');
+});
+
+test('minus signs set apart from their numbers: left at the end of a line, or lost with the space before the number', () => {
+  // two atoms on each row of the table; the signs of the PDF stand in a column of their own
+  const a = ETH2.split('\n').map(l => l.split(' ')).map(([e, x, y, z]) => [e, (+x - 1).toFixed(6), (+y).toFixed(6), (+z + 0.5).toFixed(6)]);
+  const want = a.map(([e, x, y, z]) => [e, +x, +y, +z]).sort().join(';');
+  const got = r => r.structures.flatMap(s => s.atoms.map(x => [x.sym, x.x, x.y, x.zc])).sort().join(';');
+  const head = 'Table S14. Atomic coordinates (Å) of 1a-6 obtained at the B3LYP-D3(BJ)/6-31G(d) level of theory.';
+  const rows = []; for (let i = 0; i < a.length; i += 2) rows.push(a.slice(i, i + 2));
+  // Acrobat: a sign at the end of a line, its number on the next line; a sign alone on a line
+  const acro = rows.map(r => r.map(c => c.join(' ')).join(' ')).join('\n').replace(/ -/g, ' -\n').replace(/\n-\n?(?=\d)/g, '\n-\n');
+  const r1 = parseCoordinates(`${head}\n${acro}`);
+  assert.equal(got(r1), want, acro); assert.equal(r1.structures.length, 1); assert.ok(r1.fixes.some(f => f.kind === 'minusLine'));
+  // Chrome: the sign and the space before it are gone ("C 2.1174021.078008", "O0.554156")
+  const chrome = `${head} ${rows.map(r => r.map(c => c.join(' ')).join(' ')).join(' ').replace(/ -/g, '')}`;
+  const r2 = parseCoordinates(chrome);
+  assert.equal(got(r2), want, chrome); assert.ok(r2.fixes.some(f => f.kind === 'minusLost'));
+  // numbers with different numbers of decimals are not cut
+  assert.ok(!parseCoordinates(`${head} C 1.21.3 0.5 O 0.2531.2 2.1 H 1.10.4 0.33 C 2.20.1 1.0`).fixes.some(f => f.kind === 'minusLost'));
+  // a long run of digits and points (text extracted from a PDF) is passed over quickly
+  const t0 = Date.now(); parseCoordinates(`C ${'12.'.repeat(40)}x ${'1.2'.repeat(3)} O0.1.2.3.4.5.6.7.8.9.0.1.2.3.4.5.6.7.8.9.0.1.2.3.4.5x ${'0.123456'.repeat(5)}`);
+  assert.ok(Date.now() - t0 < 1000);
+});
+
+test('structures set in two columns per page and copied row by row are put back in column order', () => {
+  const a = ETH2.split('\n').map(l => l.split(' '));
+  const conf = k => a.map(r => [r[0], (+r[1] + 5 * k).toFixed(4), r[2], r[3]]);
+  const cells = [0, 1, 2].flatMap(k => [[`conf-${k + 1}`], ...conf(k)]);
+  // pages of 8 rows: cells 0-7 in the left column and 8-15 in the right column of the first page, then 16-22 and 23-29
+  const pages = [cells.slice(0, 16), cells.slice(16)], rowMajor = p => { const h = Math.ceil(p.length / 2), o = []; for (let i = 0; i < h; i++) { o.push(p[i]); if (p[h + i]) o.push(p[h + i]); } return o; };
+  const foot = 'Downloaded from the publisher on 1 January 2026';
+  const chrome = `Table S20. Cartesian coordinates  ${pages.map(p => rowMajor(p).map(c => c.join(' ')).join('  ')).join(`  ${foot}S12  `)}`;
+  const acrobat = `Table S20. Cartesian coordinates\n${pages.map(p => rowMajor(p).flat().join('\n')).join(` ${foot}\nS12\n`)}`;
+  for (const text of [chrome, acrobat]) {
+    const r = parseCoordinates(text);
+    assert.deepEqual(r.structures.map(s => s.name), ['conf-1', 'conf-2', 'conf-3'], text.slice(0, 60));
+    r.structures.forEach((s, k) => assert.deepEqual(s.atoms.map(x => [x.sym, x.x, x.y, x.zc]), conf(k).map(c => [c[0], +c[1], +c[2], +c[3]])));
+    assert.ok(r.fixes.some(f => f.kind === 'twoColumns'));
+  }
+  // a selection that starts in the right column of the third row: the atoms of the left column it took come out as a
+  // structure of their own
+  const part = `${rowMajor(pages[0]).slice(5).map(c => c.join(' ')).join('  ')}  ${foot}S12  ${rowMajor(pages[1]).map(c => c.join(' ')).join('  ')}`;
+  const p = parseCoordinates(part).structures;
+  assert.deepEqual(p.map(s => [s.name, s.atoms.length]), [['', 5], ['conf-2', 9], ['conf-3', 9]]);
+  assert.deepEqual(p[1].atoms.map(x => [x.sym, x.x, x.y, x.zc]), conf(1).map(c => [c[0], +c[1], +c[2], +c[3]]));
+  // the same structures run on in their own order: read as they are
+  const r = parseCoordinates(cells.map(c => c.join(' ')).join('  '));
+  assert.deepEqual(r.structures.map(s => s.atoms.length), [9, 9, 9]);
+  assert.ok(!r.fixes.some(f => f.kind === 'twoColumns'));
+});
+
+test('rows of a Gaussian orientation table copied out of their lines are put back by their center numbers', () => {
+  const Z = { C: 6, O: 8, H: 1 }, a = ETH2.split('\n').map(l => l.split(' '));
+  const rows = a.map((r, i) => [i + 1, Z[r[0]], 0, r[1], r[2], r[3]].map(String));
+  const head = 'Table S5. Standard orientation of ethanol.\nCenter Number Atomic Number Atomic Type Coordinates (Angstroms) X Y Z';
+  const want = a.map(r => [r[0], +r[1], +r[2], +r[3]]);
+  const atoms = s => s.atoms.map(x => [x.sym, x.x, x.y, x.zc]);
+  // run on in one line, with the line of the publisher and a page number between rows (a copy from Chrome)
+  const chrome = `${head} ${rows.slice(0, 4).map(r => r.join(' ')).join(' ')} Downloaded from the publisher on 1 January 2026S12  ${rows.slice(4).map(r => r.join(' ')).join(' ')}`.replace(/\n/g, ' ');
+  // one value per line, the line of the publisher after a value (a copy from Acrobat)
+  const acrobat = `${head.replace(/ /g, '\n')}\n${rows.slice(0, 4).flat().join('\n')} Downloaded from the publisher on 1 January 2026\nS12\n${rows.slice(4).flat().join('\n')}`;
+  for (const text of [chrome, acrobat]) {
+    const r = parseCoordinates(text);
+    assert.equal(r.structures.length, 1, text.slice(0, 60));
+    assert.deepEqual(atoms(r.structures[0]), want);
+    assert.ok(r.fixes.some(f => f.kind === 'gaussianRows'));
+    assert.equal(r.notices.filter(x => x.kind === 'missingCenters').length, 0);
+  }
+  // a missing center number is reported, in rows on lines of their own too
+  const gap = rows.filter(r => r[0] !== '4');
+  for (const text of [`${head}\n${gap.map(r => r.join(' ')).join('\n')}`, `${head}\n${gap.flat().join('\n')}`]) {
+    const r = parseCoordinates(text);
+    assert.equal(r.structures[0].atoms.length, 8);
+    assert.deepEqual(r.notices.filter(x => x.kind === 'missingCenters').map(x => x.text), ['4']);
+  }
+  // rows on lines of their own are read as before
+  assert.ok(!parseCoordinates(`${head}\n${rows.map(r => r.join(' ')).join('\n')}`).fixes.some(f => f.kind === 'gaussianRows'));
 });
