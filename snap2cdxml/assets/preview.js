@@ -83,6 +83,8 @@ function acsPreview(xml,highlight=[]){
   const dy=Math.abs(v)<1e-6?Infinity:((v>0?y+h:y)-a.y)/v;
   return Math.max(0,Math.min(dx,dy))+margin;
  }
+ // a bond in a ring: its ends are joined by another path
+ function ringBond(a,b){const seen=new Set([a]),st=[a];while(st.length){const x=st.pop();for(const y of x.adj){if(x===a&&y===b)continue;if(y===b)return true;if(!seen.has(y)){seen.add(y);st.push(y)}}}return false}
  function innerSide({a,b,u,v}){
    const q=[[a]],seen=new Set([a]);
    for(let k=0;k<q.length;k++){
@@ -149,8 +151,9 @@ function acsPreview(xml,highlight=[]){
         for(const q of n.adj){if(q===o)continue;const dx=q.x-n.x,dy=q.y-n.y,l=Math.hypot(dx,dy);
           if(!l||side*((dy*u-dx*v))<=0)continue;const t=Math.acos(Math.max(-1,Math.min(1,(dx*du+dy*dv)/l)));
           if(t>.05)p=Math.max(p,gap/Math.tan(t/2))}
-        // a wedge on that side whose wide end is at this atom: the line runs on to the wedge, as drawn (bridging C=O)
-        for(const w of edges){if(w.display!=='WedgeBegin'||w.b!==n||w.a===o||w.order!==1)continue;
+        // a wedge on that side whose wide end is at this atom: the line runs on to the wedge, as drawn (bridging C=O);
+        // a double bond of a ring drawn in perspective (bold, between wedges) keeps its gap, as drawn
+        if(!ringBond(n,o))for(const w of edges){if(w.display!=='WedgeBegin'||w.b!==n||w.a===o||w.order!==1)continue;
           const lx=-v*side*gap,ly=u*side*gap;if(lx*(w.a.x-n.x)+ly*(w.a.y-n.y)<=0)continue;
           const r=bold*.59,px=-w.v,py=w.u,sg=Math.sign(px*lx+py*ly)||1,cx=n.x+px*r*sg,cy=n.y+py*r*sg,ex=w.a.x-cx,ey=w.a.y-cy;
           const den=du*ey-dv*ex;if(Math.abs(den)<1e-9)continue;
