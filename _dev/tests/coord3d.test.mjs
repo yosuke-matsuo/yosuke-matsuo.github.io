@@ -2028,6 +2028,17 @@ test('tables of other values and breaks inside a structure (drive2 set, 2026-12-
   const L = rows(ETHANE).split('\n');
   const glued = one(['ethane', ...L.slice(0, 4), L[4] + 'Supplementary Information for Some Journal', 'S3', ...L.slice(5)].join('\n'));
   same(glued, ETHANE); assert.ok(glued.result.fixes.some(f => f.kind === 'headGlued'));
+  // a stray letter or footnote mark joined to the last coordinate: removed, and the XYZ block is read whole
+  for (const mark of ['a', '*', '†']) {
+    const k = cleanLine('C          1.51140       -1.77850        5.01490' + mark);
+    assert.equal(k.text.trim().split(/\s+/).join(' '), 'C 1.51140 -1.77850 5.01490', mark); assert.ok(k.fixes.has('markCut'), mark);
+  }
+  // (not e, E, d or D, which may be an exponent cut off, nor a value with fewer than three decimals)
+  for (const t of ['C 1.51140 -1.77850 5.01490e', 'C 1.51140 -1.77850 5.01490D', 'C 1.5 -1.7 5.0a']) assert.ok(!cleanLine(t).fixes.has('markCut'), t);
+  const xyz = ['8', 'ethane', ...L.slice(0, 4), L[4] + 'a', ...L.slice(5)].join('\n');
+  const marked = parseCoordinates(xyz);
+  assert.deepEqual(marked.structures.map(x => [x.name, x.atoms.length]), [['ethane', 8]]); assert.deepEqual(marked.unread, []);
+  assert.ok(marked.fixes.some(f => f.kind === 'markCut'));
   // a page number after a publisher's download line equal to the number of rows after it: a page break, as the rows are
   // bonded to the rows above
   const dl = 'Downloaded from example.org by A. Researcher on 13 December 2026';
