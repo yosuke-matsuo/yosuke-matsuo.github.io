@@ -1,6 +1,6 @@
 // Composition, molecular weight, bonds from distances, and checks of a structure read by parse.js.
-import { SYMBOLS, covalentRadius, BOND_TOLERANCE, BOHR } from './elements.js?v=20261221-7';
-import { ATOMIC_WEIGHTS } from './atomic-weights.js?v=20261221-7';
+import { SYMBOLS, covalentRadius, BOND_TOLERANCE, BOHR } from './elements.js?v=20261221-8';
+import { ATOMIC_WEIGHTS } from './atomic-weights.js?v=20261221-8';
 
 export const CLOSE_LIMIT = 0.5; // angstrom: two atoms closer than this are reported
 // Metals of groups 1 and 2 (Li, Na, K, Rb, Cs; Mg, Ca, Sr, Ba) with the charge of their ion: their contacts with other
@@ -126,9 +126,29 @@ export function findBonds(atoms) {
     }
   });
   // rings first, from all contacts (the N of an azine ring is nearer than its C), then the contacts through donors
-  const kept = contacts.length ? throughDonor(atoms, bonds, contacts, ringContacts(atoms, bonds, contacts)) : contacts;
+  const near = contacts.length ? withDonors(atoms, bonds, contacts) : contacts;
+  const kept = near.length ? throughDonor(atoms, bonds, near, ringContacts(atoms, bonds, near)) : near;
   const order = (p, q) => p[0] - q[0] || p[1] - q[1];
   return { bonds: bonds.sort(order), contacts: kept.sort(order), close: close.sort(order) };
+}
+
+// A cation is in contact with a C only when the C has at most three bonds to nonmetals (a pi system, also one bound to a
+// transition metal as in ferrocene, or a carbanion), and with an H only when the H is not bonded to C, N, O or another atom
+// of DONORS (a hydride of B, Al or a metal): the C of an alkyl group and the H of a C-H bond near a cation are not drawn
+// in contact with it.
+const NONMETALS = new Set([1, 2, 5, 6, 7, 8, 9, 10, 14, 15, 16, 17, 18, 32, 33, 34, 35, 36, 52, 53, 54]);
+function withDonors(atoms, bonds, contacts) {
+  const n = atoms.map(() => 0), covalentH = new Set();
+  for (const [i, j] of bonds) {
+    if (NONMETALS.has(atoms[j].z)) n[i]++;
+    if (NONMETALS.has(atoms[i].z)) n[j]++;
+    if (atoms[i].z === 1 && DONORS.has(atoms[j].z)) covalentH.add(i);
+    if (atoms[j].z === 1 && DONORS.has(atoms[i].z)) covalentH.add(j);
+  }
+  return contacts.filter(([i, j]) => {
+    const a = isCation(atoms[i].z) ? j : i;
+    return atoms[a].z === 6 ? n[a] <= 3 : atoms[a].z !== 1 || !covalentH.has(a);
+  });
 }
 
 // A cation bound to an atom with lone pairs (O, N, S, halogen, ...) is not in contact with the atoms bonded to that atom

@@ -1892,9 +1892,28 @@ test('a cation over an aromatic ring is in contact with all atoms of the ring', 
   });
   const az = mk([['K', 0.1, 0, 2.8], ...azine].map(([e, ...v]) => [e, ...v])).map(a => a.sym === 'N' ? { ...a, z: 7 } : a);
   assert.deepEqual(findBonds(az).contacts.map(([i, j]) => az[j].sym).sort().join(''), 'CCCNNN');
-  // a ring of atoms with four bonds (cyclohexane-like) is not completed
+  // a ring of atoms with four bonds (cyclohexane-like) is not completed, and its C are not in contact (no pi system)
   const chex = ring(0, 0).filter(a => a[0] === 'C').flatMap(([, x, y, zc]) => [['C', x, y, zc], ['H', x * 1.5, y * 1.5, zc + 0.9], ['H', x * 1.5, y * 1.5, zc - 0.9]]);
-  assert.equal(ringC(mk([['K', 0.4, 0, 2.9], ...chex])), 5);
+  assert.equal(ringC(mk([['K', 0.4, 0, 2.9], ...chex])), 0);
+});
+
+test('a cation is not in contact with the C of an alkyl group or the H of a C-H bond, but is with a pi system and a hydride', () => {
+  const Z = { Cs: 55, Li: 3, Na: 11, K: 19, Fe: 26, C: 6, H: 1, O: 8, B: 5 };
+  const mk = list => list.map(([sym, x, y, zc], k) => ({ sym, z: Z[sym], x, y, zc, line: k + 1 }));
+  const pairs = atoms => findBonds(atoms).contacts.map(([i, j]) => atoms[i].sym + (i + 1) + '-' + atoms[j].sym + (j + 1));
+  // Cs+ on a carbonate O (3.1 A), near a methyl group: C at 3.6 A, one H at 3.0 A
+  const methyl = mk([['O', 0, 0, 0], ['C', 1.25, 0, 0], ['O', 1.9, 1.08, 0], ['O', 1.9, -1.08, 0], ['Cs', -3.1, 0, 0],
+    ['C', -3.1, 3.6, 0], ['H', -3.1, 2.95, 0.9], ['H', -2.2, 3.95, -0.5], ['H', -4.0, 3.95, -0.5], ['H', -3.1, 4.7, 0]]);
+  assert.deepEqual(pairs(methyl), ['O1-Cs5']);
+  // methyllithium: the C has three bonds (a carbanion) and stays in contact with Li+
+  const meli = mk([['Li', 0, 0, 0], ['C', 2.0, 0, 0], ['H', 2.4, 1.0, 0], ['H', 2.4, -0.5, 0.87], ['H', 2.4, -0.5, -0.87]]);
+  assert.deepEqual(pairs(meli), ['Li1-C2']);
+  // a C of a ring bound to Fe (three bonds to nonmetals, as in ferrocene) stays in contact with K+
+  const fc = mk([['C', 0, 0, 0], ['C', 1.42, 0, 0], ['C', -0.71, 1.23, 0], ['H', -0.55, -0.95, 0], ['Fe', 0.35, 0.4, 1.98], ['K', 0, 0, -2.9]]);
+  assert.ok(pairs(fc).includes('C1-K6'));
+  // a borohydride on Na+: the H bonded to B are in contact
+  const bh4 = mk([['B', 0, 0, 0], ['H', 0.7, 0.7, 0.7], ['H', -0.7, -0.7, 0.7], ['H', -0.7, 0.7, -0.7], ['H', 0.7, -0.7, -0.7], ['Na', 2.6, 0, 0]]);
+  assert.deepEqual(pairs(bh4), ['H2-Na6', 'H5-Na6']);
 });
 
 test('a name run on after the last row with a tab, and a title line of the charge and multiplicity only', () => {
@@ -2929,6 +2948,14 @@ test('a page number with the number of pages ("149 / 279") between atoms run on 
   const rows = [1.397, 2.481].flatMap((r, k) => [0, 1, 2, 3, 4, 5].map(i => [k ? 'H' : 'C', (r * Math.cos(i * Math.PI / 3)).toFixed(6), (r * Math.sin(i * Math.PI / 3)).toFixed(6), '0.000000']));
   const text = `TS3-B ${rows.slice(0, 10).map(c => c.join(' ')).join(' ')} 149 / 279  150 / 279  ${rows.slice(10).map(c => c.join(' ')).join(' ')}`;
   assert.deepEqual(parseCoordinates(text).structures.map(s => [s.name, s.atoms.length]), [['TS3-B', 12]]);
+});
+
+test('a page number joined to the last value of a page, and a name with its imaginary frequency, in one line', () => {
+  const rows = [1.397, 2.481].flatMap((r, k) => [0, 1, 2, 3, 4, 5].map(i => [k ? 'H' : 'C', (r * Math.cos(i * Math.PI / 3)).toFixed(8), (r * Math.sin(i * Math.PI / 3)).toFixed(8), '-0.10000000']));
+  const text = `TS2c (-312.45 i cm-1) ${rows.slice(0, 7).map(c => c.join('   ')).join(' ')}S12 ${rows.slice(7).map(c => c.join('   ')).join(' ')}`;
+  const r = parseCoordinates(text).structures;
+  assert.deepEqual(r.map(s => [s.name, s.atoms.length]), [['TS2c (-312.45 i cm-1)', 12]]);
+  assert.deepEqual(r[0].atoms.map(a => [a.sym, a.x, a.y, a.zc]), rows.map(c => [c[0], +c[1], +c[2], +c[3]]));
 });
 
 test('a page copied as a run of symbols, then x y z of each row in turn, is read row by row', () => {
