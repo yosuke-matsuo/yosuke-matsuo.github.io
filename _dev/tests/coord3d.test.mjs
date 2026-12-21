@@ -2614,3 +2614,14 @@ test('review 3: written titles and texts', () => {
   assert.match(strings.en.check1, /closer than 0\.5 Å are not bonded/); assert.match(strings.en.mol2Note, /may not be read/);
   assert.ok(!/fchk/i.test(strings.ja.read2 + strings.en.read2));
 });
+
+test('review 3 (benchmark): tables under long headings, a page number in a structure, rows of excited states', () => {
+  // a long heading of NBO values and a heading of charges over a line of column names: not read
+  assert.equal(parseCoordinates('Table S4. NBO analysis of the chosen bonds of compound 2\nOccupation % s % p\nP–N 1.95\nP 30.10 18.00 81.00 0.40\nN 69.90 25.00 74.00 0.70').structures.length, 0);
+  assert.equal(parseCoordinates('Table S5. Natural charges of key atoms\n1a 2a 3a\nN1 -1.916 -1.919 -1.909\nN2 -1.912 -1.918 -1.906').structures.length, 0);
+  // a page number after an empty line inside a structure of two molecules (a transition state): one structure
+  const w2 = W2.split('\n').map(l => l.replace(/^(\S+) (\S+)/, (m, e, x) => `${e} ${(+x + 3).toFixed(4)}`)).join('\n');
+  assert.equal(one(`TS1\n${W2}\n\n2\n${w2}`).atoms.length, 6);
+  // a row of a table of excited states (number, wavelength, wavenumber, oscillator strength) is no atom
+  assert.equal(parseCoordinates('1  320.4636796 31204.7843  1.2752').structures.length, 0);
+});

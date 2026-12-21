@@ -608,7 +608,8 @@ function readAtomRow(t) {
   if (!t.every(isNum)) return null;
   // Gaussian orientation table: center number, atomic number, atomic type, X, Y, Z
   if (n === 6 && isInt(t[0]) && isInt(t[1]) && isInt(t[2]) && dots(3, 6)) return byZ(t[1], t.slice(3, 6), { serial: parseInt(t[0], 10) });
-  if (n === 4 && isInt(t[0]) && dots(1, 4)) return byZ(t[0], t.slice(1, 4), { zOnly: true });
+  // (not with a value of 10000 or more: "1 320.46 31204.78 1.2752", a row of a table of excited states)
+  if (n === 4 && isInt(t[0]) && dots(1, 4) && t.slice(1, 4).every(x => Math.abs(parseFloat(x.replace(/[−–]/, '-'))) < 10000)) return byZ(t[0], t.slice(1, 4), { zOnly: true });
   if (n === 5 && isInt(t[0]) && isInt(t[1]) && dots(2, 5)) {
     const v = parseInt(t[1], 10);
     return v === 0 || v === -1 ? byZ(t[0], t.slice(2, 5), { frozen: v }) : byZ(t[1], t.slice(2, 5), { serial: parseInt(t[0], 10) });
@@ -1750,8 +1751,10 @@ function atomRuns(ctx, doubleSpaced) {
       return more;
     };
     // (also over one or two empty lines; not past the charge and multiplicity of an input)
-    for (let k = i - 1, seen = 0, blanks = 0; k >= 0 && seen < 4 && (rec[k].cls === 'text' || (rec[k].cls === 'blank' && ++blanks <= 2)); k--) {
+    for (let k = i - 1, seen = 0, blanks = 0, valueSeen = false; k >= 0 && seen < 4 && (rec[k].cls === 'text' || (rec[k].cls === 'blank' && ++blanks <= 2)); k--) {
       if (rec[k].cls === 'blank' || rec[k].kind === 'separator') continue;
+      // (a line of one value below the heading: "Energy (Hartree) ⏎ -79.823456")
+      const value = valueSeen; if (tokens[k].length === 1 && /^[+\-−]?(?:\d+\.\d*|\.\d+)(?:[eEdD][+\-−]?\d+)?$/.test(tokens[k][0])) valueSeen = true;
       // nor past the number of atoms of an XYZ block (a count that matches the rows)
       if (rec[k].kind === 'chargeMult' || (rec[k].kind === 'count' && rec[k].count === atoms.length)) break;
       seen++;
@@ -1771,7 +1774,7 @@ function atomRuns(ctx, doubleSpaced) {
       // between it and the rows, "Energy (Hartree)" over "-79.82", is not the heading of the rows.)
       const plain = h.replace(/^table\s+s?\d+[a-z]?[.:]?\s*/i, '').replace(/[.\u3002]\s*$/, '');
       const sentence = /^(?:[a-z]\)|\[[a-z]\]|[*†‡§])\s/.test(h) || (/[.\u3002]$/.test(h) && tokens[k].length >= 5);
-      const quantity = seen === 1 && reQuantityHead.test(plain), titled = !quantity && (reValueTable.test(h) || reOtherWord.test(h)) && !sentence && tokens[k].length <= 12;
+      const quantity = !value && reQuantityHead.test(plain), titled = !quantity && (reValueTable.test(h) || reOtherWord.test(h)) && !sentence && plain.split(/\s+/).length <= 12;
       if (quantity || titled) { if (!xyzCount && (quantity || !looksMolecule([...atoms, ...afterPage()]))) other = 'valueTable'; break; }
     }
     if (other) { for (let k = i; k < j; k++) rec[k] = { cls: 'text', kind: 'other', ...(other === 'valueTable' && rec[k].cls !== 'cont' ? { suspect: 'valueTable' } : {}) }; i = j - 1; continue; }
@@ -1931,9 +1934,9 @@ function buildStructures(ctx, runs) {
           // over a running head (which may also be the name of a structure) only when the rows after it are bonded
           // to the atoms above it and none coincide
           && (!g.some(k => rec[k].pageHead) || joins(members.flatMap(m => m.atoms), next.atoms))
-          // and over a number right above the rows, which may also be the number of the next compound ("11 ⏎ rows ⏎⏎ 12 ⏎
-          // rows"), only when they are bonded too
-          && (!g.some(k => rec[k].kind === 'count' && k + 1 === next.from) || joins(members.flatMap(m => m.atoms), next.atoms));
+          // and over a number right above the rows after an empty line, when a number is right above the first rows too: the
+          // numbers of two compounds ("11 ⏎ rows ⏎⏎ 12 ⏎ rows"), unless the rows are bonded
+          && (!(countLine >= 0 && countLine === start - 1 && next.from - prev.to - 1 > g.length && g.some(k => rec[k].kind === 'count' && k + 1 === next.from)) || joins(members.flatMap(m => m.atoms), next.atoms));
         // a heading that says the table goes on ("Ethanol (continued)", "Table S2 (cont.)"), alone or at a page break
         const contLine = k => rec[k].cls === 'text' && reContinued.test(cleaned[k].text);
         // the column headings and the name of the structure may be repeated under it
