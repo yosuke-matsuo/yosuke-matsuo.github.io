@@ -2218,6 +2218,11 @@ test('review 1.0.0: bond orders', () => {
   const ring = [...Array(6)].map((_, i) => ['C', 1.39 * Math.cos(i * Math.PI / 3), 1.39 * Math.sin(i * Math.PI / 3), 0]);
   const quinone = d => rows([...ring, ['O', 1.39 + d, 0, 0], ['O', -1.39 - d, 0, 0], ...[1, 2, 4, 5].map(i => ['H', 2.47 * Math.cos(i * Math.PI / 3), 2.47 * Math.sin(i * Math.PI / 3), 0])]);
   assert.equal(bo(quinone(1.37)).b.reason, 'shape'); assert.equal(bo(quinone(1.23)).b.ok, true);
+  // equivalent O on one atom: the C=O goes to the shortest C-O (carbonate whose C-O are 1.28, 1.41 and 1.39 A; found by
+  // coord3d_bondorder_check.py with RDKit)
+  const co3 = bo('C 0 0 0\nO 1.279 0 0\nO -0.7025 1.2167 0\nO -0.6965 -1.2063 0', -2).b;
+  assert.equal(co3.ok, true); assert.deepEqual([co3.orders, co3.charges], [[2, 1, 1], [0, 0, -1, -1]]);
+  assert.equal(bo('O -1.16 0 0\nC 0 0 0\nO 1.16 0 0').b.ok, true);
   // a large structure without hydrogens stops within the time limit
   const sheet = [];
   for (let i = 0; i < 8; i++) for (let j = 0; j < 6; j++) { const x = i * 1.42 * Math.sqrt(3) + (j % 2) * 1.42 * Math.sqrt(3) / 2, y = j * 1.5 * 1.42; sheet.push(['C', x, y, 0], ['C', x, y + 1.42, 0]); }
