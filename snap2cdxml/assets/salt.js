@@ -36,7 +36,9 @@ function ionXML(xml,ions){
  const pos=Array.from(xml.matchAll(/<n [^>]*?p="([^"]+)"/g),m=>m[1].split(' ').map(Number));
  const x=Math.max(...pos.map(a=>a[0]))+26,y=(Math.min(...pos.map(a=>a[1]))+Math.max(...pos.map(a=>a[1])))/2,Z={F:9,Cl:17,Br:35,I:53,Li:3,Na:11,K:19,Cs:55};
  let a='';
- ions.forEach((ion,i)=>{const px=x+i*30,P=POLY_IONS[ion];
+ let dx=0;
+ // (a polyatomic ion reaches 15.6 to each side of its centre, and its F labels a little further)
+ ions.forEach((ion,i)=>{const P=POLY_IONS[ion],px=x+dx;dx+=P?48:30;
   // a polyatomic ion: its atoms as such, the central atom charged and its F atoms around it (a label holding them, as
   // ChemDraw writes PF6⁻, is not read back by other programs)
   if(P){const j=5000+i*20,cx=px+14,lab=t=>'<t Justification="Center" LabelJustification="Left"><s font="3" size="10" face="96">'+t+'</s></t>';

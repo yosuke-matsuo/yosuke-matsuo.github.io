@@ -655,6 +655,8 @@ function labelFormula(text){
   text=labelCase(text);
   // OPP (PPO) on its own is a diphosphate, not O with two P atoms (OPPh2 is read letter by letter)
   if(/^(OPP|PPO)$/.test(text))return [...'OPOOOPOOO'].sort();
+  // the centre of a complex, a label on its own (Co and Os are left out: CO and OS in small print)
+  if(/^(Ge|Sn|Mg|Al|Ti|Cr|Mn|Fe|Ni|Cu|Zn|Ga|Zr|Ru|Rh|Pd|Ag|Cd|Ir|Pt|Au|Hg)$/.test(text))return [text];
   const out=[],keys=Object.keys(TRACE_GROUPS).sort((a,b)=>b.length-a.length);let i=0;
   while(i<text.length){
     const k=keys.find(k=>text.startsWith(k,i));
