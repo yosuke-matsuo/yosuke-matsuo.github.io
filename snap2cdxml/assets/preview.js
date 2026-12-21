@@ -158,7 +158,8 @@ function acsPreview(xml,highlight=[]){
           const r=bold*.59,px=-w.v,py=w.u,sg=Math.sign(px*lx+py*ly)||1,cx=n.x+px*r*sg,cy=n.y+py*r*sg,ex=w.a.x-cx,ey=w.a.y-cy;
           const den=du*ey-dv*ex;if(Math.abs(den)<1e-9)continue;
           const ox=cx-n.x-lx,oy=cy-n.y-ly,m=(ox*ey-oy*ex)/den,t=(ox*dv-oy*du)/den;
-          if(t>=0&&t<=1&&m>-gap&&m<p)p=Math.max(m,-gap)}
+          // (C=C: the line stops short of the wedge, leaving the gap)
+          if(o.z===6){if(t>=0&&t<=1&&m+.6*gap>p)p=m+.6*gap}else if(t>=0&&t<=1&&m>-gap&&m<p)p=Math.max(m,-gap)}
         return Math.min(p,(end-start)*.4)};
       line(start+(a.s?0:padAt(a,b,u,v)),side*gap,end-(b.s?0:padAt(b,a,-u,-v)),side*gap);
     }else{
@@ -187,7 +188,7 @@ function acsPreview(xml,highlight=[]){
  // repeat brackets: a round bracket across each crossing bond, bulging away from the atom inside; the label after the last one
  for(const g of root.querySelectorAll('page > bracketedgroup')){let last=null;
    for(const t of g.querySelectorAll('bracketattachment')){const gr=root.querySelector('graphic[id="'+t.getAttribute('GraphicID')+'"]'),inner=nodes.get(t.querySelector('crossingbond')?.getAttribute('InnerAtomID'));
-     if(!gr||!inner)continue;const [x1,y1,x2,y2]=gr.getAttribute('BoundingBox').trim().split(/\s+/).map(Number),mx=(x1+x2)/2,my=(y1+y2)/2,l=Math.hypot(mx-inner.x,my-inner.y)||1,cx=mx+(mx-inner.x)/l*5,cy=my+(my-inner.y)/l*5;
+     if(!gr||!inner)continue;const [x1,y1,x2,y2]=gr.getAttribute('BoundingBox').trim().split(/\s+/).map(Number),mx=(x1+x2)/2,my=(y1+y2)/2,gl=Math.hypot(x2-x1,y2-y1)||1,nx=(y2-y1)/gl,ny=(x1-x2)/gl,sg=Math.sign(nx*(mx-inner.x)+ny*(my-inner.y))||1,cx=mx+sg*nx*5,cy=my+sg*ny*5;
      shapes.push('<path d="M'+f(x1)+','+f(y1)+' Q'+f(cx)+','+f(cy)+' '+f(x2)+','+f(y2)+'" stroke-width="'+width+'"/>');bound(Math.min(x1,x2,cx),Math.min(y1,y2,cy),Math.abs(x1-x2)+5,Math.abs(y1-y2)+5);
      if(!last||mx>last.mx)last={mx,x:y1>y2?x1:x2,y:Math.max(y1,y2)}}
    const text=g.getAttribute('RepeatCount')||g.getAttribute('SRULabel')||'';

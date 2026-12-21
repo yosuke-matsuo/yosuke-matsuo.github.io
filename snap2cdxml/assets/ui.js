@@ -356,7 +356,10 @@ function place(work,traced,only,given){
     }
     // Atom positions read from the drawing itself are used when every atom and bond is found.
     let pose=null;
-    try{pose=tracedPose(r,traced)}catch{}
+    // (a repeat bracket confirmed in the drawing: the positions come from the drawing with its brackets and count erased,
+    // so that the atom inside sits at the bend of the chain, not where a bracket crosses it)
+    let tr=traced;if(r.style.bracket?.checked&&traced)try{tr=bracketTrace(traced,+r.style.bracket.label)||traced}catch{}
+    try{pose=tracedPose(r,tr)}catch{}
     // how the drawing was followed (for checking): the pose, or why none was found
     r.traced=pose?(poseGhosts?'partial':'pose'):(typeof poseWhy==='string'?poseWhy:'');
     // Wedges drawn against the candidate at one or two centres: the structure as drawn is put before the candidate
@@ -372,7 +375,12 @@ function place(work,traced,only,given){
       // Its labels and double-bond lines as drawn are still used (the same atoms, nearly the same places).
       // (not when the drawing has wedges or hashes that the regular layout does not show, as at a spiro carbon drawn in perspective)
       const flags=b=>{const l=b.split('\n'),na=+l[3].slice(0,3),nb=+l[3].slice(3,6);let c=0;for(let k=0;k<nb;k++)if(+l[4+na+k].slice(9,12))c++;return c};
-      if(r.mode>=0&&shapeGap(r.block,pose.block)<.12&&flags(pose.block)<=flags(r.block)){const style=r.style;let m;r.traced='regular';
+      // (nor with a repeat bracket, whose chain is drawn as in the original with the brackets upright across it)
+      // (nor when the ring's double bonds are drawn in the other Kekulé places, which the pose keeps and the regular layout does not)
+      // (only the bonds both have are compared: a drawn H added to the pose is no difference)
+      const orders=b=>{const l=b.split('\n'),na=+l[3].slice(0,3),nb=+l[3].slice(3,6),m=new Map();for(const t of l.slice(4+na,4+na+nb)){const a=+t.slice(0,3),c=+t.slice(3,6);m.set(Math.min(a,c)+'-'+Math.max(a,c),+t.slice(6,9))}return m};
+      const sameOrders=(p,q)=>{const P=orders(p),Q=orders(q);for(const [k,v] of P)if(Q.has(k)&&Q.get(k)!==v)return false;return true};
+      if(r.mode>=0&&tr===traced&&shapeGap(r.block,pose.block)<.12&&flags(pose.block)<=flags(r.block)&&sameOrders(pose.block,r.block)){const style=r.style;let m;r.traced='regular';
         const block=r.block;try{r.block=alignBlock(r.block,pose.block);r.style={...r.style,me:'drawn',auto:pose.abbr,labs:pose.labs,dbl:pose.dbl,wavy:pose.wavy||[],...drawnGroups(r.style,pose)};m=r.rd.get_mol(r.block);Object.assign(r,outputs(r.rd,r.block,m,r.core,r.hcl,r.style))}catch{r.style=style;r.block=block}finally{m?.delete()}
         pose=null}
     }
