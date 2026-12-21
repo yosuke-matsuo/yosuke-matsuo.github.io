@@ -2326,6 +2326,8 @@ test('review 2 (Codex): a line with only AU is the unit; AU over a column of ene
   // (a table heading copied one cell to a line, far above the coordinates)
   const [v] = read2(['Compound', 'Form', 'G(gas)', '[AU]', 'GB', '[kcal/mol]', 'SCF(gas)', '[AU]', '1', 'Cation', '-460.1324', '-12.3', '-460.4935', '', 'Coordinates', 'water', '3', '', 'O 0.0000 0.0000 0.1173', 'H 0.0000 0.7572 -0.4692', 'H 0.0000 -0.7572 -0.4692'].join('\n'));
   assert.equal(v.unit, 'angstrom'); assert.equal(v.atoms[1].y, 0.7572);
+  // ("Units au" is not an ORCA %coords unit, but it states the unit)
+  for (const h of ['Units au', 'Units AU']) assert.equal(read2(`${h}\nH 0.0 0.0 0.0\nH 0.0 0.0 1.4\n`)[0].unit, 'bohr', h);
   // (other units in capitals hold also far above the atoms)
   for (const h of ['CARTESIAN COORDINATES (BOHR)', 'COORDINATES IN A.U.']) {
     const [b] = read2(`${h}\nAtom\nX\nY\nZ\nH 0.0 0.0 0.0\nH 0.0 0.0 1.4\n`);

@@ -661,8 +661,8 @@ function unitOf(text) {
   // a Gaussian route line with Units=AU or Units=Ang (not in a comment after !); a line starting with # says nothing
   // else about the unit (an ORCA comment "# Bohrs")
   if (/^#/.test(text)) return gaussianUnits(text.replace(/!.*/, ''));
-  // the unit of an ORCA %coords block ("Units Angs", "Units Bohrs # comment")
-  if (/^units\s+\w+(?:\s*#.*)?$/i.test(text)) { const w = /^units\s+(\w+)/i.exec(text)[1]; return /^angs/i.test(w) ? 'angstrom' : /^bohr/i.test(w) ? 'bohr' : null; }
+  // the unit of an ORCA %coords block ("Units Angs", "Units Bohrs # comment"); other words ("Units au") are read below
+  if (/^units\s+(?:angs|bohr)\w*(?:\s*#.*)?$/i.test(text)) return /^units\s+angs/i.test(text) ? 'angstrom' : 'bohr';
   if (reNotCoordUnit.test(text)) return null;
   if (/^\$coord/i.test(text)) return /angs/i.test(text) ? 'angstrom' : 'bohr';
   // Molpro's table of atomic coordinates ("NR  ATOM  CHARGE  X  Y  Z") is in Bohr
