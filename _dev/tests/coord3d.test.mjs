@@ -2907,3 +2907,20 @@ test('a Gaussian table with spaces inside its numbers and headings, over a page 
   assert.deepEqual(r.map(s => [s.name, s.atoms.length]), [['2 (B3LYP/6-31G(d,p), gas phase)', 12]]);
   assert.deepEqual(r[0].atoms.map(a => [a.z, a.x, a.y]), rows.map(c => [c[0], +c[1], +c[2]]));
 });
+
+test('a table of numbers and X, Y, Z in two columns, without elements, is not read as atomic numbers', () => {
+  // "Number X Y Z Number X Y Z" from a Word table: 1–63 on the left, 64–126 on the right
+  const v = k => [Math.sin(k), Math.cos(2 * k), Math.sin(3 * k)].map(x => (4 * x).toFixed(6));
+  const lines = ['Total Energy = -2475.978 Hartree', 'Number\tX\tY\tZ\tNumber\tX\tY\tZ', ...Array.from({ length: 63 }, (_, k) => [k + 1, ...v(k), k + 64, ...v(k + 63)].join('\t'))];
+  const r = parseCoordinates(lines.join('\n'));
+  assert.equal(r.structures.length, 0);
+  assert.ok(r.unread.length >= 100 && r.unread.every(u => u.reason === 'serialNumber'));
+  assert.ok(!r.notices.some(x => x.kind === 'sideBySide'));
+});
+
+test('the comment line of an XYZ block between exclamation marks names the structure; an ORCA keyword line does not', () => {
+  const block = title => `3\n${title}\nO 0.000000 0.000000 0.117300\nH 0.000000 0.757200 -0.469200\nH 0.000000 -0.757200 -0.469200`;
+  const r = parseCoordinates(`${block('!2-Dy-cis, s=5/2!')}\n\n${block('!4-Dy, s=4, large core!')}`).structures;
+  assert.deepEqual(r.map(s => s.name), ['2-Dy-cis, s=5/2', '4-Dy, s=4, large core']);
+  assert.equal(parseCoordinates(block('! B3LYP def2-SVP')).structures[0].name, '');
+});

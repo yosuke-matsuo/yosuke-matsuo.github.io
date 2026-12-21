@@ -1356,6 +1356,8 @@ export function parseCoordinates(input, options = {}) {
   const second = splitStructureColumns(first.out), out = second.out, runs = first.runs, tables = second.tables;
   const origin = second.origin.map(n => at0(first.origin[n]));
   const r = parseText(out, options);
+  // (a side-by-side table whose rows were not read as a structure, as serial numbers without elements, is not reported as read)
+  r.notices = r.notices.filter(x => x.kind !== 'sideBySide' || r.structures.some(s => s.from <= x.to && s.to >= x.from));
   if (runs.length || tables.length || src !== raw || sign.joined || sign.lost || twice.n) {
     const at = n => origin[n - 1] + 1;
     for (const s of r.structures) { s.from = at(s.from); s.to = at(s.to); for (const a of s.atoms) a.line = at(a.line); }
@@ -1764,7 +1766,7 @@ function readSideBySide(ctx, cellNames) {
     const g = [];
     for (let k = 0; k < t.length; k += 4) {
       const xyz = t.slice(k + 1, k + 4);
-      if (/^\d{1,3}$/.test(t[k]) && +t[k] >= 1 && +t[k] <= 118 && xyz.every(hasDot)) { g.push(atom({ z: +t[k], sym: SYMBOLS[+t[k]] }, xyz)); g.byNumber = true; continue; }
+      if (/^\d{1,3}$/.test(t[k]) && +t[k] >= 1 && +t[k] <= 118 && xyz.every(hasDot)) { g.push(atom({ z: +t[k], sym: SYMBOLS[+t[k]] }, xyz, { zOnly: true })); g.byNumber = true; continue; }
       const el = !isNum(t[k]) && elementOf(t[k]);
       if (!el || !xyz.every(isNum)) return null; // an atom at 0 0 0 may have integer coordinates
       g.push(atom(el, xyz)); g.bySymbol = true;
@@ -2297,13 +2299,15 @@ function buildStructures(ctx, runs) {
       // the lines of an ORCA %coords block ("%coords", "CTyp xyz", "Units Angs", "coords") are not the name
       if (/^(?:%coords|ctyp\s+\w+|units\s+\w+|coords|end)$/i.test(cleaned[k].text.trim())) continue;
       // nor the keyword line of an ORCA input or the Link 0 lines of a Gaussian input ("! B3LYP def2-SVP", "%mem=8GB")
-      if (/^[!%]/.test(cleaned[k].text.trim())) continue;
+      // (the comment line of an XYZ block may be a name between exclamation marks: "66 ⏎ !2-Dy-cis, s=5/2!")
+      const bangName = q.xyzTitle && /^!\s*[^!\s].*!$/.test(cleaned[k].text.trim());
+      if (/^[!%]/.test(cleaned[k].text.trim()) && !bangName) continue;
       seen++;
       if (q.unit && unitOnly(cleaned[k].text)) continue;
       // charge and multiplicity in the title line are taken from the whole line, before an energy is cut off the name
       const cm = chargeMultOf(rawLines[k]);
       // (the comment line above an ORCA input, "# Water dimer", names it without the #)
-      name = nameOf((cm ? cm.rest : rawLines[k]).replace(orca ? /^\s*#\s*/ : /^$/, ''));
+      name = nameOf((cm ? cm.rest : rawLines[k]).replace(orca ? /^\s*#\s*/ : /^$/, '').replace(bangName ? /^\s*!\s*|\s*!\s*$/g : /^$/, ''));
       // used when no "0 1" line gives them; a charge and a multiplicity on lines of their own ("Charge = -2 ⏎
       // Multiplicity = 1") are both taken. What is not stated stays null.
       if (cm && !chargeLine) { charge ??= cm.charge; mult ??= cm.mult; }
@@ -2479,7 +2483,10 @@ function buildStructures(ctx, runs) {
     // The run may start at 0 (a table of normal modes, "0 51.93 43.69 0.8414") or, with five rows or more, go on from
     // an earlier page ("27 1481.11 1437.85 0.9708": Co, Ni, Cu, Zn, … in a row is no molecule either).
     const zRow = a => (a.el.dummy ? 0 : a.el.z);
-    const serialZ = rows.length >= 3 && rows.every(a => a.zOnly) && rows.every((a, k) => zRow(a) === zRow(rows[0]) + k) && (zRow(rows[0]) <= 1 || rows.length >= 5);
+    // (five rows or more of numbers that only go up are serial numbers too, with rows left out between them: a table of
+    // two columns whose rows past 118 are not read, "1 … 55 64 … 118"; no molecule has a different element in each row)
+    const serialZ = rows.length >= 3 && rows.every(a => a.zOnly) && (rows.every((a, k) => zRow(a) === zRow(rows[0]) + k) && (zRow(rows[0]) <= 1 || rows.length >= 5)
+      || (rows.length >= 5 && rows.every((a, k) => !k || zRow(a) > zRow(rows[k - 1]))));
     if (serialZ) for (const a of rows) unread.push({ line: a.line, text: rawLines[a.line - 1].trim(), reason: 'serialNumber' });
     // one row with more values than x y z, alone between lines of text and without a number of atoms above it, is a row of
     // another table ("N1 68.68 26.10 73.20 0.69" of an NBO analysis, "b 3.05 2.28 90.00 180.00 -90.00 -42.80"), not a
