@@ -243,12 +243,15 @@ function drawnSigns(t){
 }
 // Formal charges are kept only when the drawing shows them: as many + and - signs as charged atoms (single charges),
 // with or without the charges of nitro and isocyanide groups, which are also written without signs
-function chargesDrawn(info,t){
+// (ions: the counterions written after the structure, "[Br-].[Br-]"; their signs may be drawn too, or be read as
+// part of their labels)
+function chargesDrawn(info,t,ions=''){
   const ch=info.atoms.map((a,i)=>[a.chg||0,i]).filter(x=>x[0]);
   if(ch.some(([c])=>Math.abs(c)!==1))return false;
   const s=drawnSigns(t);if(!s)return false;
+  const io=ions?ions.split('.'):[],ip=io.filter(x=>x.includes('+')).length,im=io.length-ip;
   const implied=impliedCharges(info),count=list=>[list.filter(x=>x[0]>0).length,list.filter(x=>x[0]<0).length];
-  return [ch,ch.filter(x=>!implied.has(x[1]))].some(l=>{const [p,m]=count(l);return l.length>0&&p===s.plus&&m===s.minus});
+  return [ch,ch.filter(x=>!implied.has(x[1]))].some(l=>{const [p,m]=count(l);return l.length>0&&(p===s.plus&&m===s.minus||io.length&&p+ip===s.plus&&m+im===s.minus)});
 }
 // R-C#N written as R-[N+]#[C-]: the C and N of each nitrile change places
 // (mark: the atom of a repeat bracket, written as C and returned with its position in the new SMILES)
@@ -301,7 +304,7 @@ function convert(rd,smi,seen=[],rep=null){
     if(info.atoms.some(a=>a.isotope||a.nRad))fail('同位体・ラジカルには未対応です。');
     // charged atoms: nitro and isocyanide groups, otherwise only with the signs drawn in the image
     {const im=impliedCharges(info);if(!info.atoms.every((a,i)=>!a.chg||im.has(i))){
-      if(!chargesDrawn(info,typeof lastTrace==='undefined'?null:lastTrace))fail('原図で電荷の記号を確認できない荷電種には未対応です。');
+      if(!chargesDrawn(info,typeof lastTrace==='undefined'?null:lastTrace,typeof hcl==='string'?hcl:''))fail('原図で電荷の記号を確認できない荷電種には未対応です。');
       // a charged atom that can be a stereocentre and has no configuration (a sulfoxide drawn S+-O- with a hashed bond): not guessed
       let tags=[];try{tags=JSON.parse(mol.get_stereo_tags()).CIP_atoms||[]}catch{}
       if(tags.some(([i,l])=>l==='(?)'&&info.atoms[i].chg))fail('電荷をもつ原子の立体配置を確認できませんでした。')}}

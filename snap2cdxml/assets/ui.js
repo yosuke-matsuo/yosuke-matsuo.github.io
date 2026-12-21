@@ -87,6 +87,9 @@ function drawnGroups(style,pose){
  return {groups:groups.concat(extra),auto:[...new Set([...(pose.abbr||[]),...relabel])].concat(extra.map((_,i)=>base.length+i))};
 }
 // Metal and other two-letter element symbols read in a drawn label (ONa, Me3Sn, Cr) that the candidate does not contain:
+// counterions as written in the note: "[Br-].[Br-]" → Br⁻ × 2
+const ionText=ions=>{const n=new Map();for(const x of ions.split('.')){const t=x.slice(1,-2)+(x.includes('+')?'⁺':'⁻');n.set(t,(n.get(t)||0)+1)}
+  return [...n].map(([t,k])=>k>1?t+' × '+k:t).join('、')};
 // the recognizer can leave out a counterion or a ligand, so the drawn label is named for checking
 const DRAWN_ELEMENTS=/(Li|Na|K|Mg|Ca|Cs|Rb|Sr|Ba|Zn|Cu|Ag|Au|Pd|Pt|Rh|Ru|Ir|Os|Sn|Cr|Fe|Ni|Mn|Al|Se|Te|Ge|Hg|Zr|Hf|Mo|Bi|Sb|Ga)(?![a-zH])/g;// (not before H: CsH is C6H read in small print)
 function missingDrawn(r){
@@ -101,7 +104,7 @@ function renderPreview(){
  const chair=!!r.style.plain?.length;
  const br=r.style.bracket;
  const miss=r.edited?[]:missingDrawn(r);
- el('saltNote').textContent=(miss.length?'原図のラベル '+miss.map(t=>'「'+t+'」').join('')+' の元素が出力に含まれていません。原図と確認してください。':'')+(r.kept?.length?'ラベル '+r.kept.map(t=>'「'+t+'」').join('')+' は構造に展開せず、文字のまま出力しています。内容を確認してください。':'')+(br?'括弧の繰り返し単位は原図どおり出力しています。'+(br.checked?'':'括弧の位置と'+(br.numeric?'数':'添字')+'を原図と確認してください。'):r.unexpanded?'括弧の繰り返し単位を展開しています。鎖の長さを原図と確認してください。':'')+(r.hcl?'HCl × '+r.hcl+' を含めて出力します。':'')+(chair?(r.mode===4?'原図でくさびのない立体中心（'+r.style.plain.length+' か所）は CDXML では実線のままなので、ChemDraw では立体配置として読まれません。立体配置は SMILES と MOL ファイルに含めます。':'イス形の環の立体配置は、CDXML では図の形だけで表します（MOL ファイルにはくさびで含めます）。'):'')+(r.drawnStereo&&r.mode===4?'原図のくさびに合わせ、認識した候補と立体配置が異なる '+r.drawnStereo+' か所を原図どおりにしました'+(rows.includes(r.alt)?'（候補 '+LETTERS[rows.indexOf(r.alt)]+' は認識したとおりの立体配置）':'')+'。':'')+(r.mode===4&&r.style.perspWarn?'遠近法のくさびは原図どおり表します。ChemDraw はくさびを立体配置として読むため、立体配置は MOL ファイルで確認してください。':'');
+ el('saltNote').textContent=(miss.length?'原図のラベル '+miss.map(t=>'「'+t+'」').join('')+' の元素が出力に含まれていません。原図と確認してください。':'')+(r.kept?.length?'ラベル '+r.kept.map(t=>'「'+t+'」').join('')+' は構造に展開せず、文字のまま出力しています。内容を確認してください。':'')+(br?'括弧の繰り返し単位は原図どおり出力しています。'+(br.checked?'':'括弧の位置と'+(br.numeric?'数':'添字')+'を原図と確認してください。'):r.unexpanded?'括弧の繰り返し単位を展開しています。鎖の長さを原図と確認してください。':'')+(typeof r.hcl==='string'?'対イオン '+ionText(r.hcl)+' を含めて出力します。':r.hcl?'HCl × '+r.hcl+' を含めて出力します。':'')+(chair?(r.mode===4?'原図でくさびのない立体中心（'+r.style.plain.length+' か所）は CDXML では実線のままなので、ChemDraw では立体配置として読まれません。立体配置は SMILES と MOL ファイルに含めます。':'イス形の環の立体配置は、CDXML では図の形だけで表します（MOL ファイルにはくさびで含めます）。'):'')+(r.drawnStereo&&r.mode===4?'原図のくさびに合わせ、認識した候補と立体配置が異なる '+r.drawnStereo+' か所を原図どおりにしました'+(rows.includes(r.alt)?'（候補 '+LETTERS[rows.indexOf(r.alt)]+' は認識したとおりの立体配置）':'')+'。':'')+(r.mode===4&&r.style.perspWarn?'遠近法のくさびは原図どおり表します。ChemDraw はくさびを立体配置として読むため、立体配置は MOL ファイルで確認してください。':'');
  el('info').hidden=!ids.length&&!miss.length&&!r.drawnStereo&&!r.hcl&&!r.bridges&&!r.hasMe&&!r.abbrs&&!chair&&!br&&!r.unexpanded&&!r.kept?.length;
  el('expandLabel').hidden=!(br?.numeric&&br.expanded||r.unexpanded);el('expand').checked=!!r.unexpanded;
  el('meLabel').hidden=!r.hasMe;el('abLabel').hidden=!r.abbrs;el('abbr').value=r.style.abbr||'';el('bridgeLabel').hidden=!r.bridges;
