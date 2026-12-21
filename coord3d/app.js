@@ -39,14 +39,17 @@ let edited = false;
 // bond orders and formal charges of each structure, for the charge and multiplicity they were found with
 let perceptions = [];
 const MAX_PERCEIVE = 1000;
+// an error in the search is shown as a structure whose bond orders were not found, not as a page that stops
+// (`fail`: the value returned instead)
+function tryPerceive(f, fail = { ok: false, reason: 'failed' }) { try { return f(); } catch (e) { console.error(e); return fail; } }
 function perceived(i) {
   const q = charges[i], m = mults[i], key = `${q} ${m}`, s = result.structures[i];
   if (perceptions[i]?.key !== key) {
     const r = !Number.isInteger(q) || !Number.isInteger(m) || m < 1 ? { ok: false, reason: 'input' }
-      : s.atoms.length > MAX_PERCEIVE ? { ok: false, reason: 'tooComplex' } : perceiveBondOrders(s.atoms, analyses[i].bonds, q, m);
+      : s.atoms.length > MAX_PERCEIVE ? { ok: false, reason: 'tooComplex' } : tryPerceive(() => perceiveBondOrders(s.atoms, analyses[i].bonds, q, m));
     // a MOL/SDF file with a bond table: a result that contradicts it is not used
-    const c = r.ok ? checkInputBonds(analyses[i].bonds, s.input, r, q, s.atoms) : null;
-    perceptions[i] = { key, r: c ? { ok: false, conflict: c } : r };
+    const c = r.ok ? tryPerceive(() => checkInputBonds(analyses[i].bonds, s.input, r, q, s.atoms), 'failed') : null;
+    perceptions[i] = { key, r: c === 'failed' ? { ok: false, reason: 'failed' } : c ? { ok: false, conflict: c } : r };
   }
   return perceptions[i].r;
 }

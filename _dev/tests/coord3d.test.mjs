@@ -2413,6 +2413,20 @@ test('review 2: the compact atomArray of CML and cube files with grid vectors wr
 
 test('review 2: bond orders', () => {
   const run = (t, q = 0) => { const s = read2(t)[0]; return perceiveBondOrders(s.atoms, analyze(s).bonds, q, 1); };
+  // F with two neighbours, one of them a heteroatom: a failure, not an exception (Codex); nor for random small structures
+  for (const q of [-1, 0, 1]) assert.equal(run('O 0 0 0\nF 1.3 0 0\nH 2.2 0 0', q).ok, false);
+  let seed = 7; const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+  const ELS = ['H', 'C', 'N', 'O', 'F', 'Cl', 'Br', 'I', 'S', 'P', 'Se', 'B', 'Na', 'Li', 'Si'];
+  for (let t = 0; t < 3000; t++) {
+    const rows = []; let p = [0, 0, 0];
+    for (let i = 0, k = 2 + Math.floor(rnd() * 5); i < k; i++) {
+      rows.push([ELS[Math.floor(rnd() * ELS.length)], ...p]);
+      const b = rows[Math.floor(rnd() * rows.length)], d = 0.9 + rnd() * 1.3, th = rnd() * Math.PI, ph = rnd() * 2 * Math.PI;
+      p = [b[1] + d * Math.sin(th) * Math.cos(ph), b[2] + d * Math.sin(th) * Math.sin(ph), b[3] + d * Math.cos(th)];
+    }
+    const text = rows.map(([e, ...x]) => `${e} ${x.map(v => v.toFixed(3)).join(' ')}`).join('\n');
+    for (const q of [-1, 0, 1]) assert.doesNotThrow(() => run(text, q), text);
+  }
   // a divinyliodonium ion is I+, not I=C with a carbocation
   const iod = run('C 2.9276 -1.1993 -0.2795\nC 2.1263 -0.1468 -0.2188\nI 0.0000 0.0000 0.3000\nC -2.1263 0.1468 -0.2188\nC -2.9276 1.1993 -0.2795\nH 3.9851 -1.0709 -0.4928\nH 2.5666 -2.2095 -0.1187\nH 2.5217 0.8515 -0.3841\nH -2.5217 -0.8515 -0.3841\nH -3.9851 1.0709 -0.4928\nH -2.5666 2.2095 -0.1187', 1);
   assert.equal(iod.ok, true); assert.deepEqual(iod.charges, [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0]); assert.deepEqual(iod.orders.filter(o => o === 2).length, 2);

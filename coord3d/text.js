@@ -105,7 +105,7 @@ export const strings = {
     oddElectrons: '電子の数が奇数です。電荷を確かめてください。', element: `${sym} を含む構造は対象外です（対象：H, B, C, N, O, F, Si, P, S, Cl, Se, Br, I と Li, Na, K, Rb, Cs, Mg, Ca, Sr, Ba の陽イオン）。`,
     hydrogen: '結合が1本でない H があります。', valence: `${sym} の結合が多すぎます。`,
     noStructure: '結合と電荷に合う結合次数がありません。H の欠けや電荷を確かめてください。',
-    shape: '結合次数が原子の配置（結合の長さ・直線・平面）に合いません。H が欠けている可能性があります。', tooComplex: '構造が大きすぎるか、組み合わせが多すぎます。',
+    shape: '結合次数が原子の配置（結合の長さ・直線・平面）に合いません。H が欠けている可能性があります。', tooComplex: '構造が大きすぎるか、組み合わせが多すぎます。', failed: '結合次数を推定できませんでした。',
     overlap: '0.5 Å より近い原子の組があります（同じ原子を2回読んだ可能性があります）。',
     fragments: '離れた複数の部分のどれに電荷があるかを、座標と全体の電荷から決められません。部分ごとに別の構造として読み込んでください。' }[r] || ''),
   boConflict: (c, atoms) => {
@@ -249,7 +249,7 @@ export const strings = {
     oddElectrons: 'the number of electrons is odd. Check the charge.', element: `structures containing ${sym} are not covered (covered: H, B, C, N, O, F, Si, P, S, Cl, Se, Br, I, and the cations of Li, Na, K, Rb, Cs, Mg, Ca, Sr, Ba).`,
     hydrogen: 'an H atom does not have exactly one bond.', valence: `${sym} has too many bonds.`,
     noStructure: 'no bond orders fit the bonds and the charge. Check for missing H atoms and the charge.',
-    shape: 'the bond orders do not fit the geometry (bond lengths, linear or planar atoms). H atoms may be missing.', tooComplex: 'the structure is too large or has too many combinations.',
+    shape: 'the bond orders do not fit the geometry (bond lengths, linear or planar atoms). H atoms may be missing.', tooComplex: 'the structure is too large or has too many combinations.', failed: 'the bond orders could not be found.',
     overlap: 'two atoms are closer than 0.5 Å (the same atom may have been read twice).',
     fragments: 'the structure has separate parts, and the coordinates and total charge do not tell which part carries the charge. Read each part as a structure of its own.' }[r] || ''),
   boConflict: (c, atoms) => {

@@ -38,7 +38,7 @@ const HIGHER = { 15: [5], 16: [4, 6], 34: [4, 6], 17: [3, 5, 7], 35: [3, 5, 7], 
 const higherOf = (atoms, nb, i) => {
   const z = atoms[i].z;
   if (!HALOGEN.has(z)) return HIGHER[z] || [];
-  return nb[i].length < 2 || !nb[i].some(([j]) => ![1, 6].includes(atoms[j].z)) ? [] : HIGHER[z];
+  return nb[i].length < 2 || !nb[i].some(([j]) => ![1, 6].includes(atoms[j].z)) ? [] : HIGHER[z] || [];
 };
 const CHOICE_LIMIT = 729;
 // order in which charges are tried: heteroatoms before carbon
