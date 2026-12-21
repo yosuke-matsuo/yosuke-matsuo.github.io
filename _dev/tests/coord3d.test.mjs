@@ -2314,6 +2314,17 @@ test('review 2: units (Au, AU, a U, jobs after --Link1--, ORCA comments, fixed u
   assert.equal(read2('[Molden Format]\n[Atoms] ( Angs )\nO 1 8 0.0000 0.0000 0.1173\nH 2 1 0.0000 0.7572 -0.4692\nH 3 1 0.0000 -0.7572 -0.4692')[0].unit, 'angstrom');
 });
 
+test('review 2 (Codex): a line with only AU is the unit; AU over a column of energies is not', () => {
+  for (const u of ['AU', '(AU)', '[AU]']) {
+    const [s] = read2(`2\n${u}\nH 0.0 0.0 0.0\nH 0.0 0.0 1.4\n`);
+    assert.equal(s.unit, 'bohr'); assert.ok(s.unitStated); assert.ok(Math.abs(s.atoms[1].zc - 1.4 * 0.529177210544) < 1e-9);
+  }
+  assert.equal(read2('2\nCARTESIAN COORDINATES OF THE AU COMPLEX\nH 0.0 0.0 0.0\nH 0.0 0.0 0.74\n')[0].unit, 'angstrom');
+  const t = ['Table 1', 'G(gas)', '[AU]', '-460.1324', '-460.4935', '', 'Coordinates', 'water', '3', '', 'O 0.0000 0.0000 0.1173', 'H 0.0000 0.7572 -0.4692', 'H 0.0000 -0.7572 -0.4692'].join('\n');
+  const [w] = read2(t);
+  assert.equal(w.unit, 'angstrom'); assert.equal(w.atoms[1].y, 0.7572);
+});
+
 test('review 2: lines copied from PDFs', () => {
   // a right half with numbered labels or another minus sign is a second structure
   for (const t of ['O 0.0000 0.0000 0.1173\tO1 5.0000 0.0000 0.1173\nH 0.0000 0.7572 -0.4692\tH1 5.0000 0.7572 -0.4692\nH 0.0000 -0.7572 -0.4692\tH2 5.0000 -0.7572 -0.4692',

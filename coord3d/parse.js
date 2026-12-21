@@ -679,8 +679,9 @@ function unitOf(text) {
   // "a.u." with a word about coordinates, or alone on a line (an XYZ comment line "a.u."); not on a line about an
   // energy where it does not follow the coordinate word ("Geometry of water; free energy is given in a.u.")
   const energyToo = reEnergyWord.test(au.replace(/a\.u\./gi, ' '));
-  // ("AU" without points in a line written in capitals is as likely gold: "CARTESIAN COORDINATES OF THE AU COMPLEX")
-  const auHere = reAu.test(au) && !(!/[a-z]/.test(au) && !/[aA]\.\s?[uU]|ATOMIC\s+UNIT|原子単位/.test(au));
+  // ("AU" without points in a line written in capitals is as likely gold: "CARTESIAN COORDINATES OF THE AU COMPLEX";
+  // a line with only the unit, "AU" or "(AU)", is the unit)
+  const auHere = reAu.test(au) && (/[a-z]/.test(au) || /[aA]\.\s?[uU]|ATOMIC\s+UNIT|原子単位/.test(au) || unitOnly(rest));
   if (reBohr.test(rest) || (auHere && ((reCoordWord.test(rest) && !energyToo) || unitOnly(rest)))) return 'bohr';
   if (reAngstrom.test(rest)) return 'angstrom';
   return null;
@@ -1535,6 +1536,9 @@ function classifyText(ctx) {
     const r = rec[i]; if (r.cls !== 'text') continue;
     const s = cleaned[i].text;
     r.unit = unitOf(s);
+    // a unit alone on a line over values one to a line ("[AU] ⏎ -460.1324", the heading of a column of energies) is not
+    // the unit of coordinates
+    if (r.unit && unitOnly(s)) { let k = i + 1; while (k < N && !tokens[k].length) k++; if (k < N && tokens[k].length === 1 && /^[+\-−]?\d*\.\d+$/.test(tokens[k][0])) r.unit = null; }
     // a charge and multiplicity line may end with a comment ("0 3 ! triplet") and the charge may have a plus sign
     // ("+1 2", Gaussian input)
     let t = tokens[i];
