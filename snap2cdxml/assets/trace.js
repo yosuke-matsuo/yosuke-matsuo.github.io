@@ -134,7 +134,17 @@ function eraseFills(d,dark,W,H){
   const fm=new Uint8Array(n);for(let i=0;i<n;i++)if(dark[i]>40&&D[i]>3*3*s&&E[i]>3*s)fm[i]=1;
   const FC=components(fm,W,H);let far=0;for(let k=1;k<FC.stats.length;k++){const st=FC.stats[k];if(st&&st.area>20*s*s)far+=st.area}
   if(far<20*s*s)return false;
-  for(let i=0;i<n;i++)if(lum[i]>90)dark[i]=0;return true}
+  // the pale ink of the faces goes: each patch of pale pixels (any colour lighter than the strokes) that holds a face;
+  // pale lines and letters elsewhere (a bond or a label drawn in green or red) stay
+  const pm=new Uint8Array(n);for(let i=0;i<n;i++)if(dark[i]>40&&lum[i]>90)pm[i]=1;
+  const PC=components(pm,W,H),face=new Uint8Array(PC.stats.length);
+  for(let i=0;i<n;i++)if(fm[i]&&PC.lab[i]&&FC.stats[FC.lab[i]]?.area>20*s*s)face[PC.lab[i]]=1;
+  // (a pale line stands on white: a narrow pale strip between dark lines is a part of a face too)
+  const white=new Uint32Array(PC.stats.length),edge=new Uint32Array(PC.stats.length);
+  for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){const i=y*W+x,k=PC.lab[i];if(!k||face[k])continue;
+    for(const j of [i-1,i+1,i-W,i+W])if(!pm[j]){edge[k]++;if(dark[j]<=40)white[k]++}}
+  for(let k=1;k<PC.stats.length;k++)if(!face[k]&&white[k]<.5*edge[k])face[k]=1;
+  for(let i=0;i<n;i++)if(face[PC.lab[i]])dark[i]=0;return true}
 function traceImage(img){
   const W0=img.naturalWidth||img.width,H0=img.naturalHeight||img.height;
   const scale=Math.max(.5,Math.min(4,1200/Math.max(W0,H0)));
