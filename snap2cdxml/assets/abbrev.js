@@ -179,7 +179,7 @@ function genericMOL(block,generic=GENERIC){
  const l=block.split('\n'),n=+l[3].slice(0,3),out=[];
  for(let i=0;i<n;i++){const row=l[4+i];if(row.slice(31,34).trim()!=='R')continue;const f=row.slice(34).trim().split(/\s+/),map=+f[9]||0;
    if(!generic.has(map))fail('可変基の表記を確認できませんでした。');
-   f[9]='0';l[4+i]=row.slice(0,34)+f.map((v,k)=>v.padStart(k?3:2)).join('');out.push('A  '+String(i+1).padStart(3),generic.get(map))}
+   f[9]='0';l[4+i]=row.slice(0,34)+f.map((v,k)=>v.padStart(k?3:2)).join('');out.push('A  '+String(i+1).padStart(3),generic.get(map).replace('\u03b1','alpha').replace('\u03b2','beta'))}
  if(!out.length)return block;
  const end=l.findIndex(s=>s.startsWith('M  END'));l.splice(end<0?l.length:end,0,...out);return l.join('\n')}
 // Groups to draw as labels for a style: '' follows the original, 'full' none, 'all' every group.
@@ -272,6 +272,11 @@ function expandLabels(raw){
    const text=labels.get(k),frag=EXPANSIONS[text];
    if(!frag){const g=dums.has(k)&&!text?ATTACH:text&&(genericText(text)||keptText(text));if(!g){bad=true;break}
      dums.delete(k);
+     // a sugar on an oxygen, read as one label in the drawing (O\u03b2-D-Glu, which the recognizer writes O and p-Glu): that label, O included
+     const sugar=!dums.has(k)&&/^[pbBa]-?(?:[DL]-)?([A-Z][a-z]{2})$/.exec(text||''),drawn=sugar&&typeof lastTrace!=='undefined'&&lastTrace?lastTrace.labels.filter(l=>l.sugar&&l.text.endsWith(sugar[1])):[];
+     if(drawn.length&&new Set(drawn.map(l=>l.text)).size===1&&!rep){
+       const after=m.index+m[0].length,end=/^(\)|$)/.test(smi.slice(after))?(/(?:\[O\]|O)$/.exec(smi.slice(last,m.index))||[''])[0].length:0,start=m.index===0?(/^(?:\[O\]|O)(?=[[A-Z])/.exec(smi.slice(after))||[''])[0].length:0;
+       if(end||start){const n=GENERIC.size+1;GENERIC.set(n,drawn[0].text);out+=smi.slice(last,m.index-end)+'[*:'+n+']';last=after+start;labels.delete(k);continue}}
      const n=GENERIC.size+1;GENERIC.set(n,g);const digits=smi.slice(m.index+m[0].length).match(/^(%\d\d|\d)*/)[0];
      out+=smi.slice(last,m.index)+'[*:'+n+']'+digits;last=m.index+m[0].length+digits.length;labels.delete(k);continue}
    SEEN_LABELS.push({name:REVERSED[text]||text,text});
