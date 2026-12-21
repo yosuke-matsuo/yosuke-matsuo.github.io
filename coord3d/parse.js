@@ -8,10 +8,10 @@
 //   ignored = other lines that are not coordinates, each { line, text }
 //   notices = things to tell the user, each { kind, ... }
 // Line numbers are 1-based. Coordinates are returned in angstrom.
-import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261221-8';
-import { readFormat } from './formats.js?v=20261221-8';
-import { findBonds, IONIC } from './analyze.js?v=20261221-8';
-import { gaussianUnits } from './export.js?v=20261221-8';
+import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261222-1';
+import { readFormat } from './formats.js?v=20261222-1';
+import { findBonds, IONIC } from './analyze.js?v=20261222-1';
+import { gaussianUnits } from './export.js?v=20261222-1';
 
 const DUMMY = new Set(['X', 'Xx', 'Bq', 'Tv', 'Q', 'Du', 'Lp', 'Gh']);
 const MINUS_CLASS = '−–—‐‑‒﹣˗➖';
@@ -45,6 +45,13 @@ export function cleanLine(raw) {
   {
     const m = /^(\s*\S+(?:\s+[+\-−]?\d+\.\d{3,}){2}\s+[+\-−]?\d+\.\d{3,})([A-Z][a-z]+(?:\s+\S+){2,})\s*$/.exec(s);
     if (m) { fixes.add('headGlued'); s = m[1]; }
+  }
+  // a stray letter or footnote mark joined to the last coordinate of a row ("C 1.51140 -1.77850 5.01490a", "… 2.345*"): the
+  // row is read without it. Only a row of a symbol or a number and three decimals of three or more places, and not e, E, d
+  // or D (an exponent cut off).
+  {
+    const m = /^(\s*\S+(?:\s+[+\-−]?\d+\.\d{3,}){2}\s+[+\-−]?\d+\.\d{3,})(?:[a-cf-zA-CF-Z]|[*†‡§])\s*$/.exec(s);
+    if (m) { fixes.add('markCut'); s = m[1]; }
   }
   // a heading with the atoms run on after it on the same line ("Optimized geometry coordinates: C -3.15 0.85 0.31 C ..."):
   // the atoms are read without the heading (at least two atoms, so that a title such as "Energy: H 1.0 2.0 3.0" is kept)
