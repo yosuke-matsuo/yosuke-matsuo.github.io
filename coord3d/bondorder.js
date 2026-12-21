@@ -20,8 +20,8 @@
 // Open-shell structures (multiplicity above 1, odd electron count) and elements other than H, B, C, N, O, F, Si, P, S,
 // Cl, Se, Br, I are refused.
 
-import { covalentRadius } from './elements.js?v=20261221-1';
-import { IONIC } from './analyze.js?v=20261221-1';
+import { covalentRadius } from './elements.js?v=20261221-2';
+import { IONIC } from './analyze.js?v=20261221-2';
 
 const HALOGEN = new Set([9, 17, 35, 53]);
 const SUPPORTED = new Set([1, 5, 6, 7, 8, 9, 14, 15, 16, 17, 34, 35, 53]);
@@ -33,8 +33,8 @@ const MINUS = { 5: 4, 6: 3, 7: 2, 8: 1, 16: 1, 34: 1 };
 // higher valences of uncharged atoms (P=O, S=O, sulfoximine S=N, P=S, I(III)); tried lowest first. A halogen with one
 // neighbour keeps valence 1 (no N≡Cl, no Cl=O on a terminal Cl)
 const HIGHER = { 15: [5], 16: [4, 6], 34: [4, 6], 17: [3, 5, 7], 35: [3, 5, 7], 53: [3, 5, 7] };
-// ... and a halogen takes a higher valence only with a heteroatom neighbour (PhI=O, PhI(OAc)2, ICl2-), so that a
-// diaryliodonium ion is not written as Ar-I=C with a carbocation
+// ... and a halogen takes a higher valence only with a heteroatom neighbour (PhI=O, PhI(OAc)2), so that a diaryliodonium
+// ion is not written as Ar-I=C with a carbocation (polyhalide anions such as ICl2- are not covered)
 const higherOf = (atoms, nb, i) => {
   const z = atoms[i].z;
   if (!HALOGEN.has(z)) return HIGHER[z] || [];
@@ -42,7 +42,8 @@ const higherOf = (atoms, nb, i) => {
 };
 const CHOICE_LIMIT = 729;
 // order in which charges are tried: heteroatoms before carbon
-const PLUS_ORDER = [7, 15, 16, 34, 8, 6], MINUS_ORDER = [8, 16, 34, 7, 5, 6];
+// (a halogen with two neighbours, one of them a heteroatom, may be the halonium of F-I+-F)
+const PLUS_ORDER = [7, 15, 16, 34, 8, 53, 35, 17, 6], MINUS_ORDER = [8, 16, 34, 7, 5, 6];
 const SHAPE_CHECKED = new Set([5, 6, 7, 8]);
 const SP_MIN_ANGLE = 150, SP2_MIN_ANGLE_SUM = 340;
 const LENGTH_CHECKED = new Set([6, 7, 8]), DOUBLE_MAX = 1, TRIPLE_MAX = 0.85;
@@ -164,7 +165,8 @@ function fitsShape(atoms, bonds, orders, charges, longBonds = null) {
     if (!SHAPE_CHECKED.has(a.z)) return true;
     const list = nb[c], triple = list.filter(x => x[1] === 3).length, double = list.filter(x => x[1] === 2).length;
     if ((triple || double >= 2) && list.length === 2) return angle(atoms[list[0][0]], a, atoms[list[1][0]]) >= SP_MIN_ANGLE;
-    if (double === 1 && triple === 0 && list.length === 3) {
+    // (a carbocation with three single bonds is planar too: a tetrahedral carbon that lost an H is not C+)
+    if ((double === 1 && triple === 0 && list.length === 3) || (a.z === 6 && charges[c] > 0 && !double && !triple && list.length === 3)) {
       const [p, q, r] = list.map(x => atoms[x[0]]);
       return angle(p, a, q) + angle(q, a, r) + angle(p, a, r) >= SP2_MIN_ANGLE_SUM;
     }
@@ -200,8 +202,8 @@ export function perceiveBondOrders(atoms, bonds, charge = 0, mult = 1) {
   const ions = atoms.reduce((s, a, i) => s + (ionCharge(a, i) || 0), 0);
   // ions only (Na+, Cl-, NaCl, MgCl2): no bonds, when their charges make up the total charge
   if (!keep.length) {
-    if ((atoms.reduce((s, a) => s + a.z, 0) - charge) % 2) return { ok: false, reason: 'oddElectrons' };
     if (mult !== 1) return { ok: false, reason: 'openShell' };
+    if ((atoms.reduce((s, a) => s + a.z, 0) - charge) % 2) return { ok: false, reason: 'oddElectrons' };
     return ions === charge ? { ok: true, orders: [], charges: atoms.map((a, i) => ionCharge(a, i)), ions: atoms.map((a, i) => i) } : { ok: false, reason: 'noStructure' };
   }
   const r = perceiveCovalent(keep.map(i => atoms[i]), bonds.map(([i, j]) => [place.get(i), place.get(j)]), charge - ions, mult);
@@ -352,7 +354,7 @@ function assign(atoms, bonds, charge, nb, degree, sulfur4, freeS = false) {
   const left = charge - fixedCharge - [...forced.values()].reduce((s, q) => s + q, 0);
   // within an element: a negative charge on the atom with the fewest neighbours first (the end N of an azide),
   // a positive one on the atom with the most
-  const plusSites = PLUS_ORDER.flatMap(z => rest.filter(i => atoms[i].z === z && !forced.has(i) && degree[i] <= PLUS[z]).sort((p, q) => degree[q] - degree[p]));
+  const plusSites = PLUS_ORDER.flatMap(z => rest.filter(i => atoms[i].z === z && !forced.has(i) && (HALOGEN.has(z) ? degree[i] === 2 : degree[i] <= PLUS[z])).sort((p, q) => degree[q] - degree[p]));
   const minusSites = MINUS_ORDER.flatMap(z => rest.filter(i => atoms[i].z === z && !forced.has(i) && degree[i] <= MINUS[z]).sort((p, q) => degree[p] - degree[q]));
   const counter = { steps: 0, deadline };
   // uncharged atoms that may take a higher valence: every choice is tried, the lowest total first
@@ -381,13 +383,16 @@ function assign(atoms, bonds, charge, nb, degree, sulfur4, freeS = false) {
     return null;
   };
   // With pairs of charges added beyond the net charge, a charged carbon must be bonded to an atom of the opposite charge
-  // (isocyanide, CO, ylide, carbene adduct): otherwise a structure missing two H atoms would be read as a zwitterion with
-  // C+ and C- (or O-) apart.
+  // other than carbon (isocyanide, CO, ylide, carbene adduct): otherwise a structure missing two H atoms would be read as
+  // a zwitterion with C+ and C- (or O-) apart. Carbons that carry the net charge itself need no partner.
   const carbonsPaired = (P, M) => {
     const q = new Map(); charges.forEach((v, i) => { if (v) q.set(i, v); });
     for (const [i, v] of forced) q.set(i, v);
     for (const i of P) q.set(i, 1); for (const i of M) q.set(i, -1);
-    for (const [i, v] of q) if (atoms[i].z === 6 && !nb[i].some(([j]) => (q.get(j) || 0) * v < 0)) return false;
+    // (up to |left| carbons of the sign of the net charge carry it, as the acetylide of -C≡C-CH2-N+≡C- does)
+    let net = Math.abs(left);
+    // (the partner is not a carbon: a chain C+-C--C+-C- is not a molecule missing H atoms)
+    for (const [i, v] of q) if (atoms[i].z === 6 && !nb[i].some(([j]) => (q.get(j) || 0) * v < 0 && atoms[j].z !== 6)) { if (v * left > 0 && net > 0) net--; else return false; }
     return true;
   };
   // fewest charges first: |left| of one sign, then one, two or three more pairs of opposite charges (a molecule
@@ -411,7 +416,11 @@ function assign(atoms, bonds, charge, nb, degree, sulfur4, freeS = false) {
   try {
     let found = search(MAX_PAIRS);
     if (!found) return { ok: false, reason: 'noStructure', sulfur4: couldBeSulfur4 };
+    // (a search again does not put a charge on more carbon atoms than the first structure: not C+ in a pyrylium ring
+    // whose C=O+ is long in a force-field geometry)
+    const chargedC = f => [...f.q].filter(([i, v]) => v && atoms[i].z === 6).length, firstC = chargedC(found);
     for (;;) {
+      if (chargedC(found) > firstC) return { ok: false, reason: 'shape' };
       const o = orders.slice(), c = charges.slice();
       for (const [k, e] of found.extra) o[k] = 1 + e;
       for (const [i, v] of found.q) c[i] = v;
@@ -480,7 +489,8 @@ export function checkInputBonds(bonds, input, result, charge, atoms = []) {
   { const b = input.bonds.find(x => (aromatic[x[0]] || aromatic[x[1]]) && differs(x)); if (b) return orderError(b); }
   // the charge of an atom as written; an atom bonded to a metal in the file (K-O) may carry the charge that the metal's
   // bond stands for (K+ O-), and the metal's charge is not compared
-  const metalBonds = i => metalBond.filter(b => b[0] === i || b[1] === i).length;
+  // (not when the metal is written with its charge, K+ bonded to O-: then the O carries its own charge)
+  const metalBonds = i => metalBond.filter(b => (b[0] === i || b[1] === i) && !(input.charges && input.charges[b[0] === i ? b[1] : b[0]] > 0)).length;
   const qIn = i => (input.charges ? input.charges[i] - metalBonds(i) : result.charges[i]);
   const chargeOk = i => ionic(i) || qIn(i) === result.charges[i] || (input.charges && input.charges[i] === result.charges[i]);
   const bad = i => !aromatic[i] && (sumIn[i] !== sumOut[i] || !chargeOk(i));

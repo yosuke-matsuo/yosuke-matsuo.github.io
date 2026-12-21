@@ -1,14 +1,14 @@
 // Coord3D: the page. Reading is in parse.js, checks in analyze.js, files in export.js; this file shows them.
 // Pasted text and opened files are processed in the browser and sent nowhere: the page loads only its own files from
 // the same site and nothing from other hosts (checked by the tests).
-import { strings } from './text.js?v=20261221-1';
-import { parseCoordinates, plainTitle } from './parse.js?v=20261221-1';
-import { trimCif } from './formats.js?v=20261221-1';
-import { analyze, spinPossible, summarizeFixes, lineRanges, distance, angle, dihedral, mirrorImage, superpose } from './analyze.js?v=20261221-1';
-import { toXyz, toXyzAll, toGjf, toOrca, toCsv, toPdb, toMol, toSdf, toMol2, fileName, defaultName, gaussianUnits, orcaUnits, gjfRoute } from './export.js?v=20261221-1';
-import { perceiveBondOrders, checkInputBonds } from './bondorder.js?v=20261221-1';
-import { Z_OF, vdwRadius } from './elements.js?v=20261221-1';
-import { paletteColor, setPngDpi } from './figure.js?v=20261221-1';
+import { strings } from './text.js?v=20261221-2';
+import { parseCoordinates, plainTitle } from './parse.js?v=20261221-2';
+import { trimCif } from './formats.js?v=20261221-2';
+import { analyze, spinPossible, summarizeFixes, lineRanges, distance, angle, dihedral, mirrorImage, superpose } from './analyze.js?v=20261221-2';
+import { toXyz, toXyzAll, toGjf, toOrca, toCsv, toPdb, toMol, toSdf, toMol2, fileName, defaultName, gaussianUnits, orcaUnits, gjfRoute } from './export.js?v=20261221-2';
+import { perceiveBondOrders, checkInputBonds } from './bondorder.js?v=20261221-2';
+import { Z_OF, vdwRadius } from './elements.js?v=20261221-2';
+import { paletteColor, setPngDpi } from './figure.js?v=20261221-2';
 
 const $ = id => document.getElementById(id);
 const lang = document.documentElement.lang === 'en' ? 'en' : 'ja';
@@ -292,13 +292,21 @@ function measureLabel(s) {
 // no stepping when the only two structures are compared with each other
 const canStep = () => { const n = result.structures.length; return n > 2 || (n === 2 && !compared()); };
 function step(d) { const n = result.structures.length; if (canStep()) select((current + d + n) % n); }
+// the value measured on the picked atoms of a list of atoms ('—' when it is not defined: an angle at two atoms in one place)
+function measured(atoms) {
+  const p = picked.map(i => atoms[i]), shown = (w, k) => (Number.isFinite(w) ? w.toFixed(k) : '—');
+  return p.length === 2 ? shown(distance(...p), 3) : p.length === 3 ? shown(angle(...p), 1) : p.length === 4 ? shown(dihedral(...p), 1) : '';
+}
 function showPicked() {
   const s = structure(), p = picked.map(i => s.atoms[i]), tag = picked.map(i => atomTag(s, i)).join('–');
+  // with a structure compared atom by atom, the value of each structure after its name
+  const fit = p.length >= 2 && compared() ? comparedAtoms().fit : null;
+  const value = fit ? `${names[current]} ${measured(s.atoms)}, ${names[compareWith]} ${measured(fit.atoms)}` : measured(s.atoms);
   let text = t.pickHint;
   if (p.length === 1) text = t.pickedFmt(picked[0] + 1, p[0].sym, fmt(p[0].x), fmt(p[0].y), fmt(p[0].zc));
-  else if (p.length === 2) text = t.distanceFmt(tag, distance(...p).toFixed(3));
-  else if (p.length === 3) text = t.angleFmt(tag, angle(...p).toFixed(1));
-  else if (p.length === 4) { const w = dihedral(...p); text = t.dihedralFmt(tag, Number.isFinite(w) ? w.toFixed(1) : '—'); }
+  else if (p.length === 2) text = t.distanceFmt(tag, value);
+  else if (p.length === 3) text = t.angleFmt(tag, value);
+  else if (p.length === 4) text = t.dihedralFmt(tag, value);
   $('picked').textContent = text;
   for (const row of $('atomTable').tBodies[0].rows) row.classList.toggle('picked', picked.includes(Number(row.dataset.i)));
 }
@@ -546,10 +554,10 @@ $('copyText').onclick = async () => {
     status(ok ? t.copied : t.copyFailed, !ok);
   }
 };
-$('name').oninput = () => { if (pending) { const v = $('name').value; read(); $('name').value = v; } edited = true; names[current] = $('name').value; renderReport(); if (compared()) showCompare(comparedAtoms(), sideShown()); const b = $('structureTable').tBodies[0].rows[current]; if (b) b.querySelector('.select').textContent = label(current); const o = $('structureSelect').options[current]; if (o) o.textContent = label(current); renderHead(); status(''); renderSave(); };
+$('name').oninput = () => { if (pending) { const v = $('name').value; read(); $('name').value = v; } if (!structure()) return; edited = true; names[current] = $('name').value; renderReport(); if (compared()) showCompare(comparedAtoms(), sideShown()); const b = $('structureTable').tBodies[0].rows[current]; if (b) b.querySelector('.select').textContent = label(current); const o = $('structureSelect').options[current]; if (o) o.textContent = label(current); renderHead(); status(''); renderSave(); };
 $('format').onchange = () => { settings.format = $('format').value; saveSettings(); status(''); renderSave(); };
-$('charge').oninput = () => { if (pending) { const v = $('charge').value; read(); $('charge').value = v; } edited = true; charges[current] = $('charge').value.trim() === '' ? NaN : Number($('charge').value); renderSave(); draw(false); };
-$('mult').oninput = () => { if (pending) { const v = $('mult').value; read(); $('mult').value = v; } edited = true; mults[current] = $('mult').value.trim() === '' ? NaN : Number($('mult').value); renderSave(); draw(false); };
+$('charge').oninput = () => { if (pending) { const v = $('charge').value; read(); $('charge').value = v; } if (!structure()) return; edited = true; charges[current] = $('charge').value.trim() === '' ? NaN : Number($('charge').value); renderSave(); draw(false); };
+$('mult').oninput = () => { if (pending) { const v = $('mult').value; read(); $('mult').value = v; } if (!structure()) return; edited = true; mults[current] = $('mult').value.trim() === '' ? NaN : Number($('mult').value); renderSave(); draw(false); };
 $('route').oninput = () => { settings.route = $('route').value; saveSettings(); renderSave(); };
 $('keywords').oninput = () => { settings.keywords = $('keywords').value; saveSettings(); renderSave(); };
 
@@ -614,7 +622,8 @@ function renderHead() {
   link.hidden = !reportNotes; link.textContent = t.reportLink(reportNotes); link.classList.toggle('flag', reportStrong);
 }
 function renderReport() {
-  const n = result.structures.length, atoms = result.structures.reduce((s, x) => s + x.atoms.length, 0);
+  // (the structures read from the text: mirror images made in the page are not counted)
+  const read = result.structures.filter(x => !x.made), n = read.length, atoms = read.reduce((s, x) => s + x.atoms.length, 0);
   $('summary').textContent = n ? t.summaryFmt(n, atoms) : t.nothingFound;
   const strong = [], plain = [];
   result.structures.forEach((s, i) => {
@@ -632,6 +641,7 @@ function renderReport() {
     else if (x.kind === 'readError') strong.push(t.readError);
     else if (x.kind === 'pdbName') strong.push(t.warnPdbName(label(x.structure), x.names.join(', ')));
     else if (x.kind === 'labelOne') strong.push(t.warnLabelOne(label(x.structure), x.names.join(', ')));
+    else if (x.kind === 'ciName') strong.push(t.warnCiName(label(x.structure)));
     else if (x.kind === 'unitProblem') strong.push(t.warnUnitProblem(label(x.structure), x.unit, x.line, x.text));
     else if (x.kind === 'doubleSpaced') plain.push(t.warnDoubleSpaced);
     else if (x.kind === 'flat') strong.push(t.warnFlat(label(x.structure)));
@@ -670,9 +680,14 @@ function select(i) {
 }
 
 // ---- reading ----
+// The structure shown stays selected when the input is read again: the one with the same name and elements, or the one
+// at the same place with the same elements. Returns false when a structure other than the first was shown and is not
+// found again (the first is then shown).
+const elementsOf = s => s.atoms.map(a => a.sym).join(' ');
 function read() {
   clearTimeout(timer); pending = false;
   const text = $('paste').value, lost = edited; edited = false;
+  const before = result.structures[current], was = current;
   // the note on a structure of a paper applies only while its text is in the box
   if (text !== sharedText) $('sharedNote').hidden = true;
   // an error in reading leaves no structure (not the structures read before, which could then be saved as this input's)
@@ -683,8 +698,13 @@ function read() {
   analyses = result.structures.map(analyze); perceptions = [];
   names = result.structures.map((s, i) => s.name || t.unnamed(i + 1));
   charges = result.structures.map(s => s.charge ?? 0); mults = result.structures.map(s => s.mult ?? 1);
-  current = 0; picked = [];
-  if (compareWith >= result.structures.length || compareWith === 0) compareWith = -1;
+  let keep = 0;
+  if (before) {
+    const same = result.structures.map((x, k) => k).filter(k => result.structures[k].name === before.name && elementsOf(result.structures[k]) === elementsOf(before));
+    keep = same.length === 1 ? same[0] : result.structures[was] && elementsOf(result.structures[was]) === elementsOf(before) ? was : 0;
+  }
+  current = keep; picked = [];
+  if (compareWith >= result.structures.length || compareWith === keep) compareWith = -1;
   const any = result.structures.length > 0, typed = text.trim() !== '';
   $('results').hidden = !typed;
   for (const id of ['structures', 'save', 'quickSave']) $(id).hidden = !any;
@@ -692,11 +712,12 @@ function read() {
   $('savePng').disabled = $('savePngLarge').disabled = $('resetView').disabled = $('mirror').disabled = $('fullScreen').disabled = !any;
   if (!any && isFull()) toggleFull(false);
   renderStructures(); renderReport(); markScrollable();
-  if (any) select(0); else { $('picked').textContent = t.pickHint; renderHead(); draw(false); }
+  if (any) select(keep); else { $('picked').textContent = t.pickHint; renderHead(); draw(false); }
   if (lost && any) status(t.editsLost, true);
+  return was === 0 || keep !== 0;
 }
 $('structureSelect').onchange = () => select(Number($('structureSelect').value));
-$('compareWith').onchange = () => { compareWith = Number($('compareWith').value); draw(true); };
+$('compareWith').onchange = () => { compareWith = Number($('compareWith').value); showPicked(); draw(true); };
 $('compareMode').onchange = () => { compareMode = $('compareMode').value; draw(true); };
 $('linkViews').onchange = () => { if ($('linkViews').checked) matchSecond(); };
 let timer = 0, pending = false;
@@ -704,7 +725,8 @@ let timer = 0, pending = false;
 // While a file is being read, nothing is saved or copied (it would be the structure shown before the file): false.
 function fresh() {
   if (fileBusy && fileBusy === loading) { status(t.fileReading, true); return false; }
-  if (pending) read();
+  // (when the structure shown is not found again, nothing is saved or copied: the first structure would be)
+  if (pending && !read()) { status(t.reselect, true); return false; }
   return true;
 }
 let fileBusy = 0;
@@ -926,20 +948,21 @@ $('exampleMenu').addEventListener('toggle', () => {
   if (r.bottom > innerHeight && m.getBoundingClientRect().top - r.height - 8 > 0) m.classList.add('up');
 });
 $('exampleMenu').addEventListener('keydown', e => { if (e.key === 'Escape' && $('exampleMenu').open) { $('exampleMenu').open = false; $('example').focus({ preventScroll: true }); } });
-$('undoExample').onclick = () => { if (beforeExample == null) return; $('paste').value = beforeExample.text; $('unit').value = beforeExample.unit; beforeExample = null; $('exampleUndo').hidden = true; read(); $('paste').focus(); };
+// (a file still being read is not put into the box afterwards)
+$('undoExample').onclick = () => { if (beforeExample == null) return; loading++; $('fileStatus').textContent = ''; $('paste').value = beforeExample.text; $('unit').value = beforeExample.unit; beforeExample = null; $('exampleUndo').hidden = true; read(); $('paste').focus(); };
 $('paste').addEventListener('input', () => { beforeExample = null; $('exampleUndo').hidden = true; });
 
 // Structures from the owner's published papers, opened by a link from the publications page (?s=name). Only the names
 // listed here are loaded, from files of this site. &compare=2 (&layout=overlay) compares the first structure with another.
 const SHARED = {
-  'epicatechin-trimer': { doi: '10.1002/ejoc.202001579', source: 'Eur. J. Org. Chem. 2021, 777–781', load: () => import('./structures/epicatechin-trimer.js?v=20261221-1') },
-  'vescalagin': { doi: '10.1021/ol503212v', source: 'Org. Lett. 2015, 17, 46–49', load: () => import('./structures/vescalagin.js?v=20261221-1') },
-  'castalagin': { doi: '10.1021/ol503212v', source: 'Org. Lett. 2015, 17, 46–49', load: () => import('./structures/castalagin.js?v=20261221-1') },
-  'theacitrins': { doi: '10.1021/acs.jnatprod.5b00832', source: 'J. Nat. Prod. 2016, 79, 189–195', load: () => import('./structures/theacitrins.js?v=20261221-1') },
-  'goupiolone-b': { doi: '10.1002/anie.201706532', source: 'Angew. Chem. Int. Ed. 2017, 56, 11855–11859', load: () => import('./structures/goupiolone-b.js?v=20261221-1') },
-  'davidiin': { doi: '10.1039/d5nj01278c', source: 'New J. Chem. 2025, 49, 11068–11079', load: () => import('./structures/davidiin.js?v=20261221-1') },
-  'punicafolin': { doi: '10.1039/d5nj01278c', source: 'New J. Chem. 2025, 49, 11068–11079', load: () => import('./structures/punicafolin.js?v=20261221-1') },
-  'mallotusinin': { doi: '10.1021/acs.jnatprod.5c01064', source: 'J. Nat. Prod. 2026, 89, 64–72', load: () => import('./structures/mallotusinin.js?v=20261221-1') },
+  'epicatechin-trimer': { doi: '10.1002/ejoc.202001579', source: 'Eur. J. Org. Chem. 2021, 777–781', load: () => import('./structures/epicatechin-trimer.js?v=20261221-2') },
+  'vescalagin': { doi: '10.1021/ol503212v', source: 'Org. Lett. 2015, 17, 46–49', load: () => import('./structures/vescalagin.js?v=20261221-2') },
+  'castalagin': { doi: '10.1021/ol503212v', source: 'Org. Lett. 2015, 17, 46–49', load: () => import('./structures/castalagin.js?v=20261221-2') },
+  'theacitrins': { doi: '10.1021/acs.jnatprod.5b00832', source: 'J. Nat. Prod. 2016, 79, 189–195', load: () => import('./structures/theacitrins.js?v=20261221-2') },
+  'goupiolone-b': { doi: '10.1002/anie.201706532', source: 'Angew. Chem. Int. Ed. 2017, 56, 11855–11859', load: () => import('./structures/goupiolone-b.js?v=20261221-2') },
+  'davidiin': { doi: '10.1039/d5nj01278c', source: 'New J. Chem. 2025, 49, 11068–11079', load: () => import('./structures/davidiin.js?v=20261221-2') },
+  'punicafolin': { doi: '10.1039/d5nj01278c', source: 'New J. Chem. 2025, 49, 11068–11079', load: () => import('./structures/punicafolin.js?v=20261221-2') },
+  'mallotusinin': { doi: '10.1021/acs.jnatprod.5c01064', source: 'J. Nat. Prod. 2026, 89, 64–72', load: () => import('./structures/mallotusinin.js?v=20261221-2') },
 };
 async function openShared() {
   const q = new URLSearchParams(location.search), key = q.get('s');
