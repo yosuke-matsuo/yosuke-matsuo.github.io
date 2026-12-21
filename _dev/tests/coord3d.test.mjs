@@ -2723,6 +2723,31 @@ test('minus signs set apart from their numbers: left at the end of a line, or lo
   assert.ok(Date.now() - t0 < 1000);
 });
 
+test('a lanthanide is drawn in contact with the atoms coordinated to it, not with the atoms behind them', () => {
+  // La3+ with a sulfonate O (La-O 2.50 Å, La-O-S 130°: the S is 3.61 Å away, within 1.2 x the sum of the radii) and two waters
+  const xyz = `La 0 0 0
+O 2.5 0 0
+S 3.432 1.111 0
+O 3.832 1.644 1.211
+O 3.832 1.644 -1.211
+C 4.494 -0.305 0
+O -2.5 0 0
+H -3.1 0.75 0
+H -3.1 -0.75 0
+O 0 2.5 0
+H 0.75 3.1 0
+H -0.75 3.1 0`;
+  for (const metal of ['La', 'Y', 'Eu', 'Lu']) {
+    const s = parseCoordinates(xyz.replace('La', metal)).structures[0], a = analyze(s);
+    const withMetal = list => list.filter(p => p.includes(0)).map(p => s.atoms[p[0] || p[1]].sym + (p[0] || p[1])).sort();
+    assert.deepEqual(withMetal(a.bonds), [], metal);
+    assert.deepEqual(withMetal(a.contacts), ['O1', 'O6', 'O9'], metal);
+    assert.equal(a.isolated.length, 0);
+    // its charge is not fixed (Eu2+, Ce4+): no bond orders, and no MOL or SDF
+    assert.equal(perceiveBondOrders(s.atoms, a.bonds, 1, 1).ok, false);
+  }
+});
+
 test('a Gaussian table of center number, atomic number and X, Y, Z in two columns of a page', () => {
   const Z = { C: 6, O: 8, H: 1 }, a = ETH2.split('\n').map(l => l.split(' ')).map(([e, x, y, z]) => [e, (+x - 0.5).toFixed(6), (+y + 0.25).toFixed(6), (+z - 0.125).toFixed(6)]);
   const want = a.map(([e, x, y, z]) => [e, +x, +y, +z]), atoms = s => s.atoms.map(x => [x.sym, x.x, x.y, x.zc]);

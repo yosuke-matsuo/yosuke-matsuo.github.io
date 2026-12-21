@@ -1,13 +1,18 @@
 // Composition, molecular weight, bonds from distances, and checks of a structure read by parse.js.
-import { SYMBOLS, covalentRadius, BOND_TOLERANCE, BOHR } from './elements.js?v=20261221-4';
-import { ATOMIC_WEIGHTS } from './atomic-weights.js?v=20261221-4';
+import { SYMBOLS, covalentRadius, BOND_TOLERANCE, BOHR } from './elements.js?v=20261221-5';
+import { ATOMIC_WEIGHTS } from './atomic-weights.js?v=20261221-5';
 
 export const CLOSE_LIMIT = 0.5; // angstrom: two atoms closer than this are reported
 // Metals of groups 1 and 2 (Li, Na, K, Rb, Cs; Mg, Ca, Sr, Ba) with the charge of their ion: their contacts with other
 // atoms are ionic (coordination of the cation, a cation-pi contact), not covalent bonds, and are drawn dashed
-// the atoms a cation of IONIC is drawn in contact with: H, C, N, O, F, P, S, Cl, As, Se, Br, Te, I
+// the atoms a cation (of IONIC or RARE_EARTHS) is drawn in contact with: H, C, N, O, F, P, S, Cl, As, Se, Br, Te, I
 const DONORS = new Set([1, 6, 7, 8, 9, 15, 16, 17, 33, 34, 35, 52, 53]);
 export const IONIC = new Map([[3, 1], [11, 1], [19, 1], [37, 1], [55, 1], [12, 2], [20, 2], [38, 2], [56, 2]]);
+// Scandium, yttrium and the lanthanides (La to Lu): their bonds to ligands are mostly ionic too (Ln3+ coordinated by O
+// and N), and are drawn as contacts like those of IONIC. Their charge is not fixed (Sm2+, Eu2+, Yb2+, Ce4+), so they are
+// not ions of a known charge for the bond orders (bondorder.js leaves structures with them out).
+export const RARE_EARTHS = new Set([21, 39, ...Array.from({ length: 15 }, (_, k) => 57 + k)]);
+const isCation = z => IONIC.has(z) || RARE_EARTHS.has(z);
 
 // Geometry of atoms picked in the view (with distance below): angle a-b-c and dihedral a-b-c-d (degrees).
 // The dihedral is in (-180, 180], positive when, looking along b->c, a turns clockwise onto d (IUPAC).
@@ -97,7 +102,7 @@ export function molecularWeight(atoms) {
 export const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.zc - b.zc);
 
 // Pairs of atoms [i, j] (i < j) drawn as bonds: distance <= 1.2 x (sum of the covalent radii). Such pairs with a metal
-// of IONIC are contacts (with the atoms of DONORS only), returned separately, as are pairs closer than CLOSE_LIMIT. Uses a grid, so large structures
+// of IONIC or RARE_EARTHS are contacts (with the atoms of DONORS only), returned separately, as are pairs closer than CLOSE_LIMIT. Uses a grid, so large structures
 // stay fast.
 export function findBonds(atoms) {
   const bonds = [], contacts = [], close = [], cell = 2 * 2.6 * BOND_TOLERANCE, grid = new Map();
@@ -111,11 +116,11 @@ export function findBonds(atoms) {
         const d = distance(a, atoms[j]);
         if (d < CLOSE_LIMIT) close.push([i, j, d]);
         else if (d <= BOND_TOLERANCE * (covalentRadius(a.z) + covalentRadius(atoms[j].z))) {
-          const ionic = IONIC.has(a.z) || IONIC.has(atoms[j].z);
+          const ionic = isCation(a.z) || isCation(atoms[j].z);
           // a cation is in contact with atoms that give electrons (N, O, halides, a pi system, a hydride), not with another
           // cation or a silicon atom that is only near it (Sr...Sr and Sr...Si across a Sr2N2 ring)
           if (!ionic) bonds.push([i, j]);
-          else if (DONORS.has(IONIC.has(a.z) ? atoms[j].z : a.z)) contacts.push([i, j]);
+          else if (DONORS.has(isCation(a.z) ? atoms[j].z : a.z)) contacts.push([i, j]);
         }
       }
     }
@@ -137,13 +142,13 @@ function throughDonor(atoms, bonds, contacts, rings) {
   for (const [i, j] of bonds) { adj[i].push(j); adj[j].push(i); }
   const near = new Map();
   for (const [i, j] of contacts) {
-    const [c, a] = IONIC.has(atoms[i].z) ? [i, j] : [j, i];
+    const [c, a] = isCation(atoms[i].z) ? [i, j] : [j, i];
     if (!near.has(c)) near.set(c, new Set());
     near.get(c).add(a);
   }
   return contacts.filter(([i, j]) => {
     if (rings.has(i + ',' + j)) return true;
-    const [c, a] = IONIC.has(atoms[i].z) ? [i, j] : [j, i], d = distance(atoms[c], atoms[a]);
+    const [c, a] = isCation(atoms[i].z) ? [i, j] : [j, i], d = distance(atoms[c], atoms[a]);
     return !adj[a].some(b => near.get(c).has(b) && adj[b].length <= (LONE_PAIRS.get(atoms[b].z) ?? -1) && distance(atoms[c], atoms[b]) < d);
   });
 }
@@ -159,7 +164,7 @@ function ringContacts(atoms, bonds, contacts) {
   for (const [i, j] of bonds) { adj[i].push(j); adj[j].push(i); }
   const near = new Map(), have = new Set(contacts.map(([i, j]) => i + ',' + j)), rings = new Set();
   for (const [i, j] of contacts) {
-    const [c, a] = IONIC.has(atoms[i].z) ? [i, j] : [j, i];
+    const [c, a] = isCation(atoms[i].z) ? [i, j] : [j, i];
     if (!near.has(c)) near.set(c, new Set());
     near.get(c).add(a);
   }
