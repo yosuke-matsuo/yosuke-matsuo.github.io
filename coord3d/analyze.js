@@ -1,6 +1,6 @@
 // Composition, molecular weight, bonds from distances, and checks of a structure read by parse.js.
-import { SYMBOLS, covalentRadius, BOND_TOLERANCE } from './elements.js?v=20261221-3';
-import { ATOMIC_WEIGHTS } from './atomic-weights.js?v=20261221-3';
+import { SYMBOLS, covalentRadius, BOND_TOLERANCE, BOHR } from './elements.js?v=20261221-4';
+import { ATOMIC_WEIGHTS } from './atomic-weights.js?v=20261221-4';
 
 export const CLOSE_LIMIT = 0.5; // angstrom: two atoms closer than this are reported
 // Metals of groups 1 and 2 (Li, Na, K, Rb, Cs; Mg, Ca, Sr, Ba) with the charge of their ion: their contacts with other
@@ -208,7 +208,19 @@ export function analyze(structure) {
     // the origin, as programs give it, has negative coordinates; with the signs dropped, atoms related by them coincide)
     signsLost: atoms.length >= 4 && close.length > 0 && atoms.every(a => a.x >= 0 && a.y >= 0 && a.zc >= 0),
     electrons: atoms.reduce((s, a) => s + a.z, 0),
+    looksBohr: looksBohr(structure, isolated.length),
   };
+}
+
+// Values in Å by the text (or by default) that are in Bohr: nearly all atoms are bonded to no other atom, and read in
+// Bohr nearly all of them are (a table labeled "(Å)" whose values are in Bohr, 1.89 times as large).
+function looksBohr(structure, alone) {
+  const { atoms } = structure, n = atoms.length;
+  if (structure.unit !== 'angstrom' || structure.unitFixed || n < 8 || alone < 0.9 * n) return false;
+  const scaled = atoms.map(a => ({ ...a, x: a.x * BOHR, y: a.y * BOHR, zc: a.zc * BOHR })), { bonds, contacts, close } = findBonds(scaled);
+  if (close.length) return false;
+  const bonded = new Set(); for (const [i, j] of [...bonds, ...contacts]) { bonded.add(i); bonded.add(j); }
+  return n - bonded.size <= n / 10;
 }
 
 // A multiplicity is possible when (electrons - charge) and (multiplicity - 1) are both even or both odd.
@@ -216,7 +228,7 @@ export const spinPossible = (electrons, charge, mult) => Number.isInteger(charge
 
 // Corrections grouped by kind: [{ kind, lines: [..], examples: [text, ...] }] in a fixed order.
 // (the order of the kinds in text.js)
-const ORDER = ['column', 'sideBySide', 'joined', 'numberJoined', 'blankJoined', 'figureJoined', 'headingCut', 'runOn', 'tailCut', 'valueLines', 'columnCopy', 'structureColumns', 'gaussianRows', 'twoColumns', 'pageSplit', 'skippedInside', 'doubled', 'minus', 'minusLine', 'minusLost', 'minusDoubled', 'signSpace', 'minusJoined', 'symbolJoined', 'downloadCut', 'headGlued', 'numbersJoined', 'spacedDigits', 'fullwidth', 'decimalComma', 'dExponent', 'extraColumns', 'comment', 'frozen', 'isotope', 'isotopeLabel', 'dummy', 'altLoc'];
+const ORDER = ['column', 'sideBySide', 'joined', 'numberJoined', 'blankJoined', 'figureJoined', 'headingCut', 'runOn', 'tailCut', 'valueLines', 'columnCopy', 'structureColumns', 'gaussianRows', 'twoColumns', 'centerRows', 'pageSplit', 'skippedInside', 'doubled', 'minus', 'minusLine', 'minusLost', 'minusDoubled', 'signSpace', 'minusJoined', 'symbolJoined', 'downloadCut', 'headGlued', 'numbersJoined', 'spacedDigits', 'fullwidth', 'decimalComma', 'dExponent', 'extraColumns', 'comment', 'frozen', 'isotope', 'isotopeLabel', 'dummy', 'altLoc'];
 export const FIX_ORDER = ORDER;
 export function summarizeFixes(fixes) {
   const by = new Map();
