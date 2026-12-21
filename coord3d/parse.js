@@ -8,10 +8,10 @@
 //   ignored = other lines that are not coordinates, each { line, text }
 //   notices = things to tell the user, each { kind, ... }
 // Line numbers are 1-based. Coordinates are returned in angstrom.
-import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261221-5';
-import { readFormat } from './formats.js?v=20261221-5';
-import { findBonds, IONIC } from './analyze.js?v=20261221-5';
-import { gaussianUnits } from './export.js?v=20261221-5';
+import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261221-6';
+import { readFormat } from './formats.js?v=20261221-6';
+import { findBonds, IONIC } from './analyze.js?v=20261221-6';
+import { gaussianUnits } from './export.js?v=20261221-6';
 
 const DUMMY = new Set(['X', 'Xx', 'Bq', 'Tv', 'Q', 'Du', 'Lp', 'Gh']);
 const MINUS_CLASS = '−–—‐‑‒﹣˗➖';
@@ -210,7 +210,9 @@ function keepAtomicNumbers(cleaned) {
 // coordinates of an atom read from a line, as numbers (a minus sign may be U+2212)
 const coordsOf = a => a.coords.map(v => parseFloat(String(v).replace(/[−–]/, '-')));
 // whether atoms of one part are bonded to the other and none of them coincide (coordinates times f give angstrom);
-// atoms are put in cells of 3 A, and only atoms in the cells around are compared (a bond is shorter than 6 A)
+// atoms are put in cells of 3 A, and only atoms in the cells around are compared (a bond is shorter than 6 A). A row
+// printed twice (the same element at the same coordinates, as a table that repeats its last rows) does not part them
+// when fewer than half of the rows after are repeated; the overlap is reported with the structure.
 function joinsOn(before, after, f = 1) {
   const C = 3, key = (i, j, k) => `${i},${j},${k}`, cells = new Map();
   for (const b of before) {
@@ -218,18 +220,21 @@ function joinsOn(before, after, f = 1) {
     if (!cells.has(k)) cells.set(k, []);
     cells.get(k).push([b, p]);
   }
-  let bond = false;
+  let bond = false, repeated = 0;
   for (const a of after) {
     const p = coordsOf(a).map(v => v * f), c = p.map(v => Math.floor(v / C));
+    let same = false;
     for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) for (let k = -2; k <= 2; k++) {
       for (const [b, q] of cells.get(key(c[0] + i, c[1] + j, c[2] + k)) || []) {
         const x = Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]), r = covalentRadius(a.el.z) + covalentRadius(b.el.z);
+        if (x === 0 && a.el.z === b.el.z) { same = true; continue; }
         if (x < 0.5 * r) return false;
         if (x < 1.2 * r) bond = true;
       }
     }
+    if (same) repeated++;
   }
-  return bond;
+  return bond && 2 * repeated < after.length;
 }
 
 // The atoms of a structure read so far, with their bonds (cells of 3 A, connected pieces and the number of bonds of
@@ -624,7 +629,7 @@ const rePageJunk = /^(?:\d{1,4}|SI?\s?-?\s?\d{1,4}|(?:page|p\.)\s*S?-?\d+(?:\s*(
 // the line a publisher prints on every page of a downloaded PDF ("Downloaded from pubs.acs.org/... by <name> on
 // 13 December 2026" or with its last digit cut off at the edge of the page, "Downloaded via <institution> on December 13, 2026 at 01:23:45 (UTC).", "Published on 1 May 2026.
 // Downloaded by <name> on 5/13/2026 9:00:00 AM."): a page break, also where it appears only once in a copy
-const reDownloaded = /^(?:Published on\b.{0,80}?\.\s*)?Downloaded (?:from|via|by)\s.{0,400}?\son\s+\[?(?:\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4}|\d{1,2}\s+[A-Z][a-z]{2,8}\.?\s+\d{4}|\d{1,2}\s+[A-Z][a-z]{2,8}\.?\s+\d{3}$|[A-Z][a-z]{2,8}\.?\s+\d{1,2},?\s+\d{4})\b/;
+const reDownloaded = /^(?:Published on\b.{0,80}?\.\s*)?Downloaded (?:from|via|by)\s.{0,400}?\son\s+\[?(?:\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4}|\d{1,2}\s+[A-Z][a-z]{2,8}\.?\s+\d{4}|\d{1,2}\s+[A-Z][a-z]{2,8}\.?\s+\d{3}$|[A-Z][a-z]{2,8}\.?\s+\d{1,2},?\s+\d{4})(?:\b|(?=S\d))/;
 // the line of the publisher set at the side of a page, cut to the host ("Downloaded from pubs.acs.org/journal/"); passed
 // over between rows with atom numbers, whose order the numbers give
 const reDownloadedHost = /^Downloaded (?:from|via|by)\s+\S+$/;
@@ -769,10 +774,12 @@ function nameOf(raw) {
   if (/^\(\s*(?:au|a\.u\.|hartrees?|eh|kcal\s*\/\s*mol|kj\s*\/\s*mol|ev)\s*\)\s*[+\-−]?\d+(?:\.\d+)?$/i.test(s)) return '';
   // a line with an energy value; a title that only names the energy ("... and electronic energy (E, au)") is kept whole
   if (reEnergyWord.test(s) && (reEnergyNumber.test(s) || /[=:：]$/.test(s))) {
-    let lead = s.split(/[:=：]|\s[-−]?\d+\.\d/)[0].trim();
+    // (the name goes up to the symbol of the energy: "TS1 (SMD, solvent = DCM) E = −1889.74 Hartree" is TS1 (SMD, …))
+    const label = /^(.*?\S)\s+[Δ∆]?(?:E|G|H|HF|SCF)\s*[=:：]\s*[-−+]?\d/.exec(s);
+    let lead = label ? label[1].replace(/[,;、，]+$/, '') : s.split(/[:=：]|\s[-−]?\d+\.\d/)[0].trim();
     // "Ion, energy = -75.0": the energy label after the name is dropped
     const tail = /^(.*?)\s*[,;、，(]\s*([^,;、，(]*)$/.exec(lead);
-    if (tail && tail[1] && reEnergyLead.test(tail[2])) lead = tail[1].trim();
+    if (!label && tail && tail[1] && reEnergyLead.test(tail[2])) lead = tail[1].trim();
     // "M06/def2-TZVP/SMD(MeOH) single point energy: -3102.68": the label of the value with its method, not a name ("I Energy:
     // -1234.5" names structure I)
     // ("Conformer 1 (relative total energy: 0.0 kcal/mol)" is a name with its energy in parentheses)
@@ -900,13 +907,24 @@ function reflowWrappedRows(rawLines, cleaned, tokens, fixes) {
 // them, are put on lines of their own before reading. The lines read are numbered as in the input.
 // (a coordinate may be written as "0", for an atom on an axis; other integers are taken as text, such as "3" in a
 // table of NMR shifts after the coordinates)
+const reHeadWord = /^(?:[XYZ]|\(?(?:[\u00C5\u212B]|A|angstroms?|bohrs?|a\.?u\.?)\)?|atomic|atoms?|names?|symbols?|elements?|coordinates?|cartesian|center|centre|number|no\.?|type|labels?)$/i;
+const reGluedSymbol = new RegExp(`^([A-Z][a-z]?)([\\-${MINUS_CLASS}]\\d*\\.\\d+.*)$`);
+const reGluedValues = new RegExp(`^[\\-${MINUS_CLASS}]?\\d+\\.\\d{2,}(?:[\\-${MINUS_CLASS}]\\d+\\.\\d{2,})+$`);
+const reBeforeMinus = new RegExp(`(?=[\\-${MINUS_CLASS}])`);
 const reRunValue = new RegExp(`^[+\\-${MINUS_CLASS}]?(?:\\d*\\.\\d+|0\\.?)$`);
 function splitRunOnLines(lines, options) {
   const out = [], origin = [], runs = [];
   // a line of atoms only after a split line goes on in the text order too (the next page of the same copy)
   let after = false;
   lines.forEach((line, i) => {
-    const t = line.trim().split(/\s+/);
+    // a minus sign that took the place of the space before a number ("C-1.27245 4.107289-0.33379")
+    const t = line.trim().split(/\s+/).flatMap(x => {
+      const p = /^(S\d{1,4})([\-\u2212]\d+\.\d.*)$/.exec(x);
+      if (p && reGluedValues.test(p[2])) return [p[1], ...p[2].split(reBeforeMinus)];
+      const m = reGluedSymbol.exec(x), y = m ? m[2] : x;
+      const v = reGluedValues.test(y) ? y.split(reBeforeMinus) : [y];
+      return m && elementOf(m[1]) ? [m[1], ...v] : m ? [x] : v;
+    });
     // the year of the line of the publisher joined to the symbol of the next atom ("on 21 December 2026C 14.48 -7.97 -2.70")
     for (let k = t.length - 4; k >= 0; k--) {
       const m = /^(.*\d{4})([A-Z][a-z]?)$/.exec(t[k]);
@@ -919,8 +937,14 @@ function splitRunOnLines(lines, options) {
     const pieces = []; let head = [], groups = 0, wide = 0, cells = 0, block = false, k = 0;
     // a long text before a group is a paragraph or a heading followed by the name: the last word goes on a line of its own
     const flush = () => {
+      // the column headings at the end ("... hartree). Atomic Coordinates (Angstroms) Name X Y Z") go on a line of their own
+      let c = head.length; while (c > 0 && reHeadWord.test(head[c - 1])) c--;
+      if (c > 0 && head.length - c >= 3 && ['x', 'y', 'z'].every(a => head.slice(c).some(w => w.toLowerCase() === a))) {
+        pieces.push(head.slice(0, c).join(' '), head.slice(c).join(' ')); head = []; return;
+      }
       // (not the column headings of a table: "Atom X (Å) Y (Å) Z (Å)")
-      if (head.length > 3 && !reAxisHead.test(head[head.length - 1]) && !/^[XYZ]$/i.test(head[head.length - 1])) pieces.push(head.slice(0, -1).join(' '), head[head.length - 1]);
+      // (not the line of the publisher, whose last word may be the page number joined to the year: "... 2026S21")
+      if (head.length > 3 && !reAxisHead.test(head[head.length - 1]) && !/^[XYZ]$/i.test(head[head.length - 1]) && !reDownloaded.test(head.join(' '))) pieces.push(head.slice(0, -1).join(' '), head[head.length - 1]);
       else if (head.length) pieces.push(head.join(' '));
       head = [];
     };
@@ -929,9 +953,16 @@ function splitRunOnLines(lines, options) {
       // line of the publisher, whose year may take the first symbol: "2026H"): a line of the symbols and one of each axis
       let n = 0; while (k + n < t.length && !/^[+\-\d.]/.test(t[k + n]) && elementOf(t[k + n])) n++;
       if (n >= 3) {
-        let v = 0; while (k + n + v < t.length && reRunValue.test(t[k + n + v])) v++;
+        // (the page number may come between two columns of values: "y1 ... yn S47 z1 ... zn")
+        const runAt = j => { let r = 0; while (j + r < t.length && reRunValue.test(t[j + r])) r++; return r; };
+        let v = runAt(k + n), page = -1;
+        if (v && /^S\d{1,4}$/.test(t[k + n + v] || '')) {
+          const w = runAt(k + n + v + 1), fits = m => v + w === 3 * m && v % m === 0;
+          if (w && (fits(n) || fits(n + 1))) { page = k + n + v; v += w; }
+        }
         const glued = head.length && v === 3 * (n + 1) ? /^(.*\d)([A-Z][a-z]?)$/.exec(head[head.length - 1]) : null;
         if (glued && elementOf(glued[2])) { head[head.length - 1] = glued[1]; k--; t[k] = glued[2]; n++; }
+        if (v === 3 * n && page >= 0) t.splice(page, 1);
         if (v === 3 * n) {
           flush();
           pieces.push(t.slice(k, k + n).join(' '));
@@ -1154,9 +1185,9 @@ function splitLostMinus(line) {
 const reCenterValue = new RegExp(`^[+\\-${MINUS_CLASS}]?\\d*\\.\\d+$`);
 function rebuildGaussianRows(lines) {
   const tok = [];
-  // (a center number run on after a line of dashes: "-------1")
+  // (a center number run on after a line of dashes: "-------1"; the last value run on before one: "1.147554-------")
   // (and a value alone on its line with spaces between its digits: "2 . 0 7 0 5 11", "- 1 . 4 11 4 9 0")
-  lines.forEach((l, i) => { const w = l.trim(); if (/\s\.|\.\s/.test(w) && /^[-+]?\s?\d[\d\s]*\.\s?\d[\d\s]*$/.test(w)) { tok.push({ x: w.replace(/\s+/g, ''), i }); return; } for (const x of w.split(/\s+/)) { const d = /^([-=_]{3,})(\d+)$/.exec(x); if (d) tok.push({ x: d[1], i }, { x: d[2], i }); else if (x) tok.push({ x, i }); } });
+  lines.forEach((l, i) => { const w = l.trim(); if (/\s\.|\.\s/.test(w) && /^[-+]?\s?\d[\d\s]*\.\s?\d[\d\s]*$/.test(w)) { tok.push({ x: w.replace(/\s+/g, ''), i }); return; } for (const x of w.split(/\s+/)) { const d = /^([-=_]{3,})(\d+)$/.exec(x), e = /^(-?\d+\.\d+)([-=_]{3,})$/.exec(x); if (d) tok.push({ x: d[1], i }, { x: d[2], i }); else if (e) tok.push({ x: e[1], i }, { x: e[2], i }); else if (x) tok.push({ x, i }); } });
   // (a center number joined to the text before it, the year of the line of the publisher: "202630" for 30, taken only
   // where that number is the next one)
   const glued = new Map();
@@ -1216,10 +1247,12 @@ function rebuildGaussianRows(lines) {
   const out = [], origin = [];
   let p = 0;
   const flushText = (a, b) => {
-    // tokens outside a stream go back on their lines
+    // tokens outside a stream go back on their lines (a line of dashes on a line of its own, as Gaussian prints it:
+    // the name before the column headings stays apart from them)
     let line = -1, buf = [];
     for (let k = a; k < b; k++) {
-      if (tok[k].i !== line) { if (buf.length) { out.push(buf.join(' ')); origin.push(line); } buf = []; line = tok[k].i; }
+      const dash = /^[-=_]{3,}$/.test(tok[k].x);
+      if (tok[k].i !== line || dash || (k > a && /^[-=_]{3,}$/.test(tok[k - 1].x))) { if (buf.length) { out.push(buf.join(' ')); origin.push(line); } buf = []; line = tok[k].i; }
       buf.push(tok[k].x);
     }
     if (buf.length) { out.push(buf.join(' ')); origin.push(line); }
@@ -1450,8 +1483,10 @@ function readSpacedOrientationRows(ctx) {
   let center = null;
   for (let i = 0; i < N; i++) {
     const t = cleaned[i].text;
-    if (/\bnumber\s+number\s+type\b/i.test(t)) { center = 0; continue; }
-    if (t === '' || reSeparator.test(t) || rePageJunk.test(t)) continue;
+    // (the headings may have spaces inside words too: "Number Number T ype X Y Z")
+    if (/number\s*number\s*t\s?y\s?p\s?e/i.test(t)) { center = 0; continue; }
+    // (the line of the publisher at a page break is passed over with the page number)
+    if (t === '' || reSeparator.test(t) || rePageJunk.test(t) || reDownloaded.test(t)) continue;
     const m = reRow.exec(t);
     if (m) { center = +m[1]; continue; }
     if (center === null) continue;
