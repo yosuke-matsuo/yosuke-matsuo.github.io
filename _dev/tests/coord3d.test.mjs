@@ -2649,6 +2649,14 @@ test('a table of several structures side by side with one column of elements is 
   assert.equal(parseCoordinates(forces).structures.length, 1);
   // two rows only: not split
   assert.equal(parseCoordinates(rows.slice(0, 2).join('\n')).structures.length <= 1, true);
+  // two tables one after another: the heading or the names of the second table end the first (review of PR 229)
+  const W = [['O', 0, 0, 0.1173], ['H', 0, 0.7572, -0.4692], ['H', 0, -0.7572, -0.4692]];
+  const tab = d => W.map(([e, x, y, z]) => [e, ...[x + d, y, z, x + d + 5, y, z].map(v => v.toFixed(4))].join(' ')).join('\n');
+  for (const sep of ['Atom w3 w4', 'w3 w4']) {
+    assert.deepEqual(parseCoordinates(`Atom w1 w2\n${tab(0)}\n${sep}\n${tab(10)}`).structures.map(x => [x.name, x.atoms.length]), [['w1', 3], ['w2', 3], ['w3', 3], ['w4', 3]], sep);
+  }
+  // a page break inside one table does not end it
+  assert.deepEqual(parseCoordinates(`Atom w1 w2\n${tab(0).split('\n').slice(0, 2).join('\n')}\nS12\nSupporting Information\n${tab(0).split('\n')[2]}`).structures.map(x => x.atoms.length), [3, 3]);
 });
 
 test('a copy without line breaks whose second page is copied column by column (symbols, then X, Y and Z values)', () => {

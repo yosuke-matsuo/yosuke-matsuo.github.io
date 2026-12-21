@@ -968,7 +968,9 @@ function splitStructureColumns(lines) {
     for (let j = i + 1; j < lines.length;) {
       if (width(t[j]) === k) { rows.push(j); j++; continue; }
       // (up to four lines of text and some empty lines)
-      let m = j, text = 0; while (m < lines.length && m - j < 12 && !width(t[m]) && !heading(t[m]) && (t[m].length ? ++text : 0) <= 4) m++;
+      // (a heading of the next table ends the rows: "Atom conf3 conf4", or a name with a digit for each set, "conf3 conf4")
+      const next = r => /^(?:atoms?|elements?|symbols?|labels?)$/i.test(r[0] || '') || (r.length === k && r.every(x => /\d/.test(x) && !reRunValue.test(x)));
+      let m = j, text = 0; while (m < lines.length && m - j < 12 && !width(t[m]) && !heading(t[m]) && !next(t[m]) && (t[m].length ? ++text : 0) <= 4) m++;
       if (m > j && m < lines.length && width(t[m]) === k) { j = m; continue; }
       break;
     }
