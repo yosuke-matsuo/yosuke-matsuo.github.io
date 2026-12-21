@@ -27,7 +27,7 @@ function acsPreview(xml,highlight=[]){
   if(!a||!b)fail('結合の端点を確認できませんでした。');
   const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);
   if(len<.001)fail('原子が重なっています。');
-  const edge={a,b,len,u:dx/len,v:dy/len,order:read(e,'Order',1),display:end?'WedgeBegin':e.getAttribute('Display'),pos:e.getAttribute('DoublePosition')};
+  const edge={a,b,len,u:dx/len,v:dy/len,order:e.getAttribute('Order')==='dative'?1:read(e,'Order',1),display:end?'WedgeBegin':e.getAttribute('Display'),pos:e.getAttribute('DoublePosition')};
   edges.push(edge);a.adj.push(b);b.adj.push(a);
  }
  const elements={1:'H',5:'B',6:'C',7:'N',8:'O',9:'F',14:'Si',15:'P',16:'S',17:'Cl',34:'Se',35:'Br',53:'I'};
@@ -110,6 +110,9 @@ function acsPreview(xml,highlight=[]){
    const half=(width/2+margin+(o.order>1?gap:0))/Math.abs(den)+width,x0=Math.max(0,s-half),x1=Math.min(len,s+half);
    shapes.push('<path d="M'+f(a.x+u*x0)+','+f(a.y+v*x0)+' L'+f(a.x+u*x1)+','+f(a.y+v*x1)+'" stroke="#fff" stroke-linecap="butt" stroke-width="'+f(width+2*margin+(order>1?gap:0))+'"/>')}
   drawn.push(e);
+  // two labels stacked so that they nearly touch (Ac set above its N): ChemDraw stops the line at both, so nothing of it shows
+  // (side by side, as N⁺–Mes, the short line between them stays)
+  if(a.rect&&b.rect&&Math.abs(v)>Math.abs(u)&&trim(a,u,v)+trim(b,-u,-v)>=len)continue;
   const start=Math.min(len*.44,trim(a,u,v)),end=len-Math.min(len*.44,trim(b,-u,-v));
   function pt(d,j=0){return f(a.x+u*d-v*j)+','+f(a.y+v*d+u*j)}
   function line(i,j,k,l,weight=width){
@@ -146,6 +149,13 @@ function acsPreview(xml,highlight=[]){
         for(const q of n.adj){if(q===o)continue;const dx=q.x-n.x,dy=q.y-n.y,l=Math.hypot(dx,dy);
           if(!l||side*((dy*u-dx*v))<=0)continue;const t=Math.acos(Math.max(-1,Math.min(1,(dx*du+dy*dv)/l)));
           if(t>.05)p=Math.max(p,gap/Math.tan(t/2))}
+        // a wedge on that side whose wide end is at this atom: the line runs on to the wedge, as drawn (bridging C=O)
+        for(const w of edges){if(w.display!=='WedgeBegin'||w.b!==n||w.a===o||w.order!==1)continue;
+          const lx=-v*side*gap,ly=u*side*gap;if(lx*(w.a.x-n.x)+ly*(w.a.y-n.y)<=0)continue;
+          const r=bold*.59,px=-w.v,py=w.u,sg=Math.sign(px*lx+py*ly)||1,cx=n.x+px*r*sg,cy=n.y+py*r*sg,ex=w.a.x-cx,ey=w.a.y-cy;
+          const den=du*ey-dv*ex;if(Math.abs(den)<1e-9)continue;
+          const ox=cx-n.x-lx,oy=cy-n.y-ly,m=(ox*ey-oy*ex)/den,t=(ox*dv-oy*du)/den;
+          if(t>=0&&t<=1&&m>-gap&&m<p)p=Math.max(m,-gap)}
         return Math.min(p,(end-start)*.4)};
       line(start+(a.s?0:padAt(a,b,u,v)),side*gap,end-(b.s?0:padAt(b,a,-u,-v)),side*gap);
     }else{

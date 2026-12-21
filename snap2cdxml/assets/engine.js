@@ -23,6 +23,12 @@ async function start(){
     return ort.InferenceSession.create(b,{executionProviders:['wasm']});
   };
   const rd=await initRDKitModule({locateFile:()=>'data:application/wasm;base64,'+assets.rd});
+  // Coordination bonds (N->Zn of a metalloporphyrin) are written by RDKit only in V3000 molfiles. The pages read V2000
+  // blocks, so those are written as V2000 with bond type 9 (RDKit reads them back the same way).
+  {const m=rd.get_mol('C'),P=Object.getPrototypeOf(m);m.delete();const own=P.get_molblock;
+    // (RDKit.js chooses among the overloads of the method by the number of arguments, through its table)
+   
+    P.get_molblock=function(...a){const b=(own.overloadTable?.[a.length]||own).apply(this,a);return / V3000/.test(b.split('\n')[3]||'')&&typeof this.get_v2Kmolblock==='function'?this.get_v2Kmolblock(...a):b}}
   const a=await session('read'), b=await session('write');
   return {rd,a,b,ort};
 }
@@ -189,6 +195,12 @@ function impliedCharges(info){
     const minus=os.find(x=>x.bo===1&&info.atoms[x.o].chg===-1),dbl=os.find(x=>x.bo===2&&!info.atoms[x.o].chg);
     if(minus&&dbl){pair.add(n);pair.add(minus.o)}
   }
+  // N bound to B (a B–N donor bond): an N⁺ with four bonds and no H, and a B⁻ with four; the charge follows from the bonds
+  // drawn. A quaternary ammonium without a B neighbour still needs its sign in the drawing.
+  const order=n=>info.bonds.filter(b=>b.atoms.includes(n)).reduce((x,b)=>x+(b.bo===4?1.5:b.bo??1),0),
+    nb=n=>info.bonds.filter(b=>b.atoms.includes(n)).map(b=>b.atoms[0]===n?b.atoms[1]:b.atoms[0]);
+  for(let n=0;n<info.atoms.length;n++){const a=info.atoms[n];if(a.impHs||a.isotope||order(n)!==4)continue;
+    if(z(n)===7&&a.chg===1&&nb(n).some(m=>z(m)===5)||z(n)===5&&a.chg===-1&&nb(n).some(m=>z(m)===7))pair.add(n)}
   return pair;
 }
 // Charge signs drawn in the image: + or - in a circle, a small + after a letter, a small - beside the top of a letter.
@@ -231,12 +243,15 @@ function drawnSigns(t){
 }
 // Formal charges are kept only when the drawing shows them: as many + and - signs as charged atoms (single charges),
 // with or without the charges of nitro and isocyanide groups, which are also written without signs
-function chargesDrawn(info,t){
+// (ions: the counterions written after the structure, "[Br-].[Br-]"; their signs may be drawn too, or be read as
+// part of their labels)
+function chargesDrawn(info,t,ions=''){
   const ch=info.atoms.map((a,i)=>[a.chg||0,i]).filter(x=>x[0]);
   if(ch.some(([c])=>Math.abs(c)!==1))return false;
   const s=drawnSigns(t);if(!s)return false;
+  const io=ions?ions.split('.'):[],ip=io.filter(x=>x.includes('+')).length,im=io.length-ip;
   const implied=impliedCharges(info),count=list=>[list.filter(x=>x[0]>0).length,list.filter(x=>x[0]<0).length];
-  return [ch,ch.filter(x=>!implied.has(x[1]))].some(l=>{const [p,m]=count(l);return l.length>0&&p===s.plus&&m===s.minus});
+  return [ch,ch.filter(x=>!implied.has(x[1]))].some(l=>{const [p,m]=count(l);return l.length>0&&(p===s.plus&&m===s.minus||io.length&&p+ip===s.plus&&m+im===s.minus)});
 }
 // R-C#N written as R-[N+]#[C-]: the C and N of each nitrile change places
 // (mark: the atom of a repeat bracket, written as C and returned with its position in the new SMILES)
@@ -266,8 +281,12 @@ function drawnHydrogens(rd,smi){
 function labelRuns(text,size){
   return text.split(/(?<![A-Za-z])([tisn])(?=-[A-Z])/).filter(x=>x).map((x,i,a)=>'<s font="3" size="'+size+'" face="'+(/^[tisn]$/.test(x)&&a[i+1]?.startsWith('-')?2:96)+'">'+x+'</s>').join('');
 }
+// metals bound in a complex (the bonds to them become coordination bonds where the donor has no free valence)
+const METAL=/\[(?:Li|Na|K|Be|Mg|Ca|Sr|Ba|Al|Ga|In|Tl|Sn|Pb|Bi|Sc|Ti|V|Cr|Mn|Fe|Co|Ni|Cu|Zn|Y|Zr|Nb|Mo|Ru|Rh|Pd|Ag|Cd|Hf|Ta|W|Re|Os|Ir|Pt|Au|Hg|La|Ce|Eu|Gd|Yb|Lu)[+\-\d@H]*\]/;
 function convert(rd,smi,seen=[],rep=null){
-  const {main,hcl}=splitSalt(smi);
+  let {main,hcl}=splitSalt(smi);
+  // a bond of unknown kind to a metal (read as ~): a single bond
+  if(main.includes('~')&&METAL.test(main))main=main.replace(/~/g,'');
   let mol;
   try{
     mol=rd.get_mol(main);
@@ -278,14 +297,14 @@ function convert(rd,smi,seen=[],rep=null){
       // a repeat bracket is carried to its atom in the converted SMILES, and its expansion rebuilt from that SMILES
       const k=rep?[...rep.smi.slice(0,rep.at).matchAll(/\[[^\]]+\]|Br|Cl|[BCNOPSFI]|[bcnops]|\*/g)].length:-1,iso=toIsocyanides(rd,mol,info,k);
       if(rep&&!iso)fail('括弧の繰り返し単位を確認できませんでした。構造式だけを切り抜いてください。');
-      if(iso){const h=ISO_HINT,salt=hcl?'.Cl'.repeat(hcl):'',next=rep?iso.smi+salt:iso+salt;ISO_HINT=0;try{return convert(rd,next,seen,rep?{...rep,smi:next,at:iso.at,len:1}:null)}finally{ISO_HINT=h}}}
+      if(iso){const h=ISO_HINT,salt=typeof hcl==='string'?'.'+hcl:hcl?'.Cl'.repeat(hcl):'',next=rep?iso.smi+salt:iso+salt;ISO_HINT=0;try{return convert(rd,next,seen,rep?{...rep,smi:next,at:iso.at,len:1}:null)}finally{ISO_HINT=h}}}
     // R atoms only for the generic groups read from labels (R, X, PG), each once
     const dummies=info.atoms.filter(a=>a.z===0).length,maps=[...main.matchAll(/\[\*:(\d+)\]/g)].map(m=>+m[1]);
     if(dummies&&(dummies!==maps.length||dummies!==GENERIC.size||!maps.every(n=>GENERIC.has(n))))fail('略号・可変基などの未対応の表記があります。構造式だけを切り抜いてください。');
     if(info.atoms.some(a=>a.isotope||a.nRad))fail('同位体・ラジカルには未対応です。');
     // charged atoms: nitro and isocyanide groups, otherwise only with the signs drawn in the image
     {const im=impliedCharges(info);if(!info.atoms.every((a,i)=>!a.chg||im.has(i))){
-      if(!chargesDrawn(info,typeof lastTrace==='undefined'?null:lastTrace))fail('原図で電荷の記号を確認できない荷電種には未対応です。');
+      if(!chargesDrawn(info,typeof lastTrace==='undefined'?null:lastTrace,typeof hcl==='string'?hcl:''))fail('原図で電荷の記号を確認できない荷電種には未対応です。');
       // a charged atom that can be a stereocentre and has no configuration (a sulfoxide drawn S+-O- with a hashed bond): not guessed
       let tags=[];try{tags=JSON.parse(mol.get_stereo_tags()).CIP_atoms||[]}catch{}
       if(tags.some(([i,l])=>l==='(?)'&&info.atoms[i].chg))fail('電荷をもつ原子の立体配置を確認できませんでした。')}}
@@ -314,9 +333,12 @@ function toXML(block,info,methyl=false,groups=[],plain=[],bold=[],persp=[],labs=
     const gen=sym==='R'?generic.get(+row.slice(34).trim().split(/\s+/)[9]):null;if(sym==='R'&&!gen)fail('可変基の表記を確認できませんでした。');
     return {x:Number(row.slice(0,10)),y:-Number(row.slice(10,20)),sym,z:a.z??6,h:a.impHs??0,chg:a.chg||0,nei:[],generic:gen};
   });
+  // (in a metal complex, RDKit leaves the double bonds of the macrocycle around the metal (a porphyrin) open, 3; their
+  // geometry is fixed by the rings through the metal, so they are drawn as plain double bonds)
+  const chelate=lines.slice(4+na,4+na+nb).some(s=>field(s,2)===9);
   const bonds=lines.slice(4+na,4+na+nb).map(s=>{
-    const [a,b,o,d]=[0,1,2,3].map(i=>field(s,i));
-    if(![1,2,3].includes(o)||![0,1,6].includes(d))fail('未指定の立体結合など、保存できない結合が含まれています。');
+    let [a,b,o,d]=[0,1,2,3].map(i=>field(s,i));if(chelate&&o===2&&d===3)d=0;
+    if(![1,2,3,9].includes(o)||![0,1,6].includes(d))fail('未指定の立体結合など、保存できない結合が含まれています。');
     atoms[a-1].nei.push(atoms[b-1]);atoms[b-1].nei.push(atoms[a-1]);
     return {a,b,o,d};
   });
@@ -386,7 +408,7 @@ function toXML(block,info,methyl=false,groups=[],plain=[],bold=[],persp=[],labs=
       k.atoms.forEach((j,m)=>{const b=atoms[j];f+='<n id="'+(inner+1+m)+'" p="'+pos(b)+'"'+(b.z===6?'':' Element="'+b.z+'" NumHydrogens="'+b.h+'"')+(b.chg?' Charge="'+b.chg+'"':'')+'/>\n'});
       const ecp=inner+1+k.atoms.length,local=j=>inner+1+k.atoms.indexOf(j);
       f+='<n id="'+ecp+'" p="'+pos(A)+'" NodeType="ExternalConnectionPoint"/>\n<b id="'+(ecp+1)+'" B="'+ecp+'" E="'+local(i)+'"/>\n';
-      bonds.forEach((b,m)=>{if(k.atoms.includes(b.a-1)&&k.atoms.includes(b.b-1))f+='<b id="'+(ecp+2+m)+'" B="'+local(b.a-1)+'" E="'+local(b.b-1)+'" Order="'+b.o+'"/>\n'});
+      bonds.forEach((b,m)=>{if(k.atoms.includes(b.a-1)&&k.atoms.includes(b.b-1))f+='<b id="'+(ecp+2+m)+'" B="'+local(b.a-1)+'" E="'+local(b.b-1)+'" Order="'+(b.o===9?'dative':b.o)+'"/>\n'});
       // the label as written in the drawing (NC above a bond, CN below it): the attached atom's symbol starts or ends it
       const dt=drawnOf(a)?.t||(k.label===k.rev?k.label:null),same=!!dt&&[...dt].sort().join('')===[...k.label].sort().join('')&&(dt.startsWith(a.sym)||dt.endsWith(a.sym));
       const right=same?!dt.startsWith(a.sym):left;
@@ -406,6 +428,10 @@ function toXML(block,info,methyl=false,groups=[],plain=[],bold=[],persp=[],labs=
     // (unless the structure has been turned so that the bonds now come from the side of the H: then away from them)
     const facing=()=>{if(a.nei.length===1){const dx=a.nei[0].x-a.x,dy=a.nei[0].y-a.y;return Math.abs(dx)>.5*Math.hypot(dx,dy)?dx>0:null}
       const w=awayOf(a);return w&&Math.abs(w.x)>.5*Math.hypot(w.x,w.y)?w.x<0:null};
+    // Me on a vertical bond: the bond meets the letter it meets in the drawing, where the label then clears its
+    // neighbours (at the usual size or the smaller one); otherwise the side that clears them, as before
+    const drawnSide=d?.side&&a.nei.length===1&&Math.abs(a.nei[0].x-a.x)<Math.abs(a.nei[0].y-a.y)?d.side==='last':null;
+    if(drawnSide!==null&&(!overlaps(i,boxOf(a,textOf(a,drawnSide),drawnSide,10))||!overlaps(i,boxOf(a,textOf(a,drawnSide),drawnSide,8)))){left=drawnSide}else
     if(d&&a.h&&!d.hpos&&d.t!=='Me'){left=/^H[0-9]?[A-Z]/.test(d.t);const f=facing();if(f!==null)left=f;
       else if(a.nei.length===1&&overlaps(i,boxOf(a,textOf(a,!left),!left,10))<overlaps(i,boxOf(a,textOf(a,left),left,10)))left=!left}else
     if(!d&&awayOf(a)){left=awayOf(a).x<0}else
@@ -447,7 +473,7 @@ function toXML(block,info,methyl=false,groups=[],plain=[],bold=[],persp=[],labs=
   const isBehind=({a,b})=>behind.some(([p,q])=>p===a-1&&q===b-1||p===b-1&&q===a-1)?1:0;
   bonds.map((x,i)=>[x,i]).sort((p,q)=>isBehind(q[0])-isBehind(p[0])).forEach(([{a,b,o,d},i])=>{
     if(hidden.has(a-1)||hidden.has(b-1))return;
-    xml+='<b id="'+(10+na+i)+'" B="'+(9+a)+'" E="'+(9+b)+'" Order="'+o+'"'+(d&&o===1&&!plain.includes(a-1)?' Display="'+(d===1?'WedgeBegin':'WedgedHashBegin')+'"':o===1&&persp.some(([p,q])=>p===a-1&&q===b-1)?' Display="WedgeBegin"':o===1&&persp.some(([p,q])=>p===b-1&&q===a-1)?' Display="WedgeEnd"':bold.some(([p,q])=>p===a-1&&q===b-1||p===b-1&&q===a-1)?' Display="'+(bold.find(([p,q])=>p===a-1&&q===b-1||p===b-1&&q===a-1)[2]==='hash'?'Hash':'Bold')+'"':o===1&&wavy.some(([p,q])=>p===a-1&&q===b-1||p===b-1&&q===a-1)?' Display="Wavy"':'')+(o===2&&(dbl[i]||autoDbl({a,b}))?' DoublePosition="'+cdxSide(dbl[i]||autoDbl({a,b}))+'"':'')+'/>\n';
+    xml+='<b id="'+(10+na+i)+'" B="'+(9+a)+'" E="'+(9+b)+'" Order="'+(o===9?'dative':o)+'"'+(d&&o===1&&!plain.includes(a-1)?' Display="'+(d===1?'WedgeBegin':'WedgedHashBegin')+'"':o===1&&persp.some(([p,q])=>p===a-1&&q===b-1)?' Display="WedgeBegin"':o===1&&persp.some(([p,q])=>p===b-1&&q===a-1)?' Display="WedgeEnd"':bold.some(([p,q])=>p===a-1&&q===b-1||p===b-1&&q===a-1)?' Display="'+(bold.find(([p,q])=>p===a-1&&q===b-1||p===b-1&&q===a-1)[2]==='hash'?'Hash':'Bold')+'"':o===1&&wavy.some(([p,q])=>p===a-1&&q===b-1||p===b-1&&q===a-1)?' Display="Wavy"':'')+(o===2&&(dbl[i]||autoDbl({a,b}))?' DoublePosition="'+cdxSide(dbl[i]||autoDbl({a,b}))+'"':'')+'/>\n';
   });
   // A repeat bracket around one chain atom: two round brackets across its bonds and the group they enclose
   // (a number is a repeat count, a letter an SRU label; ChemDraw writes the label at the closing bracket)

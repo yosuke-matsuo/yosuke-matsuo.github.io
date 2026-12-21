@@ -1,16 +1,23 @@
 'use strict';
 // A disconnected, neutral "Cl" in SMILES denotes hydrogen chloride.
 // Do not silently discard a component, guess protonation or modify a C-Cl bond.
+const SALT_IONS=/^\[(?:F|Cl|Br|I)-\]$|^\[(?:Li|Na|K|Cs)\+\]$/;
+// the sum of the charges written in a SMILES ([N+], [B-], [Fe+2])
+function netCharge(smi){let c=0;for(const m of smi.matchAll(/\[[^\]]*?([+-])(\d*)\]/g))c+=(m[1]==='+'?1:-1)*(+m[2]||1);return c}
 function splitSalt(smi){
  const parts=smi.split('.');
  if(parts.length===1)return {main:smi,hcl:0};
- const hcl=parts.filter(s=>/^(?:Cl|\[ClH\]|\[H\]Cl|Cl\[H\])$/.test(s)).length;
- const main=parts.filter(s=>!/^(?:Cl|\[ClH\]|\[H\]Cl|Cl\[H\])$/.test(s));
- if(hcl<1||hcl>2||main.length!==1||!main[0])fail('複数成分のうち中性の本体に HCl が 1～2 分子付いた表記のみ対応しています。');
+ const isHCl=s=>/^(?:Cl|\[ClH\]|\[H\]Cl|Cl\[H\])$/.test(s),ions=parts.filter(s=>SALT_IONS.test(s));
+ const hcl=parts.filter(isHCl).length;
+ const main=parts.filter(s=>!isHCl(s)&&!SALT_IONS.test(s));
+ // counterions of a charged structure (the 2 Br⁻ of a dication): kept, written after it, when they balance its charge
+ if(ions.length&&!hcl&&main.length===1&&main[0]&&netCharge(main[0])+netCharge(ions.join('.'))===0)return {main:main[0],hcl:ions.join('.')};
+ if(hcl<1||hcl>2||ions.length||main.length!==1||!main[0])fail('複数成分のうち、中性の本体に HCl が 1～2 分子付いた表記と、電荷のつり合う対イオン（Br⁻ など）のみ対応しています。');
  return {main:main[0],hcl};
 }
 function saltXML(xml,count){
  if(!count)return xml;
+ if(typeof count==='string')return ionXML(xml,count.split('.'));
  const pos=Array.from(xml.matchAll(/<n [^>]*?p="([^"]+)"/g),m=>m[1].split(' ').map(Number));
  const x=Math.max(...pos.map(a=>a[0]))+26;
  const y=(Math.min(...pos.map(a=>a[1]))+Math.max(...pos.map(a=>a[1])))/2;
@@ -22,13 +29,35 @@ function saltXML(xml,count){
  }
  return xml.replace('</page>',a+'</page>');
 }
+// counterions after the structure, each with its charge (Br⁻): CDXML labels such as ChemDraw writes for a charged atom
+function ionXML(xml,ions){
+ const pos=Array.from(xml.matchAll(/<n [^>]*?p="([^"]+)"/g),m=>m[1].split(' ').map(Number));
+ const x=Math.max(...pos.map(a=>a[0]))+26,y=(Math.min(...pos.map(a=>a[1]))+Math.max(...pos.map(a=>a[1])))/2,Z={F:9,Cl:17,Br:35,I:53,Li:3,Na:11,K:19,Cs:55};
+ let a='';
+ ions.forEach((ion,i)=>{const [,el,sg]=/^\[([A-Za-z]+)([+-])\]$/.exec(ion),j=4000+i*3,px=x+i*30;
+  a+='<fragment id="'+(j+1)+'"><n id="'+(j+2)+'" p="'+px.toFixed(3)+' '+y.toFixed(3)+'" Element="'+Z[el]+'" NumHydrogens="0" Charge="'+(sg==='+'?1:-1)+'" LabelDisplay="Left"><t Justification="Left" LabelJustification="Left"><s font="3" size="10" face="96">'+el+sg+'</s></t></n></fragment>\n'});
+ return xml.replace('</page>',a+'</page>');
+}
 function saltMOL(block,count){
  if(!count)return block;
+ if(typeof count==='string'){const {points,l}=parseBlock(block),k=points.length,bb=box(points),ions=count.split('.'),f=x=>x.toFixed(4).padStart(10);
+  l[3]=String(k+ions.length).padStart(3)+l[3].slice(3);
+  ions.forEach((ion,i)=>{const [,el]=/^\[([A-Za-z]+)[+-]\]$/.exec(ion);l.splice(4+k+i,0,f(bb.x+bb.w/2+4.3+i*1.5)+f(-bb.y)+'    0.0000 '+el.padEnd(3)+' 0  0  0  0  0  0  0  0  0  0  0  0')});
+  const end=l.lastIndexOf('M  END'),chg=ions.map((ion,i)=>'M  CHG  1'+String(k+i+1).padStart(4)+(ion.includes('+')?'   1':'  -1'));l.splice(end,0,...chg);return l.join('\n')}
  const {points,l}=parseBlock(block),k=points.length,bb=box(points);
  l[3]=String(k+count).padStart(3)+l[3].slice(3);
  const f=x=>x.toFixed(4).padStart(10);
  for(let i=0;i<count;i++)l.splice(4+k+i,0,f(bb.x+bb.w/2+4.3+i*3.2)+f(-bb.y)+'    0.0000 Cl  0  0  0  0  0  0  0  0  0  0  0  0');
  return l.join('\n');
+}
+// Coordination bonds (N->Zn): bond type 9 belongs to V3000 molfiles, so a file with them is written in V3000 by RDKit
+// (the same structure: checked by its SMILES)
+function dativeMOL(rd,mb){
+ const l=mb.split('\n'),na=+l[3].slice(0,3),nb=+l[3].slice(3,6);
+ if(!l.slice(4+na,4+na+nb).some(s=>+s.slice(6,9)===9))return mb;
+ let m,c;try{m=rd.get_mol(mb,JSON.stringify({removeHs:false}));if(!m||!m.is_valid())fail('配位結合を含む MOL を書き出せませんでした。');
+  const v3=m.get_v3Kmolblock();c=rd.get_mol(v3,JSON.stringify({removeHs:false}));if(!c||c.get_smiles()!==m.get_smiles())fail('配位結合を含む MOL を書き出せませんでした。');return v3}
+ finally{m?.delete();c?.delete()}
 }
 function outputs(rd,block,mol,core,count,style={}){
  // generic groups (R, PG) as read for this candidate: a later reading replaces the shared map
@@ -38,13 +67,13 @@ function outputs(rd,block,mol,core,count,style={}){
  const sites=junctions(info,block);
  const draw=style.bridge&&sites.length?showJunctions(rd,block,core,info,sites,style.hdir):{block,added:0};
  const shown=labelGroups(style);
- const cdxml=saltXML(toXML(draw.block,info,style.me,shown,style.plain||[],style.bold||[],style.persp||[],style.me==='drawn'&&!draw.added?style.labs||{}:null,!draw.added?style.dbl||{}:{},!draw.added?style.wavy||[]:[],!draw.added?style.behind||[]:[],generic,style.bracket),count),molExport=saltMOL(genericMOL(sruMOL(supMOL(draw.block,shown),style.bracket),generic),count);
+ const cdxml=saltXML(toXML(draw.block,info,style.me,shown,style.plain||[],style.bold||[],style.persp||[],style.me==='drawn'&&!draw.added?style.labs||{}:null,!draw.added?style.dbl||{}:{},!draw.added?style.wavy||[]:[],!draw.added?style.behind||[]:[],generic,style.bracket),count),molExport=dativeMOL(rd,saltMOL(genericMOL(sruMOL(supMOL(draw.block,shown),style.bracket),generic),count));
  let smiles=core;
  if(count){
   let a,b;
   try{
-    a=rd.get_mol(molExport,JSON.stringify({removeHs:true}));b=rd.get_mol(core.replace(/\[\*:\d+\]/g,'*')+'.Cl'.repeat(count));
-    if(!a||!b||a.get_smiles()!==b.get_smiles())fail('塩酸を含む構造の一致を確認できません。');
+    a=rd.get_mol(molExport,JSON.stringify({removeHs:true}));b=rd.get_mol(core.replace(/\[\*:\d+\]/g,'*')+(typeof count==='string'?'.'+count:'.Cl'.repeat(count)));
+    if(!a||!b||a.get_smiles()!==b.get_smiles())fail(typeof count==='string'?'対イオンを含む構造の一致を確認できません。':'塩酸を含む構造の一致を確認できません。');
     smiles=a.get_smiles();
   }finally{a?.delete();b?.delete()}
  }

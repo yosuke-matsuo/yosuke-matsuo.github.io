@@ -111,7 +111,8 @@ function editedRow(old,m,p){
    const style={...st,...pose,bracket,behind:pairs(st.behind),groups,generic,labs:byAtom(st.labs),hdir:byAtom(st.hdir),dbl,
      abbr:added&&st.abbr==='full'?'':st.abbr,auto:kept.map((_,i)=>i).filter(i=>m.groups[i].shown)};
    const out=outputs(rd,block,mol,core,old.hcl,style);
-   if((out.cdxml.match(/ Charge="/g)||[]).length!==m.atoms.filter(a=>a.c).length)fail('この配置では電荷を CDXML に書き出せません。');
+   // (the counterions written after the structure carry their own charges)
+   if((out.cdxml.match(/ Charge="/g)||[]).length!==m.atoms.filter(a=>a.c).length+(typeof old.hcl==='string'?old.hcl.split('.').length:0))fail('この配置では電荷を CDXML に書き出せません。');
    // the regular layout for "標準の再描画"
    let original=block;
    try{alt=rd.get_mol(block);if(alt.set_new_coords(true)){const b=alt.get_molblock();chk=rd.get_mol(b);if(chk&&heavySmiles(rd,chk)===core&&chk.get_num_atoms()===n)original=b}}catch{}

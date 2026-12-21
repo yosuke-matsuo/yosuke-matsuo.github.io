@@ -13,22 +13,21 @@ const canExport=()=>!!chosen&&!busy;
 function status(text,bad=false){el('status').textContent=text;el('status').classList.toggle('warn',bad)}
 function lock(value){
   busy=value; document.body.classList.toggle('busy',value);
-  document.querySelectorAll('[data-id], #open, #reset, #swap').forEach(x=>x.disabled=value);
+  document.querySelectorAll('[data-id], #open, #reset').forEach(x=>x.disabled=value);
   el('spin').hidden=!value;
 }
 function clearAll(){
-  rows=[];chosen=null;builtInfo=null;lastInput=lastWork=lastTrace=null;el('given').hidden=true;el('given').open=false;el('givenSmiles').value='';resetCopy();el('info').hidden=true;el('mark').checked=false;el('copy').disabled=el('angles').hidden=true;
+  rows=[];chosen=null;builtInfo=null;lastInput=lastWork=lastTrace=null;el('given').hidden=true;el('given').open=false;el('givenSmiles').value='';resetCopy();el('info').hidden=true;el('mark').checked=false;el('copy').disabled=el('angles').hidden=el('fixBox').hidden=true;
   if(source.startsWith('blob:')) URL.revokeObjectURL(source);
   source='';
-  for(const id of ['original','result','tabs','more','swap'])el(id).hidden=true;
+  for(const id of ['original','result','tabs','more'])el(id).hidden=true;
   for(const id of ['original','result'])el(id).removeAttribute('src');
   el('smiles').textContent='';
   el('save').disabled=el('png').disabled=el('mol').disabled=el('reset').disabled=true;
   el('notice').hidden=el('prompt').hidden=false;
   el('drop').classList.remove('filled');
-  el('more').open=false;
   el('message').textContent='ここに構造式が表示されます';
-  status('元の画像と見比べてから保存してください。');
+  status('');
 }
 // Only compare stereocentres when atom indices, bond graph and underlying SMILES agree.
 function differences(){
@@ -88,6 +87,9 @@ function drawnGroups(style,pose){
  return {groups:groups.concat(extra),auto:[...new Set([...(pose.abbr||[]),...relabel])].concat(extra.map((_,i)=>base.length+i))};
 }
 // Metal and other two-letter element symbols read in a drawn label (ONa, Me3Sn, Cr) that the candidate does not contain:
+// counterions as written in the note: "[Br-].[Br-]" → Br⁻ × 2
+const ionText=ions=>{const n=new Map();for(const x of ions.split('.')){const t=x.slice(1,-2)+(x.includes('+')?'⁺':'⁻');n.set(t,(n.get(t)||0)+1)}
+  return [...n].map(([t,k])=>k>1?t+' × '+k:t).join('、')};
 // the recognizer can leave out a counterion or a ligand, so the drawn label is named for checking
 const DRAWN_ELEMENTS=/(Li|Na|K|Mg|Ca|Cs|Rb|Sr|Ba|Zn|Cu|Ag|Au|Pd|Pt|Rh|Ru|Ir|Os|Sn|Cr|Fe|Ni|Mn|Al|Se|Te|Ge|Hg|Zr|Hf|Mo|Bi|Sb|Ga)(?![a-zH])/g;// (not before H: CsH is C6H read in small print)
 function missingDrawn(r){
@@ -102,7 +104,7 @@ function renderPreview(){
  const chair=!!r.style.plain?.length;
  const br=r.style.bracket;
  const miss=r.edited?[]:missingDrawn(r);
- el('saltNote').textContent=(miss.length?'原図のラベル '+miss.map(t=>'「'+t+'」').join('')+' の元素が出力に含まれていません。原図と確認してください。':'')+(r.kept?.length?'ラベル '+r.kept.map(t=>'「'+t+'」').join('')+' は構造に展開せず、文字のまま出力しています。内容を確認してください。':'')+(br?'括弧の繰り返し単位は原図どおり出力しています。'+(br.checked?'':'括弧の位置と'+(br.numeric?'数':'添字')+'を原図と確認してください。'):r.unexpanded?'括弧の繰り返し単位を展開しています。鎖の長さを原図と確認してください。':'')+(r.hcl?'HCl × '+r.hcl+' を含めて出力します。':'')+(chair?(r.mode===4?'原図でくさびのない立体中心（'+r.style.plain.length+' か所）は CDXML では実線のままなので、ChemDraw では立体配置として読まれません。立体配置は SMILES と MOL ファイルに含めます。':'イス形の環の立体配置は、CDXML では図の形だけで表します（MOL ファイルにはくさびで含めます）。'):'')+(r.drawnStereo&&r.mode===4?'原図のくさびに合わせ、認識した候補と立体配置が異なる '+r.drawnStereo+' か所を原図どおりにしました'+(rows.includes(r.alt)?'（候補 '+LETTERS[rows.indexOf(r.alt)]+' は認識したとおりの立体配置）':'')+'。':'')+(r.mode===4&&r.style.perspWarn?'遠近法のくさびは原図どおり表します。ChemDraw はくさびを立体配置として読むため、立体配置は MOL ファイルで確認してください。':'');
+ el('saltNote').textContent=(miss.length?'原図のラベル '+miss.map(t=>'「'+t+'」').join('')+' の元素が出力に含まれていません。原図と確認してください。':'')+(r.kept?.length?'ラベル '+r.kept.map(t=>'「'+t+'」').join('')+' は構造に展開せず、文字のまま出力しています。内容を確認してください。':'')+(br?'括弧の繰り返し単位は原図どおり出力しています。'+(br.checked?'':'括弧の位置と'+(br.numeric?'数':'添字')+'を原図と確認してください。'):r.unexpanded?'括弧の繰り返し単位を展開しています。鎖の長さを原図と確認してください。':'')+(typeof r.hcl==='string'?'対イオン '+ionText(r.hcl)+' を含めて出力します。':r.hcl?'HCl × '+r.hcl+' を含めて出力します。':'')+(chair?(r.mode===4?'原図でくさびのない立体中心（'+r.style.plain.length+' か所）は CDXML では実線のままなので、ChemDraw では立体配置として読まれません。立体配置は SMILES と MOL ファイルに含めます。':'イス形の環の立体配置は、CDXML では図の形だけで表します（MOL ファイルにはくさびで含めます）。'):'')+(r.drawnStereo&&r.mode===4?'原図のくさびに合わせ、認識した候補と立体配置が異なる '+r.drawnStereo+' か所を原図どおりにしました'+(rows.includes(r.alt)?'（候補 '+LETTERS[rows.indexOf(r.alt)]+' は認識したとおりの立体配置）':'')+'。':'')+(r.mode===4&&r.style.perspWarn?'遠近法のくさびは原図どおり表します。ChemDraw はくさびを立体配置として読むため、立体配置は MOL ファイルで確認してください。':'');
  el('info').hidden=!ids.length&&!miss.length&&!r.drawnStereo&&!r.hcl&&!r.bridges&&!r.hasMe&&!r.abbrs&&!chair&&!br&&!r.unexpanded&&!r.kept?.length;
  el('expandLabel').hidden=!(br?.numeric&&br.expanded||r.unexpanded);el('expand').checked=!!r.unexpanded;
  el('meLabel').hidden=!r.hasMe;el('abLabel').hidden=!r.abbrs;el('abbr').value=r.style.abbr||'';el('bridgeLabel').hidden=!r.bridges;
@@ -115,7 +117,7 @@ function renderPreview(){
 }
 function show(i){
   chosen=rows[i];
-  resetCopy();el('copy').disabled=false;el('angles').hidden=false;
+  resetCopy();el('copy').disabled=false;el('angles').hidden=el('fixBox').hidden=false;
   el('mode').options[0].disabled=!chosen.poses[0];
   el('mode').options[1].disabled=!chosen.poses[1];
   el('mode').options[3].hidden=!chosen.poses[2];
@@ -154,6 +156,47 @@ async function decolor(img){
   ctx.putImageData(d,0,0);
   const out=new Image();out.src=c.toDataURL('image/png');await out.decode();return out;
 }
+// A coloured outline drawn around part of a structure (an ellipse or a box marking a group) is no part of it: such a
+// stroke, large, thin and running along an ellipse or a rectangle, is removed before reading; coloured atoms, bonds and
+// arrows stay (all colour is removed only when the option is chosen)
+async function dropOutlines(img){
+  const W=img.naturalWidth,H=img.naturalHeight;if(!W||!H||W*H>4e6)return img;
+  const c=document.createElement('canvas');c.width=W;c.height=H;const ctx=c.getContext('2d',{willReadFrequently:true});ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);ctx.drawImage(img,0,0);
+  const d=ctx.getImageData(0,0,W,H),a=d.data,sat=i=>Math.max(a[i*4],a[i*4+1],a[i*4+2])-Math.min(a[i*4],a[i*4+1],a[i*4+2]);
+  // a pale filled patch behind the structure (a highlight): pale colour over a large area is turned white; strong colours
+  // (atoms, bonds) are not pale
+  let paleHit=null;{const pale=i=>sat(i)>30&&Math.min(a[i*4],a[i*4+1],a[i*4+2])>110,lab=new Int32Array(W*H);let n=0;
+    for(let s=0;s<W*H;s++){if(lab[s]||!pale(s))continue;n++;const st=[s],px=[];lab[s]=n;
+      while(st.length){const i=st.pop();px.push(i);const x=i%W,y=(i-x)/W;for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const X=x+dx,Y=y+dy;if(X<0||Y<0||X>=W||Y>=H)continue;const j=Y*W+X;if(!lab[j]&&pale(j)){lab[j]=n;st.push(j)}}}
+      if(px.length>.05*W*H){let r=0,g=0,b=0;for(const i of px){r+=a[i*4];g+=a[i*4+1];b+=a[i*4+2]}paleHit=paleHit||[];paleHit.push([r/px.length,g/px.length,b/px.length]);for(const i of px)a[i*4]=a[i*4+1]=a[i*4+2]=255}}
+    // the same pale colour cut apart by the bonds (inside the rings)
+    if(paleHit)for(let i=0;i<W*H;i++)if(pale(i)&&paleHit.some(([r,g,b])=>Math.abs(a[i*4]-r)+Math.abs(a[i*4+1]-g)+Math.abs(a[i*4+2]-b)<60))a[i*4]=a[i*4+1]=a[i*4+2]=255}
+  const col=new Uint8Array(W*H);let any=0;for(let i=0;i<W*H;i++)if(sat(i)>50){col[i]=1;any=1}
+  if(!any&&!paleHit)return img;
+  // pieces cut apart where black bonds cross the outline are joined (a few pixels)
+  const r=Math.max(2,Math.round(Math.max(W,H)/150)),lab=new Int32Array(W*H),big=Math.max(W,H);let n=0,hit=0;
+  for(let s=0;s<W*H;s++){if(!col[s]||lab[s])continue;n++;const st=[s],px=[];lab[s]=n;
+    while(st.length){const i=st.pop();px.push(i);const x=i%W,y=(i-x)/W;
+      for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){const X=x+dx,Y=y+dy;if(X<0||Y<0||X>=W||Y>=H)continue;const j=Y*W+X;if(col[j]&&!lab[j]){lab[j]=n;st.push(j)}}}
+    let x0=W,y0=H,x1=0,y1=0;for(const i of px){const x=i%W,y=(i-x)/W;x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}
+    const w=x1-x0+1,h=y1-y0+1;if(Math.max(w,h)<.2*big||Math.min(w,h)<.08*big||px.length>.15*w*h)continue;
+    // an ellipse at any tilt: its axes from the spread of the stroke (a point on an ellipse of semi-axis a spreads a²/2)
+    let mx=0,my=0;for(const i of px){mx+=i%W;my+=(i-i%W)/W}mx/=px.length;my/=px.length;
+    let sxx=0,syy=0,sxy=0;for(const i of px){const x=i%W-mx,y=(i-i%W)/W-my;sxx+=x*x;syy+=y*y;sxy+=x*y}sxx/=px.length;syy/=px.length;sxy/=px.length;
+    const th=.5*Math.atan2(2*sxy,sxx-syy),tr=(sxx+syy)/2,df=Math.sqrt(((sxx-syy)/2)**2+sxy*sxy),A=Math.sqrt(2*(tr+df)),B=Math.sqrt(2*Math.max(tr-df,1e-6));
+    const ct=Math.cos(th),sn=Math.sin(th),band=Math.max(.08,2*r/Math.min(A,B));let ell=0;const arc=new Uint8Array(36);
+    for(const i of px){const x=i%W,y=(i-x)/W,u=(x-mx)*ct+(y-my)*sn,v=-(x-mx)*sn+(y-my)*ct,e=Math.hypot(u/A,v/B);if(Math.abs(e-1)<band){ell++;arc[Math.min(35,Math.floor((Math.atan2(v/B,u/A)+Math.PI)/(2*Math.PI)*36))]=1}}
+    // closed (or nearly: 300 degrees), and drawn around black ink: a coloured ring of the structure holds nothing
+    if(ell<.8*px.length||arc.reduce((p,q)=>p+q,0)<26)continue;
+    let inside=0;for(let y=Math.max(0,Math.floor(my-A));y<=Math.min(H-1,my+A);y++)for(let x=Math.max(0,Math.floor(mx-A));x<=Math.min(W-1,mx+A);x++){
+      const u=(x-mx)*ct+(y-my)*sn,v=-(x-mx)*sn+(y-my)*ct;if(Math.hypot(u/A,v/B)>.85)continue;const j=y*W+x;if(sat(j)<40&&Math.min(a[j*4],a[j*4+1],a[j*4+2])<110)inside++}
+    if(inside<.01*Math.PI*A*B)continue;
+    // the outline and its pale coloured edge
+    hit++;for(const i of px){const x=i%W,y=(i-x)/W;for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){const X=x+dx,Y=y+dy;if(X<0||Y<0||X>=W||Y>=H)continue;const j=Y*W+X;
+      if(sat(j)>15&&(col[j]||Math.hypot(dx,dy)<=r))a[j*4]=a[j*4+1]=a[j*4+2]=255}}}
+  if(!hit&&!paleHit)return img;
+  ctx.putImageData(d,0,0);const out=new Image();out.src=c.toDataURL('image/png');await out.decode();return out;
+}
 el('nocolor').onchange=()=>{if(lastInput&&!busy&&!panel.open)handle(...lastInput)};
 async function handle(file,label){
   if(busy||panel.open)return;
@@ -171,7 +214,7 @@ async function handle(file,label){
     if(img.naturalWidth*img.naturalHeight>32e6)fail('画像が大きすぎます。構造式を1つだけ切り抜いてください。');
     img.hidden=false;el('prompt').hidden=true; el('drop').classList.add('filled');
     lastInput=[file,label];
-    const work=lastWork=el('nocolor').checked?await decolor(img):img;
+    const work=lastWork=el('nocolor').checked?await decolor(img):await dropOutlines(img);
     el('given').hidden=false;el('givenSmiles').value='';
     let misses=0,err;
     // the drawing is read first: NC and CN labels joined at N make the nitriles of the candidates isocyanides
@@ -247,6 +290,14 @@ async function handle(file,label){
         return l.slice(4,4+n).map(r=>r.slice(31,34).trim()).sort().join()}catch{return ''}finally{m?.delete()}};
       const n0=heavy(genericKey(rows[0])),k=rows.findIndex((r,i)=>i&&r.poses[4]&&n0&&heavy(genericKey(r))===n0);
       if(k>0){rows.unshift(...rows.splice(k,1));for(const r of rows)r.note=(r.note||'')+'原図の線に重なる候補を A にしました。'}}
+    // still not laid on the drawing: a candidate that covers every line of it, with no atom missing, comes first
+    // (other atoms than A's: A has a group the drawing does not show; not one with a label kept as text)
+    if(rows.length>1&&!rows[0].poses[4]){const k=rows.findIndex((r,i)=>i&&r.poses[4]?.whole&&!r.kept?.length);
+      if(k>0){rows.unshift(...rows.splice(k,1));for(const r of rows)r.note=(r.note||'')+'原図の線に重なる候補を A にしました。'}}
+    // two candidates laid on the whole drawing: one with two or more fewer bonds off the drawn lines comes first (an atom
+    // put on the wrong corner of a small ring leaves its bonds across the white)
+    if(rows.length>1&&rows[0].poses[4]?.whole){const off=r=>r.poses[4].offInk,k=rows.findIndex((r,i)=>i&&r.poses[4]?.whole&&!r.kept?.length&&off(r)<=off(rows[0])-2);
+      if(k>0)rows.unshift(...rows.splice(k,1))}
     // the built structure may be the row that follows the drawn wedges (added in place)
     if(built&&same<0&&!alone&&!rows.some(r=>genericKey(r)===genericKey(built))){
       // The readings disagree. When no recognized candidate can be laid on the drawing, the built structure comes first;
@@ -270,12 +321,12 @@ async function handle(file,label){
     builtInfo={built:built?built.smiles:null,same,note:builtNote};
     // a note that names a candidate by letter is dropped when the letters have moved
     if(builtNote&&rows.length>1)for(const r of rows)r.note=(rows[rows.length-1]===built?r.note||'':'')+builtNote;
-    el('tabs').hidden=rows.length<2;el('swap').hidden=rows.length>1;
+    el('tabs').hidden=rows.length<2;
     show(0);
     if(alone)status(builtNote+'元の画像と照合してください。',true);
     else if(rows.length===1){
       const count=(retried?3:2)-misses;
-      status(!misses?'2通りの読み取りが一致しました。元の画像と照合してください。':
+      status(!misses?'':
        count===2?'再試行を含む3通りのうち2通りで一致しました。立体配置や成分を確認してください。':
        '3通りのうち1通りだけで読み取れました。立体配置や成分を注意して確認してください。',!!misses);
     }
@@ -369,7 +420,7 @@ async function fromSmiles(built=null){
     const {rd}=await (ready??=start());
     const r=built?convertBuilt(rd,built):convert(rd,smi);
     rows=[r];chosen=null;resetCopy();
-    el('tabs').hidden=true;el('swap').hidden=false;
+    el('tabs').hidden=true;
     el('message').textContent='原図と結合の位置を照合中…';
     await new Promise(resolve=>setTimeout(resolve,16));
     place(lastWork,lastTrace,null,true);show(0);
@@ -399,17 +450,20 @@ function download(format){
   a.href=URL.createObjectURL(new Blob([format==='mol'?chosen.molExport:chosen.cdxml],{type:'application/octet-stream'}));
   a.click();setTimeout(()=>URL.revokeObjectURL(a.href),20000);
 }
-// The preview as drawn, at 300 dpi on white (1 pt of the drawing = 300/72 px), with the resolution recorded in the file.
+// The preview as drawn, at the chosen resolution (300, 600 or 1200 dpi) on white (1 pt of the drawing = dpi/72 px), with
+// the resolution recorded in the file.
 async function savePNG(){
   if(!canExport())return;
-  const svg=chosen.svg,m=/width="([\d.]+)pt" height="([\d.]+)pt"/.exec(svg),k=300/72;if(!m)return;
+  const svg=chosen.svg,m=/width="([\d.]+)pt" height="([\d.]+)pt"/.exec(svg);if(!m)return;
+  // (a large drawing at a high resolution is set lower, to stay within the canvas size every browser accepts: 16 million pixels)
+  const want=[300,600,1200].includes(+el('dpi').value)?+el('dpi').value:600,dpi=Math.min(want,Math.floor(72*Math.sqrt(16e6/(+m[1]*+m[2])))),k=dpi/72;
   const img=new Image();img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);await img.decode();
   const c=document.createElement('canvas');c.width=Math.ceil(+m[1]*k);c.height=Math.ceil(+m[2]*k);
   const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);
   const png=new Uint8Array(await (await new Promise(r=>c.toBlob(r,'image/png'))).arrayBuffer());
   const a=document.createElement('a');
   a.download=filename+(rows.length>1?'_'+LETTERS[rows.indexOf(chosen)]:'')+'.png';
-  a.href=URL.createObjectURL(new Blob([withDpi(png,300)],{type:'image/png'}));
+  a.href=URL.createObjectURL(new Blob([withDpi(png,dpi)],{type:'image/png'}));
   a.click();setTimeout(()=>URL.revokeObjectURL(a.href),20000);
 }
 // A pHYs chunk after IHDR: pixels per metre on both axes.
@@ -421,7 +475,7 @@ function withDpi(png,dpi){
   const out=new Uint8Array(png.length+21);out.set(png.subarray(0,33));out.set(chunk,33);out.set(png.subarray(33),54);return out;
 }
 el('first').onclick=()=>show(0);el('second').onclick=()=>show(1);el('third').onclick=()=>show(2);
-el('drop').onclick=el('swap').onclick=()=>{if(!busy)el('file').click()};
+el('drop').onclick=()=>{if(!busy)el('file').click()};
 el('file').onchange=e=>{const f=e.target.files[0];if(f)handle(f);e.target.value=''};
 el('reset').onclick=clearAll; el('save').onclick=()=>download('cdxml'); el('png').onclick=()=>savePNG(); el('mol').onclick=()=>download('mol');
 document.querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>handle(null,b.dataset.id));
@@ -469,7 +523,7 @@ el('copy').onclick=async()=>{
   resetCopy();
   try{
     await navigator.clipboard.writeText(xml);
-    if(chosen?.cdxml===xml)el('copied').textContent='CDXML をコピーしました。ChemDraw に切り替えてください。';
+    if(chosen?.cdxml===xml)el('copied').textContent='CDXML をコピーしました。ChemDraw で貼り付けてください（構造にならない場合は Edit → Paste Special → MOL/CDXML Text）。';
   }catch{
     if(chosen?.cdxml!==xml)return;
     const box=el('manual');box.hidden=false;box.value=xml;box.focus();box.select();
