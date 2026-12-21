@@ -8,10 +8,10 @@
 //   ignored = other lines that are not coordinates, each { line, text }
 //   notices = things to tell the user, each { kind, ... }
 // Line numbers are 1-based. Coordinates are returned in angstrom.
-import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261221-7';
-import { readFormat } from './formats.js?v=20261221-7';
-import { findBonds, IONIC } from './analyze.js?v=20261221-7';
-import { gaussianUnits } from './export.js?v=20261221-7';
+import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261221-8';
+import { readFormat } from './formats.js?v=20261221-8';
+import { findBonds, IONIC } from './analyze.js?v=20261221-8';
+import { gaussianUnits } from './export.js?v=20261221-8';
 
 const DUMMY = new Set(['X', 'Xx', 'Bq', 'Tv', 'Q', 'Du', 'Lp', 'Gh']);
 const MINUS_CLASS = '−–—‐‑‒﹣˗➖';
@@ -784,6 +784,8 @@ function nameOf(raw) {
     // -1234.5" names structure I)
     // ("Conformer 1 (relative total energy: 0.0 kcal/mol)" is a name with its energy in parentheses)
     if (/(?:energy|energies|enthalpy|entropy|correction|frequenc(?:y|ies)|ZPE|ZPVE)\s*(?:\([^)]*\))?$/i.test(lead) && (lead.match(/\(/g) || []).length <= (lead.match(/\)/g) || []).length && /\S\/\S/.test(lead)) return '';
+    // a name followed by its imaginary frequency in parentheses ("TS7b (-178.93 i cm-1)") is kept whole, as "TS7b (-178.93i cm-1)"
+    if (lead === s && /^[^\s(]+\s*\([^()]*\)$/.test(s) && !reEnergyLead.test(s)) return s.slice(0, 120);
     return lead.length >= 2 && lead.length < s.length && !reEnergyLead.test(lead) && /[A-Za-z぀-ヿ一-鿿]/.test(lead) ? lead : '';
   }
   return s.replace(/[:：]\s*$/, '').slice(0, 120);
@@ -939,6 +941,9 @@ function splitRunOnLines(lines, options) {
     const t = line.trim().split(/\s+/).flatMap(x => {
       const p = /^(S\d{1,4})([\-\u2212]\d+\.\d.*)$/.exec(x);
       if (p && reGluedValues.test(p[2])) return [p[1], ...p[2].split(reBeforeMinus)];
+      // the page number joined to the end of the last value of a page ("-2.00081300S65")
+      const q = /^([\-\u2212]?\d+\.\d{2,})(S\d{1,4})$/.exec(x);
+      if (q) return [q[1], q[2]];
       const m = reGluedSymbol.exec(x), y = m ? m[2] : x;
       const v = reGluedValues.test(y) ? y.split(reBeforeMinus) : [y];
       return m && elementOf(m[1]) ? [m[1], ...v] : m ? [x] : v;
@@ -962,7 +967,10 @@ function splitRunOnLines(lines, options) {
       }
       // (not the column headings of a table: "Atom X (Å) Y (Å) Z (Å)")
       // (not the line of the publisher, whose last word may be the page number joined to the year: "... 2026S21")
-      if (head.length > 3 && !reAxisHead.test(head[head.length - 1]) && !/^[XYZ]$/i.test(head[head.length - 1]) && !reDownloaded.test(head.join(' '))) pieces.push(head.slice(0, -1).join(' '), head[head.length - 1]);
+      // the name keeps a note in parentheses after it ("TS7b (-178.93 i cm-1)"): the word before the "(" starts the name
+      let cut = head.length - 1;
+      if (/\)$/.test(head[cut] || '') && !head[cut].includes('(')) { const o = head.findLastIndex(w => w.includes('(')); if (o >= 0) cut = Math.max(0, o - 1); }
+      if (head.length > 3 && !reAxisHead.test(head[head.length - 1]) && !/^[XYZ]$/i.test(head[head.length - 1]) && !reDownloaded.test(head.join(' '))) pieces.push(...(cut > 0 ? [head.slice(0, cut).join(' ')] : []), head.slice(cut).join(' '));
       else if (head.length) pieces.push(head.join(' '));
       head = [];
     };
