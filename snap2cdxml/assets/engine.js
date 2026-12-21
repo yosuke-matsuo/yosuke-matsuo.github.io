@@ -247,9 +247,14 @@ function drawnSigns(t){
 // part of their labels)
 function chargesDrawn(info,t,ions=''){
   const ch=info.atoms.map((a,i)=>[a.chg||0,i]).filter(x=>x[0]);
+  const io=ions?ions.split('.'):[],ip=io.filter(x=>x.includes('+')).length,im=io.length-ip;
+  // a complex about Si, Ge, Sn or a metal (formal charges at the centre and its N, the sign written once outside the
+  // bracket, ]+): its net charge and the counterions written beside it are the signs drawn
+  if(info.atoms.some(a=>[14,32,50,12,13,22,24,25,26,27,28,29,30,31,40,44,45,46,47,48,76,77,78,79,80].includes(a.z)&&a.chg)){
+    const s=drawnSigns(t),net=ch.reduce((x,[c])=>x+c,0);
+    return !!s&&net+ip-im===0&&s.plus===Math.max(net,0)+ip&&s.minus===Math.max(-net,0)+im}
   if(ch.some(([c])=>Math.abs(c)!==1))return false;
   const s=drawnSigns(t);if(!s)return false;
-  const io=ions?ions.split('.'):[],ip=io.filter(x=>x.includes('+')).length,im=io.length-ip;
   const implied=impliedCharges(info),count=list=>[list.filter(x=>x[0]>0).length,list.filter(x=>x[0]<0).length];
   return [ch,ch.filter(x=>!implied.has(x[1]))].some(l=>{const [p,m]=count(l);return l.length>0&&(p===s.plus&&m===s.minus||io.length&&p+ip===s.plus&&m+im===s.minus)});
 }
@@ -479,8 +484,10 @@ function toXML(block,info,methyl=false,groups=[],plain=[],bold=[],persp=[],labs=
   // (a number is a repeat count, a letter an SRU label; ChemDraw writes the label at the closing bracket)
   let extra='';
   if(bracket&&!hidden.has(bracket.atom)&&atoms[bracket.atom]?.nei.length===2){const A=atoms[bracket.atom],[ax,ay]=P(A),att=[];
-    bonds.forEach(({a,b},i)=>{if(a-1!==bracket.atom&&b-1!==bracket.atom)return;const [bx,by]=P(atoms[(a-1===bracket.atom?b:a)-1]),l=Math.hypot(bx-ax,by-ay)||1,mx=(ax+bx)/2,my=(ay+by)/2,h=8.6;
-      att.push({i,mx,box:[mx+(by-ay)/l*h,my-(bx-ax)/l*h,mx-(by-ay)/l*h,my+(bx-ax)/l*h].map(v=>v.toFixed(3)).join(' ')})});
+    bonds.forEach(({a,b},i)=>{if(a-1!==bracket.atom&&b-1!==bracket.atom)return;const [bx,by]=P(atoms[(a-1===bracket.atom?b:a)-1]),l=Math.hypot(bx-ax,by-ay)||1,mx=(ax+bx)/2,my=(ay+by)/2,h=8.6,
+        // (upright across a bond within 60 degrees of horizontal, as brackets are usually drawn; across the bond otherwise)
+        up=Math.abs(by-ay)<=Math.abs(bx-ax)*Math.tan(Math.PI/3);
+      att.push({i,mx,box:(up?[mx,my-h,mx,my+h]:[mx+(by-ay)/l*h,my-(bx-ax)/l*h,mx-(by-ay)/l*h,my+(bx-ax)/l*h]).map(v=>v.toFixed(3)).join(' ')})});
     att.sort((p,q)=>p.mx-q.mx);
     att.forEach((t,j)=>{extra+='<graphic id="'+(6001+j)+'" BoundingBox="'+t.box+'" GraphicType="Bracket" BracketType="Round"/>\n'});
     extra+='<bracketedgroup id="6003" BracketedObjectIDs="'+(10+bracket.atom)+'" '+(bracket.numeric?'BracketUsage="MultipleGroup" RepeatCount="'+bracket.label+'"':'BracketUsage="SRU" RepeatPattern="HeadToTail" SRULabel="'+bracket.label+'"')+'>'+

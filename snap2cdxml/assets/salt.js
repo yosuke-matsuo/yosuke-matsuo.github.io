@@ -1,7 +1,9 @@
 'use strict';
 // A disconnected, neutral "Cl" in SMILES denotes hydrogen chloride.
 // Do not silently discard a component, guess protonation or modify a C-Cl bond.
-const SALT_IONS=/^\[(?:F|Cl|Br|I)-\]$|^\[(?:Li|Na|K|Cs)\+\]$/;
+const SALT_IONS=/^\[(?:F|Cl|Br|I)-\]$|^\[(?:Li|Na|K|Cs)\+\]$|^F\[P-\]\(F\)\(F\)\(F\)\(F\)F$|^F\[B-\]\(F\)\(F\)F$/;
+// polyatomic counterions: the central atom (charged) and its number of F atoms (PF6⁻, BF4⁻)
+const POLY_IONS={'F[P-](F)(F)(F)(F)F':{el:'P',z:15,n:6},'F[B-](F)(F)F':{el:'B',z:5,n:4}};
 // the sum of the charges written in a SMILES ([N+], [B-], [Fe+2])
 function netCharge(smi){let c=0;for(const m of smi.matchAll(/\[[^\]]*?([+-])(\d*)\]/g))c+=(m[1]==='+'?1:-1)*(+m[2]||1);return c}
 function splitSalt(smi){
@@ -34,16 +36,29 @@ function ionXML(xml,ions){
  const pos=Array.from(xml.matchAll(/<n [^>]*?p="([^"]+)"/g),m=>m[1].split(' ').map(Number));
  const x=Math.max(...pos.map(a=>a[0]))+26,y=(Math.min(...pos.map(a=>a[1]))+Math.max(...pos.map(a=>a[1])))/2,Z={F:9,Cl:17,Br:35,I:53,Li:3,Na:11,K:19,Cs:55};
  let a='';
- ions.forEach((ion,i)=>{const [,el,sg]=/^\[([A-Za-z]+)([+-])\]$/.exec(ion),j=4000+i*3,px=x+i*30;
+ let dx=0;
+ // (a polyatomic ion reaches 15.6 to each side of its centre, and its F labels a little further)
+ ions.forEach((ion,i)=>{const P=POLY_IONS[ion],px=x+dx;dx+=P?48:30;
+  // a polyatomic ion: its atoms as such, the central atom charged and its F atoms around it (a label holding them, as
+  // ChemDraw writes PF6⁻, is not read back by other programs)
+  if(P){const j=5000+i*20,cx=px+14,lab=t=>'<t Justification="Center" LabelJustification="Left"><s font="3" size="10" face="96">'+t+'</s></t>';
+   let f='<fragment id="'+(j+1)+'"><n id="'+(j+2)+'" p="'+cx.toFixed(3)+' '+y.toFixed(3)+'" Element="'+P.z+'" NumHydrogens="0" Charge="-1">'+lab(P.el+'&#8722;')+'</n>\n';
+   for(let k=0;k<P.n;k++){const an=(P.n===4?45:30)*Math.PI/180+k*2*Math.PI/P.n;f+='<n id="'+(j+3+k)+'" p="'+(cx+18*Math.cos(an)).toFixed(3)+' '+(y+18*Math.sin(an)).toFixed(3)+'" Element="9" NumHydrogens="0">'+lab('F')+'</n>\n<b id="'+(j+3+P.n+k)+'" B="'+(j+2)+'" E="'+(j+3+k)+'"/>\n'}
+   a+=f+'</fragment>\n';return}
+  const [,el,sg]=/^\[([A-Za-z]+)([+-])\]$/.exec(ion),j=4000+i*3;
   a+='<fragment id="'+(j+1)+'"><n id="'+(j+2)+'" p="'+px.toFixed(3)+' '+y.toFixed(3)+'" Element="'+Z[el]+'" NumHydrogens="0" Charge="'+(sg==='+'?1:-1)+'" LabelDisplay="Left"><t Justification="Left" LabelJustification="Left"><s font="3" size="10" face="96">'+el+sg+'</s></t></n></fragment>\n'});
  return xml.replace('</page>',a+'</page>');
 }
 function saltMOL(block,count){
  if(!count)return block;
  if(typeof count==='string'){const {points,l}=parseBlock(block),k=points.length,bb=box(points),ions=count.split('.'),f=x=>x.toFixed(4).padStart(10);
-  l[3]=String(k+ions.length).padStart(3)+l[3].slice(3);
-  ions.forEach((ion,i)=>{const [,el]=/^\[([A-Za-z]+)[+-]\]$/.exec(ion);l.splice(4+k+i,0,f(bb.x+bb.w/2+4.3+i*1.5)+f(-bb.y)+'    0.0000 '+el.padEnd(3)+' 0  0  0  0  0  0  0  0  0  0  0  0')});
-  const end=l.lastIndexOf('M  END'),chg=ions.map((ion,i)=>'M  CHG  1'+String(k+i+1).padStart(4)+(ion.includes('+')?'   1':'  -1'));l.splice(end,0,...chg);return l.join('\n')}
+  // (a polyatomic ion: its central atom, charged, with its F atoms around it and bonded to it)
+  const nb=+l[3].slice(3,6),atomL=[],bondL=[],chg=[];let dx=0;
+  ions.forEach((ion,i)=>{const P=POLY_IONS[ion],cx=bb.x+bb.w/2+4.3+dx,cy=-bb.y,c=k+atomL.length+1;dx+=P?3:1.5;chg.push('M  CHG  1'+String(c).padStart(4)+(ion.includes('+')?'   1':'  -1'));
+   const el=P?P.el:/^\[([A-Za-z]+)[+-]\]$/.exec(ion)[1];atomL.push(f(cx)+f(cy)+'    0.0000 '+el.padEnd(3)+' 0  0  0  0  0  0  0  0  0  0  0  0');
+   if(P)for(let m=0;m<P.n;m++){const an=m*2*Math.PI/P.n;atomL.push(f(cx+.8*Math.cos(an))+f(cy+.8*Math.sin(an))+'    0.0000 F   0  0  0  0  0  0  0  0  0  0  0  0');bondL.push(String(c).padStart(3)+String(c+1+m).padStart(3)+'  1  0  0  0  0')}});
+  l.splice(4+k+nb,0,...bondL);l.splice(4+k,0,...atomL);l[3]=String(k+atomL.length).padStart(3)+String(nb+bondL.length).padStart(3)+l[3].slice(6);
+  const end=l.lastIndexOf('M  END');l.splice(end,0,...chg);return l.join('\n')}
  const {points,l}=parseBlock(block),k=points.length,bb=box(points);
  l[3]=String(k+count).padStart(3)+l[3].slice(3);
  const f=x=>x.toFixed(4).padStart(10);
