@@ -2723,6 +2723,47 @@ test('minus signs set apart from their numbers: left at the end of a line, or lo
   assert.ok(Date.now() - t0 < 1000);
 });
 
+test('a Gaussian table of center number, atomic number and X, Y, Z in two columns of a page', () => {
+  const Z = { C: 6, O: 8, H: 1 }, a = ETH2.split('\n').map(l => l.split(' ')).map(([e, x, y, z]) => [e, (+x - 0.5).toFixed(6), (+y + 0.25).toFixed(6), (+z - 0.125).toFixed(6)]);
+  const want = a.map(([e, x, y, z]) => [e, +x, +y, +z]), atoms = s => s.atoms.map(x => [x.sym, x.x, x.y, x.zc]);
+  const rows = a.map(([e, x, y, z], i) => [i + 1, Z[e], x, y, z].join(' ')), half = 5;
+  const pairs = rows.slice(0, half).map((r, i) => rows[half + i] ? `${r} ${rows[half + i]}` : r);
+  const head = 'Table S7. Cartesian coordinates of all conformers of Isomer 2-1';
+  // Acrobat: the column headings broken over lines, a row of two atoms per line, the line of the publisher at the side
+  const acrobat = `${head}\nCenter\nNumber\nAtomic\nNumber\nX Y Z Center\nNumber\nAtomic\nNumber\nX Y Z\n${pairs.slice(0, 3).join('\n')}\nDownloaded from pubs.example.org/journal/\n${pairs.slice(3).join('\n')}`;
+  // Chrome: all in one line, with no space before the minus signs ("6-0.547600 0.813800-0.125000")
+  const chrome = `${head} Center Number Atomic Number X Y Z Center Number Atomic Number X Y Z ${pairs.join(' ').replace(/ -/g, '-')}`;
+  for (const [text, kind] of [[acrobat, 'sideBySide'], [chrome, 'centerRows']]) {
+    const r = parseCoordinates(text);
+    assert.equal(r.structures.length, 1, text); assert.deepEqual(atoms(r.structures[0]), want, text);
+    assert.equal(r.structures[0].name, head); assert.ok(r.fixes.some(f => f.kind === kind), kind);
+  }
+  // two tables in one line: each in the order of its own center numbers
+  const r = parseCoordinates(`${chrome} ${chrome.replace('S7', 'S8')}`);
+  assert.deepEqual(r.structures.map(s => s.atoms.length), [9, 9]); assert.deepEqual(atoms(r.structures[1]), want);
+  // numbers in a line that are not such rows are left as they are ("Isomer 1-1", a paragraph with a few values)
+  const prose = 'The energies of 1-1 and 1-2 were 0.123456 and 0.234567 kcal/mol. ' + 'Isomer 1-1 is lower. '.repeat(10);
+  assert.equal(parseCoordinates(prose).structures.length, 0);
+});
+
+test('values in Bohr under a heading in Å are reported; a year joined to the symbol of the next atom is split', () => {
+  const a = ETH2.split('\n').map(l => l.split(' ')), inBohr = a.map(([e, x, y, z]) => [e, (x / BOHR).toFixed(6), (y / BOHR).toFixed(6), (z / BOHR).toFixed(6)]);
+  const head = 'Energy minimized coordinates of 2b at the basis set def-SVP for all atoms (Å).';
+  const r = parseCoordinates(`${head}\n${inBohr.map(c => c.join(' ')).join('\n')}`).structures[0];
+  assert.equal(r.unit, 'angstrom'); assert.equal(analyze(r).looksBohr, true);
+  const b = parseCoordinates(`${head}\n${inBohr.map(c => c.join(' ')).join('\n')}`, { unit: 'bohr' }).structures[0];
+  assert.equal(analyze(b).looksBohr, false); assert.equal(analyze(b).isolated.length, 0);
+  assert.equal(analyze(parseCoordinates(`${head}\n${ETH2}`).structures[0]).looksBohr, false);
+  // atoms far apart in Å and in Bohr: not reported
+  assert.equal(analyze(parseCoordinates('C 0 0 0\nC 5 0 0\nC 0 5 0\nC 0 0 5').structures[0]).looksBohr, false);
+  // Chrome: one line, with the line of the publisher between atoms and its year joined to the next symbol
+  const foot = 'Downloaded from the publisher on 1 January 2026';
+  const two = [...a, ...a.map(([e, x, y, z]) => [e, (+x + 8).toFixed(4), y, z])];
+  const line = `${head} Atom X Y Z ${two.slice(0, 4).map(c => c.join(' ')).join(' ')} ${foot}${two.slice(4).map(c => c.join(' ')).join(' ')}`;
+  const c = parseCoordinates(line).structures.flatMap(s => s.atoms);
+  assert.deepEqual(c.map(x => [x.sym, x.x, x.y, x.zc]), two.map(([e, x, y, z]) => [e, +x, +y, +z]));
+});
+
 test('structures set in two columns per page and copied row by row are put back in column order', () => {
   const a = ETH2.split('\n').map(l => l.split(' '));
   const conf = k => a.map(r => [r[0], (+r[1] + 5 * k).toFixed(4), r[2], r[3]]);

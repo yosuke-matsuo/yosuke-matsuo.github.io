@@ -8,10 +8,10 @@
 //   ignored = other lines that are not coordinates, each { line, text }
 //   notices = things to tell the user, each { kind, ... }
 // Line numbers are 1-based. Coordinates are returned in angstrom.
-import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261221-3';
-import { readFormat } from './formats.js?v=20261221-3';
-import { findBonds, IONIC } from './analyze.js?v=20261221-3';
-import { gaussianUnits } from './export.js?v=20261221-3';
+import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261221-4';
+import { readFormat } from './formats.js?v=20261221-4';
+import { findBonds, IONIC } from './analyze.js?v=20261221-4';
+import { gaussianUnits } from './export.js?v=20261221-4';
 
 const DUMMY = new Set(['X', 'Xx', 'Bq', 'Tv', 'Q', 'Du', 'Lp', 'Gh']);
 const MINUS_CLASS = '−–—‐‑‒﹣˗➖';
@@ -625,6 +625,9 @@ const rePageJunk = /^(?:\d{1,4}|SI?\s?-?\s?\d{1,4}|(?:page|p\.)\s*S?-?\d+(?:\s*(
 // 13 December 2026" or with its last digit cut off at the edge of the page, "Downloaded via <institution> on December 13, 2026 at 01:23:45 (UTC).", "Published on 1 May 2026.
 // Downloaded by <name> on 5/13/2026 9:00:00 AM."): a page break, also where it appears only once in a copy
 const reDownloaded = /^(?:Published on\b.{0,80}?\.\s*)?Downloaded (?:from|via|by)\s.{0,400}?\son\s+\[?(?:\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4}|\d{1,2}\s+[A-Z][a-z]{2,8}\.?\s+\d{4}|\d{1,2}\s+[A-Z][a-z]{2,8}\.?\s+\d{3}$|[A-Z][a-z]{2,8}\.?\s+\d{1,2},?\s+\d{4})\b/;
+// the line of the publisher set at the side of a page, cut to the host ("Downloaded from pubs.acs.org/journal/"); passed
+// over between rows with atom numbers, whose order the numbers give
+const reDownloadedHost = /^Downloaded (?:from|via|by)\s+\S+$/;
 const reContinued = /(?:^|[\s(])(?:cont(?:inued|'d|\.)|続き)\)?\s*$/i;
 // column headings: X Y Z, after a word each ("IM x y z", "Atom X Y Z Atom X Y Z")
 const reXYZHeads = /^(?:\S+\s+)?x\s+y\s+z(?:\s+\S+\s+x\s+y\s+z)*$/i;
@@ -904,6 +907,11 @@ function splitRunOnLines(lines, options) {
   let after = false;
   lines.forEach((line, i) => {
     const t = line.trim().split(/\s+/);
+    // the year of the line of the publisher joined to the symbol of the next atom ("on 21 December 2026C 14.48 -7.97 -2.70")
+    for (let k = t.length - 4; k >= 0; k--) {
+      const m = /^(.*\d{4})([A-Z][a-z]?)$/.exec(t[k]);
+      if (m && elementOf(m[2]) && [1, 2, 3].every(c => reRunValue.test(t[k + c]))) t.splice(k, 1, m[1], m[2]);
+    }
     const isGroup = k => k + 3 < t.length && !/^[+\-\d.]/.test(t[k]) && !!elementOf(t[k]) && [1, 2, 3].every(c => reRunValue.test(t[k + c]));
     // (a row of a table of several structures side by side has 6, 9, ... values: "C x1 y1 z1 x2 y2 z2")
     const width = k => { let n = 0; while (k + 1 + n < t.length && reRunValue.test(t[k + 1 + n])) n++; return n >= 6 && n % 3 === 0 ? n : 3; };
@@ -947,6 +955,45 @@ function splitRunOnLines(lines, options) {
     runs.push({ line: i + 1, atoms: groups });
   });
   return { out, origin, runs };
+}
+
+// A Gaussian table of center number, atomic number and X, Y, Z copied into one line ("Center Number Atomic Number X Y Z
+// Center Number ... 1 6 x y z 25 8 x y z 2 6 x y z ...", two columns of a page side by side, as Chrome copies a table),
+// the spaces before minus signs lost too ("25 8-3.059424 1.915169-1.077912"): eight or more such rows on a line are
+// put on lines of their own, in the order of the center numbers when they are 1 to n (a new table starts at 1).
+// The text before the rows stays on a line of its own (without the column headings); text between them goes after.
+const reGluedMinus = new RegExp(`^(?:\\d{1,3}|[-${MINUS_CLASS}]?\\d+\\.\\d{3,})(?:[-${MINUS_CLASS}]\\d+\\.\\d{3,})+$`);
+const reCenterHeads = /\s((?:Center|Centre)\s+Number\b.*)$/i;
+function splitCenterRows(lines) {
+  const out = [], origin = []; let rows = 0, line = 0;
+  lines.forEach((l, i) => {
+    const raw = l.trim().split(/\s+/);
+    if (raw.length < 40) { out.push(l); origin.push(i); return; }
+    const t = raw.flatMap(w => reGluedMinus.test(w) ? w.split(new RegExp(`(?=[-${MINUS_CLASS}]\\d)`)) : [w]);
+    const isRow = k => k + 4 < t.length && /^\d{1,5}$/.test(t[k]) && /^\d{1,3}$/.test(t[k + 1]) && +t[k + 1] >= 1 && +t[k + 1] <= 118 && [2, 3, 4].every(c => reCenterValue.test(t[k + c]));
+    const head = [], tables = [], text = []; let k = 0;
+    while (k < t.length) {
+      if (isRow(k)) {
+        const r = t.slice(k, k + 5);
+        if (!tables.length || +r[0] === 1) tables.push([]);
+        tables[tables.length - 1].push(r); k += 5; continue;
+      }
+      (tables.length ? text : head).push(t[k]); k++;
+    }
+    const n = tables.reduce((s, x) => s + x.length, 0);
+    if (n < 8 || tables.some(x => x.length < 4)) { out.push(l); origin.push(i); return; }
+    const h = head.join(' '), m = reCenterHeads.exec(' ' + h);
+    const title = m ? h.slice(0, Math.max(0, m.index - 1)) : h;
+    if (title) { out.push(title); origin.push(i); }
+    for (const x of tables) {
+      const sorted = [...x].sort((a, b) => a[0] - b[0]);
+      for (const r of sorted.every((r, j) => +r[0] === j + 1) ? sorted : x) { out.push(r.join(' ')); origin.push(i); }
+    }
+    if (text.length) { out.push(text.join(' ')); origin.push(i); }
+    if (!rows) line = i + 1;
+    rows += n;
+  });
+  return rows ? { out, origin, rows, line } : { out: lines, origin: lines.map((_, i) => i), rows, line };
 }
 
 // A table of several structures side by side with one column of elements ("Atom 1a_C1 1a_C2 ⏎ X (Å) Y (Å) Z (Å) X (Å) Y (Å)
@@ -1264,9 +1311,9 @@ function rebuildTwoColumnPages(lines) {
 
 export function parseCoordinates(input, options = {}) {
   const raw = String(input).replace(/\r\n?/g, '\n').split('\n'), twice = undoubleLines(raw), sign = restoreMinusSigns(twice.out);
-  const zero = rebuildGaussianRows(sign.out), two = rebuildTwoColumnPages(zero.out);
-  const s0 = n => twice.origin[sign.origin[n]], z0 = n => s0(zero.origin[n]), at0 = n => z0(two.origin[n]);
-  const src = two.out, first = splitRunOnLines(src, options);
+  const zero = rebuildGaussianRows(sign.out), two = rebuildTwoColumnPages(zero.out), center = splitCenterRows(two.out);
+  const s0 = n => twice.origin[sign.origin[n]], z0 = n => s0(zero.origin[n]), at0 = n => z0(two.origin[center.origin[n]]);
+  const src = center.out, first = splitRunOnLines(src, options);
   const second = splitStructureColumns(first.out), out = second.out, runs = first.runs, tables = second.tables;
   const origin = second.origin.map(n => at0(first.origin[n]));
   const r = parseText(out, options);
@@ -1279,6 +1326,7 @@ export function parseCoordinates(input, options = {}) {
     for (const x of tables) r.fixes.push({ line: at0(first.origin[x.line - 1]) + 1, kind: 'structureColumns', text: `${x.structures}` });
     if (zero.out !== sign.out) r.fixes.push({ line: z0(zero.out.findIndex(l => /^\d+ \d+ -?\d \S+ \S+ \S+$/.test(l))) + 1, kind: 'gaussianRows', text: '' });
     if (two.out !== zero.out) r.fixes.push({ line: z0(two.line - 1) + 1, kind: 'twoColumns', text: `${two.pages}` });
+    if (center.rows) r.fixes.push({ line: z0(two.origin[center.line - 1]) + 1, kind: 'centerRows', text: `${center.rows}` });
     if (sign.joined) r.fixes.push({ line: twice.origin[sign.first] + 1, kind: 'minusLine', text: `${sign.joined}` });
     if (twice.n) r.fixes.push({ line: twice.origin[twice.out.findIndex((x, k) => twice.origin[k + 1] === twice.origin[k] + 2)] + 1, kind: 'doubled', text: `${twice.n}` });
     if (sign.lost) r.fixes.push({ line: (r.structures[0]?.from ?? 1), kind: 'minusLost', text: `${sign.lost}` });
@@ -1639,11 +1687,14 @@ function readSideBySide(ctx, cellNames) {
   // start with the atom number of the left column only ("1 C x y z C x y z")
   const groupsOf = i => {
     let t = tokens[i];
-    // every column with its atom number ("1 O x y z 46 C x y z"): the numbers give the order of the atoms
+    // every column with its atom number ("1 O x y z 46 C x y z"): the numbers give the order of the atoms. The element may
+    // be an atomic number, as in a Gaussian table with the atomic type left out ("1 6 x y z 25 8 x y z"), when all three
+    // coordinates have a point.
     if (t.length % 5 === 0 && t.length >= 5) {
       const g = [];
       for (let k = 0; k < t.length; k += 5) {
-        const el = /^\d{1,5}$/.test(t[k]) && !isNum(t[k + 1]) && elementOf(t[k + 1]), xyz = t.slice(k + 2, k + 5);
+        const xyz = t.slice(k + 2, k + 5), z = /^\d{1,3}$/.test(t[k + 1]) && xyz.every(hasDot) ? +t[k + 1] : 0;
+        const el = /^\d{1,5}$/.test(t[k]) && (z >= 1 && z <= 118 ? { z, sym: SYMBOLS[z] } : !isNum(t[k + 1]) && elementOf(t[k + 1]));
         if (!el || el.dummy || !xyz.every(isNum) || !xyz.some(hasDot)) { g.length = 0; break; }
         g.push(Object.assign(atom(el, xyz), { index: +t[k] }));
       }
@@ -1711,11 +1762,11 @@ function readSideBySide(ctx, cellNames) {
       if (rec[j]) break;
       // page breaks, and a "(continued)" heading with the column headings again
       const tx = cleaned[j].text;
-      if (!tokens[j].length || (tokens[j].length <= 3 && rePageJunk.test(tx)) || rePageTail.test(tx) || reContinued.test(tx) || reXYZHeads.test(tx)) { pend.push(j); j++; continue; }
+      if (!tokens[j].length || (tokens[j].length <= 3 && rePageJunk.test(tx)) || rePageTail.test(tx) || (first.indexed && (reDownloaded.test(tx) || reDownloadedHost.test(tx))) || reContinued.test(tx) || reXYZHeads.test(tx)) { pend.push(j); j++; continue; }
       // the right columns may run out first: rows get shorter, never longer
       const g = groupsOf(j); if (!g || g.length > width) break;
       // repeated column headings only with a page number or a "(continued)" heading (another table may start there)
-      const isBreak = k => (tokens[k].length <= 3 && rePageJunk.test(cleaned[k].text)) || rePageTail.test(cleaned[k].text) || reContinued.test(cleaned[k].text);
+      const isBreak = k => (tokens[k].length <= 3 && rePageJunk.test(cleaned[k].text)) || rePageTail.test(cleaned[k].text) || (first.indexed && (reDownloaded.test(cleaned[k].text) || reDownloadedHost.test(cleaned[k].text))) || reContinued.test(cleaned[k].text);
       if (pend.some(k => tokens[k].length && reXYZHeads.test(cleaned[k].text)) && !pend.some(isBreak)) break;
       rows.push(j); gaps.push(...pend.filter(k => tokens[k].length)); pend = []; j++; width = g.length;
     }
