@@ -108,7 +108,9 @@ function editedRow(old,m,p){
    // a repeat bracket stays on its atom when that atom and its two bonds are unchanged; the expanded structure was made
    // before the edit, so the option to expand is not offered
    const bk=st.bracket,ba=bk&&same(bk.atom)?ix.get(bk.atom):-1,bracket=ba>=0&&adj[ba]?.length===2?{...bk,atom:ba,expanded:null}:null;
-   const style={...st,...pose,bracket,behind:pairs(st.behind),groups,generic,labs:byAtom(st.labs),hdir:byAtom(st.hdir),dbl,
+   // (the charge written once for the whole ion stays when the charges are as before)
+   const charges=x=>(x.match(/[+-]\d*\]/g)||[]).sort().join(),overall=st.overall&&charges(core)===charges(old.core)?{...st.overall,at:null}:null;
+   const style={...st,...pose,bracket,overall,behind:pairs(st.behind),groups,generic,labs:byAtom(st.labs),hdir:byAtom(st.hdir),dbl,
      abbr:added&&st.abbr==='full'?'':st.abbr,auto:kept.map((_,i)=>i).filter(i=>m.groups[i].shown)};
    const out=outputs(rd,block,mol,core,old.hcl,style);
    // (the counterions written after the structure carry their own charges)
