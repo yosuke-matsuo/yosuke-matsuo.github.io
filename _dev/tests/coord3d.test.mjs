@@ -2924,3 +2924,9 @@ test('the comment line of an XYZ block between exclamation marks names the struc
   assert.deepEqual(r.map(s => s.name), ['2-Dy-cis, s=5/2', '4-Dy, s=4, large core']);
   assert.equal(parseCoordinates(block('! B3LYP def2-SVP')).structures[0].name, '');
 });
+
+test('a page number with the number of pages ("149 / 279") between atoms run on in one line', () => {
+  const rows = [1.397, 2.481].flatMap((r, k) => [0, 1, 2, 3, 4, 5].map(i => [k ? 'H' : 'C', (r * Math.cos(i * Math.PI / 3)).toFixed(6), (r * Math.sin(i * Math.PI / 3)).toFixed(6), '0.000000']));
+  const text = `TS3-B ${rows.slice(0, 10).map(c => c.join(' ')).join(' ')} 149 / 279  150 / 279  ${rows.slice(10).map(c => c.join(' ')).join(' ')}`;
+  assert.deepEqual(parseCoordinates(text).structures.map(s => [s.name, s.atoms.length]), [['TS3-B', 12]]);
+});

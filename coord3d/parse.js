@@ -971,6 +971,8 @@ function splitRunOnLines(lines, options) {
         }
       }
       if (isGroup(k)) { const n = width(k); flush(); pieces.push(t.slice(k, k + 1 + n).join(' ')); groups++; cells++; if (n > 3) wide++; k += 1 + n; continue; }
+      // (a page number and the number of pages, "149 / 279", is one page number)
+      if (groups && !head.length && /^\d{1,4}$/.test(t[k]) && /^(?:\/|of)$/i.test(t[k + 1] || '') && /^\d{1,4}$/.test(t[k + 2] || '')) { pieces.push(t.slice(k, k + 3).join(' ')); k += 3; continue; }
       if (groups && !head.length && rePageJunk.test(t[k])) { pieces.push(t[k]); k++; continue; }
       head.push(t[k]); k++;
     }
