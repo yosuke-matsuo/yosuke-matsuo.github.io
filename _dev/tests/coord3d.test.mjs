@@ -2741,6 +2741,13 @@ test('a Gaussian table of center number, atomic number and X, Y, Z in two column
   // two tables in one line: each in the order of its own center numbers
   const r = parseCoordinates(`${chrome} ${chrome.replace('S7', 'S8')}`);
   assert.deepEqual(r.structures.map(s => s.atoms.length), [9, 9]); assert.deepEqual(atoms(r.structures[1]), want);
+  // two tables in one line, each under its own heading and unit
+  const u = parseCoordinates(`${chrome} ${chrome.replace('S7. Cartesian coordinates', 'S8. Cartesian coordinates (Bohr)')}`).structures;
+  assert.deepEqual(u.map(s => [s.name.slice(0, 9), s.unit]), [['Table S7.', 'angstrom'], ['Table S8.', 'bohr']]);
+  assert.ok(Math.abs(u[1].atoms[0].x - want[0][1] * BOHR) < 1e-9);
+  // rows of atomic number and atomic type run on ("6 1 x y z 8 1 x y z"), not numbered 1 to n: Gaussian rows as before
+  const gt = '6 1 0.000 0.000 0.000 8 1 1.400 0.000 0.000\n1 0 1.000 1.000 0.000 1 0 2.000 1.000 0.000\n1 0 1.000 -1.000 0.000 1 0 2.000 -1.000 0.000';
+  assert.deepEqual(parseCoordinates(gt).structures.map(s => s.atoms.map(x => x.sym).join('')), ['COHHHH']);
   // numbers in a line that are not such rows are left as they are ("Isomer 1-1", a paragraph with a few values)
   const prose = 'The energies of 1-1 and 1-2 were 0.123456 and 0.234567 kcal/mol. ' + 'Isomer 1-1 is lower. '.repeat(10);
   assert.equal(parseCoordinates(prose).structures.length, 0);

@@ -961,7 +961,7 @@ function splitRunOnLines(lines, options) {
 // Center Number ... 1 6 x y z 25 8 x y z 2 6 x y z ...", two columns of a page side by side, as Chrome copies a table),
 // the spaces before minus signs lost too ("25 8-3.059424 1.915169-1.077912"): eight or more such rows on a line are
 // put on lines of their own, in the order of the center numbers when they are 1 to n (a new table starts at 1).
-// The text before the rows stays on a line of its own (without the column headings); text between them goes after.
+// The text before each table stays on a line of its own (without the column headings); text between its rows goes after.
 const reGluedMinus = new RegExp(`^(?:\\d{1,3}|[-${MINUS_CLASS}]?\\d+\\.\\d{3,})(?:[-${MINUS_CLASS}]\\d+\\.\\d{3,})+$`);
 const reCenterHeads = /\s((?:Center|Centre)\s+Number\b.*)$/i;
 function splitCenterRows(lines) {
@@ -971,25 +971,28 @@ function splitCenterRows(lines) {
     if (raw.length < 40) { out.push(l); origin.push(i); return; }
     const t = raw.flatMap(w => reGluedMinus.test(w) ? w.split(new RegExp(`(?=[-${MINUS_CLASS}]\\d)`)) : [w]);
     const isRow = k => k + 4 < t.length && /^\d{1,5}$/.test(t[k]) && /^\d{1,3}$/.test(t[k + 1]) && +t[k + 1] >= 1 && +t[k + 1] <= 118 && [2, 3, 4].every(c => reCenterValue.test(t[k + c]));
-    const head = [], tables = [], text = []; let k = 0;
+    // each table keeps the text before it (its heading) and the text between its rows (a page line), put after its rows
+    const tables = []; let pend = [], k = 0;
     while (k < t.length) {
       if (isRow(k)) {
         const r = t.slice(k, k + 5);
-        if (!tables.length || +r[0] === 1) tables.push([]);
-        tables[tables.length - 1].push(r); k += 5; continue;
+        if (!tables.length || +r[0] === 1) { tables.push({ head: pend, rows: [], inner: [] }); pend = []; }
+        const x = tables[tables.length - 1];
+        x.inner.push(...pend); pend = []; x.rows.push(r); k += 5; continue;
       }
-      (tables.length ? text : head).push(t[k]); k++;
+      pend.push(t[k]); k++;
     }
-    const n = tables.reduce((s, x) => s + x.length, 0);
-    if (n < 8 || tables.some(x => x.length < 4)) { out.push(l); origin.push(i); return; }
-    const h = head.join(' '), m = reCenterHeads.exec(' ' + h);
-    const title = m ? h.slice(0, Math.max(0, m.index - 1)) : h;
-    if (title) { out.push(title); origin.push(i); }
+    const n = tables.reduce((s, x) => s + x.rows.length, 0);
+    if (n < 8 || tables.some(x => x.rows.length < 4)) { out.push(l); origin.push(i); return; }
+    const put = text => { if (text) { out.push(text); origin.push(i); } };
     for (const x of tables) {
-      const sorted = [...x].sort((a, b) => a[0] - b[0]);
-      for (const r of sorted.every((r, j) => +r[0] === j + 1) ? sorted : x) { out.push(r.join(' ')); origin.push(i); }
+      const h = x.head.join(' '), m = reCenterHeads.exec(' ' + h);
+      put(m ? h.slice(0, Math.max(0, m.index - 1)) : h);
+      const sorted = [...x.rows].sort((a, b) => a[0] - b[0]);
+      for (const r of sorted.every((r, j) => +r[0] === j + 1) ? sorted : x.rows) put(r.join(' '));
+      put(x.inner.join(' '));
     }
-    if (text.length) { out.push(text.join(' ')); origin.push(i); }
+    put(pend.join(' '));
     if (!rows) line = i + 1;
     rows += n;
   });
@@ -1685,18 +1688,21 @@ function readSideBySide(ctx, cellNames) {
   };
   // a column is "C x y z" or "6 x y z" (atomic number, then three decimals; all columns of a row alike); a row may
   // start with the atom number of the left column only ("1 C x y z C x y z")
+  let allowZ = true, redo = -1;
   const groupsOf = i => {
     let t = tokens[i];
     // every column with its atom number ("1 O x y z 46 C x y z"): the numbers give the order of the atoms. The element may
     // be an atomic number, as in a Gaussian table with the atomic type left out ("1 6 x y z 25 8 x y z"), when all three
-    // coordinates have a point.
+    // coordinates have a point and the numbers of the table run 1 to n (else the rows are read again without this:
+    // "6 1 x y z 8 1 x y z" is a Gaussian row of atomic number and atomic type)
     if (t.length % 5 === 0 && t.length >= 5) {
       const g = [];
       for (let k = 0; k < t.length; k += 5) {
-        const xyz = t.slice(k + 2, k + 5), z = /^\d{1,3}$/.test(t[k + 1]) && xyz.every(hasDot) ? +t[k + 1] : 0;
+        const xyz = t.slice(k + 2, k + 5), z = allowZ && /^\d{1,3}$/.test(t[k + 1]) && xyz.every(hasDot) ? +t[k + 1] : 0;
         const el = /^\d{1,5}$/.test(t[k]) && (z >= 1 && z <= 118 ? { z, sym: SYMBOLS[z] } : !isNum(t[k + 1]) && elementOf(t[k + 1]));
         if (!el || el.dummy || !xyz.every(isNum) || !xyz.some(hasDot)) { g.length = 0; break; }
         g.push(Object.assign(atom(el, xyz), { index: +t[k] }));
+        if (z) g.zForm = true;
       }
       if (g.length) { g.bySymbol = true; g.indexed = true; return g; }
     }
@@ -1730,6 +1736,8 @@ function readSideBySide(ctx, cellNames) {
     return g.byNumber && g.bySymbol ? null : g;
   };
   for (let i = 0; i < N; i++) {
+    if (i !== redo) allowZ = true;
+    redo = -1;
     if (rec[i] || !tokens[i].length) continue;
     const first = groupsOf(i); if (!first || (first.length < 2 && !first.gaussian)) continue;
     // atoms run on in one line ("C x y z C x y z ..." for a whole page), or a line after such a line (page lines between
@@ -1779,8 +1787,9 @@ function readSideBySide(ctx, cellNames) {
     const placed = Array.from({ length: cols }, () => []);
     // atom numbers 1 to n, each once, in every column: one list in the order of the numbers (the columns of a page are
     // its parts, "1–45 | 46–90", then the next page, "91–138 | 139–186"), unless a structure per column is asked for
-    const numbered = grid.flat().sort((a, b) => a.index - b.index);
-    if (options.columns !== 'split' && grid.every(g => g.indexed) && numbered.every((a, k) => a.index === k + 1)) placed[0].push(...numbered);
+    const numbered = grid.flat().sort((a, b) => a.index - b.index), inOrder = grid.every(g => g.indexed) && numbered.every((a, k) => a.index === k + 1);
+    if (allowZ && grid.some(g => g.zForm) && !inOrder) { allowZ = false; redo = i; i--; continue; }
+    if (options.columns !== 'split' && inOrder) placed[0].push(...numbered);
     else if (grid.every(g => g.length === cols)) grid.forEach(g => g.forEach((a, c) => placed[c].push(a)));
     else {
       const pos = new Map(grid.flat().map(a => [a, coordsOf(a)]));
