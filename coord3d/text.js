@@ -72,6 +72,9 @@ export const strings = {
   warnColumn: (from, to, n) => `${from}〜${to} 行目は、表が列ごとに並んでいました。元素、X、Y、Z の順とみなして ${n} 個の原子に組み直したので、元の表と照らしてください。`,
   warnColumnSuspect: (from, to) => `${from}〜${to} 行目は、表が列ごとに並んでいるようですが、組み直せませんでした。行ごと（元素 X Y Z）に並べ直して貼り付けてください。`,
   warnZInteger: (a, b, n) => `${a}〜${b} 行目：原子番号と座標の行に見える ${n} 行を、座標に小数点のない数があるため読みませんでした。原子番号と座標の行であれば、座標を 0.0 のように小数で書くと読み取れます。`,
+  readError: '読み取り中にエラーが起きたため、構造を出していません。入力を確かめてください。',
+  fileReading: 'ファイルを読み込んでいます。読み込みが終わってから保存してください。',
+  warnLabelOne: (name, list) => `${name}：${list} で始まる原子名は1文字の元素として読みました（FE1 は F）。2文字の元素（Fe など）であれば、元素が違います。`,
   warnPdbName: (name, list) => `${name}：${list} は2文字の元素記号として読みました。タンパク質の原子名（CA は α 炭素など）であれば、元素が違います。`,
   warnDoubleSpaced: '1行おきの空行は無視しました。',
   warnFormat: list => `ファイルの形式を判別して読みました：${list}`,
@@ -102,7 +105,7 @@ export const strings = {
     oddElectrons: '電子の数が奇数です。電荷を確かめてください。', element: `${sym} を含む構造は対象外です（対象：H, B, C, N, O, F, Si, P, S, Cl, Se, Br, I と Li, Na, K, Rb, Cs, Mg, Ca, Sr, Ba の陽イオン）。`,
     hydrogen: '結合が1本でない H があります。', valence: `${sym} の結合が多すぎます。`,
     noStructure: '結合と電荷に合う結合次数がありません。H の欠けや電荷を確かめてください。',
-    shape: '結合次数が原子の配置（結合の長さ・直線・平面）に合いません。H が欠けている可能性があります。', tooComplex: '構造が大きすぎるか、組み合わせが多すぎます。',
+    shape: '結合次数が原子の配置（結合の長さ・直線・平面）に合いません。H が欠けている可能性があります。', tooComplex: '構造が大きすぎるか、組み合わせが多すぎます。', failed: '結合次数を推定できませんでした。',
     overlap: '0.5 Å より近い原子の組があります（同じ原子を2回読んだ可能性があります）。',
     fragments: '離れた複数の部分のどれに電荷があるかを、座標と全体の電荷から決められません。部分ごとに別の構造として読み込んでください。' }[r] || ''),
   boConflict: (c, atoms) => {
@@ -113,6 +116,7 @@ export const strings = {
       inputAtomCharge: () => `入力の ${A(c.a)} の形式電荷（${q(c.written)}）と推定結果（${q(c.found)}）が一致しません。H が省略されていないか確認してください。`,
       inputBond: () => (c.missing ? `入力の結合 ${A(c.a)}–${A(c.b)} が、原子間の距離からは結合と判定されません。` : `原子間の距離から結合と判定した ${A(c.a)}–${A(c.b)} が、入力の結合表にありません。`),
       inputCharge: () => `電荷（${q(c.total)}）が入力の形式電荷の合計（${q(c.written)}）と異なります。`,
+      inputRadical: () => '入力にラジカル（M  RAD、RAD=）が書かれています。ラジカルは対象外です。',
       inputUnchecked: () => '入力の結合表に照合できない結合（MOL の種類 5〜8、MOL2 の du・un・nc、または読み取らなかった原子への結合）があります。'
     }[c.reason] || (() => ''))() + '座標は XYZ で保存できます。';
   },
@@ -142,7 +146,7 @@ export const strings = {
   read4: '座標に Bohr（a.u.）・nm・pm の記載があれば Å に換算します。記載がなければ Å とします。',
   read5: '内部座標（Z-matrix）とバイナリのファイル（.chk など）は読めません。',
   checkHead: '確認',
-  check1: '結合は、2原子の距離が共有結合半径の和の 1.2 倍以下のときに引きます。1族・2族の金属との間は、イオンの接触として破線で描きます。0.5 Å 未満の原子の組と、どの原子とも結合しない原子を知らせます。',
+  check1: '結合は、2原子の距離が共有結合半径の和の 1.2 倍以下のときに引きます。Li・Na・K・Rb・Cs・Mg・Ca・Sr・Ba との間は、イオンの接触として破線で描きます。0.5 Å 未満の原子の組と、どの原子とも結合しない原子を知らせます。',
   check2: '組成式と分子量は座標にある原子から求め、分子量には CIAAW の標準原子量（簡略値）を使います。',
   check3: '結合次数と形式電荷は、xyz2mol（Kim・Kim 2015）と同じ考え方で電荷・多重度から推定し、3D表示と MOL・SDF・MOL2 の保存に使います。推定できない構造は理由を表示し、これらの形式では保存しません。',
   sources: '出典・ライセンス',
@@ -212,6 +216,9 @@ export const strings = {
   warnColumn: (from, to, n) => `Lines ${from}–${to} were a table copied column by column. They were rebuilt into ${n} atoms, assuming the order element, X, Y, Z; compare the result with the original table.`,
   warnColumnSuspect: (from, to) => `Lines ${from}–${to} look like a table copied column by column but could not be rebuilt. Rearrange them into rows (element X Y Z) and paste again.`,
   warnZInteger: (a, b, n) => `Lines ${a}–${b}: ${n} lines look like atomic numbers with coordinates but were not read, because some coordinates have no decimal point. If they are coordinates, write them as decimals (such as 0.0) to read them.`,
+  readError: 'An error occurred while reading, so no structure is shown. Check the input.',
+  fileReading: 'A file is being read. Save after it has been read.',
+  warnLabelOne: (name, list) => `${name}: atom names starting with ${list} were read as one-letter elements (FE1 as F). If they are two-letter elements (Fe, for example), the elements are wrong.`,
   warnPdbName: (name, list) => `${name}: ${list} were read as two-letter element symbols. If they are atom names of a protein (CA for the alpha carbon, for example), the elements are wrong.`,
   warnDoubleSpaced: 'Empty lines between atom lines were ignored.',
   warnFormat: list => `Read as a known file format: ${list}`,
@@ -242,7 +249,7 @@ export const strings = {
     oddElectrons: 'the number of electrons is odd. Check the charge.', element: `structures containing ${sym} are not covered (covered: H, B, C, N, O, F, Si, P, S, Cl, Se, Br, I, and the cations of Li, Na, K, Rb, Cs, Mg, Ca, Sr, Ba).`,
     hydrogen: 'an H atom does not have exactly one bond.', valence: `${sym} has too many bonds.`,
     noStructure: 'no bond orders fit the bonds and the charge. Check for missing H atoms and the charge.',
-    shape: 'the bond orders do not fit the geometry (bond lengths, linear or planar atoms). H atoms may be missing.', tooComplex: 'the structure is too large or has too many combinations.',
+    shape: 'the bond orders do not fit the geometry (bond lengths, linear or planar atoms). H atoms may be missing.', tooComplex: 'the structure is too large or has too many combinations.', failed: 'the bond orders could not be found.',
     overlap: 'two atoms are closer than 0.5 Å (the same atom may have been read twice).',
     fragments: 'the structure has separate parts, and the coordinates and total charge do not tell which part carries the charge. Read each part as a structure of its own.' }[r] || ''),
   boConflict: (c, atoms) => {
@@ -253,6 +260,7 @@ export const strings = {
       inputAtomCharge: () => `the input gives ${A(c.a)} a formal charge of ${q(c.written)}, but the inferred charge is ${q(c.found)}. Check for omitted hydrogens.`,
       inputBond: () => (c.missing ? `the input bond ${A(c.a)}–${A(c.b)} is not a bond by the interatomic distance.` : `${A(c.a)}–${A(c.b)} is a bond by the interatomic distance but is not in the input bond table.`),
       inputCharge: () => `the charge (${q(c.total)}) differs from the sum of the formal charges in the input (${q(c.written)}).`,
+      inputRadical: () => 'the input marks radicals (M  RAD, RAD=), which are not covered.',
       inputUnchecked: () => 'the input bond table has bonds that cannot be compared (MOL types 5–8, MOL2 types du, un and nc, or bonds to atoms that were not read).'
     }[c.reason] || (() => ''))() + ' You can still save the coordinates as XYZ.';
   },
@@ -282,7 +290,7 @@ export const strings = {
   read4: 'Coordinates stated to be in Bohr (a.u.), nm, or pm are converted to Å. Otherwise they are taken as Å.',
   read5: 'Internal coordinates (Z-matrix) and binary files (.chk and others) cannot be read.',
   checkHead: 'Checks',
-  check1: 'Two atoms are bonded when their distance is at most 1.2 times the sum of their covalent radii. Contacts of the metals of groups 1 and 2 are drawn as dashed lines, as ionic contacts. Pairs of atoms closer than 0.5 Å and atoms bonded to no other atom are reported.',
+  check1: 'Two atoms are bonded when their distance is at most 1.2 times the sum of their covalent radii. Contacts of Li, Na, K, Rb, Cs, Mg, Ca, Sr and Ba are drawn as dashed lines, as ionic contacts. Pairs of atoms closer than 0.5 Å and atoms bonded to no other atom are reported.',
   check2: 'The formula and molecular weight are computed from the atoms in the coordinates; the molecular weight uses the CIAAW abridged standard atomic weights.',
   check3: 'Bond orders and formal charges are assigned from the charge and multiplicity as in xyz2mol (Kim and Kim, 2015) and used in the 3D view and when saving as MOL, SDF, or MOL2. For structures that cannot be assigned, the reason is shown and these formats are not saved.',
   sources: 'Sources and licenses',

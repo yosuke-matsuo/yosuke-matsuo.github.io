@@ -1,14 +1,14 @@
 // Coord3D: the page. Reading is in parse.js, checks in analyze.js, files in export.js; this file shows them.
 // Pasted text and opened files are processed in the browser and sent nowhere: the page loads only its own files from
 // the same site and nothing from other hosts (checked by the tests).
-import { strings } from './text.js?v=20261220-9';
-import { parseCoordinates, plainTitle } from './parse.js?v=20261220-9';
-import { trimCif } from './formats.js?v=20261220-9';
-import { analyze, spinPossible, summarizeFixes, lineRanges, distance, angle, dihedral, mirrorImage, superpose } from './analyze.js?v=20261220-9';
-import { toXyz, toXyzAll, toGjf, toOrca, toCsv, toPdb, toMol, toSdf, toMol2, fileName, defaultName, gaussianUnits, orcaUnits } from './export.js?v=20261220-9';
-import { perceiveBondOrders, checkInputBonds } from './bondorder.js?v=20261220-9';
-import { Z_OF, vdwRadius } from './elements.js?v=20261220-9';
-import { paletteColor, setPngDpi } from './figure.js?v=20261220-9';
+import { strings } from './text.js?v=20261221-1';
+import { parseCoordinates, plainTitle } from './parse.js?v=20261221-1';
+import { trimCif } from './formats.js?v=20261221-1';
+import { analyze, spinPossible, summarizeFixes, lineRanges, distance, angle, dihedral, mirrorImage, superpose } from './analyze.js?v=20261221-1';
+import { toXyz, toXyzAll, toGjf, toOrca, toCsv, toPdb, toMol, toSdf, toMol2, fileName, defaultName, gaussianUnits, orcaUnits, gjfRoute } from './export.js?v=20261221-1';
+import { perceiveBondOrders, checkInputBonds } from './bondorder.js?v=20261221-1';
+import { Z_OF, vdwRadius } from './elements.js?v=20261221-1';
+import { paletteColor, setPngDpi } from './figure.js?v=20261221-1';
 
 const $ = id => document.getElementById(id);
 const lang = document.documentElement.lang === 'en' ? 'en' : 'ja';
@@ -39,14 +39,17 @@ let edited = false;
 // bond orders and formal charges of each structure, for the charge and multiplicity they were found with
 let perceptions = [];
 const MAX_PERCEIVE = 1000;
+// an error in the search is shown as a structure whose bond orders were not found, not as a page that stops
+// (`fail`: the value returned instead)
+function tryPerceive(f, fail = { ok: false, reason: 'failed' }) { try { return f(); } catch (e) { console.error(e); return fail; } }
 function perceived(i) {
   const q = charges[i], m = mults[i], key = `${q} ${m}`, s = result.structures[i];
   if (perceptions[i]?.key !== key) {
     const r = !Number.isInteger(q) || !Number.isInteger(m) || m < 1 ? { ok: false, reason: 'input' }
-      : s.atoms.length > MAX_PERCEIVE ? { ok: false, reason: 'tooComplex' } : perceiveBondOrders(s.atoms, analyses[i].bonds, q, m);
+      : s.atoms.length > MAX_PERCEIVE ? { ok: false, reason: 'tooComplex' } : tryPerceive(() => perceiveBondOrders(s.atoms, analyses[i].bonds, q, m));
     // a MOL/SDF file with a bond table: a result that contradicts it is not used
-    const c = r.ok ? checkInputBonds(analyses[i].bonds, s.input, r, q, s.atoms) : null;
-    perceptions[i] = { key, r: c ? { ok: false, conflict: c } : r };
+    const c = r.ok ? tryPerceive(() => checkInputBonds(analyses[i].bonds, s.input, r, q, s.atoms), 'failed') : null;
+    perceptions[i] = { key, r: c === 'failed' ? { ok: false, reason: 'failed' } : c ? { ok: false, conflict: c } : r };
   }
   return perceptions[i].r;
 }
@@ -395,8 +398,9 @@ document.addEventListener('keydown', e => {
 $('fullScreen').onclick = () => toggleFull();
 // the mirror image of the structure shown, added as another structure
 $('mirror').onclick = () => {
-  edited = true;
+  if (!fresh()) return;
   const s = structure(); if (!s) return;
+  edited = true;
   const m = { ...mirrorImage(s), made: true }, i = result.structures.length;
   result.structures.push(m); analyses.push(analyze(m)); names.push(t.mirrorName(label(current))); charges.push(charges[current]); mults.push(mults[current]);
   renderStructures(); select(i); status(t.mirrorDone);
@@ -422,9 +426,9 @@ async function joinPng(uris) {
   const g = canvas.getContext('2d'); g.drawImage(a, 0, 0); g.drawImage(b, below ? 0 : a.width, below ? a.height : 0);
   return canvas.toDataURL('image/png');
 }
-const pngName = () => fileName(label(current), defaultName(current)) + (sideShown() ? `_${fileName(label(compareWith), defaultName(compareWith))}` : '') + '.png';
+const pngName = () => fileName(fileLabel(current), defaultName(current)) + (sideShown() ? `_${fileName(fileLabel(compareWith), defaultName(compareWith))}` : '') + '.png';
 $('savePng').onclick = async () => {
-  fresh();
+  if (!fresh()) return;
   if (!viewer || !structure()) return;
   viewer.render(); const name = pngName();
   if (!sideShown()) { download(name, viewer.pngURI()); return; }
@@ -452,7 +456,7 @@ function largePng(v = viewer, el = $('viewer')) {
   return uri || v.pngURI();
 }
 $('savePngLarge').onclick = async () => {
-  fresh();
+  if (!fresh()) return;
   if (!viewer || !structure()) return;
   const name = pngName(), uri = sideShown() ? await joinPng([largePng(), largePng(viewer2, $('viewer2'))]) : largePng();
   const bin = atob(uri.split(',')[1]), bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
@@ -462,24 +466,25 @@ const EXT = { xyz: 'xyz', gjf: 'gjf', orca: 'inp', csv: 'csv', pdb: 'pdb', mol: 
 const WITH_ORDERS = ['mol', 'sdf', 'mol2'];
 // { text } or { error } for the selected structure and format
 function output() {
-  const s = structure(); if (!s) return { text: '' };
+  const s = structure(); if (!s) return { error: '' };
   // the unit of the coordinates is not clear (nm, pm, or two units given): nothing is written
   if (s.unitProblem) return { error: t.unitProblemSave };
-  const f = settings.format, name = fileLabel(current), bonds = analyses[current].bonds;
+  // (MOL, SDF, MOL2, PDB and XYZ are in angstrom: a unit in the name that is not angstrom is left out of the title)
+  const f = settings.format, name = fileLabel(current), title = plainTitle(name, 'angstrom'), bonds = analyses[current].bonds;
   const opt = { charge: charges[current], mult: mults[current], route: settings.route, keywords: settings.keywords };
   if ((f === 'gjf' || f === 'orca') && !(Number.isInteger(opt.charge) && Number.isInteger(opt.mult) && opt.mult >= 1)) return { error: t.spinInput };
   if (WITH_ORDERS.includes(f)) {
     const bo = perceived(current);
     if (!bo.ok) return { error: bo.conflict ? t.boConflict(bo.conflict, s.atoms) : t.boFailed(bo.reason, bo.sym) };
-    const text = f === 'mol2' ? toMol2(s, name, bonds, bo) : f === 'sdf' ? toSdf([{ structure: s, name, bonds, perceived: bo }]) : toMol(s, name, bonds, bo);
+    const text = f === 'mol2' ? toMol2(s, title, bonds, bo) : f === 'sdf' ? toSdf([{ structure: s, name: title, bonds, perceived: bo }]) : toMol(s, title, bonds, bo);
     return text == null ? { error: t.molRange } : { text };
   }
-  if (f === 'pdb') { const text = toPdb(s, name, bonds); return text == null ? { error: t.pdbRange } : { text }; }
+  if (f === 'pdb') { const text = toPdb(s, title, bonds); return text == null ? { error: t.pdbRange } : { text }; }
   // a unit in the name that is not the unit written ("H2 (Bohr)" over coordinates in angstrom) is left out of the title,
   // so that the file is not read in that unit again
   if (f === 'orca') { const text = toOrca(s, plainTitle(name, orcaUnits(opt.keywords)), opt); return text == null ? { error: t.orcaUnits } : { text }; }
-  if (f === 'gjf') { const text = toGjf(s, plainTitle(name, gaussianUnits(String(opt.route || '').replace(/^[^#]*(?=#)/, '')) || 'angstrom'), opt); return text == null ? { error: t.gjfRoute } : { text }; }
-  return { text: f === 'csv' ? toCsv([s], [name]) : toXyz(s, plainTitle(name, 'angstrom')) };
+  if (f === 'gjf') { const text = toGjf(s, plainTitle(name, gaussianUnits(gjfRoute(opt.route)?.route || '') || 'angstrom'), opt); return text == null ? { error: t.gjfRoute } : { text }; }
+  return { text: f === 'csv' ? toCsv([s], [name]) : toXyz(s, title) };
 }
 function renderSave() {
   const s = structure(); if (!s) return;
@@ -515,11 +520,11 @@ function renderSave() {
 }
 // every structure with whether it can be written to SDF (bond orders found, within V2000)
 function sdfItems() {
-  return result.structures.map((s, i) => { const x = { structure: s, name: fileLabel(i), bonds: analyses[i].bonds, perceived: perceived(i), index: i }; x.ok = !s.unitProblem && x.perceived.ok && toSdf([x]) != null; return x; });
+  return result.structures.map((s, i) => { const x = { structure: s, name: plainTitle(fileLabel(i), 'angstrom'), bonds: analyses[i].bonds, perceived: perceived(i), index: i }; x.ok = !s.unitProblem && x.perceived.ok && toSdf([x]) != null; return x; });
 }
-$('saveFile').onclick = () => { fresh(); const out = output(); if (structure() && out.text != null) download(`${fileName(label(current), defaultName(current))}.${EXT[settings.format]}`, out.text, settings.format === 'csv' ? 'text/csv' : 'text/plain'); };
+$('saveFile').onclick = () => { if (!fresh()) return; const out = output(); if (structure() && out.text != null) download(`${fileName(fileLabel(current), defaultName(current))}.${EXT[settings.format]}`, out.text, settings.format === 'csv' ? 'text/csv' : 'text/plain'); };
 $('saveAll').onclick = () => {
-  fresh();
+  if (!fresh() || !result.structures.length) return;
   const all = result.structures.map((s, i) => fileLabel(i));
   if (result.structures.some(s => s.unitProblem) && settings.format !== 'sdf') return;
   if (settings.format === 'csv') { download('structures.csv', toCsv(result.structures, all), 'text/csv'); return; }
@@ -531,8 +536,8 @@ $('saveAll').onclick = () => {
   if (items.length < all.length) status(t.sdfSome(items.length, all.length), true);
 };
 $('copyText').onclick = async () => {
-  fresh();
-  const text = output().text; if (text == null) return;
+  if (!fresh()) return;
+  const text = output().text; if (text == null || !structure()) return;
   try { await navigator.clipboard.writeText(text); status(t.copied); }
   catch (e) {
     // without the Clipboard API: copy from a temporary text box (the file contents may be folded away and not selectable)
@@ -541,10 +546,10 @@ $('copyText').onclick = async () => {
     status(ok ? t.copied : t.copyFailed, !ok);
   }
 };
-$('name').oninput = () => { edited = true; names[current] = $('name').value; if (compared()) showCompare(comparedAtoms(), sideShown()); const b = $('structureTable').tBodies[0].rows[current]; if (b) b.querySelector('.select').textContent = label(current); const o = $('structureSelect').options[current]; if (o) o.textContent = label(current); renderHead(); status(''); renderSave(); };
+$('name').oninput = () => { if (pending) { const v = $('name').value; read(); $('name').value = v; } edited = true; names[current] = $('name').value; renderReport(); if (compared()) showCompare(comparedAtoms(), sideShown()); const b = $('structureTable').tBodies[0].rows[current]; if (b) b.querySelector('.select').textContent = label(current); const o = $('structureSelect').options[current]; if (o) o.textContent = label(current); renderHead(); status(''); renderSave(); };
 $('format').onchange = () => { settings.format = $('format').value; saveSettings(); status(''); renderSave(); };
-$('charge').oninput = () => { edited = true; charges[current] = $('charge').value.trim() === '' ? NaN : Number($('charge').value); renderSave(); draw(false); };
-$('mult').oninput = () => { edited = true; mults[current] = $('mult').value.trim() === '' ? NaN : Number($('mult').value); renderSave(); draw(false); };
+$('charge').oninput = () => { if (pending) { const v = $('charge').value; read(); $('charge').value = v; } edited = true; charges[current] = $('charge').value.trim() === '' ? NaN : Number($('charge').value); renderSave(); draw(false); };
+$('mult').oninput = () => { if (pending) { const v = $('mult').value; read(); $('mult').value = v; } edited = true; mults[current] = $('mult').value.trim() === '' ? NaN : Number($('mult').value); renderSave(); draw(false); };
 $('route').oninput = () => { settings.route = $('route').value; saveSettings(); renderSave(); };
 $('keywords').oninput = () => { settings.keywords = $('keywords').value; saveSettings(); renderSave(); };
 
@@ -552,7 +557,7 @@ $('keywords').oninput = () => { settings.keywords = $('keywords').value; saveSet
 const formulaHtml = comp => comp.map(([s, n]) => s + (n > 1 ? `<sub>${n}</sub>` : '')).join('');
 const some = (list, limit = 8) => list.slice(0, limit).join(lang === 'ja' ? '、' : ', ') + (list.length > limit ? ' …' : '');
 function unitText(s) {
-  if ($('unit').value !== 'auto') return t.unitForced(s.unit === 'bohr' ? 'Bohr' : 'Å');
+  if ($('unit').value !== 'auto' && !s.unitFixed) return t.unitForced(s.unit === 'bohr' ? 'Bohr' : 'Å');
   return s.unitProblem ? t.unitUnclear : s.unit === 'bohr' ? t.unitStatedBohr : s.unit === 'nm' || s.unit === 'pm' ? t.unitStatedNm(s.unit) : s.unitStated ? t.unitStatedA : t.unitAssumed;
 }
 function notesOf(i) {
@@ -624,7 +629,9 @@ function renderReport() {
     else if (x.kind === 'sideBySide') strong.push((x.chosen ? t.warnSideBySideSplit(x.from, x.to, x.cols) : x.separate ? t.warnSideBySideSeparate(x.from, x.to, x.cols) : t.warnSideBySide(x.from, x.to, x.cols, x.atoms)) + t.columnsHint);
     else if (x.kind === 'columnSuspect') strong.push(t.warnColumnSuspect(x.from, x.to));
     else if (x.kind === 'zInteger') strong.push(t.warnZInteger(x.from, x.to, x.count));
+    else if (x.kind === 'readError') strong.push(t.readError);
     else if (x.kind === 'pdbName') strong.push(t.warnPdbName(label(x.structure), x.names.join(', ')));
+    else if (x.kind === 'labelOne') strong.push(t.warnLabelOne(label(x.structure), x.names.join(', ')));
     else if (x.kind === 'unitProblem') strong.push(t.warnUnitProblem(label(x.structure), x.unit, x.line, x.text));
     else if (x.kind === 'doubleSpaced') plain.push(t.warnDoubleSpaced);
     else if (x.kind === 'flat') strong.push(t.warnFlat(label(x.structure)));
@@ -639,7 +646,7 @@ function renderReport() {
     if (result.structures.some(s => s.unit === 'bohr')) plain.push(t.warnBohr);
     if (result.structures.some(s => s.unit === 'nm' || s.unit === 'pm')) plain.push(t.warnNm);
     if (result.structures.some(s => !s.unitStated && !s.unitProblem)) plain.push(t.warnUnitAssumed);
-  } else if ($('unit').value === 'bohr' && n) plain.push(t.warnBohr);
+  } else if (result.structures.some(s => s.unit === 'bohr')) plain.push(t.warnBohr);
   reportNotes = strong.length + plain.length + (result.unread.length ? 1 : 0); reportStrong = strong.length > 0 || result.unread.length > 0;
   $('warnings').innerHTML = strong.map(x => `<li class="strong">${esc(x)}</li>`).join('') + plain.map(x => `<li>${esc(x)}</li>`).join('');
   $('unreadBox').hidden = !result.unread.length;
@@ -668,7 +675,9 @@ function read() {
   const text = $('paste').value, lost = edited; edited = false;
   // the note on a structure of a paper applies only while its text is in the box
   if (text !== sharedText) $('sharedNote').hidden = true;
-  result = parseCoordinates(text, { unit: $('unit').value, columns: $('columns').value });
+  // an error in reading leaves no structure (not the structures read before, which could then be saved as this input's)
+  try { result = parseCoordinates(text, { unit: $('unit').value, columns: $('columns').value }); }
+  catch (e) { result = { structures: [], fixes: [], unread: [], ignored: [], notices: [{ kind: 'readError' }], lines: text.split('\n').length }; }
   // the choice for side-by-side tables is shown while such a table is read or a choice is set
   $('columnsField').hidden = !result.notices.some(x => x.kind === 'sideBySide') && $('columns').value === 'auto';
   analyses = result.structures.map(analyze); perceptions = [];
@@ -692,7 +701,13 @@ $('compareMode').onchange = () => { compareMode = $('compareMode').value; draw(t
 $('linkViews').onchange = () => { if ($('linkViews').checked) matchSecond(); };
 let timer = 0, pending = false;
 // a save or copy right after the input was changed reads it first, so that what is saved is what was typed
-function fresh() { if (pending) read(); }
+// While a file is being read, nothing is saved or copied (it would be the structure shown before the file): false.
+function fresh() {
+  if (fileBusy && fileBusy === loading) { status(t.fileReading, true); return false; }
+  if (pending) read();
+  return true;
+}
+let fileBusy = 0;
 // files are read asynchronously: typing, clearing, an example or another file makes a pending read stale
 let loading = 0;
 $('paste').addEventListener('input', () => { loading++; pending = true; $('fileStatus').textContent = ''; clearTimeout(timer); timer = setTimeout(read, 200); });
@@ -708,7 +723,10 @@ const MAX_BYTES = 10 * 1024 * 1024, MAX_CIF_BYTES = 50 * 1024 * 1024;
 const isCif = f => /\.(?:mm)?cif$/i.test(f.name);
 async function openFiles(files, append = false) {
   const list = [...files]; if (!list.length) return;
-  const me = ++loading;
+  const me = ++loading; fileBusy = me;
+  try { await readFiles(list, append, me); } finally { if (fileBusy === me) fileBusy = 0; }
+}
+async function readFiles(list, append, me) {
   const out = append && $('addDialog').open ? $('addStatus') : $('fileStatus'); out.classList.remove('error'); out.textContent = '';
   // a failed read leaves the input as it was; a stale one (something newer was chosen) is ignored
   const fail = text => { if (me !== loading) return; out.textContent = text; out.classList.add('error'); };
@@ -744,9 +762,10 @@ async function openFiles(files, append = false) {
 function appendInput(block) {
   // counted from the block itself: structures made in the page (mirror images) are not in the text, and reading it
   // again drops them, so the count before and after cannot be compared
-  const added = parseCoordinates(block, { unit: $('unit').value, columns: $('columns').value }).structures.length;
+  let added = 0;
+  try { added = parseCoordinates(block, { unit: $('unit').value, columns: $('columns').value }).structures.length; } catch (e) { added = 0; }
   if (!added) return 0;
-  fresh();
+  if (pending) read();
   const cur = current, lost = edited, old = $('paste').value.replace(/\s+$/, '');
   // the structures read from the text keep their names, charges and multiplicities, and the structures made in the page
   // (mirror images) are put back after the ones added
@@ -759,7 +778,7 @@ function appendInput(block) {
   if (kept) {
     fromText.forEach((x, i) => { names[i] = x.name; charges[i] = x.q; mults[i] = x.m; });
     for (const x of made) { result.structures.push(x.s); analyses.push(x.an); names.push(x.name); charges.push(x.q); mults.push(x.m); }
-    renderStructures();
+    renderStructures(); renderReport();
   }
   edited = lost && kept;
   if (n0 > 0) {
@@ -913,14 +932,14 @@ $('paste').addEventListener('input', () => { beforeExample = null; $('exampleUnd
 // Structures from the owner's published papers, opened by a link from the publications page (?s=name). Only the names
 // listed here are loaded, from files of this site. &compare=2 (&layout=overlay) compares the first structure with another.
 const SHARED = {
-  'epicatechin-trimer': { doi: '10.1002/ejoc.202001579', source: 'Eur. J. Org. Chem. 2021, 777–781', load: () => import('./structures/epicatechin-trimer.js?v=20261220-9') },
-  'vescalagin': { doi: '10.1021/ol503212v', source: 'Org. Lett. 2015, 17, 46–49', load: () => import('./structures/vescalagin.js?v=20261220-9') },
-  'castalagin': { doi: '10.1021/ol503212v', source: 'Org. Lett. 2015, 17, 46–49', load: () => import('./structures/castalagin.js?v=20261220-9') },
-  'theacitrins': { doi: '10.1021/acs.jnatprod.5b00832', source: 'J. Nat. Prod. 2016, 79, 189–195', load: () => import('./structures/theacitrins.js?v=20261220-9') },
-  'goupiolone-b': { doi: '10.1002/anie.201706532', source: 'Angew. Chem. Int. Ed. 2017, 56, 11855–11859', load: () => import('./structures/goupiolone-b.js?v=20261220-9') },
-  'davidiin': { doi: '10.1039/d5nj01278c', source: 'New J. Chem. 2025, 49, 11068–11079', load: () => import('./structures/davidiin.js?v=20261220-9') },
-  'punicafolin': { doi: '10.1039/d5nj01278c', source: 'New J. Chem. 2025, 49, 11068–11079', load: () => import('./structures/punicafolin.js?v=20261220-9') },
-  'mallotusinin': { doi: '10.1021/acs.jnatprod.5c01064', source: 'J. Nat. Prod. 2026, 89, 64–72', load: () => import('./structures/mallotusinin.js?v=20261220-9') },
+  'epicatechin-trimer': { doi: '10.1002/ejoc.202001579', source: 'Eur. J. Org. Chem. 2021, 777–781', load: () => import('./structures/epicatechin-trimer.js?v=20261221-1') },
+  'vescalagin': { doi: '10.1021/ol503212v', source: 'Org. Lett. 2015, 17, 46–49', load: () => import('./structures/vescalagin.js?v=20261221-1') },
+  'castalagin': { doi: '10.1021/ol503212v', source: 'Org. Lett. 2015, 17, 46–49', load: () => import('./structures/castalagin.js?v=20261221-1') },
+  'theacitrins': { doi: '10.1021/acs.jnatprod.5b00832', source: 'J. Nat. Prod. 2016, 79, 189–195', load: () => import('./structures/theacitrins.js?v=20261221-1') },
+  'goupiolone-b': { doi: '10.1002/anie.201706532', source: 'Angew. Chem. Int. Ed. 2017, 56, 11855–11859', load: () => import('./structures/goupiolone-b.js?v=20261221-1') },
+  'davidiin': { doi: '10.1039/d5nj01278c', source: 'New J. Chem. 2025, 49, 11068–11079', load: () => import('./structures/davidiin.js?v=20261221-1') },
+  'punicafolin': { doi: '10.1039/d5nj01278c', source: 'New J. Chem. 2025, 49, 11068–11079', load: () => import('./structures/punicafolin.js?v=20261221-1') },
+  'mallotusinin': { doi: '10.1021/acs.jnatprod.5c01064', source: 'J. Nat. Prod. 2026, 89, 64–72', load: () => import('./structures/mallotusinin.js?v=20261221-1') },
 };
 async function openShared() {
   const q = new URLSearchParams(location.search), key = q.get('s');

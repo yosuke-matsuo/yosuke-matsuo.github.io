@@ -1,8 +1,16 @@
 // Files written by Coord3D: XYZ, Gaussian input, ORCA input, CSV, PDB, MOL, SDF, MOL2. Coordinates are in angstrom.
-import { BOHR } from './elements.js?v=20261220-9';
-const num = (v, d = 8, w = 16) => (Object.is(Number(v.toFixed(d)), -0) ? 0 : v).toFixed(d).padStart(w);
+import { BOHR } from './elements.js?v=20261221-1';
+// (a value too long for its field is still set off by a space: "Cl -900000.00000000 -900000.00000000")
+const num = (v, d = 8, w = 16) => ' ' + (Object.is(Number(v.toFixed(d)), -0) ? 0 : v).toFixed(d).padStart(w - 1);
 const sym = a => a.sym.padEnd(2);
 const oneLine = s => String(s || '').replace(/\s+/g, ' ').trim();
+
+// A title for formats that take ASCII only (MOL, SDF, PDB, MOL2): superscript and subscript digits, primes, dashes and
+// letters with marks become their ASCII forms (Davidiin ¹C₄ -> Davidiin 1C4, Å -> A), Greek letters their names; what
+// is left outside ASCII becomes "?".
+const GREEK = { α: 'alpha', β: 'beta', γ: 'gamma', δ: 'delta', ε: 'epsilon', ζ: 'zeta', η: 'eta', θ: 'theta', κ: 'kappa', λ: 'lambda', μ: 'mu', ν: 'nu', ξ: 'xi', π: 'pi', ρ: 'rho', σ: 'sigma', τ: 'tau', φ: 'phi', χ: 'chi', ψ: 'psi', ω: 'omega', Δ: 'Delta', Ω: 'Omega' };
+const asciiTitle = name => oneLine(name).replace(/[‐-―−]/g, '-').replace(/[′‘’]/g, "'").replace(/[″“”]/g, '"').replace(/[αβγδεζηθκλμνξπρστφχψωΔΩ]/g, c => GREEK[c])
+  .normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^\x20-\x7E]/g, '?');
 
 export const defaultName = index => `structure-${index + 1}`;
 
@@ -24,16 +32,20 @@ export const toXyzAll = (structures, names) => structures.map((s, i) => toXyz(s,
 // Units=Ang): 'bohr', 'angstrom', 'conflict' (both) or null when the keyword is absent. Commas may already be spaces.
 // A comment (from ! to the end of the line) is not read.
 export function gaussianUnits(route) {
-  const m = /\bunits\s*(?:=\s*(\([^)]*\)|[^\s/()]+)|(\([^)]*\)))/i.exec(String(route).replace(/!.*/g, ''));
-  if (!m) return null;
-  const opts = (m[1] || m[2]).replace(/[()]/g, ' '), au = /\bau\b/i.test(opts), ang = /\bang\b/i.test(opts);
+  // (every Units keyword counts: "Units=AU Units=Ang" gives both)
+  const all = [...String(route).replace(/!.*/g, '').matchAll(/\bunits\s*(?:=\s*(\([^)]*\)|[^\s/()]+)|(\([^)]*\)))/gi)];
+  if (!all.length) return null;
+  const opts = all.map(m => (m[1] || m[2]).replace(/[()]/g, ' ')).join(' '), au = /\bau\b/i.test(opts), ang = /\bang\b/i.test(opts);
   return au && ang ? 'conflict' : au ? 'bohr' : ang ? 'angstrom' : null;
 }
 
 // Gaussian input: route, blank, title, blank, charge and multiplicity, atoms, blank.
 // With Units=AU in the route, the coordinates are written in Bohr; with both AU and Ang the unit is unclear and null
-// is returned. Link 0 commands typed before the route ("%nprocshared=8 # opt") are written on lines of their own.
-export function toGjf(structure, name, { route, charge = 0, mult = 1 }) {
+// is returned. Link 0 commands typed before the route ("%nprocshared=8 # opt") are written on lines of their own. A title
+// starting with ! (a comment for Gaussian), @ (a file to include) or # is written without them.
+// The route as written to the file and the Link 0 commands before it: { link0, route }, or null when a word before the
+// route is not a Link 0 command.
+export function gjfRoute(route) {
   let r = oneLine(route) || '#', link0 = [];
   if (r.startsWith('%')) {
     const h = r.indexOf('#');
@@ -41,10 +53,15 @@ export function toGjf(structure, name, { route, charge = 0, mult = 1 }) {
     r = h < 0 ? '#' : r.slice(h);
     if (link0.some(x => !x.startsWith('%'))) return null;
   }
+  return { link0, route: r.startsWith('#') ? r : '# ' + r };
+}
+export function toGjf(structure, name, { route, charge = 0, mult = 1 }) {
+  const g = gjfRoute(route); if (!g) return null;
+  const { link0, route: r } = g;
   const u = gaussianUnits(r);
   if (u === 'conflict') return null;
   const k = u === 'bohr' ? 1 / BOHR : 1;
-  return [...link0, r.startsWith('#') ? r : '# ' + r, '', oneLine(name) || 'Title', '', `${charge} ${mult}`, ...structure.atoms.map(a => ` ${sym(a)}${num(a.x * k)}${num(a.y * k)}${num(a.zc * k)}`), '', ''].join('\n');
+  return [...link0, r, '', oneLine(name).replace(/^[!@#\s]+/, '') || 'Title', '', `${charge} ${mult}`, ...structure.atoms.map(a => ` ${sym(a)}${num(a.x * k)}${num(a.y * k)}${num(a.zc * k)}`), '', ''].join('\n');
 }
 
 // Unit of the coordinates set on an ORCA keyword line: 'bohr' with Bohrs, 'angstrom' with Angs or neither,
@@ -69,7 +86,7 @@ const csvCell = v => (/[",\n\r]/.test(String(v)) ? `"${String(v).replace(/"/g, '
 // CSV: one row per atom. Names starting with = + - @ get a leading apostrophe so that spreadsheets do not run them.
 export function toCsv(structures, names) {
   const rows = [['structure', 'atom', 'element', 'atomic_number', 'x_angstrom', 'y_angstrom', 'z_angstrom']];
-  structures.forEach((s, k) => s.atoms.forEach((a, i) => rows.push([/^[=+\-@]/.test(oneLine(names[k])) ? "'" + oneLine(names[k]) : oneLine(names[k]), i + 1, a.sym, a.z, num(a.x, 8, 0), num(a.y, 8, 0), num(a.zc, 8, 0)])));
+  structures.forEach((s, k) => s.atoms.forEach((a, i) => rows.push([/^[=+\-@]/.test(oneLine(names[k])) ? "'" + oneLine(names[k]) : oneLine(names[k]), i + 1, a.sym, a.z, num(a.x, 8, 0).trim(), num(a.y, 8, 0).trim(), num(a.zc, 8, 0).trim()])));
   return rows.map(r => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
 }
 
@@ -83,7 +100,7 @@ export function toPdb(structure, name, bonds) {
   if (atoms.length > 99999 || atoms.some(a => [a.x, a.y, a.zc].some(v => !Number.isFinite(v) || f3(v).length > 8))) return null;
   let count = {}, residue = 1;
   const lines = [];
-  const title = oneLine(name).replace(/[^\x20-\x7E]/g, '?').slice(0, 70);
+  const title = asciiTitle(name).slice(0, 70);
   if (title) lines.push(('COMPND    ' + title).padEnd(80).trimEnd());
   atoms.forEach((a, i) => {
     const el = a.sym.toUpperCase();
@@ -109,7 +126,7 @@ export function toMol(structure, name, bonds, { orders, charges }) {
   const f4 = v => (Object.is(Number(v.toFixed(4)), -0) ? 0 : v).toFixed(4).padStart(10);
   if (atoms.length > 999 || bonds.length > 999 || atoms.some(a => [a.x, a.y, a.zc].some(v => !Number.isFinite(v) || f4(v).length > 10))) return null;
   const p3 = v => String(v).padStart(3);
-  const lines = [oneLine(name).replace(/[^\x20-\x7E]/g, '?').slice(0, 80), '  Coord3D' + ' '.repeat(11) + '3D', '',
+  const lines = [asciiTitle(name).slice(0, 80), '  Coord3D' + ' '.repeat(11) + '3D', '',
     `${p3(atoms.length)}${p3(bonds.length)}  0  0  0  0  0  0  0  0999 V2000`];
   for (const a of atoms) lines.push(`${f4(a.x)}${f4(a.y)}${f4(a.zc)} ${a.sym.padEnd(3)} 0  0  0  0  0  0  0  0  0  0  0  0`);
   bonds.forEach(([i, j], k) => lines.push(`${p3(i + 1)}${p3(j + 1)}${p3(orders[k])}  0`));
@@ -216,7 +233,7 @@ export function toMol2(structure, name, bonds, { orders, charges }) {
   const arAtom = new Set(), arBond = new Set();
   for (const ring of aromaticRings(atoms, nb)) ring.forEach((i, k) => { const j = ring[(k + 1) % 6]; arAtom.add(i); arBond.add(i < j ? `${i},${j}` : `${j},${i}`); });
   const typeOf = i => arAtom.has(i) && !charges[i] ? (atoms[i].sym === 'C' ? 'C.ar' : 'N.ar') : sybylType(i, atoms, nb, charges);
-  const title = oneLine(name).replace(/[^\x20-\x7E]/g, '?') || 'structure';
+  const title = asciiTitle(name) || 'structure';
   const lines = ['@<TRIPOS>MOLECULE', title, ` ${atoms.length} ${bonds.length} 1 0 0`, 'SMALL', 'NO_CHARGES', '', '@<TRIPOS>ATOM'];
   atoms.forEach((a, i) => {
     const n = (count[a.sym] = (count[a.sym] || 0) + 1);

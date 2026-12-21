@@ -13,7 +13,7 @@ Everything runs in the browser, and nothing you paste or open is sent anywhere.
 - Repair of text copied from PDF files: line breaks inside rows, minus signs, page numbers and running heads between rows, and side-by-side tables. Corrections and unreadable lines are listed
 - Reading MOL, SDF, MOL2, PDB, CIF (asymmetric unit only; symmetry operations are not applied), CML, cube, fchk, Molden and Chemical JSON files
 - Checks: bonds from interatomic distances (1.2 times the sum of the covalent radii; contacts of Li, Na, K, Rb, Cs, Mg, Ca, Sr and Ba are drawn as ionic contacts), pairs of atoms closer than 0.5 Å, atoms bonded to no other atom, formula and molecular weight
-- Bond orders and formal charges of closed-shell structures from the bonds and the charge, in the manner of xyz2mol; structures that cannot be assigned (open-shell structures, other elements, or multiple bonds that do not fit the geometry) are not saved as MOL, SDF or MOL2, and the reason is shown. MOL2 files are read by RDKit without their aromatic bond types, so MOL or SDF is better for RDKit
+- Bond orders and formal charges of closed-shell structures from the bonds and the charge, in the manner of xyz2mol; structures that cannot be assigned (open-shell structures, other elements, atoms with more neighbours than covered such as PF<sub>6</sub><sup>−</sup> and SF<sub>6</sub>, or multiple bonds that do not fit the geometry) are not saved as MOL, SDF or MOL2, and the reason is shown. RDKit does not read the formal charges that Coord3D writes in MOL2 files, so MOL or SDF is better for RDKit
 - Saving as XYZ, Gaussian input, ORCA input, CSV, PDB, MOL, SDF and MOL2, and as PNG images of the 3D view
 - Comparing two structures side by side or overlaid; when the elements are in the same order, the structures are superimposed and the RMSD of the non-hydrogen atoms (of all atoms if there are only hydrogen atoms) is shown
 
@@ -22,7 +22,7 @@ Internal coordinates (Z-matrix) and binary files (.chk and others) are not read.
 ## Methods and data
 
 - 3D view: 3Dmol.js 2.5.5 (Rego, N.; Koes, D. *Bioinformatics* **2015**, *31*, 1322–1324), bundled in `coord3d/vendor/`
-- Covalent radii: Cordero et al., *Dalton Trans.* **2008**, 2832–2838
+- Covalent radii: Cordero et al., *Dalton Trans.* **2008**, 2832–2838 (C: sp<sup>3</sup>; Mn, Fe, Co: low spin)
 - Radii of the space-filling view: Bondi, *J. Phys. Chem.* **1964**, *68*, 441–451 (H, C, N, O, F, P, S, Cl, Br and I; 1.80 Å for the other elements)
 - Standard atomic weights: CIAAW abridged values (2024)
 - Bohr radius: CODATA 2022
@@ -32,7 +32,7 @@ Internal coordinates (Z-matrix) and binary files (.chk and others) are not read.
 
 - `coord3d/`: the tool as published on the web (`index.html` in Japanese, `en/index.html` in English)
 - `coord3d/vendor/`: 3Dmol.js and its license notices, including those of the libraries bundled in it
-- `coord3d/structures/`: computed conformers from the SI of the author's papers, opened from links on the page (the source is given at the top of each file). These coordinates are not covered by the MIT License; cite the papers when you use them
+- `coord3d/structures/`: computed conformers from the SI of the author's papers, opened with a link such as `coord3d/?s=davidiin` (the source is given at the top of each file). These coordinates are not covered by the MIT License; cite the papers when you use them
 - `tests/`: tests of reading, checks, bond orders and written files (the page script `app.js` is tested in the browser in the website repository)
 - `package.json`: declares the JavaScript files as ES modules for the tests
 
