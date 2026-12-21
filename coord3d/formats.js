@@ -312,7 +312,10 @@ function readPdb(lines) {
       // written, is the last item of the line (Open Babel puts it in columns 76-77, not 77-78)
       const pqr = !/^\s*-?\d*\.\d{1,2}\s*-?\d*\.\d{1,2}\s*$/.test(L.slice(54, 66)) && /\d\.\d/.test(L.slice(54));
       const tail = L.slice(54).trim().split(/\s+/), lastItem = tail[tail.length - 1];
-      const sym = pqr ? (/^[A-Za-z]{1,2}$/.test(lastItem) ? lastItem : '') : L.slice(76, 78).trim();
+      // (an element in columns 77-78 after a blank column 76 is the element of a PDB record, also when the occupancy is
+      // blank and the line has a charge, "1-")
+      const fixed = L.slice(76, 78).trim(), fixedOk = L[75] === ' ' && /^[A-Za-z]{1,2}$/.test(fixed) && el(fixed) && !el(fixed).dummy;
+      const sym = pqr && !fixedOk ? (/^[A-Za-z]{1,2}$/.test(lastItem) ? lastItem : '') : fixed;
       if (/^[A-Za-z]{1,2}$/.test(sym) && el(sym) && !el(sym).dummy) e = el(sym);
       else if (!het && BIO_RESIDUES.has(res)) e = res === 'MSE' && /^SE/i.test(label) ? el('Se') : labelEl(label.replace(/^\d+/, '')[0] || '');
       else {

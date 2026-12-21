@@ -2411,6 +2411,15 @@ test('review 2: the compact atomArray of CML and cube files with grid vectors wr
   assert.notEqual(parseCoordinates(cube.replace('1 1 0 0\n', '1 0 0 0\n')).notices.find(n => n.kind === 'format')?.format, 'cube');
 });
 
+test('review 2 (Codex): the element column of a PDB record with a charge and a blank occupancy is not taken for PQR', () => {
+  const l1 = 'HETATM    1 CA   LIG A   1'.padEnd(30) + '   0.000   0.000   0.000' + '      ' + ' 20.00' + ''.padEnd(10) + ' C1-';
+  const l2 = 'HETATM    2  O1  LIG A   1'.padEnd(30) + '   1.200   0.000   0.000' + '  1.00' + ' 20.00' + ''.padEnd(10) + ' O  ';
+  assert.deepEqual(read2(`${l1}\n${l2}\nEND\n`)[0].atoms.map(a => a.sym), ['C', 'O']);
+  // (Open Babel's PQR, with the element in columns 76-77, is still read from the last item)
+  const q = 'ATOM      1  CL  LIG     1       0.000   0.000   0.000 -0.1000 1.7500     Cl\nATOM      2  C1  LIG     1       1.750   0.000   0.000  0.1000 1.7000     C\nEND\n';
+  assert.deepEqual(read2(q)[0].atoms.map(a => a.sym), ['Cl', 'C']);
+});
+
 test('review 2: bond orders', () => {
   const run = (t, q = 0) => { const s = read2(t)[0]; return perceiveBondOrders(s.atoms, analyze(s).bonds, q, 1); };
   // F with two neighbours, one of them a heteroatom: a failure, not an exception (Codex); nor for random small structures
