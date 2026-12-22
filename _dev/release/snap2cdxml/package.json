@@ -1,0 +1,6 @@
+{
+  "name": "snap2cdxml",
+  "version": "{{VERSION}}",
+  "private": true,
+  "license": "SEE LICENSE IN README.md"
+}

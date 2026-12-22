@@ -1,0 +1,29 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+type: software
+title: "Snap2CDXML"
+version: "{{VERSION}}"
+date-released: "{{DATE}}"
+authors:
+  - family-names: Matsuo
+    given-names: Yosuke
+    orcid: "https://orcid.org/0000-0002-6462-9727"
+    affiliation: "Kyushu University of Medical Science"
+license: MIT
+url: "https://yosuke-matsuo.github.io/snap2cdxml/"
+repository-code: "https://github.com/yosuke-matsuo/snap2cdxml"
+abstract: >-
+  A browser tool that converts an image of one chemical structure into CDXML
+  and MOL files that open in ChemDraw. It follows the drawing in the image:
+  the orientation, the layout of the atoms, wedged and hashed bonds, and
+  group labels. When the drawing cannot be followed, the structure is drawn in
+  a standard layout instead. All processing runs in the browser. Images are
+  recognized with the MolParser-Mobile-V2 model weights, which are bundled
+  under CC BY-NC-SA 4.0 and are not covered by the MIT License of the
+  Snap2CDXML code. Web version: https://yosuke-matsuo.github.io/snap2cdxml/
+keywords:
+  - chemical structure
+  - optical chemical structure recognition
+  - ChemDraw
+  - CDXML
+  - MOL file

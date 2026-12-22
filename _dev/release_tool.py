@@ -2,10 +2,10 @@
 
     python3 _dev/release_tool.py <tool> <output folder> <version> <release date YYYY-MM-DD>
 
-<tool> is hrms-calc or coord3d.
+<tool> is hrms-calc, coord3d or snap2cdxml.
 
 Copies the tool folder as published on the site, points the links that leave the tool folder (the site's top page and
-tool list) at the live site, adds the tool's tests, and writes README.md, CITATION.cff, package.json and LICENSE from
+tool list) at the live site, adds the tool's tests (none for snap2cdxml), and writes README.md, CITATION.cff, package.json and LICENSE from
 _dev/release/<tool>/ with the version and date filled in. The output folder must be empty or missing.
 """
 import re, shutil, sys
@@ -14,7 +14,9 @@ from pathlib import Path
 SITE = Path(__file__).resolve().parent.parent
 LIVE = 'https://yosuke-matsuo.github.io/'
 TOOLS = {'hrms-calc': {'tests': ['unit.test.mjs', 'features.test.mjs'], 'license': 'LICENSE.txt'},
-         'coord3d': {'tests': ['coord3d.test.mjs'], 'license': 'LICENSE.txt'}}
+         'coord3d': {'tests': ['coord3d.test.mjs'], 'license': 'LICENSE.txt'},
+         # developed in a separate repository; its MIT License is kept with the release files
+         'snap2cdxml': {'tests': [], 'license': '../_dev/release/snap2cdxml/LICENSE'}}
 
 
 def main(tool, out, version, date):
@@ -33,7 +35,7 @@ def main(tool, out, version, date):
         t = re.sub(r'(href|src)="' + re.escape(up) + r'([^"]*)"', lambda m: f'{m[1]}="{LIVE}{m[2]}"', t)
         if re.search(r'(href|src)="' + re.escape(up), t): sys.exit(f'link outside the tool left in {page}')
         page.write_text(t, encoding='utf-8')
-    (out / 'tests').mkdir(exist_ok=True)
+    if conf['tests']: (out / 'tests').mkdir(exist_ok=True)
     for f in conf['tests']: shutil.copy2(SITE / '_dev' / 'tests' / f, out / 'tests' / f)
     shutil.copy2(src / conf['license'], out / 'LICENSE')
     # package.json declares the .js files as ES modules, so that Node.js reads them as such in the tests
