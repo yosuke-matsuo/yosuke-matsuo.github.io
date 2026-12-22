@@ -107,6 +107,8 @@ function acsPreview(xml,highlight=[]){
    }
    return 0;
  }
+ // the dots of radicals
+ for(const e of root.querySelectorAll('page > fragment > graphic[SymbolType="Electron"]')){const [x,y]=e.getAttribute('BoundingBox').trim().split(/\s+/).map(Number);shapes.push('<circle cx="'+f(x)+'" cy="'+f(y)+'" r="1.1" fill="#000" stroke="none"/>');bound(x-1.2,y-1.2,2.4,2.4)}
  const drawn=[];
  for(const e of edges){
   const {a,b,len,u,v,display,order}=e;

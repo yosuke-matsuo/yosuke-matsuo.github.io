@@ -119,8 +119,10 @@ function outputs(rd,block,mol,core,count,style={}){
   try{q=rd.get_mol(block);t=rd.get_mol(smiles);const m=q&&t?JSON.parse(t.get_substruct_match(q)||'{}'):{};if(m.atoms?.[at]!==undefined)at=m.atoms[at];else fail('括弧の位置を確認できません。')}
   finally{q?.delete();t?.delete()}
   smiles+=' |Sg:n:'+at+':'+style.bracket.label+':ht|'}
+ // (M, any metal, is carried through as Lr)
+ smiles=smiles.replace(/\[Lr\]/g,'[*]');const molOut=molExport.replace(/^(M  V30 \d+ )Lr /gm,'$1* ').replace(/^(.{31})Lr/gm,'$1* ');
  const svg=acsPreview(cdxml);
- return {cdxml,svg,smiles,molExport,core,hcl:count,style,hasMe:methyl,bridges:sites.length,added:draw.added,abbrs:(style.groups||[]).length};
+ return {cdxml,svg,smiles,molExport:molOut,core,hcl:count,style,hasMe:methyl,bridges:sites.length,added:draw.added,abbrs:(style.groups||[]).length};
 }
 // Suppress thin worksheet borders only during alignment. Retain the complete image for recognition.
 function cleanAlignment(img,salt){

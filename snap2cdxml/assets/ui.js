@@ -235,7 +235,8 @@ async function handle(file,label){
     el('given').hidden=false;el('givenSmiles').value='';
     let misses=0,err;
     // the drawing is read first: NC and CN labels joined at N make the nitriles of the candidates isocyanides
-    try{lastTrace=partLabels(sugarLabels(strokeLabels(traceImage(work))))}catch{lastTrace=null}
+    const readTrace=zoom=>{try{return readLabels(traceImage(work,zoom))}catch{return null}};
+    lastTrace=readTrace(1);
     try{const c=cyanoLabels(lastTrace);ISO_HINT=c.nitrile?0:c.iso}catch{ISO_HINT=0}
     const add=r=>{if(!rows.some(m=>m.smiles===r.smiles))rows.push(r)};
     for(const [i,pic] of [work,square(work)].entries()){
@@ -272,16 +273,20 @@ async function handle(file,label){
     // A second, independent reading: the structure built from the lines and letters of the drawing alone.
     // It exists only when every mark beside the structure is accounted for (buildFromTrace).
     let built=null;
-    if(BUILT_AUTO)try{const {rd}=await ready;const b=buildFromTrace(lastTrace,rd);if(b){lastTrace.built=b;built=convertBuilt(rd,b);built.from=b.block;built.wavy=b.wavy}}catch{}
+    if(BUILT_AUTO)try{const {rd}=await ready;let b=buildFromTrace(lastTrace,rd);
+      // (nothing built: the drawing is looked at once more, larger, for letters too small to be read)
+      for(const zoom of b?[]:[1.6,2.2]){const t=readTrace(zoom);if(!t)continue;const c=buildFromTrace(t,rd);if(c&&!lostInk(lastTrace,t)&&!lettersMissed(c.smiles,rows)){lastTrace=t;b=c;break}}
+      if(b){lastTrace.built=b;built=convertBuilt(rd,b);built.from=b.block;built.wavy=b.wavy;built.radicals=b.radicals}}catch{}
     ISO_HINT=0;
     if(!rows.length&&!built)throw err;
     const same=built?rows.findIndex(r=>genericKey(r)===genericKey(built)):-1,alone=built&&!rows.length;
     // the skeleton without stereo marks, written again by RDKit ([C@H] stripped to [CH] is not C)
     // the same atoms joined the same way, whatever the elements and bond orders, and the same formula
-    const sameSkeleton=(x,y)=>{const rd=built.rd,canon=z=>{let m;try{m=rd.get_mol(z);return m&&m.is_valid()?m.get_smiles():null}catch{return null}finally{m?.delete()}},
+    // (more: y has further double bonds, two hydrogens fewer for each)
+    const sameSkeleton=(x,y,more=false)=>{const rd=built.rd,canon=z=>{let m;try{m=rd.get_mol(z);return m&&m.is_valid()?m.get_smiles():null}catch{return null}finally{m?.delete()}},
       mw=z=>{let m;try{m=rd.get_mol(z);return m&&m.is_valid()?JSON.parse(m.get_descriptors()).exactmw:NaN}catch{return NaN}finally{m?.delete()}},
       skel=z=>{z=canon(z);return z&&canon(z.replace(/\[[^\]]*\]/g,'C').replace(/Cl|Br/g,'C').replace(/[A-Z]/g,'C').replace(/[a-z]/g,'C').replace(/[=#@\/\\]/g,''))};
-      const a=skel(x),b=skel(y);return !!a&&a===b&&canon(x)!==canon(y)&&Math.abs(mw(x)-mw(y))<1e-3};
+      const a=skel(x),b=skel(y);return !!a&&a===b&&canon(x)!==canon(y)&&(more?(k=>k>.5&&Math.abs(k-Math.round(k))<1e-3)((mw(x)-mw(y))/2.01565):Math.abs(mw(x)-mw(y))<1e-3)};
     const flat=x=>{const rd=built.rd;let m;try{m=rd.get_mol(x.replace(/@+/g,'').replace(/[\/\\]/g,''));return m&&m.is_valid()?m.get_smiles():x}catch{return x}finally{m?.delete()}},
       centres=x=>(x.match(/@+/g)||[]).length,moreCentres=(r,b)=>flat(genericKey(r))===flat(genericKey(b))&&centres(r.core)>centres(b.core);
     let builtNote='';
@@ -319,6 +324,8 @@ async function handle(file,label){
     if(built&&!/@/.test(genericKey(built))&&rows.length>1&&rows[0].traced!=='pose'&&flat(genericKey(rows[0]))!==flat(genericKey(built))){
       const k=rows.findIndex((r,i)=>i>0&&r.poses[4]?.whole&&flat(genericKey(r))===flat(genericKey(built)));
       if(k>0){rows.unshift(...rows.splice(k,1));builtNote='原図の線と文字から組み立てた構造と一致した候補を A にしました。'}}
+    // the dot of a radical is read from the drawing only: the structure that has it comes first
+    if(built?.radicals&&same<0){rows=[built,...rows.filter(r=>r!==built)].slice(0,3);place(work,lastTrace)}
     // the built structure may be the row that follows the drawn wedges (added in place)
     if(built&&same<0&&!alone&&!rows.some(r=>genericKey(r)===genericKey(built))){
       // The readings disagree. When no recognized candidate can be laid on the drawing, the built structure comes first;
@@ -344,6 +351,8 @@ async function handle(file,label){
       // A lies on the drawing on the same skeleton and formula, but with its double bonds or heteroatoms elsewhere (a ketone and a
       // C=C changing places): the double lines and letters read from the drawing decide
       else if(!fewer&&rows[0].poses[4]&&sameSkeleton(genericKey(rows[0]),genericKey(built))){rows.unshift(built);rows.length=Math.min(rows.length,3);builtNote='原図の二重結合と原子の位置が認識モデルの候補と異なるため、原図の線と文字から組み立てた構造を候補 A にしました。'}
+      // A leaves out double bonds whose second lines are in the drawing
+      else if(!fewer&&rows[0].poses[4]&&sameSkeleton(genericKey(rows[0]),genericKey(built),true)){rows.unshift(built);rows.length=Math.min(rows.length,3);builtNote='原図の二重結合と原子の位置が認識モデルの候補と異なるため、原図の線と文字から組み立てた構造を候補 A にしました。'}
       // (not when candidate A already lies on every line of the drawing: the other reading adds only a doubtful choice)
       else if(rows.length<3&&!rows[0].poses[4]){rows.push(built);builtNote='原図の線と文字から組み立てた構造を候補 '+LETTERS[rows.length-1]+' に加えました。'}
       if(rows.includes(built))place(work,lastTrace,[built]);
@@ -380,6 +389,13 @@ async function handle(file,label){
     if(!rows.length&&ready)ready.catch(()=>ready=undefined);
   }finally{ISO_HINT=0;lock(false)}
 }
+// How far, in degrees, the bonds outside the group labels are turned against each other between the regular layout and the drawn one.
+function bondTurn(a,b,groups){
+  try{const A=alignBlock(a,b).split('\n'),B=b.split('\n'),na=+B[3].slice(0,3),nb=+B[3].slice(3,6),xy=(l,i)=>[+l[3+i].slice(0,10),+l[3+i].slice(10,20)],inner=new Set((groups||[]).flatMap(k=>k.atoms.slice(1).map(i=>i+1)));let lo=1e9,hi=-1e9;
+    if(+A[3].slice(0,3)<1)return 0;const n=+A[3].slice(0,3);
+    for(const t of B.slice(4+na,4+na+nb)){const p=+t.slice(0,3),q=+t.slice(3,6);if(p>n||q>n||inner.has(p)||inner.has(q))continue;
+      const [x0,y0]=xy(A,p),[x1,y1]=xy(A,q),[u0,v0]=xy(B,p),[u1,v1]=xy(B,q);let d=Math.atan2(y1-y0,x1-x0)-Math.atan2(v1-v0,u1-u0);if(d>Math.PI)d-=2*Math.PI;if(d<-Math.PI)d+=2*Math.PI;d*=180/Math.PI;lo=Math.min(lo,d);hi=Math.max(hi,d)}
+    return hi>lo?hi-lo:0}catch{return 0}}
 // The regular layout of a row with its wedges and hashes on the same bonds as in the drawing. Null when the structure would
 // change (the layout is then not used).
 function wedgesAs(r,drawn){
@@ -439,7 +455,7 @@ function place(work,traced,only,given){
       const orders=b=>{const l=b.split('\n'),na=+l[3].slice(0,3),nb=+l[3].slice(3,6),m=new Map();for(const t of l.slice(4+na,4+na+nb)){const a=+t.slice(0,3),c=+t.slice(3,6);m.set(Math.min(a,c)+'-'+Math.max(a,c),+t.slice(6,9))}return m};
       const sameOrders=(p,q)=>{const P=orders(p),Q=orders(q);for(const [k,v] of P)if(Q.has(k)&&Q.get(k)!==v)return false;return true};
       // (nor when bonds are drawn bold, which the regular layout does not show)
-      if(r.mode>=0&&tr===traced&&!pose.bold?.length&&shapeGap(r.block,pose.block)<.12&&flags(pose.block)<=flags(r.block)&&sameOrders(pose.block,r.block)&&(moved=wedgesAs(r,pose.block))){const style=r.style;let m;r.traced='regular';
+      if(r.mode>=0&&tr===traced&&!pose.bold?.length&&shapeGap(r.block,pose.block)<.12&&bondTurn(r.block,pose.block,pose.drawnGroups)<8&&flags(pose.block)<=flags(r.block)&&sameOrders(pose.block,r.block)&&(moved=wedgesAs(r,pose.block))){const style=r.style;let m;r.traced='regular';
         const block=r.block;try{r.block=alignBlock(moved,pose.block);r.style={...r.style,me:'drawn',auto:pose.abbr,labs:pose.labs,dbl:pose.dbl,wavy:pose.wavy||[],...drawnGroups(r.style,pose)};m=r.rd.get_mol(r.block);Object.assign(r,outputs(r.rd,r.block,m,r.core,r.hcl,r.style))}catch{r.style=style;r.block=block}finally{m?.delete()}
         pose=null}
     }
