@@ -884,10 +884,10 @@ test('unreadable atom lines are listed and do not split the structure; comments 
   same(c, [['C', 0, 0, 0], ['O', 0, 0, 1.2], ['H', 0.9, 0, -0.5], ['H', -0.9, 0, -0.5]]);
   assert.equal(c.name, ''); assert.deepEqual(kinds(c.result), ['comment']); assert.deepEqual(c.result.unread, []);
   assert.equal(one('C 0 0 0 # first\nH 0 0 1.09 // second').atoms.length, 2);
-  // an element with a charge or a mass number, a value with its uncertainty: listed, and the structure goes on
+  // an element with a charge, a value with its uncertainty: listed, and the structure goes on; an isotope is its element
   const u = one('C 0 0 0\nNa+ 0 0 2.4\n13C 0 0 1.5\nC 1.200(3) 0 0\nH 0 0 -1.09');
-  same(u, [['C', 0, 0, 0], ['H', 0, 0, -1.09]]); assert.equal(u.name, '');
-  assert.deepEqual(u.result.unread.map(x => [x.line, x.reason]), [[2, 'unclear'], [3, 'unclear'], [4, 'badNumber']]);
+  same(u, [['C', 0, 0, 0], ['C', 0, 0, 1.5], ['H', 0, 0, -1.09]]); assert.equal(u.name, ''); assert.deepEqual(kinds(u.result), ['isotopeLabel']);
+  assert.deepEqual(u.result.unread.map(x => [x.line, x.reason]), [[2, 'unclear'], [4, 'badNumber']]);
   // with an empty line around it, the line is still listed and is not a name
   const r = parseCoordinates('C 0 0 0\nO 0 0 1.2\n\nNa+ 0 0 0\nCl 0 0 2.4');
   assert.deepEqual(r.structures.map(s => [s.name, s.atoms.length]), [['', 2], ['', 1]]);
@@ -3047,4 +3047,204 @@ test('a page copied as a run of symbols, then x y z of each row in turn, is read
   const r = parseCoordinates(text).structures;
   assert.equal(r.length, 1);
   assert.deepEqual(r[0].atoms.map(a => [a.sym, a.x, a.y, a.zc]), rows.map(c => [c[0], +c[1], +c[2], +c[3]]));
+});
+
+// The findings of the fourth external review (samples made for the tests).
+const list4 = text => parseCoordinates(text).structures.map(s => [s.name, analyze(s).formula, s.charge, s.mult]);
+const has4 = (text, kind) => parseCoordinates(text).notices.some(n => n.kind === kind);
+const ATOMS4 = [['C', -0.0476, 1.2215, 0.1031], ['C', 0.0123, -0.2911, -0.0412], ['O', 1.337, -0.7412, 0.221], ['H', 0.67, 1.7, -0.57], ['H', -1.05, 1.58, -0.15], ['H', 0.19, 1.51, 1.13], ['H', -0.25, -0.58, -1.065], ['H', -0.7, -0.76, 0.645], ['H', 1.35, -1.695, 0.12]];
+const xyz4 = (a, d = 0) => a.slice(1).map((v, k) => (v + (k ? 0 : d)).toFixed(4)).join(' ');
+
+test('review 4: known formats and XYZ files are read before any repair, and one file does not change another', () => {
+  const cif = ['data_x', 'loop_', ...['type_symbol', 'label', 'occupancy', 'Cartn_x', 'Cartn_y', 'Cartn_z'].map(k => `_atom_site_${k}`), 'C C 1.000 0.260 0.260 0.260', 'H H 1.000 0.890 -0.370 -0.370', 'F F 1.000 -0.520 1.040 -0.520', 'Br Br 1.000 -0.857 -0.857 1.377', 'Cl Cl 1.000 3.162 0.810 0.810', 'S S1C 1.000 1.300 1.300 1.300'].join('\n');
+  assert.deepEqual([one(cif).atoms[5].sym, one(cif).atoms[5].x], ['S', 1.3]);
+  assert.equal(parseCoordinates(cif + ' 0.5').unread.length, 1);
+  const so2 = '=== so2.xyz ===\n3\nSO2\nO -1.230 0.720 0.000\nS1O 0.000 0.000 0.000\nO 1.230 0.720 0.000\n\n', water = '=== water.xyz ===\n3\nH2O\nO 0.000 0.000 0.000\nH 0.757 0.586 0.000\nH -0.757 0.586 0.000\n';
+  assert.deepEqual(list4(so2 + water).map(x => x[1]), ['O2S', 'H2O']);
+  const a = '=== a.txt ===\nO 0.00 0.00 0.00 0.00 0.00 0.00\nH 0.96 0.00 0.00 -0.96 0.00 0.00\nH -0.25 0.93 0.00 0.25 0.93 0.00\n\n', c = '=== c.txt ===\nCl 0 0 0\nCl 1.99 0 0\n\n';
+  assert.deepEqual(list4(a + c + a).map(x => x[1]), ['H2O', 'H2O', 'Cl2', 'H2O', 'H2O']);
+  const r = parseCoordinates(c + water);
+  assert.deepEqual([r.structures[1].file, r.structures[1].atoms[0].line], ['water.xyz', 8]);
+  // the forces of an extended XYZ file are not a second structure
+  assert.deepEqual(list4('3\nProperties=species:S:1:pos:R:3:forces:R:3\nO 0.000 0.000 0.000 0.200 0.400 0.000\nH 0.970 0.000 0.000 -0.500 0.000 0.000\nH -0.245 0.940 0.000 0.300 -0.400 0.000').map(x => x[1]), ['H2O']);
+});
+
+test('review 4: a minus sign is not put in where signs are left, and signs put in are reported', () => {
+  const s = one('CHBrClF\nC 2.0002.000 0.000 H 2.6302.630 0.630 F 2.7801.220 -0.780 Cl 0.9773.023 -1.023 Br 0.8830.883 1.117');
+  assert.deepEqual(s.atoms.map(a => a.y), [2, 2.63, 1.22, 3.023, 0.883]);
+  // the spaces between two columns lost, not the signs
+  const t = one('C 4.80000014.000000 5.000000 C 3.30000014.000000 5.000000 F 5.30000015.250000 5.000000 Cl 5.40000013.200000 6.400000 Br 5.50000013.050000 3.400000 H 2.90000015.020000 5.000000 H 2.90000013.500000 5.900000 H 2.90000013.500000 4.100000');
+  assert.ok(t.atoms.every(a => a.y > 0));
+  // a dash at the end of a title or in it
+  const rows4 = ATOMS4.map(a => `${a.slice(1).map(v => (v + 3).toFixed(4)).join(' ')} ${a[0]}`);
+  assert.equal(parseCoordinates(['Conformer 1 –', ...rows4].join('\n')).structures[0].atoms.length, 9);
+  const signs = ['TS1 - gas phase', ...ATOMS4.map(a => `${a[0]} ${xyz4(a)}`.replace(/-/g, '-\n'))].join('\n');
+  same(one(signs), ATOMS4);
+});
+
+test('review 4: a label of sulfur and an isotope are not a page number', () => {
+  const ring = s => ['C -0.750 0.000 0.000', 'C 0.750 0.000 0.000', `${s} 0.000 1.630 0.000`, 'H -1.100 -0.500 0.900', 'H -1.100 -0.500 -0.900', 'H 1.100 -0.500 0.900', 'H 1.100 -0.500 -0.900'];
+  assert.equal(analyze(one(ring('S1C').join('\n'))).formula, 'C2H4S');
+  // two digits and no text of a page break: read as a page number and reported; after the line of the publisher, not reported
+  assert.equal(analyze(one(ring('S52N').join('\n'))).formula, 'C2H4N'); assert.ok(has4(ring('S52N').join('\n'), 'pageSymbol'));
+  const l = ring('S52N'); l.splice(2, 0, 'Downloaded from example.org on 21 December 2026');
+  assert.equal(analyze(one(l.join('\n'))).formula, 'C2H4N'); assert.ok(!has4(l.join('\n'), 'pageSymbol'));
+  const iso = one('8\nEthane\n13C -0.765 0.000 0.000\nC 0.765 0.000 0.000\n2H -1.128 1.028 0.000\nH -1.128 -0.514 0.890\nH 1.128 -1.028 0.000\nH 1.128 0.514 -0.890');
+  assert.deepEqual([analyze(iso).formula, iso.declared, analyze(iso).countMismatch], ['C2H4', 8, true]); assert.deepEqual(kinds(iso.result), ['isotopeLabel']);
+});
+
+test('review 4: a table of structures side by side keeps all rows, units and charges', () => {
+  const two = (f = x => x) => ['Atom c1 c2', ...ATOMS4.map((a, k) => f(`${a[0]} ${xyz4(a)} ${xyz4(a, 5)}`, k))].join('\n');
+  assert.deepEqual(list4(two()).map(x => x.slice(0, 2)), [['c1', 'C2H6O'], ['c2', 'C2H6O']]);
+  // two values joined by a minus sign, and the integer 0
+  assert.deepEqual(list4(two((r, k) => (k === 4 ? r.replace('1.5800 -0.1500', '1.5800-0.1500') : r))).map(x => x[1]), ['C2H6O', 'C2H6O']);
+  assert.deepEqual(list4('Atom c1 c2\nO 0.000 0.000 0.000 5.000 0.000 0.000\nH -0.240 0.930 0.000 4.760 0.930 0\nO 1.480 0.000 0.000 6.480 0.000 0.000\nH 1.720 0.000 0.930 6.720 0.000 0.930').map(x => x[1]), ['H2O2', 'H2O2']);
+  // a row without the values of one set: the first set only, reported
+  const short = two((r, k) => (k === 8 ? r.split(' ').slice(0, 4).join(' ') : r));
+  assert.deepEqual(list4(short).map(x => x[1]), ['C2H6O']); assert.ok(has4(short, 'tablePartial'));
+  const w = (x, y = 0) => [`O ${x.toFixed(3)} 0.000 0.000 ${(x + 5).toFixed(3)} 0.000 0.000`, `H ${(x + 0.96).toFixed(3)} 0.000 0.000 ${(x + 5.96).toFixed(3)} 0.000 0.000`, `H ${(x - 0.24).toFixed(3)} 0.930 0.000 ${(x + 4.76).toFixed(3)} 0.930 0.000`];
+  assert.deepEqual(list4(['alpha beta', ...w(0), 'gamma delta', ...w(10)].join('\n')).map(x => x.slice(0, 2)), [['alpha', 'H2O'], ['beta', 'H2O'], ['gamma', 'H2O'], ['delta', 'H2O']]);
+  assert.deepEqual(list4(['Charge = 1 Multiplicity = 2', 'Atom c1 c2', 'X (Å) Y (Å) Z (Å) X (Å) Y (Å) Z (Å)', ...w(0)].join('\n')), [['c1', 'H2O', 1, 2], ['c2', 'H2O', 1, 2]]);
+  const units = parseCoordinates(['Cartesian coordinates (Bohr)', 'O 0 0 0', 'H 1.814 0 0', 'H -0.454 1.757 0', '', 'Atom c1 c2', 'X (Å) Y (Å) Z (Å) X (Å) Y (Å) Z (Å)', ...w(0)].join('\n')).structures;
+  assert.deepEqual(units.map(s => s.unit), ['bohr', 'angstrom', 'angstrom']); assert.equal(units[2].atoms[0].x, 5);
+});
+
+test('review 4: a Gaussian table is not cut short, and a table that starts again at 1 is another structure', () => {
+  const Z = { C: 6, O: 8, H: 1 }, row = (a, k, type = ' 0') => `${k + 1} ${Z[a[0]]}${type} ${xyz4(a)}`, six = ATOMS4.map((a, k) => row(a, k));
+  const text = rows => `ethanol Standard orientation Center Number Atomic Number Atomic Type X Y Z ${rows.join(' ')}`;
+  same(one(text(six)), ATOMS4);
+  same(one(text(six).replace('1.5800 -0.1500', '1.5800-0.1500')), ATOMS4);
+  same(one(text(six).replace('-0.5700 5', '-0.5700S71 5')), ATOMS4);
+  // a row that cannot be read: no part of the table is taken for the molecule
+  const bad = text(six).replace('5 1 0 -1.0500', '5 1 0 -1.O5OO');
+  assert.deepEqual(list4(bad), []); assert.ok(has4(bad, 'tablePartial'));
+  const w = x => ATOMS4.map((a, k) => row([a[0], a[1] + x, a[2], a[3]], k));
+  assert.deepEqual(list4(text([...w(0), ...w(9)])).map(s => s[1]), ['C2H6O', 'C2H6O']);
+  // without the atomic type: an integer 0, a new table, a missing row
+  const five = ATOMS4.map((a, k) => row(a, k, '')), order = [0, 5, 1, 6, 2, 7, 3, 8, 4], head = 'Center Number Atomic Number X Y Z ';
+  same(one(head + order.map(k => five[k]).join(' ')), ATOMS4);
+  assert.equal(one(head + order.map(k => five[k].replace('0.1031', '0')).join(' ')).atoms.length, 9);
+  assert.deepEqual(list4(head + [...five, ...ATOMS4.map((a, k) => row([a[0], a[1] + 9, a[2], a[3]], k, ''))].join(' ')).map(s => s[1]), ['C2H6O', 'C2H6O']);
+  assert.ok(has4(head + five.filter((_, k) => k !== 4).join(' '), 'missingCenters'));
+  // empty lines after the table still part the structures after it
+  assert.deepEqual(list4('Standard orientation\n1 8 0 0.000 0.000 0.000 2 1 0 0.960 0.000 0.000 3 1 0 -0.240 0.930 0.000\n\nO 9.000 0.000 0.000\nO 10.220 0.000 0.000\n\nO 15.000 0.000 0.000\nO 16.220 0.000 0.000').map(s => s[1]), ['H2O', 'O2', 'O2']);
+  // each value written twice, with the same value in x and y
+  const d = [[1, 8, 0, '0.7400', '0.1500', '0.6000'], [2, 1, 0, '1.5200', '0.2500', '1.1500'], [3, 1, 0, '0.0000', '0.0000', '1.2000']].flat();
+  same(one(`Standard orientation\n${d.flatMap(v => [v, v]).join('\n')}`), [['O', 0.74, 0.15, 0.6], ['H', 1.52, 0.25, 1.15], ['H', 0, 0, 1.2]]);
+});
+
+test('review 4: atoms listed in symmetric pairs keep their order and their structures', () => {
+  const chain = d => Array.from({ length: 12 }, (_, i) => [1, -1].map(k => `C ${(k * 1.27 * i + d).toFixed(3)} ${(k * (i % 2 ? 0.42 : -0.42)).toFixed(3)} ${(2 * k).toFixed(3)}`)).flat();
+  const r = parseCoordinates(`dim-1 ${chain(0).join(' ')} dim-2 ${chain(0.4).join(' ')}`);
+  assert.deepEqual(r.structures.map(s => [s.name, s.atoms.length]), [['dim-1', 24], ['dim-2', 24]]);
+  assert.deepEqual(r.structures[0].atoms.map(a => `C ${a.x.toFixed(3)} ${a.y.toFixed(3)} ${a.zc.toFixed(3)}`.replace('-0.000', '0.000')), chain(0).map(x => x.replace('-0.000', '0.000')));
+});
+
+test('review 4: the structure before a title does not decide the order of values after symbols', () => {
+  const syms = ATOMS4.map(a => a[0]).join(' '), A = ATOMS4.map(a => `${a[0]} ${xyz4(a)}`).join(' '), moved = ATOMS4.map(a => [a[0], +(a[1] + 0.3).toFixed(4), a[2], a[3]]);
+  for (const vals of [moved.map(a => xyz4(a)).join(' '), [1, 2, 3].map(k => moved.map(a => a[k].toFixed(4)).join(' ')).join(' ')]) {
+    const r = parseCoordinates(`Compound 1a ${A} Compound 1b ${syms} ${vals}`);
+    assert.equal(r.structures.length, 2); same(r.structures[1], moved);
+  }
+  assert.ok(has4(`Compound 1b ${syms} ${moved.map(a => xyz4(a)).join(' ')} Compound 1a ${A}`, 'valueOrder'));
+  // three atoms, in both orders
+  for (const v of ['0.0000 0.0000 0.0000 0.9700 0.0000 0.0000 -0.2450 0.9400 0.0000', '0.0000 0.9700 -0.2450 0.0000 0.0000 0.9400 0.0000 0.0000 0.0000']) {
+    same(one(`Water O H H ${v}`), [['O', 0, 0, 0], ['H', 0.97, 0, 0], ['H', -0.245, 0.94, 0]]); assert.ok(has4(`Water O H H ${v}`, 'valueOrder'));
+  }
+});
+
+test('review 4: structures with an atom at the same place, titles with an energy, atomic numbers in order, a count of all atoms', () => {
+  assert.deepEqual(list4('Run\nO 0.0000 0.0000 0.0000\nH 0.9700 0.0000 0.0000\nH -0.2450 0.9400 0.0000\nRun\nO 0.000 0.000 0.000\nF -1.42 0.000 0.000\nF 0.320 -1.390 0.000').map(x => x[1]), ['H2O', 'F2O']);
+  const A = ATOMS4.map(a => `${a[0]} ${xyz4(a)}`).join(' ');
+  assert.deepEqual(list4(`TS1 Charge = 0 Multiplicity = 3 E= -154.5 ${A} H 9.0 9.0 9.0`).map(x => [x[0], x[2], x[3]]), [['TS1', 0, 3]]);
+  assert.equal(one('Water\nG correction = 1.23E-03\nO 0 0 0\nH 0.97 0 0\nH -0.245 0.94 0').name, 'Water');
+  assert.equal(one('TS7b ( -178.93 i cm-1)\nO 0 0 0\nH 0.97 0 0\nH -0.245 0.94 0').name, 'TS7b (-178.93 i cm-1)');
+  assert.equal(one('Symbolic Z-matrix: Charge = 0 Multiplicity = 1\nO 0 0 0\nH 0.97 0 0\nH -0.245 0.94 0').name, '');
+  assert.equal(analyze(one('1 0.630 0.630 0.630\n6 0.000 0.000 0.000\n9 0.780 -0.780 -0.780\n17 -1.023 1.023 -1.023\n35 -1.117 -1.117 1.117')).formula, 'CHBrClF');
+  assert.equal(one('6\nsilyl fragment\nF -2.2 0 0   Si 3.0 0 0\nYb 0 0 0   H 3.5 1.4 0\n           H 3.5 -0.7 1.21\n           H 3.5 -0.7 -1.21').atoms.length, 6);
+});
+
+test('review 4: contacts and bonds at the limits', () => {
+  const lines = text => { const a = analyze(one(text)); return [a.bonds.length, a.contacts.map(c => c.slice(0, 2).join('-')), a.isolated.length]; };
+  // an H of an O-H...O bridge is not part of a ring in contact with the metal
+  assert.ok(!lines('Yb 0.0 0.6 2.72\nO -1.13 0.0 0.0\nH 0.0 0.0 0.0\nO 1.13 0.0 0.0\nC 0.69 1.24 0.0\nC -0.69 1.24 0.0')[1].includes('0-2'));
+  // the same distance at the limit, wherever the molecule is
+  for (const d of [0, 13]) assert.equal(lines(`Mo ${d} 0 0\nMo ${(d + 3.388).toFixed(3)} 0 0\nF ${(d + 1.694).toFixed(3)} 1.3 0`)[0], 3);
+  // a rare earth without N, O or halogens near it is in contact with the atoms it is bound to
+  assert.deepEqual(lines('Lu 0 0 0\nRe 2.96 0 0\nRe -1.48 2.56 0\nRe -1.48 -2.56 0'), [0, ['0-1', '0-2', '0-3'], 0]);
+  assert.deepEqual(lines('La 0 0 0\nB 2.75 0 0\nH 3.4 1.0 0\nH 3.4 -1.0 0')[2], 0);
+});
+
+test('review 4: Gaussian rows of atomic number and type 1, page text inside tables, rows printed twice', () => {
+  const ring = [0, 1, 2, 3, 4, 5].flatMap(i => [[6, 1.397], [9, 2.727]].map(([z, r]) => `${z} 1 ${(r * Math.cos(i * Math.PI / 3)).toFixed(4)} ${(r * Math.sin(i * Math.PI / 3)).toFixed(4)} 0.0000`));
+  assert.equal(analyze(one(ring.join(' '))).formula, 'C6F6');
+  assert.equal(analyze(one(`${ring.slice(0, 5).join(' ')}\n${ring.slice(5).join(' ')}`)).formula, 'C6F6');
+  // two columns of center number, atomic number, X, Y, Z in one line, with the page number joined to a value
+  const Z = { C: 6, O: 8, H: 1 }, five = ATOMS4.map((a, k) => `${k + 1} ${Z[a[0]]} ${xyz4(a, 0.5)}`), order = [0, 5, 1, 6, 2, 7, 3, 8, 4].map(k => five[k]);
+  const paged = `Table S7. Isomer 2-1 Center Number Atomic Number X Y Z ${order.slice(0, 5).join(' ')} Downloaded from example.org by guest on 21 December 2026 ${order[5]}S12 ${order.slice(6).join(' ')}`;
+  assert.deepEqual(one(paged).atoms.map(a => a.sym).join(''), 'CCOHHHHHH');
+  // the last bonded rows of a page again at the start of the next: one structure with the atoms reported as too close
+  const benz = [1.397, 2.481].flatMap((r, k) => [0, 1, 2, 3, 4, 5].map(i => `${k ? 'H' : 'C'} ${(r * Math.cos(i * Math.PI / 3)).toFixed(6)} ${(r * Math.sin(i * Math.PI / 3)).toFixed(6)} 0.000000`));
+  const twice = one([...benz.slice(0, 6), 'S41', ...benz.slice(4)].join('\n'));
+  assert.deepEqual([twice.atoms.length, analyze(twice).close.length], [14, 2]);
+  // the page number at the end of a row of two atoms, and before a symbol
+  assert.equal(one([0, 1, 2, 3, 4, 5].map(k => `${benz[k]}   ${benz[k + 6]}${k === 2 ? 'S71' : ''}`).join('\n')).atoms.length, 12);
+  assert.equal(analyze(one([...benz.slice(0, 5), `S52 ${benz[5]}`, ...benz.slice(6)].join('\n'))).formula, 'C6H6');
+  // (a name of a structure in the cell of a column is not a page number)
+  const far = benz.map(r => r.split(' ')).map(([e, x, y, z]) => `${e}    ${(+x + 8).toFixed(6)}    ${y}    ${z}`);
+  const cell = parseCoordinates(benz.map((r, k) => `${k === 0 ? 'S1             ' : r}             ${far[k]}`).join('\n'));
+  assert.ok(!cell.structures.some(s => s.atoms.length === 1));
+});
+
+test('review 4: names that look like numbers, units of values after symbols, corrections, contacts of a ring on a metal', () => {
+  const w = [['O', 0, 0, 0.1173], ['H', 0, 0.7572, -0.4692], ['H', 0, -0.7572, -0.4692]].map(([e, x, y, z]) => [e, ...[x, y, z, x + 5, y, z].map(v => v.toFixed(4))].join(' ')).join('\n');
+  for (const [a, b] of [['1', '2'], ['S1', 'S2']]) assert.deepEqual(list4(`Atom ${a} ${b}\nX Y Z X Y Z\n${w}`).map(x => x.slice(0, 2)), [[a, 'H2O'], [b, 'H2O']]);
+  const bohr = ATOMS4.map(a => [a[0], ...a.slice(1).map(v => (v / BOHR).toFixed(6))]);
+  const r = one(`Table S3. Coordinates (Bohr) ${bohr.slice(0, 4).map(a => a.join(' ')).join(' ')} ${bohr.slice(4).map(a => a[0]).join(' ')} ${bohr.slice(4).map(a => a.slice(1).join(' ')).join(' ')}`);
+  assert.equal(r.unit, 'bohr'); assert.deepEqual(analyze(r).isolated, []);
+  for (const c of ['ΔG correction = 0.071230', 'BSSE correction = 0.001234']) assert.equal(one(`Compound 7c\n${c}\nO 0 0 0.1173\nH 0 0.7572 -0.4692\nH 0 -0.7572 -0.4692`).name, 'Compound 7c');
+  const cp = [0, 1, 2, 3, 4].flatMap(i => [['C', 1.21], ['H', 2.28]].map(([e, d]) => `${e} ${(d * Math.cos(2 * Math.PI * i / 5)).toFixed(4)} ${(d * Math.sin(2 * Math.PI * i / 5)).toFixed(4)} 0.0000`));
+  assert.equal(analyze(one([...cp, 'Fe 0.0000 0.0000 1.6600', 'K 0.4500 0.0000 -3.0200'].join('\n'))).contacts.length, 5);
+});
+
+test('review 4: a method named in the heading of side-by-side structures is not a table of forces', () => {
+  const w = ['Atom conf1 conf2', 'O 0.000 0.000 0.000 5.000 0.000 0.000', 'H 0.960 0.000 0.000 5.960 0.000 0.000', 'H -0.240 0.930 0.000 4.760 0.930 0.000'];
+  for (const h of ['Force field optimized coordinates (Angstrom)', 'Force-field geometries', 'Generalized gradient approximation, coordinates']) assert.deepEqual(list4([h, ...w].join('\n')).map(x => x.slice(0, 2)), [['conf1', 'H2O'], ['conf2', 'H2O']], h);
+  for (const h of ['Coordinates and forces', 'Coordinates and gradient']) assert.equal(list4([h, ...w].join('\n')).length, 1, h);
+});
+
+test('review 4: text after a run-on Gaussian table does not make it a damaged table, a page break does not hide one', () => {
+  const table = 'Standard orientation\n1 8 0 0.000 0.000 0.000 2 1 0 0.960 0.000 0.000 3 1 0 -0.240 0.930 0.000';
+  for (const after of ['\nE = -76.400000', ' E = -76.400000', '\nE -76.400000', '\nHF=-76.4 ZPE=0.02', '\n--------\n12.500 13.100', '\nG(298 K): -76.38', '\nImaginary frequency -120.51', '\nE(RB3LYP) = -76.4 A.U.', '\n0.123456 (Hartree/Particle)', '\n12.3456 23.4567 34.5678']) {
+    const r = parseCoordinates(table + after);
+    assert.deepEqual([r.structures.map(s => analyze(s).formula), r.notices.some(n => n.kind === 'tablePartial')], [['H2O'], false], after);
+  }
+  const centers = ATOMS4.map((a, k) => `${k + 1} ${{ C: 6, O: 8, H: 1 }[a[0]]} ${xyz4(a)}`);
+  for (const order of [[0, 1, 2, 3, 4, 5, 6, 7, 8], [0, 5, 1, 6, 2, 7, 3, 8, 4]]) for (const after of ['0.123456 (Hartree/Particle)', '12.3456 23.4567', 'E = -76.4']) same(one(`mol-1 Center Number Atomic Number X Y Z ${order.map(k => centers[k]).join(' ')} ${after}`), ATOMS4);
+  const Z = { C: 6, O: 8, H: 1 }, six = ATOMS4.map((a, k) => `${k + 1} ${Z[a[0]]} 0 ${xyz4(a)}`), stamp = 'Downloaded from example.org on 21 December 2026 S71';
+  const bad = ['ethanol Standard orientation', six.slice(0, 4).join(' '), stamp, six[4].replace('-1.0500', '-1.O5OO'), six.slice(5).join(' ')].join(' ');
+  assert.deepEqual(list4(bad), []); assert.ok(has4(bad, 'tablePartial'));
+});
+
+test('review 4: a structure after the side-by-side table is not a damaged row of it', () => {
+  const w = ['Atom conf1 conf2', 'O 0.000 0.000 0.000 5.000 0.000 0.000', 'H 0.960 0.000 0.000 5.960 0.000 0.000', 'H -0.240 0.930 0.000 4.760 0.930 0.000'].join('\n');
+  for (const gap of ['\n', '\n\n', '\nS12\n']) for (const d of [0, 9]) assert.deepEqual(list4(`${w}${gap}O ${d}.000 0.000 0.000\nH ${d}.960 0.000 0.000\nH ${(d - 0.24).toFixed(3)} 0.930 0.000`).map(x => x[1]), ['H2O', 'H2O', 'H2O']);
+  // the same right before a table without a heading
+  assert.deepEqual(list4(`O 10.000 0.000 0.000\nH 10.960 0.000 0.000\nH 9.760 0.930 0.000\n${w.split('\n').slice(1).join('\n')}`).map(x => x[1]), ['H2O', 'H2O', 'H2O']);
+  // rows bonded to the atoms of the table still belong to it
+  const e = ['Atom c1 c2', ...ATOMS4.slice(0, 7).map(a => `${a[0]} ${xyz4(a)} ${xyz4(a, 5)}`)].join('\n'), rest = ATOMS4.slice(7).map(a => `${a[0]} ${xyz4(a)}`).join('\n');
+  for (const gap of ['\n\n', '\nS12\n']) assert.ok(has4(e + gap + rest, 'tablePartial'));
+});
+
+test('review 4: side-by-side tables one after another without headings are read one by one', () => {
+  const w = d => ['O 0.000 0.000 0.000', 'H 0.960 0.000 0.000', 'H -0.240 0.930 0.000'].map(r => r.split(' ')).map(([e, x, y, z]) => [e, ...[d, d + 5].flatMap(k => [(+x + k).toFixed(3), y, z])].join(' ')).join('\n');
+  for (const gap of ['\n\n', '\nS12\n', '\n\nS12\n\n']) for (const d of [0, 1]) assert.deepEqual(list4([w(0), w(d), w(0)].join(gap)).map(x => x[1]), Array(6).fill('H2O'), JSON.stringify([gap, d]));
+  // one table over a page break stays one table
+  const e = ATOMS4.map(a => `${a[0]} ${xyz4(a)} ${xyz4(a, 6)}`);
+  assert.deepEqual(list4([...e.slice(0, 4), 'S12', ...e.slice(4)].join('\n')).map(x => x[1]), ['C2H6O', 'C2H6O']);
+});
+
+test('review 4: a structure of atomic numbers after a run-on Gaussian table is not a damaged row of it', () => {
+  const table = 'Standard orientation\n1 8 0 0.000 0.000 0.000 2 1 0 0.960 0.000 0.000 3 1 0 -0.240 0.930 0.000', next = '8 10.000 0.000 0.000\n1 10.960 0.000 0.000\n1 9.760 0.930 0.000';
+  for (const gap of ['\n\n', '\nmol-2\n', '\n']) { const r = parseCoordinates(table + gap + next); assert.equal(r.structures.reduce((n, s) => n + s.atoms.length, 0), 6, JSON.stringify(gap)); assert.ok(!r.notices.some(n => n.kind === 'tablePartial')); }
 });

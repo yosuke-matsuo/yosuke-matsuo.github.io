@@ -5,7 +5,7 @@
 //
 // Result: { format, structures: [{ name, rows: [{ z, sym, x, y, zc, label, line }], unit, charge, mult, from, to }],
 //           fixes, unread, notices }. Coordinates are in the unit of the file ('angstrom' or 'bohr').
-import { SYMBOLS, Z_OF } from './elements.js?v=20261222-3';
+import { SYMBOLS, Z_OF } from './elements.js?v=20261222-4';
 
 const DUMMY = new Set(['X', 'Xx', 'Du', 'Lp', 'Q', 'A', 'L', 'R', 'Bq', 'Tv', 'Any', 'Het', 'Hev', 'Hal']);
 const cap = s => s[0].toUpperCase() + s.slice(1).toLowerCase();
@@ -446,6 +446,8 @@ function readCif(lines) {
         fract = true; b.fract = true;
       }
       const n = loop.tags.length, rows = Math.floor(loop.values.length / n);
+      // (values that do not fill the last row: a value is missing or one too many)
+      if (loop.values.length % n) { const v = loop.values.slice(rows * n); B.out.unread.push({ line: v[0].line, text: v.map(x => x.v).join(' '), reason: 'unclear' }); }
       // disorder groups, separately in each disorder assembly (and model): with two or more, group 1 (or the first one
       // listed) is read with the atoms outside any group
       const none = v => /^[.?]$/.test(v), keyOf = row => [mi >= 0 ? row[mi].v : '', dai >= 0 && !none(row[dai].v) ? row[dai].v : ''].join('\u0000');

@@ -1,7 +1,8 @@
 // Composition, molecular weight, bonds from distances, and checks of a structure read by parse.js.
-import { SYMBOLS, covalentRadius, BOND_TOLERANCE, BOHR } from './elements.js?v=20261222-3';
-import { ATOMIC_WEIGHTS } from './atomic-weights.js?v=20261222-3';
+import { SYMBOLS, covalentRadius, BOND_TOLERANCE, BOHR } from './elements.js?v=20261222-4';
+import { ATOMIC_WEIGHTS } from './atomic-weights.js?v=20261222-4';
 
+const ROUNDING = 1e-6; // angstrom: a distance at the limit is the same wherever the molecule is placed
 export const CLOSE_LIMIT = 0.5; // angstrom: two atoms closer than this are reported
 // Metals of groups 1 and 2 (Li, Na, K, Rb, Cs; Mg, Ca, Sr, Ba) with the charge of their ion: their contacts with other
 // atoms are ionic (coordination of the cation, a cation-pi contact), not covalent bonds, and are drawn dashed
@@ -105,7 +106,7 @@ export const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.zc - b.zc);
 // of IONIC or RARE_EARTHS are contacts (with the atoms of DONORS only), returned separately, as are pairs closer than CLOSE_LIMIT. Uses a grid, so large structures
 // stay fast.
 export function findBonds(atoms) {
-  const bonds = [], contacts = [], close = [], cell = 2 * 2.6 * BOND_TOLERANCE, grid = new Map();
+  const bonds = [], contacts = [], others = [], close = [], cell = 2 * 2.6 * BOND_TOLERANCE, grid = new Map();
   const key = (x, y, z) => `${x},${y},${z}`, at = v => Math.floor(v / cell);
   atoms.forEach((a, i) => { const k = key(at(a.x), at(a.y), at(a.zc)); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(i); });
   atoms.forEach((a, i) => {
@@ -115,16 +116,22 @@ export function findBonds(atoms) {
         if (j <= i) continue;
         const d = distance(a, atoms[j]);
         if (d < CLOSE_LIMIT) close.push([i, j, d]);
-        else if (d <= BOND_TOLERANCE * (covalentRadius(a.z) + covalentRadius(atoms[j].z))) {
+        else if (d <= BOND_TOLERANCE * (covalentRadius(a.z) + covalentRadius(atoms[j].z)) + ROUNDING) {
           const ionic = isCation(a.z) || isCation(atoms[j].z);
           // a cation is in contact with atoms that give electrons (N, O, halides, a pi system, a hydride), not with another
           // cation or a silicon atom that is only near it (Sr...Sr and Sr...Si across a Sr2N2 ring)
           if (!ionic) bonds.push([i, j]);
           else if (DONORS.has(isCation(a.z) ? atoms[j].z : a.z)) contacts.push([i, j]);
+          else others.push([i, j]);
         }
       }
     }
   });
+  // (a cation with no such atom near it is bound to what there is: Lu-Re, La-B or Yb-Si without other ligands)
+  if (others.length) {
+    const has = new Set(contacts.flat());
+    contacts.push(...others.filter(([i, j]) => !(isCation(atoms[i].z) && isCation(atoms[j].z)) && !has.has(isCation(atoms[i].z) ? i : j)));
+  }
   // rings first, from all contacts (the N of an azine ring is nearer than its C), then the contacts through donors
   const near = contacts.length ? withDonors(atoms, bonds, contacts) : contacts;
   const kept = near.length ? throughDonor(atoms, bonds, near, ringContacts(atoms, bonds, near)) : near;
@@ -138,7 +145,7 @@ export function findBonds(atoms) {
 const BRIDGE_LIMIT = 1.1, BRIDGES = new Set([7, 8, 9, 15, 16, 17, 33, 34, 35, 52, 53]);
 function withoutBridged(atoms, bonds) {
   const isMetal = i => !NONMETALS.has(atoms[i].z);
-  const far = bonds.filter(([i, j]) => isMetal(i) && isMetal(j) && distance(atoms[i], atoms[j]) > BRIDGE_LIMIT * (covalentRadius(atoms[i].z) + covalentRadius(atoms[j].z)));
+  const far = bonds.filter(([i, j]) => isMetal(i) && isMetal(j) && distance(atoms[i], atoms[j]) > BRIDGE_LIMIT * (covalentRadius(atoms[i].z) + covalentRadius(atoms[j].z)) + ROUNDING);
   if (!far.length) return bonds;
   const bridges = new Map();
   for (const [i, j] of bonds) for (const [m, b] of [[i, j], [j, i]]) if (isMetal(m) && BRIDGES.has(atoms[b].z)) { if (!bridges.has(m)) bridges.set(m, new Set()); bridges.get(m).add(b); }
@@ -214,7 +221,7 @@ function ringContacts(atoms, bonds, contacts) {
             const ring = [...path], key = [...ring].sort((p, q) => p - q).join(',');
             if (seen.has(key)) continue;
             seen.add(key);
-            if (ring.some(k => adj[k].length > 3 || !DONORS.has(atoms[k].z))) continue;
+            if (ring.some(k => atoms[k].z === 1 || adj[k].filter(m => NONMETALS.has(atoms[m].z)).length > 3 || !DONORS.has(atoms[k].z))) continue;
             const inside = ring.filter(k => set.has(k)).length;
             if (inside < ring.length - 2) continue;
             const limit = k => RING_MARGIN * BOND_TOLERANCE * (covalentRadius(atoms[c].z) + covalentRadius(atoms[k].z));
