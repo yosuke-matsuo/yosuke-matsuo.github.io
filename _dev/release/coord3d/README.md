@@ -61,7 +61,9 @@ One test that needs the website repository (it checks the atomic weights shared 
 
 ## Citation
 
-See `CITATION.cff`, or use "Cite this repository" on GitHub. Each release is archived on Zenodo with its own DOI.
+DOI: [10.5281/zenodo.25546290](https://doi.org/10.5281/zenodo.25546290) (Zenodo; resolves to the latest version, and each version has its own DOI on the record page).
+
+See `CITATION.cff`, or use "Cite this repository" on GitHub.
 
 ## License
 
