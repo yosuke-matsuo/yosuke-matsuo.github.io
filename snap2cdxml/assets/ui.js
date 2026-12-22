@@ -15,7 +15,7 @@ let showAll=false;
 const fits=r=>!!r.asBuilt||!!r.poses?.[4]&&r.traced!=='partial',shownRows=()=>rows.filter(r=>showAll||!r.hide);
 // Copy and save always export the candidate on display.
 const canExport=()=>!!chosen&&!busy;
-function status(text,bad=false){el('status').textContent=text;el('status').title='';el('status').classList.toggle('warn',bad)}
+function status(text,bad=false){el('status').textContent=tr(text);el('status').title='';el('status').classList.toggle('warn',bad)}
 function lock(value){
   busy=value; document.body.classList.toggle('busy',value);
   document.querySelectorAll('[data-id], #open, #reset').forEach(x=>x.disabled=value);
@@ -31,7 +31,7 @@ function clearAll(){
   el('save').disabled=el('png').disabled=el('mol').disabled=el('reset').disabled=true;
   el('notice').hidden=el('prompt').hidden=false;
   el('drop').classList.remove('filled');
-  el('message').textContent='ここに構造式が表示されます';
+  el('message').textContent=tr('ここに構造式が表示されます');
   status('');
 }
 // Only compare stereocentres when atom indices, bond graph and underlying SMILES agree.
@@ -119,11 +119,11 @@ function renderPreview(){
  if(r.unexpanded)check.push('展開した鎖の長さを原図と確認してください。');
  if(typeof r.hcl==='string')about.push('対イオン '+ionText(r.hcl)+' を含みます。');else if(r.hcl)about.push('HCl × '+r.hcl+' を含みます。');
  if(chair||r.mode===4&&r.style.perspWarn)about.push('この図の立体配置の一部は、ChemDraw では立体配置として読まれません。MOL には正しく含まれます。');
- el('saltNote').textContent=check.concat(about).join('');el('info').hidden=!check.length&&!about.length;el('info').classList.toggle('warn',!!check.length);
+ el('saltNote').textContent=tr(check.concat(about).join(''));el('info').hidden=!check.length&&!about.length;el('info').classList.toggle('warn',!!check.length);
  el('expandLabel').hidden=!(br?.numeric&&br.expanded||r.unexpanded);el('expand').checked=!!r.unexpanded;
  el('meLabel').hidden=!r.hasMe;el('abLabel').hidden=!r.abbrs;el('abbr').value=r.style.abbr||'';el('bridgeLabel').hidden=!r.bridges;
  el('me').value=r.style.me||'';el('bridge').checked=!!r.style.bridge;
- el('bridgeCount').textContent=r.style.bridge&&r.bridges?(r.added+' / '+r.bridges+' か所を反映'):'';
+ el('bridgeCount').textContent=tr(r.style.bridge&&r.bridges?(r.added+' / '+r.bridges+' か所を反映'):'');
 
  const svg=ids.length&&el('mark').checked?acsPreview(r.cdxml,ids):r.svg;
  el('result').src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
@@ -138,7 +138,7 @@ function show(i){
   el('mode').options[4].hidden=!chosen.poses[3];
   el('mode').options[5].hidden=!chosen.poses[4];
   el('compare').disabled=!chosen.target;
-  el('mode').options[0].textContent=chosen.poses[0]&&chosen.poses[0].score<.65?'元画像に合わせる（推定困難）':'元画像に合わせる';
+  el('mode').options[0].textContent=tr(chosen.poses[0]&&chosen.poses[0].score<.65?'元画像に合わせる（推定困難）':'元画像に合わせる');
   el('mode').value=String(chosen.mode);
   // The layout choice is shown only when matching the original is weak.
   el('modeBox').hidden=!!chosen.poses[0]&&chosen.poses[0].score>=.65&&chosen.mode!==-1&&!chosen.poses[3]&&!chosen.poses[4];
@@ -153,7 +153,7 @@ function show(i){
   ['first','second','third'].forEach((id,k)=>{
     el(id).hidden=k>=rows.length||!seen.includes(rows[k]);
     el(id).setAttribute('aria-pressed',String(k===i));
-    el(id).textContent='候補 '+LETTERS[k]+(rows[k]?.edited?'（修正）':'');
+    el(id).textContent=tr('候補 '+LETTERS[k]+(rows[k]?.edited?'（修正）':''));
   });
   // one short line, only when there is something to decide; why A is A stays in the tooltip
   if(rows.length>1){
@@ -222,7 +222,7 @@ async function handle(file,label){
     status('24 MB 以下の PNG、JPEG、WebP、GIF 画像を選択してください。',true);el('reset').disabled=false;return;
   }
   lock(true);status('構造式を読み取っています。');
-  el('message').textContent=ready?'画像を解析中…':'認識モデルを準備中…';
+  el('message').textContent=tr(ready?'画像を解析中…':'認識モデルを準備中…');
   try{
     source=file?URL.createObjectURL(file):samples[label];
     filename=(file?.name||'sample-'+label).replace(/\.[^.]+$/,'').replace(/[^a-zA-Z0-9_ぁ-んァ-ヶ一-龠-]/g,'_').slice(0,70)||'structure';
@@ -240,7 +240,7 @@ async function handle(file,label){
     const add=r=>{if(!rows.some(m=>m.smiles===r.smiles))rows.push(r)};
     for(const [i,pic] of [work,square(work)].entries()){
       try{
-        add(await recognize(pic,()=>{el('message').textContent=i?'別の縮尺で照合中…':'構造を解析中…'}));
+        add(await recognize(pic,()=>{el('message').textContent=tr(i?'別の縮尺で照合中…':'構造を解析中…')}));
       }catch(e){misses++;err=err??e}
     }
     // A third pass with a margin runs after a failure or a disagreement.
@@ -248,7 +248,7 @@ async function handle(file,label){
     const retried=misses>0||rows.length===2;
     if(retried && ready){
       const before=rows.length;
-      el('message').textContent=misses?'余白を加えて読み取りを再試行中…':'候補が異なるため、余白を変えて再確認中…';
+      el('message').textContent=tr(misses?'余白を加えて読み取りを再試行中…':'候補が異なるため、余白を変えて再確認中…');
       let note='追加の読み取りでは照合できませんでした。',extra=null,hitRow=null;
       try{extra=await recognize(square(work,24))}catch(e){misses++;err=err??e}
       if(extra){
@@ -267,7 +267,7 @@ async function handle(file,label){
     // a reading that names every atom comes before one with a label kept as text
     if(rows.some(r=>r.kept?.length)&&rows.some(r=>!r.kept?.length)){rows.sort((a,b)=>!!a.kept?.length-!!b.kept?.length);
       for(const r of rows)if(r.hitRow){const k=rows.indexOf(r.hitRow);r.note=k<0?'':r.note.replace(/候補 [A-C] と一致/,'候補 '+LETTERS[k]+' と一致')}}
-    el('message').textContent='原図の原子の位置を読み取り中…';
+    el('message').textContent=tr('原図の原子の位置を読み取り中…');
     await new Promise(resolve=>setTimeout(resolve,16));
     // A second, independent reading: the structure built from the lines and letters of the drawing alone.
     // It exists only when every mark beside the structure is accounted for (buildFromTrace).
@@ -289,7 +289,7 @@ async function handle(file,label){
     // the candidate that both readings give comes first
     // unless a candidate before it has the same skeleton with more stereocentres (a wedge the drawing reading missed)
     else if(same>0&&!rows.slice(0,same).some(r=>moreCentres(r,built))){rows.unshift(...rows.splice(same,1));builtNote='原図の線と文字から組み立てた構造と一致した候補を A にしました。'}
-    el('message').textContent='原図と結合の位置を照合中…';
+    el('message').textContent=tr('原図と結合の位置を照合中…');
     await new Promise(resolve=>setTimeout(resolve,16));
     place(work,lastTrace);
     // the candidate kept ahead for its stereocentres must also agree with the wedges drawn; otherwise the matching one comes first
@@ -362,19 +362,20 @@ async function handle(file,label){
         let m=null;try{m=A.rd.get_mol(O.join('\n'));r.original=m&&heavySmiles(A.rd,m)===f.core?O.join('\n'):f.block}catch{r.original=f.block}finally{m?.delete()}
         applyPose(r,f.block,0);r.mode=4;r.offset=0;
         const old=rows.findIndex(x=>genericKey(x)===genericKey(r));if(old>0)rows.splice(old,1);
-        rows.unshift(r);rows.length=Math.min(rows.length,3);builtNote='原図の環の二重結合が認識モデルの候補より少ないため、原図どおりの構造を候補 A にしました。'}}catch{}
+        rows.unshift(r);rows.length=Math.min(rows.length,3);builtNote='原図の環の二重結合が認識モデルの候補と異なるため、原図どおりの構造を候補 A にしました。'}}catch{}
     builtInfo={built:built?built.smiles:null,same,note:builtNote};
     // a note that names a candidate by letter is dropped when the letters have moved
     if(builtNote&&rows.length>1)for(const r of rows)r.note=(rows[rows.length-1]===built?r.note||'':'')+builtNote;
     // (kept in the order that the letters follow: the ones on the drawing first)
     if(built)for(const r of rows)r.asBuilt=genericKey(r)===genericKey(built);
     if(fits(rows[0])){for(const r of rows)r.hide=!fits(r);rows.sort((a,b)=>!!a.hide-!!b.hide)}
+    for(const r of rows)levelRow(r);
     show(0);
     // a single candidate: a line only when the reading is in doubt and the drawing does not confirm it
-    if(rows.length===1){status((alone||misses)&&!fits(rows[0])?'読み取りが不確かです。原図と見比べてください。':'',true);el('status').title=builtNote;
+    if(rows.length===1){status((alone||misses)&&!fits(rows[0])?'読み取りが不確かです。原図と見比べてください。':'',true);el('status').title=tr(builtNote);
     }
   }catch(e){
-    el('message').textContent='構造を表示できませんでした';
+    el('message').textContent=tr('構造を表示できませんでした');
     status(/[ぁ-ん]/.test(e?.message)?e.message:'読み込みに失敗しました。ZIP をすべて展開し、最新版の Chrome または Edge で開き直してください。',true);
     if(!rows.length&&ready)ready.catch(()=>ready=undefined);
   }finally{ISO_HINT=0;lock(false)}
@@ -475,31 +476,50 @@ function fewerDoubles(r,block,t){
   if(r.hcl||r.kept?.length||r.style?.bracket)return null;
   const part=b=>{const l=b.split('\n'),na=+l[3].slice(0,3),nb=+l[3].slice(3,6);return {l,na,xy:l.slice(4,4+na).map(s=>[+s.slice(0,10),+s.slice(10,20),s.slice(31,34).trim()]),
     bonds:l.slice(4+na,4+na+nb).map(s=>[+s.slice(0,3)-1,+s.slice(3,6)-1,+s.slice(6,9)])}};
-  const A=part(r.poses[4].block),B=part(block);if(A.xy.some(p=>/^(R|\*)/.test(p[2])))return null;
+  const A=part(r.poses[4].block),B=part(block);const gen=e=>/^(R|\*)/.test(e);
   const heavy=X=>X.xy.map((p,i)=>i).filter(i=>X.xy[i][2]!=='H'),ha=heavy(A),hb=heavy(B);if(ha.length!==hb.length)return null;
-  const to=new Map(),used=new Set();
-  for(const i of ha){let best=-1,d=.6;for(const j of hb){const e=Math.hypot(A.xy[i][0]-B.xy[j][0],A.xy[i][1]-B.xy[j][1]);if(e<d&&!used.has(j)){d=e;best=j}}
-    if(best<0||A.xy[i][2]!==B.xy[best][2])return null;to.set(i,best);used.add(best)}
+  // the same atoms by their bonds and elements, the nearest first: the atoms of a group written as a label (Ph, OMe) stand
+  // elsewhere in the two, and a layout evened out into regular rings no longer has the origin of the drawing
+  const mid=(X,h)=>[0,1].map(c=>h.reduce((v,i)=>v+X.xy[i][c],0)/h.length),nbr=X=>{const n=X.xy.map(()=>[]);for(const [a,b] of X.bonds){n[a].push(b);n[b].push(a)}return n},na=nbr(A),nb=nbr(B);
+  let to=new Map(),used=new Set(),near=new Set();
+  for(const [sx,sy] of [[0,0],mid(A,ha).map((v,c)=>v-mid(B,hb)[c])]){
+    const dist=(i,j)=>Math.hypot(A.xy[i][0]-B.xy[j][0]-sx,A.xy[i][1]-B.xy[j][1]-sy),same=(i,j)=>A.xy[i][2]===B.xy[j][2]||gen(A.xy[i][2])&&gen(B.xy[j][2]);
+    const inA=new Set(ha),root=ha.map(i=>[Math.min(...hb.map(j=>same(i,j)?dist(i,j):9)),i]).sort((x,y)=>x[0]-y[0])[0][1],q=[root],at=new Set(q);
+    for(let k=0;k<q.length;k++)for(const j of na[q[k]])if(inA.has(j)&&!at.has(j)){at.add(j);q.push(j)}
+    if(q.length!==ha.length)return null;
+    const m=new Map(),u=new Set();let steps=0;
+    const go=k=>{if(k===q.length)return true;if(++steps>4000)return false;const i=q[k],p=na[i].filter(x=>m.has(x));
+      const c=(k?nb[m.get(p[0])]:hb).filter(j=>!u.has(j)&&B.xy[j][2]!=='H'&&same(i,j)&&p.every(x=>nb[j].includes(m.get(x)))).sort((x,y)=>dist(i,x)-dist(i,y));
+      for(const j of k?c:c.slice(0,1)){m.set(i,j);u.add(j);if(go(k+1))return true;m.delete(i);u.delete(j)}return false};
+    if(!go(0))continue;const close=ha.filter(i=>dist(i,m.get(i))<.6);
+    if(close.length>near.size){to=m;used=u;near=new Set(close)}}
+  if(near.size<.6*ha.length)return null;
   const key=(a,b)=>a<b?a+','+b:b+','+a,want=new Map(B.bonds.filter(([a,b])=>used.has(a)&&used.has(b)).map(([a,b,o])=>[key(a,b),o])),inner=A.bonds.filter(([a,b])=>to.has(a)&&to.has(b));
   if(inner.length!==want.size||inner.some(([a,b])=>!want.has(key(to.get(a),to.get(b)))))return null;
   const order=([a,b])=>want.get(key(to.get(a),to.get(b))),sum=(i,f)=>inner.reduce((n,x)=>n+(x[0]===i||x[1]===i?f(x):0),0);
+  // double bonds beside the place where they are drawn (as many as drawn): one carbon loses its double bond, another gains one;
+  // every bond that changes is looked at in the drawing below
+  const swing=[1,-1].map(k=>ha.filter(i=>sum(i,x=>x[2])-sum(i,order)===k)),moved=swing[0].length===1&&swing[1].length===1&&[...swing[0],...swing[1]].every(i=>near.has(i)&&A.xy[i][2]==='C')&&
+    ha.every(i=>swing[0].includes(i)||swing[1].includes(i)||sum(i,x=>x[2])===sum(i,order))&&inner.every(x=>x[2]===order(x)||x[2]+order(x)===3);
   // the atoms that lose their double bond, in pairs joined by a single line of the drawing; no atom gains one
   const lost=ha.filter(i=>{const d=sum(i,x=>x[2])-sum(i,order);return d===1});
-  if(!lost.length||lost.length>4||ha.some(i=>sum(i,x=>x[2])!==sum(i,order)&&!lost.includes(i))||lost.some(i=>A.xy[i][2]!=='C'))return null;
-  const pairs=inner.filter(x=>lost.includes(x[0])&&lost.includes(x[1]));if(pairs.length*2!==lost.length||new Set(pairs.flatMap(x=>[x[0],x[1]])).size!==lost.length)return null;
+  const pairs=moved?inner.filter(x=>x[2]!==order(x)):inner.filter(x=>lost.includes(x[0])&&lost.includes(x[1]));
+  if(!moved){if(!lost.length||lost.length>4||lost.some(i=>!near.has(i))||ha.some(i=>sum(i,x=>x[2])!==sum(i,order)&&!lost.includes(i))||lost.some(i=>A.xy[i][2]!=='C'))return null;
+  if(pairs.length*2!==lost.length||new Set(pairs.flatMap(x=>[x[0],x[1]])).size!==lost.length)return null;
   // (each in a ring of six whose two other double bonds are drawn as double lines, so that such lines are seen at this size)
   const next=i=>inner.filter(x=>x[0]===i||x[1]===i).map(x=>x[0]===i?x[1]:x[0]),ringOf=(a,b)=>{let hit=null;const go=path=>{const x=path[path.length-1];if(path.length===6){if(next(x).includes(a)&&path.every((v,i)=>i<2||v!==a)){const n=path.filter((v,i)=>{const w=path[(i+1)%6],o=want.get(key(to.get(v),to.get(w)));return o===2}).length;if(n===2)hit=path}return}
     for(const y of next(x))if(!path.includes(y))go([...path,y])};go([a,b]);return hit};
-  if(pairs.some(([a,b])=>!ringOf(a,b)))return null;
+  if(pairs.some(([a,b])=>!ringOf(a,b)))return null}
   // (cleaned on a copy: the trace is used again to build from the drawing)
   const L=cleanGraph({...t,graph:{nodes:t.graph.nodes.map(n=>({...n})),adj:t.graph.adj.map(s=>new Set(s))}}).L;
-  for(const [a,b] of pairs){const P=i=>{const q=B.xy[to.get(i)];return [q[0]*L/1.5,-q[1]*L/1.5]},[x1,y1]=P(a),[x2,y2]=P(b),l=Math.hypot(x2-x1,y2-y1);if(l<8)return null;const ux=(x2-x1)/l,uy=(y2-y1)/l;
+  for(const x of pairs){const [a,b]=x,two=order(x)===2;let seen=false;const P=i=>{const q=B.xy[to.get(i)];return [q[0]*L/1.5,-q[1]*L/1.5]},[x1,y1]=P(a),[x2,y2]=P(b),l=Math.hypot(x2-x1,y2-y1);if(l<8)return null;const ux=(x2-x1)/l,uy=(y2-y1)/l;
     for(const side of [1,-1]){let hit=0,all=0;
       for(let u=.3;u<=.701;u+=.05){all++;let off=false,ink=false;
         // out from the line: first past its own ink, then any other ink within a quarter of a bond
         for(let d=1;d<=.27*L;d++){const x=Math.round(x1+ux*l*u-side*uy*d),y=Math.round(y1+uy*l*u+side*ux*d),on=x>=0&&y>=0&&x<t.W&&y<t.H&&t.weak[y*t.W+x];if(!on)off=true;else if(off)ink=true}
         if(ink||!off)hit++}
-      if(hit>.2*all)return null}}
+      if(two?hit>=.8*all:hit>.2*all){if(!two)return null;seen=true}}
+    if(two&&!seen)return null}
   const single=[],l=A.l.slice();A.bonds.forEach((x,k)=>{if(to.has(x[0])&&to.has(x[1])&&order(x)!==2)single.push(k);if(to.has(x[0])&&to.has(x[1]))l[4+A.na+k]=l[4+A.na+k].slice(0,6)+String(order(x)).padStart(3)+l[4+A.na+k].slice(9)});
   let m;try{m=r.rd.get_mol(l.join('\n'));if(!m||!m.is_valid())return null;const s=heavySmiles(r.rd,m);return (s.match(/@+/g)||[]).length===(r.core.match(/@+/g)||[]).length?{core:s,block:l.join('\n'),single,lost}:null}catch{return null}finally{m?.delete()}}
 function convertBuilt(rd,b){const old=GENERIC;GENERIC=b.generic||new Map();try{return convert(rd,b.smiles)}finally{GENERIC=old}}
@@ -527,9 +547,9 @@ async function fromSmiles(built=null){
     const r=built?convertBuilt(rd,built):convert(rd,smi);
     rows=[r];chosen=null;resetCopy();
     el('tabs').hidden=true;
-    el('message').textContent='原図と結合の位置を照合中…';
+    el('message').textContent=tr('原図と結合の位置を照合中…');
     await new Promise(resolve=>setTimeout(resolve,16));
-    place(lastWork,lastTrace,null,true);show(0);
+    place(lastWork,lastTrace,null,true);levelRow(rows[0]);show(0);
     status('入力した SMILES の構造を表示しています。');
     return true;
   }catch(e){
@@ -602,6 +622,28 @@ window.addEventListener('drop',e=>{e.preventDefault();document.body.classList.re
 function resetCopy(){
   el('manual').hidden=true;el('manual').value='';el('copied').textContent='';
 }
+// A structure drawn turned as a whole by a few degrees (at least 60% of its bonds at the same angle, up to 8 degrees, from the
+// multiples of 30, with a regular six-membered ring): the angle that sets it upright, else 0
+function blockTilt(block,at){
+  const g=parseBlock(block),P=g.points,len=(a,b)=>Math.hypot(P[a][0]-P[b][0],P[a][1]-P[b][1]);
+  // (`at`: the points of the atoms in the drawing; a ring inside a label such as Ph has none and is not looked at)
+  const seen=a=>!at||!!at[a];
+  const even=q=>{const l=q.map((a,i)=>len(a,q[(i+1)%6])),d=[0,1,2].map(i=>len(q[i],q[i+3])),m=l.reduce((u,v)=>u+v,0)/6;return l.every(x=>Math.abs(x-m)<.03*m)&&d.every(x=>Math.abs(x-2*m)<.05*m)};
+  const rings=[],walk=q=>{if(q.length===6){if(g.adj[q[5]].includes(q[0])&&even(q))rings.push(q);return}for(const x of g.adj[q[q.length-1]])if(x>q[0]&&seen(x)&&!q.includes(x))walk([...q,x])};
+  P.forEach((_,a)=>{if(seen(a))walk([a])});
+  const shown=g.bonds.filter(([a,b])=>seen(a)&&seen(b));if(shown.length<8||!rings.length)return 0;
+  const off=(x,m)=>{const r=x-m;return r-Math.round(r/30)*30},angle=(a,b)=>Math.atan2(P[b][1]-P[a][1],P[b][0]-P[a][0])*180/Math.PI,A=shown.map(([a,b])=>angle(a,b));
+  // the angle of the ring that most bonds follow
+  let t=0,most=0;
+  for(const q of rings){const e=q.map((a,i)=>angle(a,q[(i+1)%6])),m=e[0]+e.reduce((u,x)=>u+off(x,e[0]),0)/6,n=A.filter(x=>Math.abs(off(x,m))<1.5).length;if(n>most){most=n;t=-off(m,0)}}
+  if(most<.6*A.length)return 0;
+  const r=Math.round(t*10)/10;return Math.abs(r)>=.3&&Math.abs(r)<=8?r:0}
+// (a turn of the whole like the one of the slider, which goes back to the angle of the drawing with its reset button;
+// not for chairs and rings in perspective, whose directions carry meaning)
+function levelRow(r){
+  r.level=0;if(r.mode===3||r.style.persp?.some(p=>!p[2]))return;
+  const t=blockTilt(r.block,r.mode===4?r.poses[4]?.drawnAt:null);if(!t)return;
+  const base=r.base,degree=r.degree;try{applyPose(r,r.block,t);r.base=base;r.degree=wrapAngle((degree||0)+t);r.offset=r.level=t}catch{}}
 function orientView(mode,offset){
   const r=chosen;if(!r||busy)return;
   const p=mode<0?{block:r.original,angle:0}:r.poses[mode];if(!p)return;
@@ -629,10 +671,10 @@ el('copy').onclick=async()=>{
   resetCopy();
   try{
     await navigator.clipboard.writeText(xml);
-    if(chosen?.cdxml===xml)el('copied').textContent='CDXML をコピーしました。ChemDraw で貼り付けてください（構造にならない場合は Edit → Paste Special → MOL/CDXML Text）。';
+    if(chosen?.cdxml===xml)el('copied').textContent=tr('CDXML をコピーしました。ChemDraw で貼り付けてください（構造にならない場合は Edit → Paste Special → MOL/CDXML Text）。');
   }catch{
     if(chosen?.cdxml!==xml)return;
     const box=el('manual');box.hidden=false;box.value=xml;box.focus();box.select();
-    el('copied').textContent='自動コピーが許可されませんでした。選択済みの文字列を Ctrl + C でコピーしてください。';
+    el('copied').textContent=tr('自動コピーが許可されませんでした。選択済みの文字列を Ctrl + C でコピーしてください。');
   }
 };

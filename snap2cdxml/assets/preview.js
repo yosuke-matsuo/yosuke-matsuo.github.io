@@ -23,13 +23,13 @@ function acsPreview(xml,highlight=[]){
   atoms.push(a);nodes.set(a.id,a);
  }
  for(const e of root.querySelectorAll('page > fragment > b')){
-  // WedgeEnd is a WedgeBegin drawn from the other atom
-  const end=e.getAttribute('Display')==='WedgeEnd';
+  // WedgeEnd is a WedgeBegin drawn from the other atom (and WedgedHashEnd a WedgedHashBegin)
+  const end=/^Wedge(dHash)?End$/.test(e.getAttribute('Display')||'');
   const a=nodes.get(e.getAttribute(end?'E':'B')),b=nodes.get(e.getAttribute(end?'B':'E'));
   if(!a||!b)fail('結合の端点を確認できませんでした。');
   const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);
   if(len<.001)fail('原子が重なっています。');
-  const edge={a,b,len,u:dx/len,v:dy/len,order:e.getAttribute('Order')==='dative'?1:read(e,'Order',1),display:end?'WedgeBegin':e.getAttribute('Display'),pos:e.getAttribute('DoublePosition')};
+  const edge={a,b,len,u:dx/len,v:dy/len,order:e.getAttribute('Order')==='dative'?1:read(e,'Order',1),display:end?e.getAttribute('Display').replace('End','Begin'):e.getAttribute('Display'),pos:e.getAttribute('DoublePosition')};
   edges.push(edge);a.adj.push(b);b.adj.push(a);
  }
  const elements={1:'H',5:'B',6:'C',7:'N',8:'O',9:'F',14:'Si',15:'P',16:'S',17:'Cl',34:'Se',35:'Br',53:'I'};
