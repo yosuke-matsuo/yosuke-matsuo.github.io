@@ -1429,7 +1429,8 @@ function headLines(whole) {
   }
   return [...whole.slice(0, from), ...kept, ...tail];
 }
-const reOwnRow = new RegExp(`^\\s*(?:\\d{1,3}|[A-Z][a-z]?)(?:\\s+[+\\-${MINUS_CLASS}]?\\d*\\.\\d{3,}){3}\\s*$`);
+// (a row of an atom on its line: a label or number, up to two whole numbers, and three values or more, such as charges after them)
+const reOwnRow = new RegExp(`^\\s*(?:\\d{1,5}|[A-Za-z]{1,2}\\d*)(?:\\s+(?:\\d{1,3}|[A-Z][a-z]?)){0,2}(?:\\s+[+\\-${MINUS_CLASS}]?\\d*\\.\\d+){3,}\\s*$`);
 // (with symbols: rows of a symbol, x, y, z. Only for the places where the usual reading found fewer atoms, see parseRepaired:
 // wanted tells them by the first line of the rows)
 function rebuildAtomicNumberRows(lines, symbols = false, wanted = null) {

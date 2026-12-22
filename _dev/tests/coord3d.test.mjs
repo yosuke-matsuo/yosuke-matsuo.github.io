@@ -3338,4 +3338,10 @@ test('a list on every other line stays whole when a table whose line breaks were
   const list = flowRows(true).map(r => r.join(' ')).join('\n\n'), run = flowRows(false).map(r => r.join(' ')).join(' ');
   const r = parseCoordinates(`EtOH-1\n\n${list}\n\n\nEtOH-2\n\n${run}\n\n\nEtOH-3\n\n${list}\n`);
   assert.deepEqual(r.structures.map(s => [s.name, s.atoms.length]), [['EtOH-1', 9], ['EtOH-2', 9], ['EtOH-3', 9]]);
+  // with a column of charges after the coordinates, or center numbers before the elements: two waters 10 A apart are one list
+  const waters = [0, 10].flatMap(d => [['O', d, 0, 0], ['H', d + 0.96, 0, 0], ['H', d - 0.24, 0.93, 0]]).map(([e, ...v]) => `${e} ${v.map(x => x.toFixed(6)).join(' ')}`);
+  for (const rows of [waters, waters.map(l => `${l} 0.123456`), waters.map((l, i) => `${i + 1} ${l}`)]) {
+    const x = parseCoordinates(`W2\n\n${rows.join('\n\n')}\n\n\nEtOH-2\n\n${run}\n`);
+    assert.deepEqual(x.structures.map(s => [s.name, s.atoms.length]), [['W2', 6], ['EtOH-2', 9]], rows[0]);
+  }
 });
