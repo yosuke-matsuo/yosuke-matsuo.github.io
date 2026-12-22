@@ -1450,11 +1450,14 @@ function rebuildGaussianRows(lines) {
     const more = next.some((x, k) => x === String(s + 1) && next[k + 1] === String(s + 2)) || next.some((_, k) => k + 5 <= next.length && next.slice(k, k + 5).every(x => /^\d{1,3}$/.test(x)));
     // (nor when values are left right after the rows, or a higher center number follows before the next table: a row between
     // them could not be read, and the atoms after it would be cut off without a word)
-    let cut = false;
+    // (the table ends at a line of dashes, a label of a value ("E = -76.4"), an atom row with a symbol, or center number 1;
+    // after other text, such as the line of the publisher, only a higher center number shows that the table goes on)
+    let cut = false, text = false;
     for (let k = q; k < tok.length && k - q <= 200 && !cut; k++) {
-      const g = groupAt(k);
-      if (g === 1 || ((tok[k].x.match(/[A-Za-z]/g) || []).length >= 3 && !/^[+\-−]?[\dOoIl]*\.[\dOoIl]+$/.test(tok[k].x)) || (/^[A-Z]/.test(tok[k].x) && elementOf(tok[k].x))) break;
-      if (reCenterValue.test(tok[k].x) || g > s) cut = true;
+      const g = groupAt(k), x = tok[k].x;
+      if (g === 1 || /[=:]|^[-_]{3,}$/.test(x) || (/^[A-Z]/.test(x) && elementOf(x) && !/^S\d+$/.test(x))) break;
+      if (/[A-Za-z]/.test(x) && !/^S\d{1,4}$/.test(x) && !/^[+\-−]?[\dOoIl]*\.[\dOoIl]+$/.test(x)) text = true;
+      if ((!text && reCenterValue.test(x)) || (g > s && g <= s + 30)) cut = true;
     }
     if (cut && groups.length >= 3 && moved && s0 === 1) partial.push({ line: tok[p].i + 1, rows: groups.length });
     if (groups.length >= 3) { streams.push({ from: p, to: q, groups, skipped, missing, moved: moved && s0 === 1 && !more && !cut && molecule() }); p = q - 1; }

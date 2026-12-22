@@ -3212,3 +3212,14 @@ test('review 4: a method named in the heading of side-by-side structures is not 
   for (const h of ['Force field optimized coordinates (Angstrom)', 'Force-field geometries', 'Generalized gradient approximation, coordinates']) assert.deepEqual(list4([h, ...w].join('\n')).map(x => x.slice(0, 2)), [['conf1', 'H2O'], ['conf2', 'H2O']], h);
   for (const h of ['Coordinates and forces', 'Coordinates and gradient']) assert.equal(list4([h, ...w].join('\n')).length, 1, h);
 });
+
+test('review 4: text after a run-on Gaussian table does not make it a damaged table, a page break does not hide one', () => {
+  const table = 'Standard orientation\n1 8 0 0.000 0.000 0.000 2 1 0 0.960 0.000 0.000 3 1 0 -0.240 0.930 0.000';
+  for (const after of ['\nE = -76.400000', ' E = -76.400000', '\nE -76.400000', '\nHF=-76.4 ZPE=0.02', '\n--------\n12.500 13.100', '\nG(298 K): -76.38', '\nImaginary frequency -120.51', '\nE(RB3LYP) = -76.4 A.U.']) {
+    const r = parseCoordinates(table + after);
+    assert.deepEqual([r.structures.map(s => analyze(s).formula), r.notices.some(n => n.kind === 'tablePartial')], [['H2O'], false], after);
+  }
+  const Z = { C: 6, O: 8, H: 1 }, six = ATOMS4.map((a, k) => `${k + 1} ${Z[a[0]]} 0 ${xyz4(a)}`), stamp = 'Downloaded from example.org on 21 December 2026 S71';
+  const bad = ['ethanol Standard orientation', six.slice(0, 4).join(' '), stamp, six[4].replace('-1.0500', '-1.O5OO'), six.slice(5).join(' ')].join(' ');
+  assert.deepEqual(list4(bad), []); assert.ok(has4(bad, 'tablePartial'));
+});
