@@ -2969,6 +2969,17 @@ test('a page number joined to the last value of a page, and a name with its imag
   assert.deepEqual(r[0].atoms.map(a => [a.sym, a.x, a.y, a.zc]), rows.map(c => [c[0], +c[1], +c[2], +c[3]]));
 });
 
+test('a Gaussian title block run on in one line: the title between rules of dashes names the structure, the charge and multiplicity are read', () => {
+  const rows = [1.397, 2.481].flatMap((r, k) => [0, 1, 2, 3, 4, 5].map(i => [k ? 'H' : 'C', (r * Math.cos(i * Math.PI / 3)).toFixed(5), (r * Math.sin(i * Math.PI / 3)).toFixed(5), '0.10000']));
+  const rule = '-'.repeat(40);
+  const text = `${rule}  Coordinates of complex-2 ${rule} Symbolic Z-matrix: S12   Charge =  1 Multiplicity = 2  ${rows.map(c => c.join('   ')).join('  ')}`;
+  const r = parseCoordinates(text).structures;
+  assert.deepEqual(r.map(x => [x.name, x.charge, x.mult, x.atoms.length]), [['Coordinates of complex-2', 1, 2, 12]]);
+  // in lines, "Symbolic Z-matrix:" (Gaussian's heading of the input geometry) is not taken as the name
+  const lines = parseCoordinates(['complex-2', 'Symbolic Z-matrix:', 'Charge = 1 Multiplicity = 2', ...rows.map(c => c.join(' '))].join('\n')).structures;
+  assert.deepEqual(lines.map(x => [x.name, x.charge, x.mult]), [['complex-2', 1, 2]]);
+});
+
 test('a page copied as a run of symbols, then x y z of each row in turn, is read row by row', () => {
   const rows = [1.397, 2.481].flatMap((r, k) => [0, 1, 2, 3, 4, 5].map(i => [k ? 'H' : 'C', (r * Math.cos(i * Math.PI / 3)).toFixed(8), (r * Math.sin(i * Math.PI / 3)).toFixed(8), (0.2 * Math.sin(i)).toFixed(8)]));
   const text = `Product ${rows.slice(0, 4).map(c => c.join(' ')).join(' ')} ${rows.slice(4).map(c => c[0]).join(' ')} ${rows.slice(4).map(c => c.slice(1).join(' ')).join(' ')}`;
