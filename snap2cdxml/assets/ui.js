@@ -334,8 +334,10 @@ async function handle(file,label){
     // the structure as drawn comes first, with the configuration of A
     // (as a row of its own on the placing of A: placed anew, a nearly symmetric molecule can land the other way round)
     if(built?.from&&rows[0]!==built&&rows[0].poses[4]?.whole)try{const A=rows[0],f=fewerDoubles(A,built.from,lastTrace);
-      if(f){const p=A.poses[4],dbl={...p.dbl};for(const k of f.single)delete dbl[k];
-        const r={...A,core:f.core,poses:[],hitRow:null,alt:null,style:{...A.style,plain:p.plain,bold:p.bold,wavy:p.wavy||[],persp:p.persp,behind:p.behind||[],perspWarn:p.perspWarn,auto:p.abbr,me:'drawn',labs:p.labs,dbl,...drawnGroups(A.style,p)}};r.poses[4]={...p,block:f.block,dbl};delete r.poses[4].core;delete r.poses[4].drawnStereo;
+      if(f){
+        // (an abbreviation that holds an atom of the changed ring, Bn or Ph, no longer stands for the structure)
+        const base=(A.style.groups||[]).filter(k=>!k.drawn),at=new Map(),groups=base.filter((k,i)=>!k.atoms.some(a=>f.lost.includes(a))&&(at.set(i,at.size),true)),p={...A.poses[4],abbr:(A.poses[4].abbr||[]).filter(i=>at.has(i)).map(i=>at.get(i)),drawnGroups:(A.poses[4].drawnGroups||[]).filter(k=>!k.atoms.some(a=>f.lost.includes(a)))},as={...A.style,groups},dbl={...p.dbl};for(const k of f.single)delete dbl[k];
+        const r={...A,core:f.core,poses:[],hitRow:null,alt:null,groups:(A.groups||[]).filter(k=>!k.atoms.some(a=>f.lost.includes(a))),style:{...as,plain:p.plain,bold:p.bold,wavy:p.wavy||[],persp:p.persp,behind:p.behind||[],perspWarn:p.perspWarn,auto:p.abbr,me:'drawn',labs:p.labs,dbl,...drawnGroups(as,p)}};r.poses[4]={...p,block:f.block,dbl};delete r.poses[4].core;delete r.poses[4].drawnStereo;
         // (the regular layout of A with these bond orders, for the choice of layout; the drawn one when they do not fit)
         const bondsAt=l=>[4+ +l[3].slice(0,3),+l[3].slice(3,6)],pair=x=>[+x.slice(0,3),+x.slice(3,6)].sort((u,v)=>u-v).join(),F=f.block.split('\n'),O=A.original.split('\n'),[f0,fm]=bondsAt(F),[o0,om]=bondsAt(O),ord=new Map(F.slice(f0,f0+fm).map(x=>[pair(x),x.slice(6,9)]));
         for(let i=o0;i<o0+om;i++)O[i]=O[i].slice(0,6)+(ord.get(pair(O[i]))||O[i].slice(6,9))+O[i].slice(9);
@@ -476,7 +478,7 @@ function fewerDoubles(r,block,t){
         if(ink||!off)hit++}
       if(hit>.2*all)return null}}
   const single=[],l=A.l.slice();A.bonds.forEach((x,k)=>{if(to.has(x[0])&&to.has(x[1])&&order(x)!==2)single.push(k);if(to.has(x[0])&&to.has(x[1]))l[4+A.na+k]=l[4+A.na+k].slice(0,6)+String(order(x)).padStart(3)+l[4+A.na+k].slice(9)});
-  let m;try{m=r.rd.get_mol(l.join('\n'));if(!m||!m.is_valid())return null;const s=heavySmiles(r.rd,m);return (s.match(/@+/g)||[]).length===(r.core.match(/@+/g)||[]).length?{core:s,block:l.join('\n'),single}:null}catch{return null}finally{m?.delete()}}
+  let m;try{m=r.rd.get_mol(l.join('\n'));if(!m||!m.is_valid())return null;const s=heavySmiles(r.rd,m);return (s.match(/@+/g)||[]).length===(r.core.match(/@+/g)||[]).length?{core:s,block:l.join('\n'),single,lost}:null}catch{return null}finally{m?.delete()}}
 function convertBuilt(rd,b){const old=GENERIC;GENERIC=b.generic||new Map();try{return convert(rd,b.smiles)}finally{GENERIC=old}}
 // Candidates with generic groups are compared by the texts of the groups, not by the order they were numbered in:
 // the SMILES with each R atom marked by its text (as an isotope number, the same for the same text)
