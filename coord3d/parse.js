@@ -8,10 +8,10 @@
 //   ignored = other lines that are not coordinates, each { line, text }
 //   notices = things to tell the user, each { kind, ... }
 // Line numbers are 1-based. Coordinates are returned in angstrom.
-import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261222-2';
-import { readFormat } from './formats.js?v=20261222-2';
-import { findBonds, IONIC } from './analyze.js?v=20261222-2';
-import { gaussianUnits } from './export.js?v=20261222-2';
+import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261222-3';
+import { readFormat } from './formats.js?v=20261222-3';
+import { findBonds, IONIC } from './analyze.js?v=20261222-3';
+import { gaussianUnits } from './export.js?v=20261222-3';
 
 const DUMMY = new Set(['X', 'Xx', 'Bq', 'Tv', 'Q', 'Du', 'Lp', 'Gh']);
 const MINUS_CLASS = '−–—‐‑‒﹣˗➖';
@@ -631,6 +631,11 @@ function readAtomRow(t) {
 
 const reSeparator = /^[-=_*#~.─-╿\s]{3,}$/;
 const reHeader = /standard orientation|input orientation|z-matrix orientation|^symbolic\s+z-matrix:?(?:\s+S\d{1,4})?$|center\s+atomic|number\s+number|coordinates?\s*[([]|^cartesian\s+coordinates?:?$|^(?:atom|atoms|element|symbol|label|center|no\.?|#)?\s*x\s+y\s+z\b|^(?:atom|element|symbol|label|no\.?|number|num\.?|index|serial)\b.*\bx\b.*\by\b.*\bz\b|^xyz:?$|^\$|^\*\s*xyz|^\*$|^end$|^(?:#|%)\S|^-{2,}\s*link1|^no\s+lb\s+za|^nr\s+atom\s+charge\s+x\s+y\s+z$/i;
+// the running title of supporting information, alone or with the page number, a space between them or not
+// ("Supporting Information", "S70Supporting Information", "Supplementary Material S7"): never the name of a structure
+const RUN_TITLE = '(?:electronic\\s+)?(?:supporting|supplementary|supplemental)\\s+(?:information|materials?)(?:\\s+\\(E?SI\\))?';
+const reRunTitle = new RegExp(`^${RUN_TITLE}$`, 'i'), reRunTitlePage = new RegExp(`^(?:S?-?\\d{1,4}\\s*${RUN_TITLE}|${RUN_TITLE}\\s*S?-?\\d{1,4})$`, 'i');
+const reRunTitleStart = new RegExp(`^(?:S?-?\\d{1,4}\\s*${RUN_TITLE}|${RUN_TITLE}\\s*S?-?\\d{1,4})(?=\\s|$)`, 'i');
 const rePageJunk = /^(?:\d{1,4}|SI?\s?-?\s?\d{1,4}|(?:page|p\.)\s*S?-?\d+(?:\s*(?:\/|of)\s*\d+)?|S?\d+\s*(?:\/|of)\s*S?\d+|[-–—]\s*S?\d(?:\s?\d){0,3}\s*[-–—])$/i;
 // a heading that says the table goes on ("Ethanol (continued)", "Table S2. Cont.")
 // the line a publisher prints on every page of a downloaded PDF ("Downloaded from pubs.acs.org/... by <name> on
@@ -777,6 +782,8 @@ function nameOf(raw) {
   if (/^(?:[\w()+*,'-]+\/[\w()+*,'-]+(?:\/\/[\w()+*,'-]+\/[\w()+*,'-]+)?\s*)+$/.test(s)) return '';
   // the label of an energy whose value is on the next line, led by the method ("ωB97X-D free energy in solution ⏎ (au) -6209.47")
   if (reEnergyWord.test(s) && /^(?:[ωw]B97\S*|B3LYP\S*|CAM-B3LYP\S*|M0[56]\S*|MN15\S*|PBE\S*|TPSS\S*|BP86\S*|r2SCAN\S*|MP2\S*|CCSD\S*|DLPNO\S*)\s/i.test(s)) return '';
+  // a correction to an energy ("G correction = 0.384430", "D3(0) correction= -0.00406571") is not a name
+  if (/^(?:(?:grimme(?:['’]s)?|D[234]\S*|dispersion|thermal|gibbs|free|energy|enthalpy|entropy|zero[- ]point|ZPE|[EGH]|to|the)\s+){1,6}corrections?\s*(?:\([^)]*\))?\s*[=:：]\s*[+\-−]?\d*\.?\d+(?:\s*(?:hartrees?|a\.?u\.?|kcal\s*\/\s*mol|kj\s*\/\s*mol))?$/i.test(s)) return '';
   // the unit of an energy and its value carried over to a line of their own ("ωB97X-D free energy in solution ⏎ (au) -6209.47")
   if (/^\(\s*(?:au|a\.u\.|hartrees?|eh|kcal\s*\/\s*mol|kj\s*\/\s*mol|ev)\s*\)\s*[+\-−]?\d+(?:\.\d+)?$/i.test(s)) return '';
   // a line with an energy value; a title that only names the energy ("... and electronic energy (E, au)") is kept whole
@@ -921,6 +928,8 @@ const reGluedSymbol = new RegExp(`^([A-Z][a-z]?)([\\-${MINUS_CLASS}]\\d*\\.\\d+.
 const reGluedValues = new RegExp(`^[\\-${MINUS_CLASS}]?\\d+\\.\\d{2,}(?:[\\-${MINUS_CLASS}]\\d+\\.\\d{2,})+$`);
 const reBeforeMinus = new RegExp(`(?=[\\-${MINUS_CLASS}])`);
 const reRunValue = new RegExp(`^[+\\-${MINUS_CLASS}]?(?:\\d*\\.\\d+|0\\.?)$`);
+// one or more "label = number", the first the energy (E, G, H, SCF, E(...)), to the end of the text
+const reRunEnergies = new RegExp(`^(?:(.*?\\S)\\s+)??((?:[Δ∆]?[EGH]|SCF|HF|[Δ∆]?[EGH]\\([^()=]{1,30}\\))\\s*=\\s*[${MINUS_CLASS}+-]?\\d+\\.\\d+(?:\\s+(?:hartrees?|a\\.?u\\.?))?(?:[,;]?\\s+[^=]{1,40}?\\s*=\\s*[${MINUS_CLASS}+-]?\\d+(?:\\.\\d+)?(?:\\s+(?:hartrees?|a\\.?u\\.?))?)*)$`, 'i');
 // The atoms of rows ([symbol, x, y, z] as text) bonded to another of them or of the rows read before them, none too close.
 function bondedCount(rows, before) {
   const at = r => { const e = elementOf(r[0]), p = r.slice(1, 4).map(v => parseFloat(String(v).replace(/[\u2212\u2013]/, '-'))); return e && e.z && p.every(Number.isFinite) ? { z: e.z, p } : null; };
@@ -967,12 +976,18 @@ function splitRunOnLines(lines, options) {
     const pieces = [], seen = []; let head = [], groups = 0, wide = 0, cells = 0, block = false, k = 0;
     // a long text before a group is a paragraph or a heading followed by the name: the last word goes on a line of its own
     const flush = () => {
+      // the page number and the running title at a page break ("S70Supporting Information") go on a line of their own
+      const run = reRunTitleStart.exec(head.join(' '));
+      if (run) { pieces.push(run[0]); head = head.join(' ').slice(run[0].length).split(' ').filter(Boolean); return flush(); }
       // a rule of dashes ("-----") ends a line of the text before it, and the text after it starts a new one
       const d = head.findIndex(w => /^[-=_]{5,}$/.test(w));
       if (d >= 0) { const rest = head.slice(d + 1); head = head.slice(0, d); if (head.length) flushOne(); pieces.push('-----'); head = rest; return flush(); }
       // the charge and multiplicity at the end ("... Symbolic Z-matrix: Charge = 0 Multiplicity = 1") go on a line of their own
       const cm = /^(.*?)\s*((?:charge|電荷)\s*[=:：]?\s*[+\-−]?\d{1,2}[+\-−]?[,;、]?\s*(?:(?:spin\s+)?mult(?:iplicity)?\.?|多重度)\s*[=:：]?\s*\d{1,2})$/i.exec(head.join(' '));
       if (cm) { head = cm[1] ? cm[1].split(' ') : []; if (head.length) flushOne(); pieces.push(cm[2]); head = []; return; }
+      // energies at the end ("Compound 3 E= -3368.74 G correction = 0.38 D3(0) correction= -0.004") go on a line of their own
+      const en = head.length ? reRunEnergies.exec(head.join(' ')) : null;
+      if (en) { head = en[1] ? en[1].split(' ') : []; if (head.length) flushOne(); pieces.push(en[2]); head = []; return; }
       flushOne();
     };
     const flushOne = () => {
@@ -2100,7 +2115,7 @@ function classifyText(ctx) {
     // ONIOM: a charge and multiplicity for each layer and level ("0 1 -1 1 -1 1"); the first pair is the whole system
     else if ((t.length === 4 || t.length === 6) && t.every((x, k) => k % 2 ? /^\d+$/.test(x) && +x >= 1 && +x <= 12 : isInt(x) && Math.abs(+x) <= 9)) { r.kind = 'chargeMult'; r.charge = parseInt(t[0], 10); r.mult = parseInt(t[1], 10); r.oniom = true; }
     else if (reHeader.test(s)) r.kind = /center|number|atomic/i.test(s) || unitOnly(s) || !/^[^$*#%]*\S.*coordinates?\s*[([]/i.test(s) || reHeader.test(s.replace(/coordinates?\s*[([]/i, '')) ? 'header' : 'other';
-    else if (rePageJunk.test(s) || rePageTail.test(s)) r.kind = 'page';
+    else if (rePageJunk.test(s) || rePageTail.test(s) || reRunTitlePage.test(s)) r.kind = 'page';
     else r.kind = 'other';
     let m = /^\*\s*xyz(?:file)?\s+([+-]?\d+)\s+(\d+)/i.exec(s) || /^[\s(]*charge\s*=\s*([+-]?\d+)\s+multiplicity\s*=\s*(\d+)/i.exec(s);
     if (m) { r.kind = 'chargeMult'; r.charge = parseInt(m[1], 10); r.mult = parseInt(m[2], 10); r.orca = /^\*/.test(s); }
@@ -2171,6 +2186,7 @@ function markPageHeads(ctx) {
       if (nearPage.length >= 1 && (atEdge === lines.length || (lines.length >= 5 && atEdge >= 0.8 * lines.length))) for (const i of lines) rec[i].pageHead = true;
     }
     for (let i = 0; i < N; i++) if (rec[i].cls === 'text' && rec[i].kind === 'other' && reDownloaded.test(cleaned[i].text)) rec[i].pageHead = rec[i].stamp = true;
+    for (let i = 0; i < N; i++) if (rec[i].cls === 'text' && rec[i].kind === 'other' && reRunTitle.test(cleaned[i].text)) rec[i].pageHead = true;
   }
 }
 
@@ -2344,8 +2360,8 @@ function buildStructures(ctx, runs) {
       if (q.kind !== 'other' || q.suspect || reOtherTable.test(cleaned[k].text)) { if (q.kind !== 'separator') seen++; continue; }
       // the heading of an energy whose value is on the next line ("Energy (Hartree) ⏎ -79.823456") is not the name
       if (reEnergyHead.test(cleaned[k].text.trim())) continue;
-      // nor the line of the publisher printed on the page ("Downloaded from ... on 21 December 2026")
-      if (q.stamp || reDownloaded.test(cleaned[k].text.trim())) continue;
+      // nor the line of the publisher printed on the page ("Downloaded from ... on 21 December 2026"), nor the running title
+      if (q.stamp || reDownloaded.test(cleaned[k].text.trim()) || reRunTitle.test(cleaned[k].text.trim())) continue;
       // column headings copied one per line ("Symbol ⏎ X ⏎ Y ⏎ Z", Gaussian's "Center ⏎ Atomic ⏎ ... ⏎ Z") or in one
       // line ("Atom X Y Z") are not the name, and the title above them is still looked for
       if (reColumnHead.test(cleaned[k].text.trim()) || reXYZHeads.test(cleaned[k].text.trim())) continue;

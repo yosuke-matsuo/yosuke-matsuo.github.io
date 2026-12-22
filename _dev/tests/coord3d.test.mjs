@@ -2980,6 +2980,21 @@ test('a Gaussian title block run on in one line: the title between rules of dash
   assert.deepEqual(lines.map(x => [x.name, x.charge, x.mult]), [['complex-2', 1, 2]]);
 });
 
+test('a page number joined to the running title does not split a structure, and the corrections to the energy are not its name', () => {
+  const ring = [1.397, 2.481].flatMap((r, k) => [0, 1, 2, 3, 4, 5].map(i => [k ? 'H' : 'C', (r * Math.cos(i * Math.PI / 3)).toFixed(6), (r * Math.sin(i * Math.PI / 3)).toFixed(6), '0.100000']));
+  const energies = ['E= -232.24865012', 'G correction = 0.071230', 'D3(0) correction= -0.00406571'];
+  const row = c => c.join(' '), show = t => parseCoordinates(t).structures.map(x => [x.name, x.atoms.length]);
+  for (const page of ['S70Supporting Information', 'S70 Supporting Information', 'Supporting Information S70']) {
+    const one = ['Compound 7c', ...energies, ...ring.slice(0, 5).map(row), page, ...ring.slice(5).map(row)];
+    assert.deepEqual(show(one.join(' ')), [['Compound 7c', 12]], page);
+    assert.deepEqual(show(one.join('\n')), [['Compound 7c', 12]], page);
+  }
+  // the title of the next structure after the page break
+  const two = ['Compound 7c', ...energies, ...ring.map(row), 'S71Supporting Information', 'Compound 8', ...energies, ...ring.map(row)];
+  assert.deepEqual(show(two.join(' ')), [['Compound 7c', 12], ['Compound 8', 12]]);
+  assert.deepEqual(show(two.join('\n')), [['Compound 7c', 12], ['Compound 8', 12]]);
+});
+
 test('a page copied as a run of symbols, then x y z of each row in turn, is read row by row', () => {
   const rows = [1.397, 2.481].flatMap((r, k) => [0, 1, 2, 3, 4, 5].map(i => [k ? 'H' : 'C', (r * Math.cos(i * Math.PI / 3)).toFixed(8), (r * Math.sin(i * Math.PI / 3)).toFixed(8), (0.2 * Math.sin(i)).toFixed(8)]));
   const text = `Product ${rows.slice(0, 4).map(c => c.join(' ')).join(' ')} ${rows.slice(4).map(c => c[0]).join(' ')} ${rows.slice(4).map(c => c.slice(1).join(' ')).join(' ')}`;
