@@ -3399,6 +3399,9 @@ test('a name of one letter at the end of the row above, or after the page number
     assert.deepEqual(r.structures.map(s => [s.name, s.atoms.length]), [['TS5', 9], ['A', 9], ['B', 9], ['C', 9], ['D', 9]], body);
     assert.equal(r.unread.length, 0);
   }
+  // a row with its symbol at the end, before rows with the symbol first, keeps its atom
+  const ends = ETH2.split('\n').map((r, i) => i ? r : r.replace(/^(\w+) (.*)$/, '$2 $1'));
+  assert.deepEqual(parseCoordinates([...ends, '', 'Ethanol, conformer 2', ...ETH2.split('\n')].join('\n')).structures.map(s => s.atoms.length), [9, 9]);
   // the symbol of the next atom, whose values follow on the next line, is not a name
   const w = parseCoordinates('O 0.000000 0.000000 0.117300 H\n0.000000 0.757200 -0.469200');
   assert.ok(w.structures.every(s => !s.name));
@@ -3443,6 +3446,9 @@ test('pages copied as all symbols, then all values: rows, columns within the val
   const lone = [...rest.slice(0, 5), ['H', 20, 21, 22], ['H', 30, 31, 32]], odd = [[20, 30, 21, 31, 22].map(num).join('    '), num(32)];
   const no = parseCoordinates(head + syms(lone) + lines([...rest.slice(0, 5).map(row), ...odd]) + ' S49S50');
   assert.deepEqual(no.notices.filter(n => n.kind === 'orderUnsure').map(n => n.count), [7]); assert.ok(no.structures.every(s => s.atoms.length <= 2));
+  // one order in angstrom, another in Bohr: not certain
+  const six = parseCoordinates(`Coordinates (Bohr) ${'C'.padEnd(19).repeat(6)}0.000000   0.000000   0.000000 1.800000   0.000000   0.000000 1.800000   1.800000   0.000000 0.000000   1.800000   0.000000 3.209285    -2.212019    3.997213    -1.302083    -0.385130-0.449854`);
+  assert.ok(six.notices.some(n => n.kind === 'orderUnsure')); assert.equal(six.structures.length, 0);
   // numbers of symbols and values that do not match: no atoms made up
   assert.ok(!parseCoordinates(head + syms(rest.slice(0, -3)) + lines(rest.map(row))).fixes.some(f => f.kind === 'symbolBlock'));
 });

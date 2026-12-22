@@ -1887,6 +1887,9 @@ function splitLetterNames(sign) {
   const { out } = sign, hits = new Map();
   out.forEach((l, i) => {
     const m = l.length < 200 && (reNameAfterRow.exec(l) || reNameAfterPage.exec(l)); if (!m) return;
+    // (the row above is one of a symbol and x, y, z, on this line or with its symbol on the line above; not "x y z C", a row
+    // with its symbol at the end)
+    if (m[1].trim().split(/\s+/).length === 3) { let q = i - 1; while (q >= 0 && !out[q].trim()) q--; if (q < 0 || isNum(out[q].trim()) || !elementOf(out[q].trim())) return; }
     let k = i + 1; while (k < out.length && !out[k].trim()) k++;
     const t = (out[k] || '').trim().split(/\s+/);
     if (elementOf(t[0]) && !isNum(t[0]) && (t.length === 1 ? isNum((out[k + 1] || '').trim().split(/\s+/)[0]) : t.slice(1).every(isNum) && t.length <= 4)) hits.set(i, m);
@@ -1946,7 +1949,8 @@ function rowsOfBlock(symbols, lines, near) {
     }
     return bonded >= (spans.some(x => x.length > 1) ? 1 : 0.7) * rows.length ? rows.map(x => x.r) : null;
   });
-  return found[0] || found[1];
+  // (another order in Bohr than in angstrom: not certain)
+  return found[0] && found[1] && found[0].join() !== found[1].join() ? null : found[0] || found[1];
 }
 function rebuildColumnBlocks(sign) {
   const text = sign.out.join('\n');
