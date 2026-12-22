@@ -10,14 +10,14 @@ Everything runs in the browser, and nothing you paste or open is sent anywhere.
 ## Features
 
 - Reading coordinates pasted as text: lines of an element symbol (or atomic number) and *x*, *y*, *z*, XYZ files, Gaussian and ORCA input, Gaussian orientation tables, and tables with atoms in two or three columns
-- Repair of text copied from PDF files: line breaks inside rows, minus signs, page numbers and running heads between rows, and side-by-side tables. Corrections and unreadable lines are listed
+- Repair of text copied from PDF files: line breaks inside rows, whole tables copied into one line or column by column, minus signs, page numbers and running heads between or joined to rows, and side-by-side tables. Corrections and unreadable lines are listed
 - Reading MOL, SDF, MOL2, PDB, CIF (asymmetric unit only; symmetry operations are not applied), CML, cube, Molden and Chemical JSON files
-- Checks: bonds from interatomic distances (1.2 times the sum of the covalent radii; pairs closer than 0.5 Å are reported instead; for Li, Na, K, Rb, Cs, Mg, Ca, Sr and Ba, only the contacts with the atoms coordinated to them are drawn, as ionic contacts), atoms bonded to no other atom, formula and molecular weight
+- Checks: bonds from interatomic distances (1.2 times the sum of the covalent radii, or 1.1 times for two metals bridged by an atom such as F, Cl, O, or N; pairs closer than 0.5 Å are reported instead; for Li, Na, K, Rb, Cs, Mg, Ca, Sr, Ba, Sc, Y and the lanthanides (La–Lu), only the contacts with the atoms coordinated to them are drawn, as dashed lines), atoms bonded to no other atom, formula and molecular weight
 - Bond orders and formal charges of closed-shell structures from the bonds and the charge, in the manner of xyz2mol; structures that cannot be assigned (open-shell structures, other elements, atoms with more neighbours than covered such as phosphorus in PF<sub>6</sub><sup>−</sup>, or multiple bonds that do not fit the geometry) are not saved as MOL, SDF or MOL2, and the reason is shown. RDKit may change the formal charges that Coord3D writes in MOL2 files or not read some of these files, so MOL or SDF is better for RDKit
 - Saving as XYZ, Gaussian input, ORCA input, CSV, PDB, MOL, SDF and MOL2, and as PNG images of the 3D view
 - Comparing two structures side by side or overlaid; when the elements are in the same order, the structures are superimposed and the RMSD of the non-hydrogen atoms (of all atoms if there are only hydrogen atoms) is shown
 
-Internal coordinates (Z-matrix) and binary files (.chk and others) are not read.
+Internal coordinates (a Z-matrix of bond lengths, angles, and dihedrals) are not read. A Gaussian "Symbolic Z-matrix" section that lists element symbols with *X*, *Y*, *Z* holds Cartesian coordinates and is read.
 
 ## Methods and data
 
