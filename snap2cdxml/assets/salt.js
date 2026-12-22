@@ -17,9 +17,31 @@ function splitSalt(smi){
  if(hcl<1||hcl>2||ions.length||main.length!==1||!main[0])fail('複数成分のうち、中性の本体に HCl が 1～2 分子付いた表記と、電荷のつり合う対イオン（Br⁻ など）のみ対応しています。');
  return {main:main[0],hcl};
 }
-function saltXML(xml,count){
+// The net charge of a complex written once, after a bracket at its upper right (]+): two or three lines and the sign, where
+// they are drawn when the atoms are known in the drawing (overall.at), otherwise at the corner of the structure.
+// Returns the document and the place of the counterion.
+function overallXML(xml,o){
+ const P=new Map(Array.from(xml.matchAll(/<n id="(\d+)" p="([^"]+)"/g),m=>[+m[1]-10,m[2].split(' ').map(Number)])),all=[...P.values()];
+ // picture to page: one scale and a shift, from the atoms
+ let map=null;if(o.at){const pr=o.at.map((q,i)=>q&&P.has(i)?[q,P.get(i)]:null).filter(Boolean);
+  if(pr.length>2){const c=j=>k=>pr.reduce((s,q)=>s+q[j][k],0)/pr.length,a=[c(0)(0),c(0)(1)],b=[c(1)(0),c(1)(1)];let u=0,v=0,w=0;
+   for(const [q,r] of pr){const x=q[0]-a[0],y=q[1]-a[1],X=r[0]-b[0],Y=r[1]-b[1];u+=x*X+y*Y;w+=x*Y-y*X;v+=x*x+y*y}
+   // (a structure turned away from the drawing: the bracket stays upright, at the upper right corner of the turned structure)
+   const s=u/v;if(s>0&&Math.abs(Math.atan2(w,u))<.09)map=([x,y])=>[b[0]+s*(x-a[0]),b[1]+s*(y-a[1])]}}
+ const x1=Math.max(...all.map(q=>q[0]))+9,y0=Math.min(...all.map(q=>q[1]))-4;
+ let lines=null,sign=null;
+ if(o.net){if(map&&o.sign){sign=map(o.sign);lines=(o.lines||[]).map(([a,b,c,d])=>[...map([a,b]),...map([c,d])])}else{lines=[[x1-9,y0,x1,y0],[x1,y0,x1,y0+12]];sign=[x1+5,y0+1.5]}}
+ let a='';(lines||[]).forEach((l,i)=>{a+='<graphic id="'+(7001+i)+'" BoundingBox="'+l.map(v=>v.toFixed(3)).join(' ')+'" GraphicType="Line" LineType="Solid"/>\n'});
+ if(sign){const n=Math.abs(o.net),text=(n>1?n:'')+(o.net>0?'+':'&#8722;');
+  a+='<t id="7010" p="'+(sign[0]-2.9-(n>1?5.6:0)).toFixed(3)+' '+(sign[1]+3.4).toFixed(3)+'" Justification="Left"><s font="3" size="10">'+text+'</s></t>\n'}
+ // (the counterion, its P or symbol before its sign; not over an atom)
+ let ion=null;if(map&&o.ion){const [x,y]=map(o.ion);ion=[x-15.6,y];if(all.some(q=>q[0]>ion[0]-10&&q[0]<ion[0]+24&&Math.abs(q[1]-y)<9))ion=null}
+ return {xml:xml.replace('</page>',a+'</page>'),ion,right:sign?sign[0]:-Infinity};
+}
+function saltXML(xml,count,overall=null){
+ let at=null,right=-Infinity;if(overall)({xml,ion:at,right}=overallXML(xml,overall));
  if(!count)return xml;
- if(typeof count==='string')return ionXML(xml,count.split('.'));
+ if(typeof count==='string')return ionXML(xml,count.split('.'),at,right);
  const pos=Array.from(xml.matchAll(/<n [^>]*?p="([^"]+)"/g),m=>m[1].split(' ').map(Number));
  const x=Math.max(...pos.map(a=>a[0]))+26;
  const y=(Math.min(...pos.map(a=>a[1]))+Math.max(...pos.map(a=>a[1])))/2;
@@ -32,19 +54,18 @@ function saltXML(xml,count){
  return xml.replace('</page>',a+'</page>');
 }
 // counterions after the structure, each with its charge (Br⁻): CDXML labels such as ChemDraw writes for a charged atom
-function ionXML(xml,ions){
+function ionXML(xml,ions,at=null,right=-Infinity){
  const pos=Array.from(xml.matchAll(/<n [^>]*?p="([^"]+)"/g),m=>m[1].split(' ').map(Number));
- const x=Math.max(...pos.map(a=>a[0]))+26,y=(Math.min(...pos.map(a=>a[1]))+Math.max(...pos.map(a=>a[1])))/2,Z={F:9,Cl:17,Br:35,I:53,Li:3,Na:11,K:19,Cs:55};
+ const x=at?at[0]:Math.max(right-6,...pos.map(a=>a[0]))+26,y=at?at[1]:(Math.min(...pos.map(a=>a[1]))+Math.max(...pos.map(a=>a[1])))/2,Z={F:9,Cl:17,Br:35,I:53,Li:3,Na:11,K:19,Cs:55};
  let a='';
  let dx=0;
- // (a polyatomic ion reaches 15.6 to each side of its centre, and its F labels a little further)
- ions.forEach((ion,i)=>{const P=POLY_IONS[ion],px=x+dx;dx+=P?48:30;
-  // a polyatomic ion: its atoms as such, the central atom charged and its F atoms around it (a label holding them, as
-  // ChemDraw writes PF6⁻, is not read back by other programs)
-  if(P){const j=5000+i*20,cx=px+14,lab=t=>'<t Justification="Center" LabelJustification="Left"><s font="3" size="10" face="96">'+t+'</s></t>';
-   let f='<fragment id="'+(j+1)+'"><n id="'+(j+2)+'" p="'+cx.toFixed(3)+' '+y.toFixed(3)+'" Element="'+P.z+'" NumHydrogens="0" Charge="-1">'+lab(P.el+'&#8722;')+'</n>\n';
-   for(let k=0;k<P.n;k++){const an=(P.n===4?45:30)*Math.PI/180+k*2*Math.PI/P.n;f+='<n id="'+(j+3+k)+'" p="'+(cx+18*Math.cos(an)).toFixed(3)+' '+(y+18*Math.sin(an)).toFixed(3)+'" Element="9" NumHydrogens="0">'+lab('F')+'</n>\n<b id="'+(j+3+P.n+k)+'" B="'+(j+2)+'" E="'+(j+3+k)+'"/>\n'}
-   a+=f+'</fragment>\n';return}
+ // (the label of a polyatomic ion is about 21 wide)
+ ions.forEach((ion,i)=>{const P=POLY_IONS[ion],px=x+dx;dx+=P?36:30;
+  // a polyatomic ion: one label (PF6-) holding its atoms, as ChemDraw writes it; expanding the label gives the drawn-out ion
+  if(P){const j=5000+i*20,at=(u,v)=>u.toFixed(3)+' '+v.toFixed(3);
+   let f='<fragment id="'+(j+1)+'"><n id="'+(j+16)+'" p="'+at(px,y)+'" NodeType="Fragment" LabelDisplay="Left"><fragment id="'+(j+17)+'"><n id="'+(j+2)+'" p="'+at(px,y)+'" Element="'+P.z+'" NumHydrogens="0" Charge="-1"/>\n';
+   for(let k=0;k<P.n;k++){const an=(P.n===4?45:30)*Math.PI/180+k*2*Math.PI/P.n;f+='<n id="'+(j+3+k)+'" p="'+at(px+14.4*Math.cos(an),y+14.4*Math.sin(an))+'" Element="9" NumHydrogens="0"/>\n<b id="'+(j+3+P.n+k)+'" B="'+(j+2)+'" E="'+(j+3+k)+'"/>\n'}
+   a+=f+'</fragment><t Justification="Left" LabelJustification="Left"><s font="3" size="10" face="96">'+P.el+'F'+P.n+'-</s></t></n></fragment>\n';return}
   const [,el,sg]=/^\[([A-Za-z]+)([+-])\]$/.exec(ion),j=4000+i*3;
   a+='<fragment id="'+(j+1)+'"><n id="'+(j+2)+'" p="'+px.toFixed(3)+' '+y.toFixed(3)+'" Element="'+Z[el]+'" NumHydrogens="0" Charge="'+(sg==='+'?1:-1)+'" LabelDisplay="Left"><t Justification="Left" LabelJustification="Left"><s font="3" size="10" face="96">'+el+sg+'</s></t></n></fragment>\n'});
  return xml.replace('</page>',a+'</page>');
@@ -82,7 +103,7 @@ function outputs(rd,block,mol,core,count,style={}){
  const sites=junctions(info,block);
  const draw=style.bridge&&sites.length?showJunctions(rd,block,core,info,sites,style.hdir):{block,added:0};
  const shown=labelGroups(style);
- const cdxml=saltXML(toXML(draw.block,info,style.me,shown,style.plain||[],style.bold||[],style.persp||[],style.me==='drawn'&&!draw.added?style.labs||{}:null,!draw.added?style.dbl||{}:{},!draw.added?style.wavy||[]:[],!draw.added?style.behind||[]:[],generic,style.bracket),count),molExport=dativeMOL(rd,saltMOL(genericMOL(sruMOL(supMOL(draw.block,shown),style.bracket),generic),count));
+ const cdxml=saltXML(toXML(draw.block,info,style.me,shown,style.plain||[],style.bold||[],style.persp||[],style.me==='drawn'&&!draw.added?style.labs||{}:null,!draw.added?style.dbl||{}:{},!draw.added?style.wavy||[]:[],!draw.added?style.behind||[]:[],generic,style.bracket,style.overall),count,style.overall),molExport=dativeMOL(rd,saltMOL(genericMOL(sruMOL(supMOL(draw.block,shown),style.bracket),generic),count));
  let smiles=core;
  if(count){
   let a,b;

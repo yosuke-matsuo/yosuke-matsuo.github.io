@@ -39,7 +39,7 @@ function acsPreview(xml,highlight=[]){
   const key=a.frag||a.z===6&&a.s?(a.right?a.s.slice(-1):a.s[0]):elements[a.z]||a.s;
   const s=a.s,left=a.right;
   // a charge typed after the symbol (N+, C-) is set as a superscript
-  const tail=a.chg?(/[+-]+$/.exec(s)?.[0]||''):'',body=tail?s.slice(0,-tail.length):s;
+  const tail=a.chg||a.frag&&/^[A-Z][A-Za-z0-9]*[+-]$/.test(s)?(/[+-]+$/.exec(s)?.[0]||''):'',body=tail?s.slice(0,-tail.length):s;
   // the t of t-Bu (and i-, s-, n-) is set in italics
   const chunks=(body.match(/(?<![A-Za-z])[tisn](?=-[A-Z])|[0-9]+|(?:(?!(?<![A-Za-z])[tisn]-[A-Z])[^0-9])+/g)||[]).map(t=>{
    const sub=/^\d+$/.test(t),size=a.font*(sub?.72:1),it=/^[tisn]$/.test(t);
@@ -72,6 +72,9 @@ function acsPreview(xml,highlight=[]){
   }
   labels.push(row);
  }
+ // plain lines on the page (the bracket of a charged complex)
+ for(const e of root.querySelectorAll('page > graphic[GraphicType="Line"]')){const [x1,y1,x2,y2]=e.getAttribute('BoundingBox').trim().split(/\s+/).map(Number);
+   shapes.push('<path d="M'+f(x1)+','+f(y1)+' L'+f(x2)+','+f(y2)+'" stroke-width="'+width+'"/>');bound(Math.min(x1,x2),Math.min(y1,y2),Math.abs(x1-x2),Math.abs(y1-y2))}
  for(const e of root.querySelectorAll('page > t')){
    const [x,y]=at(e),s=e.querySelector('s');
    if(s){labels.push('<text x="'+f(x)+'" y="'+f(y)+'" font-size="'+read(s,'size',font)+'">'+esc(s.textContent)+'</text>');bound(x,y-font,tw(s.textContent,font),font)}
@@ -188,7 +191,7 @@ function acsPreview(xml,highlight=[]){
  // repeat brackets: a round bracket across each crossing bond, bulging away from the atom inside; the label after the last one
  for(const g of root.querySelectorAll('page > bracketedgroup')){let last=null;
    for(const t of g.querySelectorAll('bracketattachment')){const gr=root.querySelector('graphic[id="'+t.getAttribute('GraphicID')+'"]'),inner=nodes.get(t.querySelector('crossingbond')?.getAttribute('InnerAtomID'));
-     if(!gr||!inner)continue;const [x1,y1,x2,y2]=gr.getAttribute('BoundingBox').trim().split(/\s+/).map(Number),mx=(x1+x2)/2,my=(y1+y2)/2,gl=Math.hypot(x2-x1,y2-y1)||1,nx=(y2-y1)/gl,ny=(x1-x2)/gl,sg=Math.sign(nx*(mx-inner.x)+ny*(my-inner.y))||1,cx=mx+sg*nx*5,cy=my+sg*ny*5;
+     if(!gr||!inner)continue;const [x1,y1,x2,y2]=gr.getAttribute('BoundingBox').trim().split(/\s+/).map(Number),mx=(x1+x2)/2,my=(y1+y2)/2,gl=Math.hypot(x2-x1,y2-y1)||1,nx=(y2-y1)/gl,ny=(x1-x2)/gl,sg=Math.sign(nx*(mx-inner.x)+ny*(my-inner.y))||1,bulge=Math.min(5,.29*gl),cx=mx+sg*nx*bulge,cy=my+sg*ny*bulge;
      shapes.push('<path d="M'+f(x1)+','+f(y1)+' Q'+f(cx)+','+f(cy)+' '+f(x2)+','+f(y2)+'" stroke-width="'+width+'"/>');bound(Math.min(x1,x2,cx),Math.min(y1,y2,cy),Math.abs(x1-x2)+5,Math.abs(y1-y2)+5);
      if(!last||mx>last.mx)last={mx,x:y1>y2?x1:x2,y:Math.max(y1,y2)}}
    const text=g.getAttribute('RepeatCount')||g.getAttribute('SRULabel')||'';
