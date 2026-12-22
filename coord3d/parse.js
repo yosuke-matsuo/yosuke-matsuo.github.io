@@ -1429,6 +1429,7 @@ function headLines(whole) {
   }
   return [...whole.slice(0, from), ...kept, ...tail];
 }
+const reOwnRow = new RegExp(`^\\s*(?:\\d{1,3}|[A-Z][a-z]?)(?:\\s+[+\\-${MINUS_CLASS}]?\\d*\\.\\d{3,}){3}\\s*$`);
 // (with symbols: rows of a symbol, x, y, z. Only for the places where the usual reading found fewer atoms, see parseRepaired:
 // wanted tells them by the first line of the rows)
 function rebuildAtomicNumberRows(lines, symbols = false, wanted = null) {
@@ -1527,6 +1528,8 @@ function rebuildAtomicNumberRows(lines, symbols = false, wanted = null) {
     const q = pastBreak(e, j => isV(j) || (isZ(tok[j].x) && isV(j + 1))), z = q < N && isZ(tok[q].x) ? q + 1 : q, m = values(z);
     if (m >= 2 && m <= 7 && !(m === 3 && z > q)) partial.push(tok[q].i);
   }
+  // (when the other atoms of the text are on every other line, so are these: such a list is known by its empty lines)
+  const own = lines.map((l, i) => i).filter(i => reOwnRow.test(lines[i])), spaced = own.length >= 6 && own.every(i => i + 1 >= lines.length || !lines[i + 1].trim());
   let at = 0, line = 0;
   for (const rows of good) {
     const s = rows[0].at[0]; rest(at, s, line, tok[s].i - 1, true);
@@ -1535,6 +1538,7 @@ function rebuildAtomicNumberRows(lines, symbols = false, wanted = null) {
     rows.forEach((r, n) => {
       if (rows.gaps[n]) { put('', tok[r.at[0]].i); }
       put(r.at.map(a => tok[a].x).join(' '), tok[r.at[0]].i);
+      if (spaced) put('', tok[r.at[0]].i);
       for (const [a, b] of r.cuts) {
         const inside = n + 1 >= rows.length || b <= r.at[3] || joinsOn(atoms.slice(0, n + 1), atoms.slice(n + 1));
         for (let k = a; k < b;) { let e = k; while (e < b && tok[e].i === tok[k].i) e++; const x = [tok.slice(k, e).map(o => o.x).join(' '), tok[k].i]; if (inside) later.push(x); else put(...x); k = e; }

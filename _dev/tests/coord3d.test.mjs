@@ -3333,3 +3333,9 @@ test('a Sn4 cluster bridged by Al: no line along the bridged edges, contacts of 
     assert.deepEqual([at(4), at(3)], [0, 1], el);
   }
 });
+
+test('a list on every other line stays whole when a table whose line breaks were lost follows it', () => {
+  const list = flowRows(true).map(r => r.join(' ')).join('\n\n'), run = flowRows(false).map(r => r.join(' ')).join(' ');
+  const r = parseCoordinates(`EtOH-1\n\n${list}\n\n\nEtOH-2\n\n${run}\n\n\nEtOH-3\n\n${list}\n`);
+  assert.deepEqual(r.structures.map(s => [s.name, s.atoms.length]), [['EtOH-1', 9], ['EtOH-2', 9], ['EtOH-3', 9]]);
+});
