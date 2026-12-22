@@ -1,6 +1,6 @@
 // Composition, molecular weight, bonds from distances, and checks of a structure read by parse.js.
-import { SYMBOLS, covalentRadius, BOND_TOLERANCE, BOHR } from './elements.js?v=20261222-7';
-import { ATOMIC_WEIGHTS } from './atomic-weights.js?v=20261222-7';
+import { SYMBOLS, covalentRadius, BOND_TOLERANCE, BOHR } from './elements.js?v=20261222-8';
+import { ATOMIC_WEIGHTS } from './atomic-weights.js?v=20261222-8';
 
 const ROUNDING = 1e-6; // angstrom: a distance at the limit is the same wherever the molecule is placed
 export const CLOSE_LIMIT = 0.5; // angstrom: two atoms closer than this are reported
@@ -226,9 +226,14 @@ function ringContacts(atoms, bonds, contacts) {
     if (!near.has(c)) near.set(c, new Set());
     near.get(c).add(a);
   }
+  // an atom of such a ring: not H, an atom of DONORS with at most three bonds to nonmetals. Only these are walked over, which
+  // keeps the number of paths small, also where many atoms overlap (structures read on top of each other)
+  const flat = atoms.map((x, k) => x.z !== 1 && DONORS.has(x.z) && adj[k].filter(m => NONMETALS.has(atoms[m].z)).length <= 3);
+  const limit = (c, k) => RING_MARGIN * BOND_TOLERANCE * (covalentRadius(atoms[c].z) + covalentRadius(atoms[k].z));
   for (const [c, set] of near) {
-    const seen = new Set();
+    const seen = new Set(), inRing = k => flat[k] && (set.has(k) || distance(atoms[c], atoms[k]) <= limit(c, k));
     for (const a of set) {
+      if (!inRing(a)) continue;
       // the rings of 5 or 6 atoms through a, along bonds
       const path = [a];
       const walk = () => {
@@ -238,11 +243,8 @@ function ringContacts(atoms, bonds, contacts) {
             const ring = [...path], key = [...ring].sort((p, q) => p - q).join(',');
             if (seen.has(key)) continue;
             seen.add(key);
-            if (ring.some(k => atoms[k].z === 1 || adj[k].filter(m => NONMETALS.has(atoms[m].z)).length > 3 || !DONORS.has(atoms[k].z))) continue;
             const inside = ring.filter(k => set.has(k)).length;
             if (inside < ring.length - 2) continue;
-            const limit = k => RING_MARGIN * BOND_TOLERANCE * (covalentRadius(atoms[c].z) + covalentRadius(atoms[k].z));
-            if (!ring.every(k => set.has(k) || distance(atoms[c], atoms[k]) <= limit(k))) continue;
             for (const k of ring) {
               const pair = c < k ? [c, k] : [k, c];
               rings.add(pair.join(','));
@@ -250,7 +252,7 @@ function ringContacts(atoms, bonds, contacts) {
               set.add(k);
               if (!have.has(pair.join(','))) { have.add(pair.join(',')); contacts.push(pair); }
             }
-          } else if (path.length < 6 && !path.includes(b)) { path.push(b); walk(); path.pop(); }
+          } else if (path.length < 6 && !path.includes(b) && inRing(b)) { path.push(b); walk(); path.pop(); }
         }
       };
       walk();

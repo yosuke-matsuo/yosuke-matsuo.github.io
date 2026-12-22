@@ -3462,3 +3462,103 @@ test('a number on its own next to a page number of the form S31 is the name of t
   // the page number alone does not split a structure
   const l = a.split('\n'); assert.deepEqual(parseCoordinates(`TS2\n${l.slice(0, 5).join('\n')}\nS31\n${l.slice(5).join('\n')}`).structures.map(s => s.atoms.length), [9]);
 });
+
+// a zigzag alkane with n carbon atoms, unit by unit (C, H, H), moved by d; `sym` gives another order: all C, then all H
+function alkane(n, d = [0, 0, 0], carbonsFirst = false) {
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const s = i % 2 ? 1 : -1, x = 1.27 * i, y = 0.42 * s;
+    out.push(['C', x, y, 0], ['H', x, y + 0.63 * s, 0.89], ['H', x, y + 0.63 * s, -0.89]);
+    if (i === 0) out.push(['H', x - 0.89, y - 0.63 * s, 0]);
+    if (i === n - 1) out.push(['H', x + 0.89, y - 0.63 * s, 0]);
+  }
+  const moved = out.map(([e, ...v]) => [e, ...v.map((c, k) => +(c + d[k]).toFixed(6))]);
+  return carbonsFirst ? [...moved.filter(a => a[0] === 'C'), ...moved.filter(a => a[0] === 'H')] : moved;
+}
+const line6 = ([e, ...v]) => `${e} ${v.map(x => x.toFixed(6)).join(' ')}`;
+const sizes = r => r.structures.map(s => [s.name, s.atoms.length]);
+
+test('a minus sign copied as hyphen, soft hyphen and hyphen', () => {
+  const m = alkane(3), r = parseCoordinates(`TS1\n${m.map(line6).join('\n').replace(/-/g, '-\u00AD\u2010')}`);
+  assert.deepEqual(sizes(r), [['TS1', 11]]); same(r.structures[0], m);
+});
+
+test('coordinates under a heading of shieldings are read; a table of distances between atoms is not', () => {
+  const m = alkane(5), r = parseCoordinates(`Geometry used in the calculation for 77Se shieldings\n${m.map(line6).join('\n')}`);
+  assert.deepEqual(r.structures.map(s => s.atoms.length), [17]); same(r.structures[0], m);
+  const el = ['U', 'N', 'C', 'C', 'O', 'H'], d = (i, j) => (i === j ? 0 : 1.2 + 0.37 * (i - j) + 0.11 * j).toFixed(6);
+  const matrix = el.map((e, i) => `${i + 1} ${e} ${el.slice(0, i + 1).map((_, j) => d(i, j)).join(' ')}`).join('\n');
+  assert.equal(parseCoordinates(`Distance matrix (angstroms):\n1 2 3 4 5 6\n${matrix}`).structures.length, 0);
+});
+
+test('numbered rows that start again at 1 without a name between them are separate structures', () => {
+  const set = d => alkane(4, d).map((a, i) => `${a[0]}${i + 1} ${a.slice(1).map(x => x.toFixed(6)).join(' ')}`);
+  const a = set([0, 0, 0]), b = set([0.2, 0.1, 0]), c = set([-0.1, 0.25, 0.1]);
+  assert.deepEqual(sizes(parseCoordinates(['TS9-10', ...a, ...b, ...c].join('\n'))), [['TS9-10 (1)', 14], ['TS9-10 (2)', 14], ['TS9-10 (3)', 14]]);
+  // over a page number too
+  assert.deepEqual(sizes(parseCoordinates(['TS9-10', ...a, 'S41', ...b].join('\n'))), [['TS9-10 (1)', 14], ['TS9-10 (2)', 14]]);
+  // two molecules of one complex, each numbered from 1, apart from each other: kept as they were
+  assert.equal(parseCoordinates(['complex', ...a, ...set([0, 5, 0])].join('\n')).structures.length, 1);
+});
+
+test('numbered structures side by side over several pages, copied column by column, are put back by the numbers', () => {
+  const set = (n, d) => alkane(n, d, true).map((a, i) => `${a[0]}${i + 1} ${a.slice(1).map(x => x.toFixed(6)).join(' ')}`);
+  const A = set(16, [0, 0, 0]), B = set(16, [0.3, 0.2, 0.1]), C = set(17, [-0.2, 0.3, 0]), D = set(17, [0.1, -0.3, 0.2]);
+  // 20 rows per column: A | B, then the rest of A and the start of C | the rest of B and the start of D, and so on
+  const left = ['TS1', ...A, 'TS3', ...C], right = ['TS2', ...B, 'TS4', ...D], text = [];
+  for (let p = 0; p * 20 < left.length; p++) text.push(...left.slice(p * 20, p * 20 + 20), ...right.slice(p * 20, p * 20 + 20), `S${40 + p}`);
+  const r = parseCoordinates(text.join('\n'));
+  assert.deepEqual(sizes(r).sort(), [['TS1', 50], ['TS2', 50], ['TS3', 53], ['TS4', 53]]);
+  for (const [name, n, d] of [['TS1', 16, [0, 0, 0]], ['TS2', 16, [0.3, 0.2, 0.1]], ['TS3', 17, [-0.2, 0.3, 0]], ['TS4', 17, [0.1, -0.3, 0.2]]]) same(r.structures.find(s => s.name === name), alkane(n, d, true));
+  assert.ok(r.fixes.some(f => f.kind === 'columnCopy'));
+  // copied row by row in one column: nothing to put back
+  const plain = parseCoordinates(['TS1', ...A, 'TS2', ...B].join('\n'));
+  assert.deepEqual(sizes(plain), [['TS1', 50], ['TS2', 50]]); assert.ok(!plain.fixes.some(f => f.kind === 'columnCopy'));
+});
+
+test('a running head with "Supporting Information" and no page number does not split a structure', () => {
+  const m = alkane(12), text = ['TS1']; m.forEach((a, i) => { text.push(line6(a)); if (i % 9 === 8) text.push(i % 2 ? 'SUPPORTING INFORMATION\tJournal of Examples' : 'Journal of Examples\tSUPPORTING INFORMATION'); });
+  const more = alkane(12, [0.2, 0, 0]); text.push('TS2'); more.forEach((a, i) => { text.push(line6(a)); if (i % 9 === 4) text.push(i % 2 ? 'SUPPORTING INFORMATION\tJournal of Examples' : 'Journal of Examples\tSUPPORTING INFORMATION'); });
+  const r = parseCoordinates(text.join('\n')); assert.deepEqual(sizes(r), [['TS1', 38], ['TS2', 38]]); same(r.structures[0], m);
+});
+
+test('a page number that equals the number of rows after it does not split a structure', () => {
+  const m = alkane(12, [0, 0, 0], true), a = alkane(8), b = alkane(9, [0.1, 0, 0]);
+  const cut = (l, k) => [l.slice(0, k).map(line6).join('\n'), l.slice(k).map(line6).join('\n')];
+  const [a1, a2] = cut(a, 14), [m1, m2] = cut(m, 38 - 22), [b1, b2] = cut(b, 12);
+  const r = parseCoordinates(`int5\n${a1}\n21\n${a2}\nint6\n${m1}\n22\n${m2}\nint7\n${b1}\n23\n${b2}`);
+  assert.deepEqual(sizes(r), [['int5', 26], ['int6', 38], ['int7', 29]]); same(r.structures[1], m);
+});
+
+test('numbers between structures that lie on top of each other are their names, not page numbers', () => {
+  const m = k => alkane(3, [0.1 * k, 0.15 * k, 0]).map(line6).join('\n');
+  assert.deepEqual(sizes(parseCoordinates(`Isomers at the same level\n3\n${m(0)}\n4\n${m(1)}\n5\n${m(2)}`)), [['3', 11], ['4', 11], ['5', 11]]);
+});
+
+test('the first atom joined to the end of the name of its structure is read', () => {
+  const m = alkane(4), l = m.map(line6), r = parseCoordinates(`1 R1 + Cl${l[0]}\n${l.slice(1).join('\n')}`);
+  assert.deepEqual(sizes(r), [['1 R1 + Cl', 14]]); same(r.structures[0], m);
+});
+
+test('the symbols one per line, then x, y and z of each atom on one line', () => {
+  const m = alkane(4), v = m.map(a => a.slice(1).map(x => x.toFixed(6)).join(' '));
+  const r = parseCoordinates(`Propane anion\n${m.map((_, i) => i + 1).join('\n')}\n${m.map(a => a[0]).join('\n')}\n${v.join('\n')}`);
+  assert.deepEqual(r.structures.map(s => s.atoms.length), [14]); same(r.structures[0], m); assert.deepEqual(r.unread, []);
+  assert.equal(r.structures[0].name, 'Propane anion');
+  // a name that looks like the label of an atom
+  same(parseCoordinates(`X1\n${m.map(a => a[0]).join('\n')}\n${v.join('\n')}`).structures[0], m);
+  // a page number of the form S120 between symbols without values and the next page
+  const paged = parseCoordinates(`TS21\nC\nH\nH\nS120\n${m.map(a => a[0]).join('\n')}\n${v.join('\n')}\nS121`);
+  assert.deepEqual(paged.structures.map(s => s.atoms.length), [14]); same(paged.structures[0], m); assert.ok(paged.notices.some(x => x.kind === 'columnSuspect' && x.from === 2 && x.to === 4));
+  // one line of values or one symbol too few: nothing is read (an atom could get the values of another), and it is reported
+  for (const [e, w] of [[m, v.slice(1)], [m, v.slice(0, -1)], [m.slice(1), v], [m.slice(0, -1), v]]) {
+    const bad = parseCoordinates(`Propane anion\n${e.map(a => a[0]).join('\n')}\n${w.join('\n')}`);
+    assert.equal(bad.structures.length, 0); assert.ok(bad.notices.some(x => x.kind === 'columnSuspect'));
+  }
+});
+
+test('many atoms on top of each other are checked in a short time', () => {
+  const atoms = []; for (let k = 0; k < 6; k++) atoms.push(...alkane(16, [0.12 * k, 0.1 * k, 0.05 * k]));
+  const t = Date.now(), r = parseCoordinates(`mixed\n${atoms.map(line6).join('\n')}`); r.structures.forEach(s => analyze(s));
+  assert.equal(r.structures.reduce((n, s) => n + s.atoms.length, 0), 300); assert.ok(Date.now() - t < 20000);
+});
