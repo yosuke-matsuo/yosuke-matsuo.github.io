@@ -452,8 +452,9 @@ function convert(rd,smi,seen=[],rep=null){
 }
 const cdxSide=p=>p==='Right'?'Left':p==='Left'?'Right':p;
 // A group drawn at no fixed place of a ring (R on a line across a ring bond) is carried through as Md, tied to one atom of
-// the ring by a bond of type 9. The atoms it may stand on: those of the ring its point lies in (else the smallest one)
-function openAtoms(info,pts,md){
+// the ring by a bond of type 9. The atoms it may stand on: those of the ring its point lies in (else the smallest one) that
+// have a hydrogen to give (whole: every atom of that ring)
+function openAtoms(info,pts,md,whole=false){
   const near=info.atoms.map(()=>[]);let tied=-1;
   info.bonds.forEach(b=>{const [p,q]=b.atoms;if(p===md||q===md){const o=p===md?q:p;if(info.atoms[o].z!==0&&isTie(info,b))tied=o;return}near[p].push(q);near[q].push(p)});
   if(tied<0)fail('結合位置を確認できませんでした。');
@@ -462,14 +463,14 @@ function openAtoms(info,pts,md){
     if(from.has(tied)){const r=[tied];while(from.get(r[r.length-1])>=0)r.push(from.get(r[r.length-1]));rings.push(r)}}
   if(!rings.length)fail('結合位置を確認できませんでした。');
   const inside=r=>{let c=false;const [x,y]=pts[md];for(let i=0,j=r.length-1;i<r.length;j=i++){const [a,b]=pts[r[i]],[p,q]=pts[r[j]];if(b>y!==q>y&&x<(p-a)*(y-b)/(q-b)+a)c=!c}return c};
-  return (rings.find(inside)||rings.sort((a,b)=>a.length-b.length)[0]).filter(i=>i===tied||info.atoms[i].impHs>0).sort((a,b)=>a-b)}
+  return (rings.find(inside)||rings.sort((a,b)=>a.length-b.length)[0]).filter(i=>whole||i===tied||info.atoms[i].impHs>0).sort((a,b)=>a-b)}
 const isTie=(info,b)=>b.bo===17;
 // Laid out anew, such a group stands outside its ring on a line across the middle of the bond beside the atom it is tied to
 function placeOpen(info,block){
   if(!info.atoms.some(a=>a.z===101))return block;
   const l=block.split('\n'),near=info.atoms.map(()=>[]);info.bonds.forEach(b=>{if(isTie(info,b)&&b.atoms.some(i=>info.atoms[i].z===101))return;const [p,q]=b.atoms;near[p].push(q);near[q].push(p)});
   const at=i=>[+l[4+i].slice(0,10),+l[4+i].slice(10,20)],put=(i,[x,y])=>{l[4+i]=x.toFixed(4).padStart(10)+y.toFixed(4).padStart(10)+l[4+i].slice(20)};
-  info.atoms.forEach((a,md)=>{if(a.z!==101)return;const ring=openAtoms(info,info.atoms.map((_,i)=>i===md?[1e6,1e6]:at(i)),md),tied=info.bonds.find(b=>isTie(info,b)&&b.atoms.includes(md)).atoms.find(i=>i!==md);
+  info.atoms.forEach((a,md)=>{if(a.z!==101)return;const ring=openAtoms(info,info.atoms.map((_,i)=>i===md?[1e6,1e6]:at(i)),md,true),tied=info.bonds.find(b=>isTie(info,b)&&b.atoms.includes(md)).atoms.find(i=>i!==md);
     const u=near[tied].filter(i=>ring.includes(i)).sort((p,q)=>near[p].length-near[q].length)[0],[ax,ay]=at(tied),[bx,by]=at(u),mx=(ax+bx)/2,my=(ay+by)/2,cx=ring.reduce((s,i)=>s+at(i)[0],0)/ring.length,cy=ring.reduce((s,i)=>s+at(i)[1],0)/ring.length;
     const d=Math.hypot(mx-cx,my-cy)||1,ox=(mx-cx)/d,oy=(my-cy)/d,L=Math.hypot(ax-bx,ay-by),root=near[md][0];put(md,[mx-.25*L*ox,my-.25*L*oy]);if(root===undefined)return;
     const [rx,ry]=at(root),dx=mx+.8*L*ox-rx,dy=my+.8*L*oy-ry,seen=new Set([md,root]),q=[root];for(const v of q){const [x,y]=at(v);put(v,[x+dx,y+dy]);for(const w of near[v])if(!seen.has(w)){seen.add(w);q.push(w)}}});
@@ -658,7 +659,7 @@ function toXML(block,info,methyl=false,groups=[],plain=[],bold=[],persp=[],labs=
   // A repeat bracket around one chain atom: two round brackets across its bonds and the group they enclose
   // (a number is a repeat count, a letter an SRU label; ChemDraw writes the label at the closing bracket)
   let extra='';
-  bracketList(bracket).forEach((bk,no)=>{const ins=bracketAtoms(bk),ties=bracketTies(bk,bonds.map(({a,b})=>[a-1,b-1]));if(ties.length!==2||ins.some(i=>hidden.has(i)))return;const att=[],id=6001+20*no;
+  bracketList(bracket).forEach((bk,no)=>{const ins=bracketAtoms(bk).filter(i=>!hidden.has(i)),ties=bracketTies(bk,bonds.map(({a,b})=>[a-1,b-1]));if(ties.length!==2||ties.some(([,p,q])=>hidden.has(p)||hidden.has(q)))return;const att=[],id=6001+20*no;
     for(const [i,k,o] of ties){const [ax,ay]=P(atoms[k]),[bx,by]=P(atoms[o]),l=Math.hypot(bx-ax,by-ay)||1,D=bk.ties?.find(t=>t.inner===k&&t.outer===o);let mx=(ax+bx)/2,box;
       if(D){const x=ax+(bx-ax)*D.f,y=ay+(by-ay)*D.f;mx=x;box=[x,y-D.up*14.4,x,y+D.down*14.4]}
       else{const up=Math.abs(by-ay)<=Math.abs(bx-ax)*Math.tan(Math.PI/3),

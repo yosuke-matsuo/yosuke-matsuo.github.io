@@ -191,8 +191,10 @@ function genericMOL(block,generic=GENERIC){
  const end=l.findIndex(s=>s.startsWith('M  END'));l.splice(end<0?l.length:end,0,...out);return l.join('\n')}
 // Groups to draw as labels for a style: '' follows the original, 'full' none, 'all' every group.
 function labelGroups(style){
- // (a group holding the atom of a repeat bracket stays drawn out: the bracket and its two crossing bonds need that atom)
- const at=style.bracket?.atom,all=(style.groups||[]).map(k=>at!==undefined&&k.atoms?.includes(at)?null:k);
+ // (a group holding the atom of a repeat bracket, or lying partly in one, stays drawn out: the bracket and its two crossing
+ // bonds need those atoms; a group wholly inside is written as its label there)
+ const at=style.bracket?.atom,ins=bracketList(style.bracket).map(b=>new Set(bracketAtoms(b))),cut=k=>ins.some(s=>{const n=(k.atoms||[]).filter(i=>s.has(i)).length;return n>0&&n<k.atoms.length}),
+  all=(style.groups||[]).map(k=>at!==undefined&&(k.atoms?.includes(at)&&ins[0].size===1||cut(k))?null:k);
  const out=style.abbr==='full'?[]:style.abbr==='all'?all:all.filter((_,i)=>(style.auto||[]).includes(i));
  return out.filter(Boolean);
 }
