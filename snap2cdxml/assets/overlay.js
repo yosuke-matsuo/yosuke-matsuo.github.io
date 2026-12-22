@@ -74,21 +74,37 @@ function renderOverlay(){
 // similarity transform that takes the block's other atoms onto their points.
 function withAdded(pts,block){
  const n=pts.length;if(block.length<=n)return pts;
- const mean=a=>[a.reduce((s,q)=>s+q[0],0)/a.length,a.reduce((s,q)=>s+q[1],0)/a.length],src=block.slice(0,n),ms=mean(src),md=mean(pts);
+ return pts.concat(onto(block.slice(0,n),pts,block.slice(n)));
+}
+// The points of `all` moved by the similarity transform that takes the points `src` onto `pts`
+function onto(src,pts,all){
+ const mean=a=>[a.reduce((s,q)=>s+q[0],0)/a.length,a.reduce((s,q)=>s+q[1],0)/a.length],ms=mean(src),md=mean(pts);
  let a=0,b=0,ss=0;src.forEach((q,i)=>{const x=q[0]-ms[0],y=q[1]-ms[1],u=pts[i][0]-md[0],v=pts[i][1]-md[1];a+=x*u+y*v;b+=x*v-y*u;ss+=x*x+y*y});
  const c=ss?a/ss:1,s=ss?b/ss:0;
- return pts.concat(block.slice(n).map(([x,y])=>[c*(x-ms[0])-s*(y-ms[1])+md[0],s*(x-ms[0])+c*(y-ms[1])+md[1]]));
+ return all.map(([x,y])=>[c*(x-ms[0])-s*(y-ms[1])+md[0],s*(x-ms[0])+c*(y-ms[1])+md[1]]);
+}
+// The atoms read in the image, [index, point], in the units of the overlay (the image in a square of 192 with a margin of 4)
+function drawnPoints(pose,t){
+ const k=184/Math.max(t.W,t.H);
+ return (pose.drawnAt||[]).map((q,i)=>q&&[i,[q[0]*k+(192-t.W*k)/2,q[1]*k+(192-t.H*k)/2]]).filter(Boolean);
 }
 function openOverlay(){
  if(!chosen||busy||!chosen.target)return;
  const target=chosen.target,g=parseBlock(chosen.block);
+ // (a structure set upright on its own lies on the drawing at the angle it is drawn)
+ const upright=!!chosen.level&&chosen.offset===chosen.level;
+ if(upright){const a=-chosen.offset*Math.PI/180,c=Math.cos(a),s=Math.sin(a);g.points=g.points.map(([x,y])=>[x*c-y*s,x*s+y*c])}
  let p;
  const pose=chosen.mode>=0?chosen.poses[chosen.mode]:null;
- // chair and traced poses carry no image points: their block is fitted into the drawing's box
+ // a traced pose knows where its atoms were read in the image; the block of a pose without image points (a chair) is
+ // fitted into the drawing's box
+ const read=pose?.method==='trace'&&(upright||!chosen.offset)&&lastTrace?drawnPoints(pose,lastTrace):[];
  if(pose?.points){
    const pts=withAdded(pose.points,g.points);
-   const rad=chosen.offset*Math.PI/180,cs=Math.cos(rad),sn=Math.sin(rad),bb=box(pts);
+   const rad=(upright?0:chosen.offset)*Math.PI/180,cs=Math.cos(rad),sn=Math.sin(rad),bb=box(pts);
    p=pts.map(([x,y])=>[(x-bb.x)*cs-(y-bb.y)*sn+bb.x,(x-bb.x)*sn+(y-bb.y)*cs+bb.y]);
+ }else if(read.length>=3){
+   p=onto(read.map(([i])=>g.points[i]),read.map(([,q])=>q),g.points);
  }else{
    const bb=box(g.points),scale=Math.min(target.w/(bb.w||.1),target.h/(bb.h||.1));
    p=g.points.map(([x,y])=>[(x-bb.x)*scale+target.x,(y-bb.y)*scale+target.y]);
@@ -200,7 +216,7 @@ el('applyPoints').onclick=()=>{
  }
  // A changed structure becomes the candidate on display once RDKit accepts it; otherwise only the layout changes.
  if(editKey(mol)!==draft.key){
-   try{const row=editedRow(chosen,mol,p);rows[index]=row;panel.close();show(index)}
+   try{const row=editedRow(chosen,mol,p);if(chosen.level&&chosen.offset===chosen.level)levelRow(row);else row.level=0;rows[index]=row;panel.close();show(index)}
    catch(e){
      if(e.atom>=0)select({a:mol.atoms[e.atom]});
      el('editMsg').textContent=/[ぁ-ん]/.test(e?.message)?e.message:'構造を確認できないため反映できません。';
@@ -214,7 +230,7 @@ el('applyPoints').onclick=()=>{
    // the drawing details of the pose stay with it when it is turned later
    const edit={block,points:copyPts(p),angle:0,method:'manual',plain:s.plain||[],bold:s.bold||[],wavy:s.wavy||[],persp:s.persp||[],perspWarn:!!s.perspWarn};
    checked.poses=chosen.poses.slice(0,2);checked.poses[2]=edit;
-   checked.mode=2;checked.offset=0;rows[index]=checked;
+   checked.mode=2;checked.offset=0;if(chosen.level&&chosen.offset===chosen.level)levelRow(checked);else checked.level=0;rows[index]=checked;
    panel.close();show(index,confirmed);
    if(confirmed)status('修正した配置を反映しました。立体結合の向きを確認してください。');
  }catch{
