@@ -8,6 +8,11 @@ const LETTERS='ABC';
 // Use the structure built from the drawing itself (trace.js, buildFromTrace) to order, add to or replace the recognized candidates.
 const BUILT_AUTO=true;
 let builtInfo=null;
+// Candidates that do not lie on the drawing are left out when A does; "ほかの候補も表示" brings them back.
+let showAll=false;
+// (every atom has its place on the drawing; whole: and no line of the drawing is left over)
+// (or the structure is the one built from the lines and letters alone)
+const fits=r=>!!r.asBuilt||!!r.poses?.[4]&&r.traced!=='partial',shownRows=()=>rows.filter(r=>showAll||!r.hide);
 // Copy and save always export the candidate on display.
 const canExport=()=>!!chosen&&!busy;
 function status(text,bad=false){el('status').textContent=text;el('status').title='';el('status').classList.toggle('warn',bad)}
@@ -17,7 +22,7 @@ function lock(value){
   el('spin').hidden=!value;
 }
 function clearAll(){
-  rows=[];chosen=null;builtInfo=null;lastInput=lastWork=lastTrace=null;el('given').hidden=true;el('given').open=false;el('givenSmiles').value='';resetCopy();el('info').hidden=true;el('mark').checked=false;el('copy').disabled=el('angles').hidden=el('fixBox').hidden=true;
+  rows=[];chosen=null;builtInfo=null;showAll=false;el('others').hidden=true;lastInput=lastWork=lastTrace=null;el('given').hidden=true;el('given').open=false;el('givenSmiles').value='';resetCopy();el('info').hidden=true;el('mark').checked=false;el('copy').disabled=el('adjust').hidden=el('fixBox').hidden=true;
   if(source.startsWith('blob:')) URL.revokeObjectURL(source);
   source='';
   for(const id of ['original','result','tabs','more'])el(id).hidden=true;
@@ -51,6 +56,7 @@ function zoomPreview(){
  img.style.width=zoom&&w?(Number(w[1])*zoom)+'pt':'';
 }
 el('zoom').onchange=zoomPreview;
+el('others').onclick=()=>{showAll=true;show(rows.indexOf(chosen))};
 el('mark').onchange=renderPreview;
 function changeLabels(){
  const r=chosen;
@@ -105,8 +111,15 @@ function renderPreview(){
  const chair=!!r.style.plain?.length;
  const br=r.style.bracket;
  const miss=r.edited?[]:missingDrawn(r);
- el('saltNote').textContent=(miss.length?'原図のラベル '+miss.map(t=>'「'+t+'」').join('')+' の元素が出力に含まれていません。原図と確認してください。':'')+(r.kept?.length?'ラベル '+r.kept.map(t=>'「'+t+'」').join('')+' は構造に展開せず、文字のまま出力しています。内容を確認してください。':'')+(br?'括弧の繰り返し単位は原図どおり出力しています。'+(br.checked?'':'括弧の位置と'+(br.numeric?'数':'添字')+'を原図と確認してください。'):r.unexpanded?'括弧の繰り返し単位を展開しています。鎖の長さを原図と確認してください。':'')+(typeof r.hcl==='string'?'対イオン '+ionText(r.hcl)+' を含めて出力します。':r.hcl?'HCl × '+r.hcl+' を含めて出力します。':'')+(chair?(r.mode===4?'原図でくさびのない立体中心（'+r.style.plain.length+' か所）は CDXML では実線のままなので、ChemDraw では立体配置として読まれません。立体配置は SMILES と MOL ファイルに含めます。':'イス形の環の立体配置は、CDXML では図の形だけで表します（MOL ファイルにはくさびで含めます）。'):'')+(r.drawnStereo&&r.mode===4?'原図のくさびに合わせ、認識した候補と立体配置が異なる '+r.drawnStereo+' か所を原図どおりにしました'+(rows.includes(r.alt)?'（候補 '+LETTERS[rows.indexOf(r.alt)]+' は認識したとおりの立体配置）':'')+'。':'')+(r.mode===4&&r.style.perspWarn?'遠近法のくさびは原図どおり表します。ChemDraw はくさびを立体配置として読むため、立体配置は MOL ファイルで確認してください。':'');
- el('info').hidden=!ids.length&&!miss.length&&!r.drawnStereo&&!r.hcl&&!r.bridges&&!r.hasMe&&!r.abbrs&&!chair&&!br&&!r.unexpanded&&!r.kept?.length;
+ // what to check comes first (in the warning colour), then what the CDXML cannot show
+ const check=[],about=[],quote=a=>a.map(t=>'「'+t+'」').join('');
+ if(miss.length)check.push('原図の'+quote(miss)+'が出力に含まれていません。');
+ if(r.kept?.length)check.push(quote(r.kept)+'は文字のまま出力します。');
+ if(br&&!br.checked)check.push('括弧の位置と'+(br.numeric?'数':'添字')+'を原図と確認してください。');
+ if(r.unexpanded)check.push('展開した鎖の長さを原図と確認してください。');
+ if(typeof r.hcl==='string')about.push('対イオン '+ionText(r.hcl)+' を含みます。');else if(r.hcl)about.push('HCl × '+r.hcl+' を含みます。');
+ if(chair||r.mode===4&&r.style.perspWarn)about.push('この図の立体配置の一部は、ChemDraw では立体配置として読まれません。MOL には正しく含まれます。');
+ el('saltNote').textContent=check.concat(about).join('');el('info').hidden=!check.length&&!about.length;el('info').classList.toggle('warn',!!check.length);
  el('expandLabel').hidden=!(br?.numeric&&br.expanded||r.unexpanded);el('expand').checked=!!r.unexpanded;
  el('meLabel').hidden=!r.hasMe;el('abLabel').hidden=!r.abbrs;el('abbr').value=r.style.abbr||'';el('bridgeLabel').hidden=!r.bridges;
  el('me').value=r.style.me||'';el('bridge').checked=!!r.style.bridge;
@@ -118,7 +131,7 @@ function renderPreview(){
 }
 function show(i){
   chosen=rows[i];
-  resetCopy();el('copy').disabled=false;el('angles').hidden=el('fixBox').hidden=false;
+  resetCopy();el('copy').disabled=false;el('adjust').hidden=el('fixBox').hidden=false;
   el('mode').options[0].disabled=!chosen.poses[0];
   el('mode').options[1].disabled=!chosen.poses[1];
   el('mode').options[3].hidden=!chosen.poses[2];
@@ -136,19 +149,20 @@ function show(i){
   el('smiles').textContent=chosen.smiles;
   el('more').hidden=false;
   el('save').disabled=el('png').disabled=el('mol').disabled=false;
+  const seen=shownRows();el('tabs').hidden=seen.length<2;el('others').hidden=seen.length===rows.length;
   ['first','second','third'].forEach((id,k)=>{
-    el(id).hidden=k>=rows.length;
+    el(id).hidden=k>=rows.length||!seen.includes(rows[k]);
     el(id).setAttribute('aria-pressed',String(k===i));
     el(id).textContent='候補 '+LETTERS[k]+(rows[k]?.edited?'（修正）':'');
   });
+  // one short line, only when there is something to decide; why A is A stays in the tooltip
   if(rows.length>1){
-    const names=LETTERS.slice(0,rows.length).split('').join('・');
-    // one short line: the candidates, and a warning only when the readings call for a new crop; why A is A stays in the tooltip
-    const note=chosen.note||'',warn=note.split('。').filter(x=>/切り抜き直す|表示しません/.test(x)).map(x=>x+'。').join('');
-    status(warn+'候補 '+names+' を原図と比べて選んでください。',true);el('status').title=note;
+    const names='候補 '+seen.map(r=>LETTERS[rows.indexOf(r)]).join('・');
+    status(!fits(rows[0])?'原図の線と照合できませんでした。候補を見比べ、どれも違うときは原図に重ねて修正するか、切り抜き直してください。':
+      seen.length>1?names+' を原図と比べて選んでください。':rows[0].asBuilt||rows[0].poses[4].whole?'':'原図に、結果に含まれない線や文字があります。見比べてください。',true);el('status').title=chosen.note||'';
   }
   // a structure corrected in the overlay (edit.js) says so whenever it is on display
-  if(chosen.edited)status('画面で修正した構造を表示しています。原図と見比べてから保存してください。',rows.length>1);
+  if(chosen.edited)status('画面で修正した構造を表示しています。');
 }
 // Colored annotations (NOE arrows, highlights) can be whitened before reading. Black structures are kept.
 async function decolor(img){
@@ -215,13 +229,13 @@ async function handle(file,label){
     const img=el('original');img.src=source;
     try{await img.decode()}catch{fail('この画像を開けませんでした。別の画像を選んでください。')}
     if(img.naturalWidth*img.naturalHeight>32e6)fail('画像が大きすぎます。構造式を1つだけ切り抜いてください。');
-    img.hidden=false;el('prompt').hidden=true; el('drop').classList.add('filled');
+    img.hidden=false;el('prompt').hidden=true; el('drop').classList.add('filled');el('drop').classList.toggle('demo',!file);
     lastInput=[file,label];
     const work=lastWork=el('nocolor').checked?await decolor(img):await dropOutlines(img);
     el('given').hidden=false;el('givenSmiles').value='';
     let misses=0,err;
     // the drawing is read first: NC and CN labels joined at N make the nitriles of the candidates isocyanides
-    try{lastTrace=sugarLabels(traceImage(work))}catch{lastTrace=null}
+    try{lastTrace=partLabels(sugarLabels(strokeLabels(traceImage(work))))}catch{lastTrace=null}
     try{const c=cyanoLabels(lastTrace);ISO_HINT=c.nitrile?0:c.iso}catch{ISO_HINT=0}
     const add=r=>{if(!rows.some(m=>m.smiles===r.smiles))rows.push(r)};
     for(const [i,pic] of [work,square(work)].entries()){
@@ -258,7 +272,7 @@ async function handle(file,label){
     // A second, independent reading: the structure built from the lines and letters of the drawing alone.
     // It exists only when every mark beside the structure is accounted for (buildFromTrace).
     let built=null;
-    if(BUILT_AUTO)try{const {rd}=await ready;const b=buildFromTrace(lastTrace,rd);if(b){built=convertBuilt(rd,b);built.from=b.block;built.wavy=b.wavy}}catch{}
+    if(BUILT_AUTO)try{const {rd}=await ready;const b=buildFromTrace(lastTrace,rd);if(b){lastTrace.built=b;built=convertBuilt(rd,b);built.from=b.block;built.wavy=b.wavy}}catch{}
     ISO_HINT=0;
     if(!rows.length&&!built)throw err;
     const same=built?rows.findIndex(r=>genericKey(r)===genericKey(built)):-1,alone=built&&!rows.length;
@@ -301,6 +315,10 @@ async function handle(file,label){
     // put on the wrong corner of a small ring leaves its bonds across the white)
     if(rows.length>1&&rows[0].poses[4]?.whole){const off=r=>r.poses[4].offInk,k=rows.findIndex((r,i)=>i&&r.poses[4]?.whole&&!r.kept?.length&&off(r)<=off(rows[0])-2);
       if(k>0)rows.unshift(...rows.splice(k,1))}
+    // a later candidate lies wholly on the drawing and has the atoms and bonds built from it, while A leaves something out
+    if(built&&!/@/.test(genericKey(built))&&rows.length>1&&rows[0].traced!=='pose'&&flat(genericKey(rows[0]))!==flat(genericKey(built))){
+      const k=rows.findIndex((r,i)=>i>0&&r.poses[4]?.whole&&flat(genericKey(r))===flat(genericKey(built)));
+      if(k>0){rows.unshift(...rows.splice(k,1));builtNote='原図の線と文字から組み立てた構造と一致した候補を A にしました。'}}
     // the built structure may be the row that follows the drawn wedges (added in place)
     if(built&&same<0&&!alone&&!rows.some(r=>genericKey(r)===genericKey(built))){
       // The readings disagree. When no recognized candidate can be laid on the drawing, the built structure comes first;
@@ -348,14 +366,12 @@ async function handle(file,label){
     builtInfo={built:built?built.smiles:null,same,note:builtNote};
     // a note that names a candidate by letter is dropped when the letters have moved
     if(builtNote&&rows.length>1)for(const r of rows)r.note=(rows[rows.length-1]===built?r.note||'':'')+builtNote;
-    el('tabs').hidden=rows.length<2;
+    // (kept in the order that the letters follow: the ones on the drawing first)
+    if(built)for(const r of rows)r.asBuilt=genericKey(r)===genericKey(built);
+    if(fits(rows[0])){for(const r of rows)r.hide=!fits(r);rows.sort((a,b)=>!!a.hide-!!b.hide)}
     show(0);
-    if(alone)status(builtNote+'元の画像と照合してください。',true);
-    else if(rows.length===1){
-      const count=(retried?3:2)-misses;
-      status(!misses?'':
-       count===2?'再試行を含む3通りのうち2通りで一致しました。立体配置や成分を確認してください。':
-       '3通りのうち1通りだけで読み取れました。立体配置や成分を注意して確認してください。',!!misses);
+    // a single candidate: a line only when the reading is in doubt and the drawing does not confirm it
+    if(rows.length===1){status((alone||misses)&&!fits(rows[0])?'読み取りが不確かです。原図と見比べてください。':'',true);el('status').title=builtNote;
     }
   }catch(e){
     el('message').textContent='構造を表示できませんでした';
@@ -395,6 +411,12 @@ function place(work,traced,only,given){
     // so that the atom inside sits at the bend of the chain, not where a bracket crosses it)
     let tr=traced;if(r.style.bracket?.checked&&traced)try{tr=bracketTrace(traced,+r.style.bracket.label)||traced}catch{}
     try{pose=tracedPose(r,tr)}catch{}
+    // R1, R2 and R3 in each other's places (two of them on one carbon, or read in another order): numbered as in the drawing
+    if(pose?.named?.size>1&&r.style.generic){const G=r.style.generic,ks=[...pose.named.keys()].filter(k=>G.has(k)),bag=f=>ks.map(f).sort().join();
+      if(ks.some(k=>G.get(k)!==pose.named.get(k))&&bag(k=>G.get(k))===bag(k=>pose.named.get(k)))r.style={...r.style,generic:new Map([...G].map(([k,v])=>[k,ks.includes(k)?pose.named.get(k):v]))}}
+    // the number of R1 raised or lowered as in the drawing
+    if(!given&&traced&&!r.style.raised&&/R[1-9]/.test(r.cdxml.replace(/<[^>]*>/g,''))){const style=r.style;let m=null;
+      try{r.style={...style,raised:indexHeights(traced)};m=r.rd.get_mol(r.block);Object.assign(r,outputs(r.rd,r.block,m,r.core,r.hcl,r.style))}catch{r.style=style}finally{m?.delete()}}
     // how the drawing was followed (for checking): the pose, or why none was found
     r.traced=pose?(poseGhosts?'partial':'pose'):(typeof poseWhy==='string'?poseWhy:'');
     // Wedges drawn against the candidate at one or two centres: the structure as drawn is put before the candidate
@@ -508,7 +530,7 @@ async function fromSmiles(built=null){
     el('message').textContent='原図と結合の位置を照合中…';
     await new Promise(resolve=>setTimeout(resolve,16));
     place(lastWork,lastTrace,null,true);show(0);
-    status('入力した SMILES の構造を表示しています。原図と見比べてから保存してください。');
+    status('入力した SMILES の構造を表示しています。');
     return true;
   }catch(e){
     status(/[ぁ-ん]/.test(e?.message)?e.message:'この SMILES は読み込めませんでした。',true);
@@ -522,7 +544,7 @@ el('traceBuild').onclick=async()=>{
   let b=null;try{b=buildFromTrace(lastTrace,rd)}catch{}
   if(!b){status('原図の線と文字から構造を組み立てられませんでした。',true);return}
   el('givenSmiles').value=b.smiles;
-  if(await fromSmiles(b))status('原図の線と文字から組み立てた構造を表示しています（試作）。原図と見比べてから保存してください。');
+  if(await fromSmiles(b))status('原図の線と文字から組み立てた構造を表示しています（試作）。');
 };
 // The field starts from the candidate on display so that a misread part can be corrected.
 el('given').ontoggle=()=>{if(el('given').open&&!el('givenSmiles').value&&chosen)el('givenSmiles').value=chosen.smiles.split(' ')[0]};

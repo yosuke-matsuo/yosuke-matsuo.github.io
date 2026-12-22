@@ -14,10 +14,12 @@ function acsPreview(xml,highlight=[]){
  const metric=document.createElement('canvas').getContext('2d');
  const tw=(s,n)=>{metric.font=n+'px Arial, Helvetica, "Liberation Sans", sans-serif';return metric.measureText(s).width};
  const at=e=>e.getAttribute('p').trim().split(/\s+/).map(Number);
+ // places of the characters set as superscripts in a label (the 1 of R1)
+ const raisedIn=t=>{const out=new Set();let i=0;for(const s of t?.querySelectorAll('s')||[]){for(const _ of s.textContent){if(s.getAttribute('face')==='64')out.add(i);i++}}return out};
  // Nodes inside an abbreviation fragment are hidden behind its label.
  for(const e of root.querySelectorAll('page > fragment > n')){
   const [x,y]=at(e),t=e.querySelector(':scope > t'),label=t?.querySelector('s');
-  const a={x,y,id:e.id,z:read(e,'Element',6),s:t?.textContent||'',font:read(label||root,'size',font),right:t?.getAttribute('Justification')==='Right',frag:e.getAttribute('NodeType')==='Fragment',ecp:e.getAttribute('NodeType')==='ExternalConnectionPoint',stack:e.getAttribute('LabelDisplay'),chg:read(e,'Charge',0),adj:[],i:atoms.length};
+  const a={x,y,id:e.id,z:read(e,'Element',6),s:t?.textContent||'',ups:raisedIn(t),font:read(label||root,'size',font),right:t?.getAttribute('Justification')==='Right',frag:e.getAttribute('NodeType')==='Fragment',ecp:e.getAttribute('NodeType')==='ExternalConnectionPoint',stack:e.getAttribute('LabelDisplay'),chg:read(e,'Charge',0),adj:[],i:atoms.length};
   atoms.push(a);nodes.set(a.id,a);
  }
  for(const e of root.querySelectorAll('page > fragment > b')){
@@ -41,7 +43,8 @@ function acsPreview(xml,highlight=[]){
   // a charge typed after the symbol (N+, C-) is set as a superscript
   const tail=a.chg||a.frag&&/^[A-Z][A-Za-z0-9]*[+-]$/.test(s)?(/[+-]+$/.exec(s)?.[0]||''):'',body=tail?s.slice(0,-tail.length):s;
   // the t of t-Bu (and i-, s-, n-) is set in italics
-  const chunks=(body.match(/(?<![A-Za-z])[tisn](?=-[A-Z])|[0-9]+|(?:(?!(?<![A-Za-z])[tisn]-[A-Z])[^0-9])+/g)||[]).map(t=>{
+  const chunks=[...body.matchAll(/(?<![A-Za-z])[tisn](?=-[A-Z])|[0-9]+|(?:(?!(?<![A-Za-z])[tisn]-[A-Z])[^0-9])+/g)].map(({0:t,index})=>{
+   if(a.ups?.has(index)){const size=a.font*.72;return {t,sup:true,size,w:tw(t,size)}}
    const sub=/^\d+$/.test(t),size=a.font*(sub?.72:1),it=/^[tisn]$/.test(t);
    return {t,sub,it,size,w:tw(t,size)};
   });
@@ -117,7 +120,7 @@ function acsPreview(xml,highlight=[]){
   drawn.push(e);
   // two labels stacked so that they nearly touch (Ac set above its N): ChemDraw stops the line at both, so nothing of it shows
   // (side by side, as N⁺–Mes, the short line between them stays)
-  if(a.rect&&b.rect&&Math.abs(v)>Math.abs(u)&&trim(a,u,v)+trim(b,-u,-v)>=len)continue;
+  if(a.rect&&b.rect&&(Math.abs(v)>Math.abs(u)?trim(a,u,v)+trim(b,-u,-v)>=len:len<8.4&&trim(a,u,v)+trim(b,-u,-v)>=len-1.5))continue;
   const start=Math.min(len*.44,trim(a,u,v)),end=len-Math.min(len*.44,trim(b,-u,-v));
   function pt(d,j=0){return f(a.x+u*d-v*j)+','+f(a.y+v*d+u*j)}
   function line(i,j,k,l,weight=width){
