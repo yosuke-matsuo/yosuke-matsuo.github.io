@@ -1170,11 +1170,13 @@ function splitCenterRows(lines) {
     if (raw.length < 40) { out.push(l); origin.push(i); return; }
     const t = raw.flatMap(w => { const g = /^([+\-\u2212]?\d+\.\d{2,})(S\d{1,4})$/.exec(w); return g ? [g[1], g[2]] : [w]; })
       .flatMap(w => reGluedMinus.test(w) ? w.split(new RegExp(`(?=[-${MINUS_CLASS}]\\d)`)) : [w]);
+    const tables = [];
     const isRow = k => k + 4 < t.length && /^\d{1,5}$/.test(t[k]) && /^\d{1,3}$/.test(t[k + 1]) && +t[k + 1] >= 1 && +t[k + 1] <= 118 && [2, 3, 4].every(c => reCenterValue.test(t[k + c]) || t[k + c] === '0') && [2, 3, 4].filter(c => t[k + c] !== '0').length >= 2
       // (a value after them: a row with the atomic type, "8 1 0 x y z")
-      && !reCenterValue.test(t[k + 5] || '');
+      // (but the last row of a table may have the values of other text after it)
+      && (!reCenterValue.test(t[k + 5] || '') || (t[k + 2] !== '0' && tables.length > 0 && tables[tables.length - 1].rows.length >= 4 && +t[k] === +tables[tables.length - 1].rows.at(-1)[0] + 1));
     // each table keeps the text before it (its heading) and the text between its rows (a page line), put after its rows
-    const tables = []; let pend = [], k = 0;
+    let pend = [], k = 0;
     while (k < t.length) {
       if (isRow(k)) {
         const r = t.slice(k, k + 5);
@@ -1478,20 +1480,24 @@ function rebuildGaussianRows(lines) {
       return alone <= 3 * missing.length;
     };
     // (nor when the table goes on in another order after the rows: "20 1 0 x y z 16 21 22 23 ...", center numbers in a
-    // column, the atoms would be cut off; 
+    // column, the atoms would be cut off;
     // or a column of atomic numbers: "20 6 0 x y z 17 1 1 1 6 8 ...")
     const next = tok.slice(q, q + 12).map(o => o.x);
     const more = next.some((x, k) => x === String(s + 1) && next[k + 1] === String(s + 2)) || next.some((_, k) => k + 5 <= next.length && next.slice(k, k + 5).every(x => /^\d{1,3}$/.test(x)));
     // (nor when values are left right after the rows, or a higher center number follows before the next table: a row between
     // them could not be read, and the atoms after it would be cut off without a word)
     // (the table ends at a line of dashes, a label of a value ("E = -76.4"), an atom row with a symbol, or center number 1;
-    // after other text, such as the line of the publisher, only a higher center number shows that the table goes on)
-    let cut = false, text = false;
+    // after other text, such as the line of the publisher, an empty line, or a row of atomic number, x, y, z, only a higher
+    // center number shows that the table goes on; a value on a line after the rows counts only after a whole number)
+    let cut = false, text = false, whole = false;
     for (let k = q; k < tok.length && k - q <= 200 && !cut; k++) {
       const g = groupAt(k), x = tok[k].x;
       if (g === 1 || /[=:]|^[-_]{3,}$/.test(x) || (/^[A-Z]/.test(x) && elementOf(x) && !/^S\d+$/.test(x))) break;
+      const at = tok[k].i, from = tok[k - 1].i;
+      if (at > from && (lines.slice(from + 1, at).some(l => !l.trim()) || /^\s*\d{1,3}(?:\s+[+\-−]?\d*\.\d+){3}\s*$/.test(lines[at]))) text = true;
       if (/[A-Za-z]/.test(x) && !/^S\d{1,4}$/.test(x) && !/^[+\-−]?[\dOoIl]*\.[\dOoIl]+$/.test(x)) text = true;
-      if ((!text && reCenterValue.test(x)) || (g > s && g <= s + 30)) cut = true;
+      if (/^\d{1,5}$/.test(x)) whole = true;
+      if ((!text && reCenterValue.test(x) && (whole || at === tok[q - 1].i)) || (g > s && g <= s + 30)) cut = true;
     }
     if (cut && groups.length >= 3 && moved && s0 === 1) partial.push({ line: tok[p].i + 1, rows: groups.length });
     if (groups.length >= 3) { streams.push({ from: p, to: q, groups, skipped, missing, moved: moved && s0 === 1 && !more && !cut && molecule() }); p = q - 1; }

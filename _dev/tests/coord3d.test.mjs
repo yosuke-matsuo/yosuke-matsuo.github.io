@@ -3215,10 +3215,11 @@ test('review 4: a method named in the heading of side-by-side structures is not 
 
 test('review 4: text after a run-on Gaussian table does not make it a damaged table, a page break does not hide one', () => {
   const table = 'Standard orientation\n1 8 0 0.000 0.000 0.000 2 1 0 0.960 0.000 0.000 3 1 0 -0.240 0.930 0.000';
-  for (const after of ['\nE = -76.400000', ' E = -76.400000', '\nE -76.400000', '\nHF=-76.4 ZPE=0.02', '\n--------\n12.500 13.100', '\nG(298 K): -76.38', '\nImaginary frequency -120.51', '\nE(RB3LYP) = -76.4 A.U.']) {
+  for (const after of ['\nE = -76.400000', ' E = -76.400000', '\nE -76.400000', '\nHF=-76.4 ZPE=0.02', '\n--------\n12.500 13.100', '\nG(298 K): -76.38', '\nImaginary frequency -120.51', '\nE(RB3LYP) = -76.4 A.U.', '\n0.123456 (Hartree/Particle)', '\n12.3456 23.4567 34.5678']) {
     const r = parseCoordinates(table + after);
     assert.deepEqual([r.structures.map(s => analyze(s).formula), r.notices.some(n => n.kind === 'tablePartial')], [['H2O'], false], after);
   }
+  assert.equal(analyze(one(`mol-1 Center Number Atomic Number X Y Z ${ATOMS4.map((a, k) => `${k + 1} ${{ C: 6, O: 8, H: 1 }[a[0]]} ${xyz4(a)}`).join(' ')} 0.123456 (Hartree/Particle)`)).formula, 'C2H6O');
   const Z = { C: 6, O: 8, H: 1 }, six = ATOMS4.map((a, k) => `${k + 1} ${Z[a[0]]} 0 ${xyz4(a)}`), stamp = 'Downloaded from example.org on 21 December 2026 S71';
   const bad = ['ethanol Standard orientation', six.slice(0, 4).join(' '), stamp, six[4].replace('-1.0500', '-1.O5OO'), six.slice(5).join(' ')].join(' ');
   assert.deepEqual(list4(bad), []); assert.ok(has4(bad, 'tablePartial'));
@@ -3240,4 +3241,9 @@ test('review 4: side-by-side tables one after another without headings are read 
   // one table over a page break stays one table
   const e = ATOMS4.map(a => `${a[0]} ${xyz4(a)} ${xyz4(a, 6)}`);
   assert.deepEqual(list4([...e.slice(0, 4), 'S12', ...e.slice(4)].join('\n')).map(x => x[1]), ['C2H6O', 'C2H6O']);
+});
+
+test('review 4: a structure of atomic numbers after a run-on Gaussian table is not a damaged row of it', () => {
+  const table = 'Standard orientation\n1 8 0 0.000 0.000 0.000 2 1 0 0.960 0.000 0.000 3 1 0 -0.240 0.930 0.000', next = '8 10.000 0.000 0.000\n1 10.960 0.000 0.000\n1 9.760 0.930 0.000';
+  for (const gap of ['\n\n', '\nmol-2\n', '\n']) { const r = parseCoordinates(table + gap + next); assert.equal(r.structures.reduce((n, s) => n + s.atoms.length, 0), 6, JSON.stringify(gap)); assert.ok(!r.notices.some(n => n.kind === 'tablePartial')); }
 });
