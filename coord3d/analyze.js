@@ -129,7 +129,21 @@ export function findBonds(atoms) {
   const near = contacts.length ? withDonors(atoms, bonds, contacts) : contacts;
   const kept = near.length ? throughDonor(atoms, bonds, near, ringContacts(atoms, bonds, near)) : near;
   const order = (p, q) => p[0] - q[0] || p[1] - q[1];
-  return { bonds: bonds.sort(order), contacts: kept.sort(order), close: close.sort(order) };
+  return { bonds: withoutBridged(atoms, bonds).sort(order), contacts: kept.sort(order), close: close.sort(order) };
+}
+
+// Two metals held by a bridging atom with lone pairs (Mo-F-Mo, Pd-Cl-Pd, Cu-O-Cu) and farther apart than 1.1 x (sum of the
+// covalent radii) are not drawn as bonded (Mo...Mo 3.53 A in a Mo2(mu-F)2 ring): the bridge explains the distance. Metals
+// without such a bridge are drawn up to BOND_TOLERANCE (the long Cr-Cr bond of Cp2Cr2(CO)6, 3.28 A).
+const BRIDGE_LIMIT = 1.1, BRIDGES = new Set([7, 8, 9, 15, 16, 17, 33, 34, 35, 52, 53]);
+function withoutBridged(atoms, bonds) {
+  const isMetal = i => !NONMETALS.has(atoms[i].z);
+  const far = bonds.filter(([i, j]) => isMetal(i) && isMetal(j) && distance(atoms[i], atoms[j]) > BRIDGE_LIMIT * (covalentRadius(atoms[i].z) + covalentRadius(atoms[j].z)));
+  if (!far.length) return bonds;
+  const bridges = new Map();
+  for (const [i, j] of bonds) for (const [m, b] of [[i, j], [j, i]]) if (isMetal(m) && BRIDGES.has(atoms[b].z)) { if (!bridges.has(m)) bridges.set(m, new Set()); bridges.get(m).add(b); }
+  const drop = new Set(far.filter(([i, j]) => [...bridges.get(i) || []].some(b => bridges.get(j)?.has(b))));
+  return drop.size ? bonds.filter(p => !drop.has(p)) : bonds;
 }
 
 // A cation is in contact with a C only when the C has at most three bonds to nonmetals (a pi system, also one bound to a

@@ -1897,6 +1897,20 @@ test('a cation over an aromatic ring is in contact with all atoms of the ring', 
   assert.equal(ringC(mk([['K', 0.4, 0, 2.9], ...chex])), 0);
 });
 
+test('two metals bridged by F and far apart are not bonded; a short bridged pair and a long pair without a bridge are', () => {
+  const Z = { Mo: 42, Cr: 24, F: 9, Cl: 17 };
+  const mk = list => list.map(([sym, x, y, zc], k) => ({ sym, z: Z[sym], x, y, zc, line: k + 1 }));
+  const metals = atoms => findBonds(atoms).bonds.filter(([i, j]) => atoms[i].z > 20 && atoms[j].z > 20).length;
+  const ring = (d, x, r) => { const h = Math.sqrt(r * r - d * d / 4); return mk([['Mo', -d / 2, 0, 0], ['Mo', d / 2, 0, 0], [x, 0, h, 0], [x, 0, -h, 0]]); };
+  const open = ring(3.53, 'F', 2.11);
+  assert.equal(metals(open), 0);
+  assert.equal(findBonds(open).bonds.length, 4);
+  // a Mo-Mo bond with bridging Cl (2.66 A)
+  assert.equal(metals(ring(2.66, 'Cl', 2.5)), 1);
+  // the long Cr-Cr bond of Cp2Cr2(CO)6 (3.28 A), with no bridge
+  assert.equal(metals(mk([['Cr', 0, 0, 0], ['Cr', 3.28, 0, 0]])), 1);
+});
+
 test('a cation is not in contact with the C of an alkyl group or the H of a C-H bond, but is with a pi system and a hydride', () => {
   const Z = { Cs: 55, Li: 3, Na: 11, K: 19, Fe: 26, C: 6, H: 1, O: 8, B: 5 };
   const mk = list => list.map(([sym, x, y, zc], k) => ({ sym, z: Z[sym], x, y, zc, line: k + 1 }));
