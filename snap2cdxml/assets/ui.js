@@ -409,13 +409,14 @@ function wedgesAs(r,drawn){
   if(one(want,have)&&one(have,want)||D.na!==R.na)return r.block;
   for(let k=0;k<R.nb;k++){const t=R.l[R.at+k],w=want.get(key(t));R.l[R.at+k]=w?w.slice(0,6)+t.slice(6,9)+w.slice(9,12)+t.slice(12):t.slice(0,9)+'  0'+t.slice(12)}
   const b=R.l.join('\n');return sameMol(r.rd,b,r.core)?b:null}
-// The brackets of the drawing for a row laid on it (see bracketsOn). One CH2 of a chain with a number keeps the choice to write it out.
+// The brackets of the drawing for a row laid on it (see bracketsOn). One CH2 of a chain with a number keeps the choice to write it out
+// (with the salt of the row).
 function drawnBrackets(r,pose,traced){
   let m,x;try{m=r.rd.get_mol(r.block);const info=JSON.parse(m.get_json()).molecules[0],b=bracketsOn(info,pose.drawnAt,traced);if(!b)return null;
     const k=b.atoms[0],A=info.atoms[k];b.checked=true;b.seen=r.style.bracket?.seen||[];
     if(!b.also.length&&b.numeric&&b.atoms.length===1&&(A.z??6)===6&&!A.chg&&A.impHs===2){
       const l=r.block.split('\n'),row=l[4+k].padEnd(69);l[4+k]=row.slice(0,60)+' 99'+row.slice(63);x=r.rd.get_mol(l.join('\n'));const s=x?.get_smiles()||'';
-      if(s.split('[CH2:99]').length===2)b.expanded=s.replace('[CH2:99]','C'.repeat(+b.label))}
+      if(s.split('[CH2:99]').length===2)b.expanded=s.replace('[CH2:99]','C'.repeat(+b.label))+saltKey(r)}
     return b}catch{return null}finally{m?.delete();x?.delete()}}
 function place(work,traced,only,given){
   const target=inkMap(cleanAlignment(work,rows.some(r=>r.hcl)));
