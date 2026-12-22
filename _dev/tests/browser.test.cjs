@@ -420,9 +420,17 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     ok(!bad.length && !big.length, `publication PNGs: width/height match the files, none wider than 1600px (${bad.concat(big)})`);
     const sm = read('sitemap.xml'), locs = (sm.match(/<loc>/g) || []).length;
     const guideUrls = GUIDE.flatMap(f => [f, 'en/' + f]).map(f => f.replace(/index\.html$/, ''));
-    ok(locs === 13 + guideUrls.length && (sm.match(/<lastmod>\d{4}-\d\d-\d\d<\/lastmod>/g) || []).length === locs && ['en/', 'en/research.html', 'en/publications.html', 'en/tools.html', 'hrms-calc/', 'hrms-calc/en/', 'coord3d/', 'coord3d/en/', 'snap2cdxml/', ...guideUrls].every(u => sm.includes(`<loc>https://yosuke-matsuo.github.io/${u}</loc>`)),
+    ok(locs === 14 + guideUrls.length && (sm.match(/<lastmod>\d{4}-\d\d-\d\d<\/lastmod>/g) || []).length === locs && ['en/', 'en/research.html', 'en/publications.html', 'en/tools.html', 'hrms-calc/', 'hrms-calc/en/', 'coord3d/', 'coord3d/en/', 'snap2cdxml/', 'snap2cdxml/en/', ...guideUrls].every(u => sm.includes(`<loc>https://yosuke-matsuo.github.io/${u}</loc>`)),
       `sitemap: Japanese and English pages, each with lastmod (${locs} URLs)`);
-    ok(!/name="robots"/.test(read('snap2cdxml/index.html')), 'Snap2CDXML: listed in the sitemap, so not noindex');
+    ok(['snap2cdxml/index.html', 'snap2cdxml/en/index.html'].every(f => !/name="robots"/.test(read(f))), 'Snap2CDXML: listed in the sitemap, so not noindex');
+    {
+      const ja = read('snap2cdxml/index.html'), en = read('snap2cdxml/en/index.html');
+      const files = (s, up) => [...s.matchAll(/<script defer src="([^"]+)"/g)].map(m => m[1].slice(up));
+      ok(JSON.stringify(files(ja, 0)) === JSON.stringify(files(en, 3)) && files(ja, 0).length > 10 && files(en, 3).every(f => fs.existsSync(path.join(root, 'snap2cdxml', f.split('?')[0]))),
+        'Snap2CDXML: the English page uses the same scripts and version as the Japanese page');
+      ok(en.includes('<html lang="en">') && !/[ぁ-んァ-ヶ一-龠]/.test(en.replace(/日本語/g, '')) && en.includes('The images you paste are not sent anywhere.') && ja.includes('href="en/"') && en.includes('href="../" lang="ja"')
+        && [ja, en].every(s => s.includes('hreflang="en" href="https://yosuke-matsuo.github.io/snap2cdxml/en/"')), 'Snap2CDXML: English page in English, linked with the Japanese page');
+    }
     ok(read('hrms-calc/index.html').includes('<noscript>') && read('hrms-calc/index.html').includes('This tool requires JavaScript.'), 'HRMS Calc: message without JavaScript');
     for (const lang of ['ja', 'en']) {
       const p = await page(); await p.goto(`${BASE}/index.html?lang=${lang}`);
@@ -701,7 +709,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     ok(new Set(chks).size === chks.length, `${lang || 'ja/'}reaction: no two inputs write the same checkpoint file (${chks.join(' ')})`);
     await p.goto(`${BASE}/${lang}tools.html`);
     const heads = await p.$$eval('main h2', hs => hs.map(h => [h.closest('section').id, h.querySelector('a')?.getAttribute('href'), h.textContent]));
-    ok(JSON.stringify(heads) === JSON.stringify(lang ? [['snap2cdxml', '../snap2cdxml/index.html', 'Snap2CDXML'], ['coord3d', '../coord3d/en/index.html', 'Coord3D'], ['hrms-calc', '../hrms-calc/en/index.html', 'HRMS Calc']] : [['snap2cdxml', './snap2cdxml/index.html', 'Snap2CDXML'], ['coord3d', './coord3d/index.html', 'Coord3D'], ['hrms-calc', './hrms-calc/index.html', 'HRMS Calc']]) && (await p.$$('.tool-summary')).length === 0,
+    ok(JSON.stringify(heads) === JSON.stringify(lang ? [['snap2cdxml', '../snap2cdxml/en/index.html', 'Snap2CDXML'], ['coord3d', '../coord3d/en/index.html', 'Coord3D'], ['hrms-calc', '../hrms-calc/en/index.html', 'HRMS Calc']] : [['snap2cdxml', './snap2cdxml/index.html', 'Snap2CDXML'], ['coord3d', './coord3d/index.html', 'Coord3D'], ['hrms-calc', './hrms-calc/index.html', 'HRMS Calc']]) && (await p.$$('.tool-summary')).length === 0,
       `${lang || 'ja/'}tools: each heading links to its tool; no list above (${JSON.stringify(heads)})`);
     await p.goto(`${BASE}/${lang}gaussian/troubleshooting.html`);
     ok((await p.$$eval('.copy-btn', b => b.length)) === 0, `${lang || 'ja/'}troubleshooting: error messages have no copy button`);

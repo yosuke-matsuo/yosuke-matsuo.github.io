@@ -152,6 +152,8 @@ def english(page):
             target = 'hrms-calc/en/index.html'
         elif target == 'coord3d/index.html':
             target = 'coord3d/en/index.html'
+        elif target == 'snap2cdxml/index.html':
+            target = 'snap2cdxml/en/index.html'
         rel = posixpath.relpath(target, posixpath.join('en', here))
         return f'{attr}="{rel if rel.startswith("../") else "./" + rel}{rest}"'
     # a link marked hreflang="ja" goes to a Japanese page that has no English counterpart (e.g. publications#reviews)
