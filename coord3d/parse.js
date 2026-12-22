@@ -948,13 +948,35 @@ function bondedCount(rows, before) {
   }
   return n;
 }
+// A page number joined to the symbol of the first atom of a page ("... on 22 December 2026 S52N 0.43 -3.15 -0.59"), which
+// would be read as another element (S): the tokens with their two parts. Only when the other atoms are symbols without
+// numbers, at least five for each, and the page numbers go up (not the labels "S1A S1B" or "2A 2B" of atoms).
+function pageOnSymbol(lines) {
+  const found = []; let bare = 0, labels = false;
+  for (const line of lines) {
+    const t = line.trim().split(/\s+/);
+    for (let k = 0; k + 3 < t.length; k++) {
+      if (!/^[A-Z\d]/.test(t[k]) || !/[A-Z]/.test(t[k]) || ![1, 2, 3].every(c => reRunValue.test(t[k + c]))) continue;
+      const m = /^(S?\d{1,4})([A-Z][a-z]?)$/.exec(t[k]);
+      if (m && elementOf(m[2])) found.push(m); else if (/\d/.test(t[k])) labels = true; else if (elementOf(t[k])) bare++;
+    }
+  }
+  const page = m => +m[1].replace('S', '');
+  if (!found.length || bare < 5 * found.length || found.some((m, k) => k && page(m) <= page(found[k - 1])) || labels) return new Map();
+  return new Map(found.map(m => [m[0], [m[1], m[2]]]));
+}
 function splitRunOnLines(lines, options) {
-  const out = [], origin = [], runs = [];
+  const out = [], origin = [], runs = [], cuts = [], glued = pageOnSymbol(lines);
   // a line of atoms only after a split line goes on in the text order too (the next page of the same copy)
   let after = false;
   lines.forEach((line, i) => {
+    // (a row of its own, "S52N 0.43 -3.15 -0.59": read without the page number)
+    const first = glued.size ? line.trim().split(/\s+/) : [];
+    first.forEach((x, k) => { if (glued.has(x)) cuts.push({ line: i + 1, text: first.slice(k, k + 4).join(' ') }); });
+    if (first.length === 4 && glued.has(first[0])) line = [glued.get(first[0])[1], ...first.slice(1)].join(' ');
     // a minus sign that took the place of the space before a number ("C-1.27245 4.107289-0.33379")
     const t = line.trim().split(/\s+/).flatMap(x => {
+      if (glued.has(x)) return glued.get(x);
       const p = /^(S\d{1,4})([\-\u2212]\d+\.\d.*)$/.exec(x);
       if (p && reGluedValues.test(p[2])) return [p[1], ...p[2].split(reBeforeMinus)];
       // the page number joined to the end of the last value of a page ("-2.00081300S65")
@@ -1053,7 +1075,7 @@ function splitRunOnLines(lines, options) {
     for (const p of pieces) { out.push(p); origin.push(i); }
     runs.push({ line: i + 1, atoms: groups });
   });
-  return { out, origin, runs };
+  return { out, origin, runs, cuts };
 }
 
 // A Gaussian table of center number, atomic number and X, Y, Z copied into one line ("Center Number Atomic Number X Y Z
@@ -1426,11 +1448,12 @@ export function parseCoordinates(input, options = {}) {
   const r = parseText(out, options);
   // (a side-by-side table whose rows were not read as a structure, as serial numbers without elements, is not reported as read)
   r.notices = r.notices.filter(x => x.kind !== 'sideBySide' || r.structures.some(s => s.from <= x.to && s.to >= x.from));
-  if (runs.length || tables.length || src !== raw || sign.joined || sign.lost || twice.n) {
+  if (runs.length || first.cuts.length || tables.length || src !== raw || sign.joined || sign.lost || twice.n) {
     const at = n => origin[n - 1] + 1;
     for (const s of r.structures) { s.from = at(s.from); s.to = at(s.to); for (const a of s.atoms) a.line = at(a.line); }
     for (const key of ['fixes', 'unread', 'ignored']) for (const x of r[key]) x.line = at(x.line);
     for (const x of r.notices) { if (x.from != null) { x.from = at(x.from); x.to = at(x.to); } if (x.line != null) x.line = at(x.line); }
+    for (const x of first.cuts) r.fixes.push({ line: at0(x.line - 1) + 1, kind: 'pageGlued', text: x.text });
     for (const x of runs) r.fixes.push({ line: at0(x.line - 1) + 1, kind: 'runOn', text: `${x.atoms}` });
     for (const x of tables) r.fixes.push({ line: at0(first.origin[x.line - 1]) + 1, kind: 'structureColumns', text: `${x.structures}` });
     if (zero.out !== sign.out) r.fixes.push({ line: z0(zero.out.findIndex(l => /^\d+ \d+ -?\d \S+ \S+ \S+$/.test(l))) + 1, kind: 'gaussianRows', text: '' });

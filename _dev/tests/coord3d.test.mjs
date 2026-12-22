@@ -2995,6 +2995,21 @@ test('a page number joined to the running title does not split a structure, and 
   assert.deepEqual(show(two.join('\n')), [['Compound 7c', 12], ['Compound 8', 12]]);
 });
 
+test('a page number joined to the symbol of the next atom ("S52N") is not read as sulfur; the labels S1A and S1B are', () => {
+  const rows = [1.39, 2.48].flatMap((r, k) => [0, 1, 2, 3, 4, 5].map(i => [k ? 'H' : i ? 'C' : 'N', (r * Math.cos(i * Math.PI / 3)).toFixed(6), (r * Math.sin(i * Math.PI / 3)).toFixed(6), '0.100000'])).slice(0, 11);
+  rows.unshift(rows.splice(3, 1)[0]);
+  const at = rows.findIndex(c => c[0] === 'N'), symbols = rows.map(c => c[0]), line = c => c.join(' ');
+  const stamp = 'Downloaded from pubs.example.org/ by guest on 22 December 2026';
+  const read = t => parseCoordinates(t).structures.map(x => x.atoms.map(a => a.sym));
+  const before = rows.slice(0, at).map(line), after = [`S52${line(rows[at])}`, ...rows.slice(at + 1).map(line)];
+  assert.deepEqual(read(['Table S24. Complex-5', ...before, stamp, ...after].join(' ')), [symbols]);
+  assert.deepEqual(read(['Complex-5', ...before, stamp, ...after].join('\n')), [symbols]);
+  assert.ok(parseCoordinates(['Complex-5', ...before, stamp, ...after].join('\n')).fixes.some(f => f.kind === 'pageGlued' && /^S52N/.test(f.text)));
+  // two parts of a disordered sulfur atom
+  const labels = ['S1A 0.000 0.000 0.000', 'S1B 0.000 0.000 3.100', ...rows.map(c => `${c[0]} ${(+c[1] + 9).toFixed(6)} ${c[2]} ${c[3]}`)];
+  assert.deepEqual(read(labels.join('\n')).flat().slice(0, 2), ['S', 'S']);
+});
+
 test('a page copied as a run of symbols, then x y z of each row in turn, is read row by row', () => {
   const rows = [1.397, 2.481].flatMap((r, k) => [0, 1, 2, 3, 4, 5].map(i => [k ? 'H' : 'C', (r * Math.cos(i * Math.PI / 3)).toFixed(8), (r * Math.sin(i * Math.PI / 3)).toFixed(8), (0.2 * Math.sin(i)).toFixed(8)]));
   const text = `Product ${rows.slice(0, 4).map(c => c.join(' ')).join(' ')} ${rows.slice(4).map(c => c[0]).join(' ')} ${rows.slice(4).map(c => c.slice(1).join(' ')).join(' ')}`;

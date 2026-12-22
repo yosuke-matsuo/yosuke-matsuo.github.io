@@ -253,7 +253,7 @@ export const spinPossible = (electrons, charge, mult) => Number.isInteger(charge
 
 // Corrections grouped by kind: [{ kind, lines: [..], examples: [text, ...] }] in a fixed order.
 // (the order of the kinds in text.js)
-const ORDER = ['column', 'sideBySide', 'joined', 'numberJoined', 'blankJoined', 'figureJoined', 'headingCut', 'runOn', 'tailCut', 'valueLines', 'columnCopy', 'structureColumns', 'gaussianRows', 'twoColumns', 'centerRows', 'pageSplit', 'skippedInside', 'doubled', 'minus', 'minusLine', 'minusLost', 'minusDoubled', 'signSpace', 'minusJoined', 'symbolJoined', 'downloadCut', 'headGlued', 'markCut', 'numbersJoined', 'spacedDigits', 'fullwidth', 'decimalComma', 'dExponent', 'extraColumns', 'comment', 'frozen', 'isotope', 'isotopeLabel', 'dummy', 'altLoc'];
+const ORDER = ['column', 'sideBySide', 'joined', 'numberJoined', 'blankJoined', 'figureJoined', 'headingCut', 'runOn', 'tailCut', 'valueLines', 'columnCopy', 'structureColumns', 'gaussianRows', 'twoColumns', 'centerRows', 'pageSplit', 'pageGlued', 'skippedInside', 'doubled', 'minus', 'minusLine', 'minusLost', 'minusDoubled', 'signSpace', 'minusJoined', 'symbolJoined', 'downloadCut', 'headGlued', 'markCut', 'numbersJoined', 'spacedDigits', 'fullwidth', 'decimalComma', 'dExponent', 'extraColumns', 'comment', 'frozen', 'isotope', 'isotopeLabel', 'dummy', 'altLoc'];
 export const FIX_ORDER = ORDER;
 export function summarizeFixes(fixes) {
   const by = new Map();
