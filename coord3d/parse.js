@@ -1387,10 +1387,11 @@ const reBreakStart = /^(?:S?\d{1,4}|SI?-?\d{0,4}|Downloaded|Published|Supporting
 // The text before such rows ([text, line] each), whose lines may be cut in the same way ("E=" / "-4390.10 a.u. G=" /
 // "-4389.04 a.u" / "Atom" / "X" / "Y" / "Z"): the column headings, the energies and the title each on one line.
 // Only the last lines are looked at (20 with text, below the last row of numbers): the structures before them stay as they are.
-const reThreeValues = /(?:[+\-−]?\d*\.\d+[\s,]+){2}[+\-−]?\d*\.\d+/;
+// (a row of numbers: three numbers in a row, whole or not, "O 0 0 0", or one value per line)
+const reThreeValues = new RegExp(`(?:^|[\\s,])(?:[+\\-${MINUS_CLASS}]?(?:\\d+\\.?\\d*|\\.\\d+)(?:[eEdD][+\\-]?\\d+)?(?:[\\s,]+|$)){3}`), reOneValue = new RegExp(`^\\s*[+\\-${MINUS_CLASS}]?\\d*\\.\\d+\\s*$`);
 function headLines(whole) {
-  let from = whole.length;
-  for (let n = 0; from > 0 && n < 20 && !reThreeValues.test(whole[from - 1][0]); from--) if (whole[from - 1][0].trim()) n++;
+  let from = whole.length; const isRow = k => reThreeValues.test(whole[k][0]) || (k > 0 && reOneValue.test(whole[k][0]) && reOneValue.test(whole[k - 1][0]));
+  for (let n = 0; from > 0 && n < 20 && !isRow(from - 1); from--) if (whole[from - 1][0].trim()) n++;
   while (from < whole.length && !whole[from][0].trim()) from++;
   const list = whole.slice(from), all = list.filter(x => x[0].trim()), isPage = x => isBreakText(x[0]) && !/^\s*\d\s*$/.test(x[0]);
   if (!all.length) return whole;
@@ -1430,7 +1431,8 @@ function headLines(whole) {
   return [...whole.slice(0, from), ...kept, ...tail];
 }
 // (a row of an atom on its line: a label or number, up to two whole numbers, and three values or more, such as charges after them)
-const reOwnRow = new RegExp(`^\\s*(?:\\d{1,5}|[A-Za-z]{1,2}\\d*)(?:\\s+(?:\\d{1,3}|[A-Z][a-z]?)){0,2}(?:\\s+[+\\-${MINUS_CLASS}]?\\d*\\.\\d+){3,}\\s*$`);
+const NUMBERS3 = `(?:[\\s,;]+[+\\-${MINUS_CLASS}]?(?:\\d+\\.?\\d*|\\.\\d+)){3,}\\s*$`;
+const reOwnRow = new RegExp(`^\\s*(?:(?:\\d{1,5}[\\s,;]+)?[A-Za-z]{1,2}\\d*${NUMBERS3}|(?=.*\\.\\d)\\d{1,5}(?:[\\s,;]+\\d{1,3}){0,2}${NUMBERS3})`);
 // (with symbols: rows of a symbol, x, y, z. Only for the places where the usual reading found fewer atoms, see parseRepaired:
 // wanted tells them by the first line of the rows)
 function rebuildAtomicNumberRows(lines, symbols = false, wanted = null) {

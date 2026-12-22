@@ -3281,6 +3281,9 @@ test('rows of atomic number (or symbol), x, y, z whose line breaks were lost or 
   // structures before such a table keep the empty line between them
   const water = d => [['O', 0, 0, 0], ['H', 0.96, 0, 0], ['H', -0.24, 0.93, 0]].map(([e, x, y, z]) => `${e} ${(x + d).toFixed(6)} ${y.toFixed(6)} ${z.toFixed(6)}`).join('\n');
   assert.deepEqual(parseCoordinates(`${water(0)}\n\n${water(20)}\n\nEtOH\n${flowRows(false).map(r => r.join(' ')).join(' ')}`).structures.map(s => [s.atoms.length, s.name]), [[3, ''], [3, ''], [9, 'EtOH']]);
+  // also with whole numbers as coordinates, and with one value per line
+  const whole = d => `O ${d} 0 0\nH ${d + 0.96} 0 0\nH ${d - 0.24} 0.93 0`, run = flowRows(false).map(r => r.join(' ')).join(' ');
+  for (const w of [whole, d => water(d).replace(/ /g, '\n')]) assert.deepEqual(parseCoordinates(`${w(0)}\n\n${w(20)}\n\nEtOH\n${run}`).structures.map(s => [s.atoms.length, s.name]), [[3, ''], [3, ''], [9, 'EtOH']]);
   // rows on lines of their own are read as they are
   assert.ok(!parseCoordinates(flowRows(false).map(r => r.join(' ')).join('\n')).fixes.some(f => f.kind === 'atomicRows'));
   // an atomic number missing in the copy is told
