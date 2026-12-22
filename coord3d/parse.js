@@ -8,10 +8,10 @@
 //   ignored = other lines that are not coordinates, each { line, text }
 //   notices = things to tell the user, each { kind, ... }
 // Line numbers are 1-based. Coordinates are returned in angstrom.
-import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261223-1';
-import { readFormat } from './formats.js?v=20261223-1';
-import { findBonds, IONIC } from './analyze.js?v=20261223-1';
-import { gaussianUnits } from './export.js?v=20261223-1';
+import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261223-2';
+import { readFormat } from './formats.js?v=20261223-2';
+import { findBonds, IONIC } from './analyze.js?v=20261223-2';
+import { gaussianUnits } from './export.js?v=20261223-2';
 
 const DUMMY = new Set(['X', 'Xx', 'Bq', 'Tv', 'Q', 'Du', 'Lp', 'Gh']);
 const MINUS_CLASS = '−–—‐‑‒﹣˗➖';
@@ -344,6 +344,9 @@ function columnsSeparate(atoms, partOf, named) {
 // bonds. A "1 2" line above the table is the column headings, not a charge and multiplicity.
 function regroupColumnCopies(structures, notices, fixes) {
   cutWork = 0;
+  // ("TS1 (1)" without a "TS1 (2)" after it, as the next part has a name of its own: "TS1")
+  structures.forEach((s, i) => { const m = s.copy === 1 && /^(.*) \(1\)$/.exec(s.name); if (m && structures[i + 1]?.name !== `${m[1]} (2)`) s.name = m[1]; });
+  for (const s of structures) delete s.copy;
   for (let i = 0; i < structures.length; i++) {
     const first = structures[i];
     if (first.atoms.length < 6 || first.atoms.length > 600) continue;
@@ -393,11 +396,50 @@ function regroupColumnCopies(structures, notices, fixes) {
     const made = [0, 1].map(c => ({ ...first, name: names ? names[c] : first.name ? `${first.name} (${c + 1})` : '', declared: null,
       charge: labels ? null : first.charge, mult: labels ? null : first.mult, to: last.to,
       atoms: rows.filter((a, k) => cut(k) === c) }));
-    fixes.push({ line: first.from, kind: 'columnCopy', text: `${first.from}–${last.to}` });
+    // the rows of the next pages (of a cluster in a ring, bonded to nothing above): the part of each column goes to its
+    // structure when one cut is the best; else it is said that atoms are missing
+    const rest = [];
+    for (let j = i + segs.length, to = last.to; j < structures.length; j++) {
+      const s = structures[j];
+      // (a page number above the rows is not their number)
+      if ((s.declared != null && s.declared === s.atoms.length) || s.charge != null || s.name || s.from - to > 8 || s.unit !== first.unit || !(s.atoms.length === 1 || piecesOf(s.atoms) > 1)) break;
+      const c = restCut(made[0].atoms, made[1].atoms, s.atoms);
+      if (c === null) { notices.push({ kind: 'columnRest', from: s.from, to: s.to, first: first.from, last: to }); break; }
+      made[0].atoms = [...made[0].atoms, ...s.atoms.slice(0, c)]; made[1].atoms = [...made[1].atoms, ...s.atoms.slice(c)];
+      made[0].to = made[1].to = to = s.to; rest.push(s);
+    }
+    segs.push(...rest);
+    fixes.push({ line: first.from, kind: 'columnCopy', text: `${first.from}–${made[0].to}` });
     structures.splice(i, segs.length, ...made);
     for (const x of notices) if (x.structure != null && x.structure > i) x.structure = x.structure <= i + segs.length - 1 ? i : x.structure - segs.length + 2;
     i++;
   }
+}
+
+// Where the rows of a further page are cut into the ends of two structures: no atoms on top of each other, no H with two
+// bonds, and the fewest pieces, long bonds and narrow angles, reached by one cut only. null if there is none.
+function restCut(left, right, rows) {
+  if (left.length + right.length + rows.length > 1200) return null;
+  let best = null, ties = 0;
+  const grown = (base, more) => {
+    const atoms = [...base, ...more], found = findBonds(atoms), nb = atoms.map(() => []), cl = atoms.map(() => []);
+    for (const [p, q] of [...found.bonds, ...found.contacts]) {
+      const d = Math.hypot(atoms[p].x - atoms[q].x, atoms[p].y - atoms[q].y, atoms[p].zc - atoms[q].zc), r = covalentRadius(atoms[p].z) + covalentRadius(atoms[q].z);
+      if (d < 0.7 * r) { cl[p].push(q); cl[q].push(p); } else { nb[p].push([q, d > 1.1 * r]); nb[q].push([p, d > 1.1 * r]); }
+    }
+    for (const [p, q] of found.close) { cl[p].push(q); cl[q].push(p); }
+    const S = growingSet(atoms, nb, cl), steps = [];
+    base.forEach((_, k) => S.add(k));
+    for (let k = 0; ; k++) { steps.push(S.close || S.hOver ? null : [S.pieces, S.long, S.narrow]); if (k === more.length) break; S.add(base.length + k); }
+    return steps;
+  };
+  const A = grown(left, rows), B = grown(right, [...rows].reverse());
+  for (let c = 0; c <= rows.length; c++) {
+    const a = A[c], b = B[rows.length - c]; if (!a || !b) continue;
+    const key = a.map((x, k) => x + b[k]), cmp = best ? key.findIndex((x, k) => x !== best.key[k]) : -2;
+    if (cmp === -2 || (cmp >= 0 && key[cmp] < best.key[cmp])) { best = { key, c }; ties = 0; } else if (cmp === -1) ties++;
+  }
+  return best && !ties ? best.c : null;
 }
 
 // number of connected pieces of the atoms
@@ -2530,7 +2572,7 @@ function readColumnTables(ctx) {
           i = j - 1; continue;
         }
         // the symbols, then x, y and z of each atom on one line: as many lines as symbols (a label such as "C1" or "X1" above
-        // plain symbols may be the name); with other numbers of lines nothing is read, as each atom could get the values of another
+        // plain symbols is the name); with other numbers of lines nothing is read, as each atom could get the values of another
         const xyz = []; let end = j;
         if (!vals.length && n >= 3) for (let k = j; k < N && xyz.length <= n; k++) {
           if (!tokens[k].length) continue;
@@ -2546,7 +2588,7 @@ function readColumnTables(ctx) {
           if (before.length) notices.push({ kind: 'columnSuspect', from: before[0] + 1, to: before[before.length - 1] + 1 });
           rec[pageLine] = { cls: 'text', kind: 'page' };
         }
-        const named = page < 0 && xyz.length === n - 1 && !plain(els[0]) && els.slice(1).every(plain) ? 1 : 0;
+        const named = page < 0 && !plain(els[0]) && els.slice(1).every(plain) ? 1 : 0;
         if (xyz.length >= 3) {
           const of = els.slice(named), lines = { from: of[0] + 1, to: xyz[xyz.length - 1] + 1 };
           if (xyz.length === of.length) {
@@ -3061,6 +3103,7 @@ function isDoubleSpaced(ctx) {
 // (not C1 to C9 and then H1 to H9), and each part lies on top of the one before it, as two molecules cannot.
 function splitRestarts(ctx) {
   const { N, rec } = ctx, isAtom = k => k < N && rec[k].cls === 'atom';
+  const mark = parts => parts.forEach((p, q) => { if (q) rec[p[0]].headed = true; rec[p[0]].copy = q + 1; });
   for (let i = 0; i < N; i++) {
     if (!isAtom(i)) continue;
     // (over page numbers and running heads)
@@ -3076,9 +3119,38 @@ function splitRestarts(ctx) {
       parts[parts.length - 1].push(k);
     }
     if (ok && parts.length > 1 && parts.every(p => p.length >= 6 && new Set(p.map(k => rec[k].el.z)).size > 1)
-      && parts.every((p, q) => !q || overlaps(parts[q - 1].map(k => rec[k]), p.map(k => rec[k])))) parts.forEach((p, q) => { if (q) rec[p[0]].headed = true; rec[p[0]].copy = q + 1; });
+      && parts.every((p, q) => !q || overlaps(parts[q - 1].map(k => rec[k]), p.map(k => rec[k])))) mark(parts);
+    else { const all = []; for (let k = i; k < j; k++) if (isAtom(k)) all.push(k); mark(repeats(ctx, all)); }
     i = j;
   }
+}
+
+// The parts of rows that hold the same atoms two times or more, starting with the same element (a reactant, a transition
+// state and a product with only page numbers between them), when some parts lie on top of each other and no part has atoms
+// on top of each other; else none. Of several numbers of parts, the one with the fewest pieces in all is taken, then the fewest parts
+// (so a dimer stays whole). Only over a page number (two columns of one page are cut in regroupColumnCopies). Not when each part has its own
+// number above it (of atoms, or of the compound), nor under two names ("IM3 IM4"), which are the names of two columns.
+function repeats(ctx, all) {
+  const { rec, cleaned } = ctx, n = all.length, z = all.map(k => rec[k].el?.z);
+  if (n < 20 || n > 3000 || z.some(x => !x) || all.every((k, q) => !q || k === all[q - 1] + 1)) return [];
+  let above = all[0] - 1; while (above >= 0 && rec[above].cls === 'blank') above--;
+  if (above >= 0 && rec[above].cls === 'text' && /^[A-Za-z]{0,5}-?\d+[a-z]?['′″]*\s+[A-Za-z]{0,5}-?\d+[a-z]?['′″]*$/.test(cleaned[above].text.trim())) return [];
+  let best = null;
+  for (let c = 2; c <= 12 && n / c >= 10; c++) {
+    const m = n / c;
+    const same = q => z.slice(q * m, q * m + m).sort((x, y) => x - y).join();
+    if (!Number.isInteger(m) || new Set(z.slice(0, m)).size < 2 || Array.from({ length: c }).some((_, q) => z[q * m] !== z[0] || same(q) !== same(0))) continue;
+    const parts = Array.from({ length: c }, (_, q) => all.slice(q * m, q * m + m)), atoms = parts.map(p => p.map(k => rec[k]));
+    const numbers = parts.map(p => { let k = p[0] - 1; while (k >= 0 && rec[k].cls === 'blank') k--; return k >= 0 && rec[k].kind === 'count' ? rec[k].count : null; });
+    if (numbers.includes(m) || !numbers.includes(null)) return [];
+    if (atoms.some(p => p.some((a, k) => k && overlaps(p.slice(0, k), [a])))) continue;
+    if (!atoms.some((p, q) => atoms.slice(0, q).some(o => overlaps(o, p)))) continue;
+    // (rows of a table that was read wrongly are mostly single atoms: no molecules)
+    const counts = atoms.map(p => { const g = pieceGraph(1); g.add(p); return g.count; }), pieces = counts.reduce((x, y) => x + y, 0);
+    if (counts.some(x => x > Math.max(3, m / 10))) continue;
+    if (!best || pieces < best.pieces) best = { pieces, parts };
+  }
+  return best ? best.parts : [];
 }
 
 // Whether atoms of two sets of rows lie on top of each other (closer than 0.6 times a bond, in angstrom and in Bohr)
@@ -3488,7 +3560,7 @@ function buildStructures(ctx, runs) {
           const own = atoms.filter(a => partOf.get(a).part === p), label = table.names[p];
           structures.push({ ...s, atoms: own, name: label || (name ? `${name} (${p + 1})` : ''), declared: null });
         }
-      } else structures.push(s);
+      } else structures.push(copy ? { ...s, copy } : s);
     }
     prevEnd = last.to; r = end + 1; localUnit = null;
   }
