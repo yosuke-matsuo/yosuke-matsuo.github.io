@@ -336,6 +336,10 @@ async function handle(file,label){
     if(built?.from&&rows[0]!==built&&rows[0].poses[4]?.whole)try{const A=rows[0],f=fewerDoubles(A,built.from,lastTrace);
       if(f){const p=A.poses[4],dbl={...p.dbl};for(const k of f.single)delete dbl[k];
         const r={...A,core:f.core,poses:[],hitRow:null,alt:null,style:{...A.style,plain:p.plain,bold:p.bold,wavy:p.wavy||[],persp:p.persp,behind:p.behind||[],perspWarn:p.perspWarn,auto:p.abbr,me:'drawn',labs:p.labs,dbl,...drawnGroups(A.style,p)}};r.poses[4]={...p,block:f.block,dbl};delete r.poses[4].core;delete r.poses[4].drawnStereo;
+        // (the regular layout of A with these bond orders, for the choice of layout; the drawn one when they do not fit)
+        const bondsAt=l=>[4+ +l[3].slice(0,3),+l[3].slice(3,6)],pair=x=>[+x.slice(0,3),+x.slice(3,6)].sort((u,v)=>u-v).join(),F=f.block.split('\n'),O=A.original.split('\n'),[f0,fm]=bondsAt(F),[o0,om]=bondsAt(O),ord=new Map(F.slice(f0,f0+fm).map(x=>[pair(x),x.slice(6,9)]));
+        for(let i=o0;i<o0+om;i++)O[i]=O[i].slice(0,6)+(ord.get(pair(O[i]))||O[i].slice(6,9))+O[i].slice(9);
+        let m=null;try{m=A.rd.get_mol(O.join('\n'));r.original=m&&heavySmiles(A.rd,m)===f.core?O.join('\n'):f.block}catch{r.original=f.block}finally{m?.delete()}
         applyPose(r,f.block,0);r.mode=4;r.offset=0;
         const old=rows.findIndex(x=>genericKey(x)===genericKey(r));if(old>0)rows.splice(old,1);
         rows.unshift(r);rows.length=Math.min(rows.length,3);builtNote='原図の環の二重結合が認識モデルの候補より少ないため、原図どおりの構造を候補 A にしました。'}}catch{}
