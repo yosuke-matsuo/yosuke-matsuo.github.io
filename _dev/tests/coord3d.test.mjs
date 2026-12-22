@@ -3351,3 +3351,11 @@ test('a list on every other line stays whole when a table whose line breaks were
   const h2 = [0, 0.74, 10, 10.74].map(x => `H ${x.toFixed(6)} 0.000000 0.000000`).join('\n\n');
   assert.deepEqual(parseCoordinates(`H2-2\n\n${h2}\n\n\nEtOH-2\n\n${run}\n`).structures.map(s => [s.name, s.atoms.length]), [['H2-2', 4], ['EtOH-2', 9]]);
 });
+
+test('lines of many whole numbers next to a table whose line breaks were lost are read in a moment', () => {
+  const run = flowRows(false).map(r => r.join(' ')).join(' ');
+  const wide = ['1 6', 'C'].map(h => `${h} ${Array.from({ length: 24 }, (_, i) => 1000000 + i).join(' ')} 0.5 end`).join('\n');
+  const t = Date.now(), r = parseCoordinates(`${wide}\n\nEtOH\n${run}\n`);
+  assert.ok(Date.now() - t < 3000, `${Date.now() - t} ms`);
+  assert.equal(r.structures.at(-1).atoms.length, 9);
+});

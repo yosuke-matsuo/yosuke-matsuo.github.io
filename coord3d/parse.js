@@ -8,10 +8,10 @@
 //   ignored = other lines that are not coordinates, each { line, text }
 //   notices = things to tell the user, each { kind, ... }
 // Line numbers are 1-based. Coordinates are returned in angstrom.
-import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261222-5';
-import { readFormat } from './formats.js?v=20261222-5';
-import { findBonds, IONIC } from './analyze.js?v=20261222-5';
-import { gaussianUnits } from './export.js?v=20261222-5';
+import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261222-6';
+import { readFormat } from './formats.js?v=20261222-6';
+import { findBonds, IONIC } from './analyze.js?v=20261222-6';
+import { gaussianUnits } from './export.js?v=20261222-6';
 
 const DUMMY = new Set(['X', 'Xx', 'Bq', 'Tv', 'Q', 'Du', 'Lp', 'Gh']);
 const MINUS_CLASS = '−–—‐‑‒﹣˗➖';
@@ -1388,7 +1388,7 @@ const reBreakStart = /^(?:S?\d{1,4}|SI?-?\d{0,4}|Downloaded|Published|Supporting
 // "-4389.04 a.u" / "Atom" / "X" / "Y" / "Z"): the column headings, the energies and the title each on one line.
 // Only the last lines are looked at (20 with text, below the last row of numbers): the structures before them stay as they are.
 // (a row of numbers: three numbers in a row, whole or not, "O 0 0 0", or one value per line)
-const reThreeValues = new RegExp(`(?:^|[\\s,])(?:[+\\-${MINUS_CLASS}]?(?:\\d+\\.?\\d*|\\.\\d+)(?:[eEdD][+\\-]?\\d+)?(?:[\\s,]+|$)){3}`), reOneValue = new RegExp(`^\\s*[+\\-${MINUS_CLASS}]?\\d*\\.\\d+\\s*$`);
+const reThreeValues = new RegExp(`(?:^|[\\s,])(?:[+\\-${MINUS_CLASS}]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eEdD][+\\-]?\\d+)?(?:[\\s,]+|$)){3}`), reOneValue = new RegExp(`^\\s*[+\\-${MINUS_CLASS}]?\\d*\\.\\d+\\s*$`);
 function headLines(whole) {
   let from = whole.length; const isRow = k => reThreeValues.test(whole[k][0]) || (k > 0 && reOneValue.test(whole[k][0]) && reOneValue.test(whole[k - 1][0]));
   for (let n = 0; from > 0 && n < 20 && !isRow(from - 1); from--) if (whole[from - 1][0].trim()) n++;
@@ -1431,7 +1431,7 @@ function headLines(whole) {
   return [...whole.slice(0, from), ...kept, ...tail];
 }
 // (a row of an atom on its line: a label or number, up to two whole numbers, and three values or more, such as charges after them)
-const NUMBERS3 = `(?:[\\s,;]+[+\\-${MINUS_CLASS}]?(?:\\d+\\.?\\d*|\\.\\d+)){3,}\\s*$`;
+const NUMBERS3 = `(?:[\\s,;]+[+\\-${MINUS_CLASS}]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)){3,}\\s*$`;
 const reOwnRow = new RegExp(`^\\s*(?:(?:\\d{1,5}[\\s,;]+)?[A-Za-z]{1,2}\\d*${NUMBERS3}|(?=.*\\.\\d)\\d{1,5}(?:[\\s,;]+\\d{1,3}){0,2}${NUMBERS3})`);
 // (with symbols: rows of a symbol, x, y, z. Only for the places where the usual reading found fewer atoms, see parseRepaired:
 // wanted tells them by the first line of the rows)
@@ -1848,7 +1848,7 @@ export function parseCoordinates(input, options = {}) {
 
 // Whether the text is one or more XYZ blocks and nothing else: the number of atoms, a comment line, and that many rows of a
 // symbol (or an atomic number) and x, y, z. Other columns after them (forces, charges) hold numbers only.
-const reXyzRow = new RegExp(`^\\s*[A-Za-z\\d]\\S*(?:\\s+[+\\-${MINUS_CLASS}]?(?:\\d+\\.?\\d*|\\.\\d+)(?:[eEdD][+\\-]?\\d+)?){3,}\\s*$`);
+const reXyzRow = new RegExp(`^\\s*[A-Za-z\\d]\\S*(?:\\s+[+\\-${MINUS_CLASS}]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eEdD][+\\-]?\\d+)?){3,}\\s*$`);
 function isXyzFile(lines) {
   let i = 0, blocks = 0;
   while (i < lines.length) {
