@@ -1383,7 +1383,7 @@ function undoubleLines(lines) {
 // is on its own line already or when the lines hold the same number of atoms (structures side by side).
 const reDownloadedInside = new RegExp(reDownloaded.source.slice(1).replace(/\(\?:\\b\|\(\?=S\\d\)\)$/, ''), 'g');
 const reZValue = new RegExp(`^[+\\-${MINUS_CLASS}]?\\d*\\.\\d{3,}$`), reZ = /^(?:[1-9]\d?|10\d|11[0-8])$/;
-const reBreakStart = /^(?:S?\d{1,4}|Downloaded|Published|Supporting|Supplementary|Supplemental|Electronic|Page|p\.|[-–—])$/i;
+const reBreakStart = /^(?:S?\d{1,4}|SI?-?\d{0,4}|Downloaded|Published|Supporting|Supplementary|Supplemental|Electronic|Page|p\.|[-–—])$/i;
 // The text before such rows ([text, line] each), whose lines may be cut in the same way ("E=" / "-4390.10 a.u. G=" /
 // "-4389.04 a.u" / "Atom" / "X" / "Y" / "Z"): the column headings, the energies and the title each on one line.
 function headLines(list) {
@@ -1450,7 +1450,7 @@ function rebuildAtomicNumberRows(lines, symbols = false, wanted = null) {
       let text = '', e = q, end = -1;
       for (; e < N && e - q < 40; e++) {
         text += (text ? ' ' : '') + tok[e].x;
-        if (isBreakText(text) && (e + 1 >= N || tok[e + 1].i !== tok[e].i || fits(e + 1) || /^S\d{1,4}$/.test(tok[e + 1].x))) { end = e; break; }
+        if (isBreakText(text) && (e + 1 >= N || tok[e + 1].i !== tok[e].i || fits(e + 1) || /^SI?-?\d{0,4}$/.test(tok[e + 1].x))) { end = e; break; }
       }
       if (end < 0) return p;
       q = end + 1;
@@ -1470,7 +1470,7 @@ function rebuildAtomicNumberRows(lines, symbols = false, wanted = null) {
   const runs = [];
   for (let k = 0; k < N;) {
     // (a number before the atomic number on its line is a center number)
-    let r = !(k && tok[k - 1].i === tok[k].i && /^\d+$/.test(tok[k - 1].x)) && rowAt(k); if (!r) { k++; continue; }
+    let r = !(!symbols && k && tok[k - 1].i === tok[k].i && /^\d+$/.test(tok[k - 1].x)) && rowAt(k); if (!r) { k++; continue; }
     const rows = [];
     while (r) {
       rows.push(r); let q = r.end; r = rowAt(q);
@@ -1479,7 +1479,8 @@ function rebuildAtomicNumberRows(lines, symbols = false, wanted = null) {
     k = rows[rows.length - 1].end;
     if (rows.length >= 3) runs.push(rows);
   }
-  const good = runs.filter(rows => {
+  const xyzOf = r => [elOf(tok[r.at[0]].x).sym, ...r.at.slice(1).map(a => tok[a].x)];
+  const good = runs.filter((rows, at) => {
     if (wanted && !wanted.has(tok[rows[0].at[0]].i)) return false;
     const count = new Map(), own = r => r.at.every(a => tok[a].i === tok[r.at[0]].i);
     for (const r of rows) if (own(r)) count.set(tok[r.at[0]].i, (count.get(tok[r.at[0]].i) || 0) + 1);
@@ -1489,10 +1490,12 @@ function rebuildAtomicNumberRows(lines, symbols = false, wanted = null) {
     // empty lines between atoms are kept where they are few (between two structures)
     const gaps = rows.map((r, n) => { const p = rows[n - 1]; return !!p && !p.cuts.some(c => c[1] === r.at[0]) && lines.slice(tok[p.at[3]].i + 1, tok[r.at[0]].i).some(l => !l.trim()); });
     rows.gaps = gaps.filter(Boolean).length <= rows.length / 5 ? gaps : gaps.map(() => false);
-    const parts = []; rows.forEach((r, n) => { if (!n || rows.gaps[n]) parts.push([]); parts[parts.length - 1].push([elOf(tok[r.at[0]].x).sym, ...r.at.slice(1).map(a => tok[a].x)]); });
+    const parts = []; rows.forEach((r, n) => { if (!n || rows.gaps[n]) parts.push([]); parts[parts.length - 1].push(xyzOf(r)); });
     // (one page break in ten atoms at most, more are numbers of the rows)
     if (rows.reduce((n, r) => n + r.cuts.filter(c => c[1] - c[0] === 1).length, 0) > 1 + rows.length / 8) return false;
-    return parts.every(p => p.length <= 2000 && [1, BOHR].some(f => bondedCount(p, [], f) >= 0.8 * p.length));
+    // (an atom may be bonded to one of the rows before or after, past other text: the H atoms of a structure come last)
+    const around = [runs[at - 1], runs[at + 1]].filter(x => x && x.length <= 2000).flatMap(x => x.map(xyzOf));
+    return parts.every(p => p.length <= 2000 && [1, BOHR].some(f => bondedCount(p, [], f) >= 0.8 * p.length || (around.length && bondedCount(p, around, f) >= 0.8 * p.length)));
   });
   if (!good.length) return same;
   const out = [], origin = [], put = (x, i) => { out.push(x); origin.push(i); };
@@ -1852,10 +1855,13 @@ function parseRepaired(raw, options) {
   const read = new Map(), count = x => x.structures.reduce((n, s) => n + s.atoms.length, 0);
   for (const s of r.structures) for (const a of s.atoms) read.set(a.line, (read.get(a.line) || 0) + 1);
   const at = n => twice.origin[sign.origin[n]] + 1;
-  const wanted = more.spans.filter(x => { let n = 0; for (let l = at(x.from); l <= at(x.to); l++) n += read.get(l) || 0; return x.rows >= 6 && n < x.rows / 2; });
-  if (!wanted.length) return r;
+  const lost = more.spans.map(x => { let n = 0; for (let l = at(x.from); l <= at(x.to); l++) n += read.get(l) || 0; return { from: x.from, rows: x.rows, n }; }).filter(x => x.n < x.rows);
+  // (where only a few atoms are missing, as an atom cut by a page break: kept when the structures stay the same in number)
+  const half = lost.filter(x => x.n < x.rows / 2), wanted = half.length ? half : lost;
+  // (three atoms in a sentence are not a table)
+  if (wanted.reduce((n, x) => n + x.rows, 0) < 6) return r;
   const again = parseFlow(raw, options, twice, sign, rebuildAtomicNumberRows(sign.out, true, new Set(wanted.map(x => x.from))));
-  return count(again) > count(r) ? again : r;
+  return count(again) > count(r) && (half.length || again.structures.length === r.structures.length) ? again : r;
 }
 function parseFlow(raw, options, twice, sign, flow) {
   const zero = rebuildGaussianRows(flow.out), two = rebuildTwoColumnPages(zero.out), center = splitCenterRows(two.out);

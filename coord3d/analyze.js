@@ -154,14 +154,14 @@ const BRIDGED_HEAVY = new Set([32, 50, 51, 82, 83]);
 const BRIDGE_LIMIT = 1.1, BRIDGES = new Set([7, 8, 9, 15, 16, 17, 33, 34, 35, 52, 53]);
 function withoutBridged(atoms, bonds) {
   const isMetal = i => !NONMETALS.has(atoms[i].z);
-  const far = bonds.filter(([i, j]) => isMetal(i) && isMetal(j) && distance(atoms[i], atoms[j]) > BRIDGE_LIMIT * (covalentRadius(atoms[i].z) + covalentRadius(atoms[j].z)) + ROUNDING);
-  if (!far.length) return bonds;
+  const long = bonds.filter(([i, j]) => distance(atoms[i], atoms[j]) > BRIDGE_LIMIT * (covalentRadius(atoms[i].z) + covalentRadius(atoms[j].z)) + ROUNDING);
+  const far = long.filter(([i, j]) => isMetal(i) && isMetal(j)), heavy = long.filter(([i, j]) => BRIDGED_HEAVY.has(atoms[i].z) && BRIDGED_HEAVY.has(atoms[j].z));
+  if (!far.length && !heavy.length) return bonds;
   const bridges = new Map();
   for (const [i, j] of bonds) for (const [m, b] of [[i, j], [j, i]]) if (isMetal(m) && BRIDGES.has(atoms[b].z)) { if (!bridges.has(m)) bridges.set(m, new Set()); bridges.get(m).add(b); }
   const drop = new Set(far.filter(([i, j]) => [...bridges.get(i) || []].some(b => bridges.get(j)?.has(b))));
   // two Ge, Sn, Pb, Sb or Bi atoms as far apart that share an Al or Ga atom: the edge of the cluster is a three-center bond
   // through that atom (Sn-Al-Sn in Sn4{Al(NR2)2}2 4-, Sn...Sn 3.28 A), not a bond between the two
-  const heavy = far.filter(([i, j]) => BRIDGED_HEAVY.has(atoms[i].z) && BRIDGED_HEAVY.has(atoms[j].z));
   if (heavy.length) {
     const metal = new Map();
     for (const [i, j] of bonds) for (const [m, b] of [[i, j], [j, i]]) if (atoms[b].z === 13 || atoms[b].z === 31) { if (!metal.has(m)) metal.set(m, new Set()); metal.get(m).add(b); }

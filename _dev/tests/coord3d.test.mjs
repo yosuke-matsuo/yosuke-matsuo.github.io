@@ -3266,7 +3266,8 @@ test('rows of atomic number (or symbol), x, y, z whose line breaks were lost or 
       line: head + line, one: (head + line).replace(/\n/g, ' '), minus: head + line.replace(/ -/g, '\n-'), values: head + rows.flat().join('\n'),
       foot: head + rows.slice(0, 4).flat().join('\n') + ` ${FLOW_FOOT}\nS12\n` + rows.slice(4).flat().join('\n'),
     };
-    if (!sym) copies.inside = head + rows.slice(0, 4).flat().join('\n') + `\n${rows[4].slice(0, 2).join('\n')} ${FLOW_FOOT}\nS12\n${rows[4].slice(2).join('\n')}\n` + rows.slice(5).flat().join('\n');
+    copies.si = head + line.replace(rows[4].slice(2).join(' '), `SI- 13 ${rows[4].slice(2).join(' ')}`).replace(/ -/g, '\n-');
+    copies.inside = head + rows.slice(0, 4).flat().join('\n') + `\n${rows[4].slice(0, 2).join('\n')} ${FLOW_FOOT}\nS12\n${rows[4].slice(2).join('\n')}\n` + rows.slice(5).flat().join('\n');
     for (const [k, t] of Object.entries(copies)) {
       const r = parseCoordinates(t);
       assert.deepEqual(r.structures.map(s => [s.name, s.atoms.map(a => [a.sym, a.x, a.y, a.zc])]), [['(1) P1', FLOW]], `${k} ${sym}`);
@@ -3274,6 +3275,9 @@ test('rows of atomic number (or symbol), x, y, z whose line breaks were lost or 
     }
   }
   assert.ok(parseCoordinates(flowRows(false).flat().join('\n')).fixes.some(f => f.kind === 'atomicRows'));
+  // other text among the rows: the atoms after it are read too (the H atoms come last, bonded to the atoms before it)
+  const cut = flowRows(true).map(r => r.join(' ')); cut.splice(3, 0, 'Some other text');
+  assert.equal(parseCoordinates(cut.join(' ').replace(/ -/g, '\n-')).structures.reduce((n, s) => n + s.atoms.length, 0), 9);
   // rows on lines of their own are read as they are
   assert.ok(!parseCoordinates(flowRows(false).map(r => r.join(' ')).join('\n')).fixes.some(f => f.kind === 'atomicRows'));
   // an atomic number missing in the copy is told
@@ -3314,6 +3318,9 @@ test('a Sn4 cluster bridged by Al: no line along the bridged edges, contacts of 
   const b = findBonds(s.atoms);
   assert.deepEqual(pairs(s.atoms, b.bonds), ['Sn1-Sn3', 'Sn1-Sn4', 'Sn1-Al5', 'Sn2-Sn3', 'Sn2-Sn4', 'Sn2-Al5', 'Sn3-Al6', 'Sn4-Al6']);
   assert.deepEqual(pairs(s.atoms, b.contacts), ['Sn1-K7', 'Sn3-K7']);
+  // Ge too (Ge...Ge 2.76 A bridged by Al)
+  const ge = one('Ge -1.380000 0.000000 0.000000\nGe 1.380000 0.000000 0.000000\nAl 0.000000 1.800000 0.000000').atoms;
+  assert.deepEqual(pairs(ge, findBonds(ge).bonds), ['Ge1-Al3', 'Ge2-Al3']); assert.deepEqual(pairs(ge, findBonds(ge.slice(0, 2)).bonds), ['Ge1-Ge2']);
   // without Al the same distance is drawn
   assert.equal(findBonds(s.atoms.filter(a => a.sym === 'Sn')).bonds.length, 6);
   // K+ next to E(CH3)4 (no contact with E) and to E(CH3)3 - (contact)
