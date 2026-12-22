@@ -469,7 +469,8 @@ function fewerDoubles(r,block,t){
   const next=i=>inner.filter(x=>x[0]===i||x[1]===i).map(x=>x[0]===i?x[1]:x[0]),ringOf=(a,b)=>{let hit=null;const go=path=>{const x=path[path.length-1];if(path.length===6){if(next(x).includes(a)&&path.every((v,i)=>i<2||v!==a)){const n=path.filter((v,i)=>{const w=path[(i+1)%6],o=want.get(key(to.get(v),to.get(w)));return o===2}).length;if(n===2)hit=path}return}
     for(const y of next(x))if(!path.includes(y))go([...path,y])};go([a,b]);return hit};
   if(pairs.some(([a,b])=>!ringOf(a,b)))return null;
-  const L=cleanGraph(t).L;
+  // (cleaned on a copy: the trace is used again to build from the drawing)
+  const L=cleanGraph({...t,graph:{nodes:t.graph.nodes.map(n=>({...n})),adj:t.graph.adj.map(s=>new Set(s))}}).L;
   for(const [a,b] of pairs){const P=i=>{const q=B.xy[to.get(i)];return [q[0]*L/1.5,-q[1]*L/1.5]},[x1,y1]=P(a),[x2,y2]=P(b),l=Math.hypot(x2-x1,y2-y1);if(l<8)return null;const ux=(x2-x1)/l,uy=(y2-y1)/l;
     for(const side of [1,-1]){let hit=0,all=0;
       for(let u=.3;u<=.701;u+=.05){all++;let off=false,ink=false;
