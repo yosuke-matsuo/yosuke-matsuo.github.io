@@ -3206,3 +3206,9 @@ test('review 4: names that look like numbers, units of values after symbols, cor
   const cp = [0, 1, 2, 3, 4].flatMap(i => [['C', 1.21], ['H', 2.28]].map(([e, d]) => `${e} ${(d * Math.cos(2 * Math.PI * i / 5)).toFixed(4)} ${(d * Math.sin(2 * Math.PI * i / 5)).toFixed(4)} 0.0000`));
   assert.equal(analyze(one([...cp, 'Fe 0.0000 0.0000 1.6600', 'K 0.4500 0.0000 -3.0200'].join('\n'))).contacts.length, 5);
 });
+
+test('review 4: a method named in the heading of side-by-side structures is not a table of forces', () => {
+  const w = ['Atom conf1 conf2', 'O 0.000 0.000 0.000 5.000 0.000 0.000', 'H 0.960 0.000 0.000 5.960 0.000 0.000', 'H -0.240 0.930 0.000 4.760 0.930 0.000'];
+  for (const h of ['Force field optimized coordinates (Angstrom)', 'Force-field geometries', 'Generalized gradient approximation, coordinates']) assert.deepEqual(list4([h, ...w].join('\n')).map(x => x.slice(0, 2)), [['conf1', 'H2O'], ['conf2', 'H2O']], h);
+  for (const h of ['Coordinates and forces', 'Coordinates and gradient']) assert.equal(list4([h, ...w].join('\n')).length, 1, h);
+});

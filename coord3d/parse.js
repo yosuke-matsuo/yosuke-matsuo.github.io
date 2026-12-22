@@ -683,6 +683,8 @@ const reOtherTable = /hartrees?\s*\/\s*bohr|frequencies\s*--|red\.\s*masses\s*--
 const reEnergyHead = /^(?:electronic\s+|total\s+|relative\s+|free\s+)?energ(?:y|ies)\s*[(\[]\s*(?:hartrees?|a\.?u\.?|(?:kcal|kj)\s*(?:\/\s*mol|mol\s*(?:-|−|\^-)?\s*1|mol⁻¹)|ev)\s*[)\]]$/i;
 // headings of tables of a quantity of each atom (shifts, charges, energies with a unit)
 const reQuantityHead = /chemical\s+shifts?|shielding|\bppm\b|mulliken|hirshfeld|natural\s+(?:population|charges?)|\b(?:atomic|partial|esp|cm5|apt)\s+charges?\b|^(?:\S+\s+)?charges\s*(?:\([^)]*\))?$|energ(?:y|ies)\s*[(\[]\s*(?:hartrees?|a\.?u\.?|(?:kcal|kj)\s*(?:\/\s*mol|mol\s*(?:-|−|\^-)?\s*1|mol⁻¹)|ev)\s*[)\]]$/i;
+// (words of a method, not of a table: "Force field optimized coordinates", "generalized gradient approximation")
+const reMethodWord = /\b(?:molecular\s+)?force[\s-]*fields?\b|\bgradient[\s-]*(?:approximation|corrected|optimi[sz](?:ed|ation)|based|descent)\b/gi;
 const reOtherWord = /\bforces?\b|gradient|displacement|velocit|勾配/i;
 // Whether rows under the heading of a table of other values are the coordinates of a molecule all the same ("Conformer 1
 // for NMR calculation", "MMFF force field"): no two atoms closer than half the sum of their radii, and each atom bonded to
@@ -1239,7 +1241,7 @@ function splitStructureColumns(lines) {
     // columns are not coordinates), a heading of forces or velocities, a unit, a charge and multiplicity
     const above = []; for (let n = i - 1; n >= 0 && i - n <= 12 && above.length < 6 && !atomRow(t[n]); n--) if (t[n].length) above.push(n);
     const xyz = above.length > 0 && above.slice(0, 2).some(n => t[n].length === 1 && t[n][0] === String(rows.length));
-    const other = above.slice(0, 3).some(n => reOtherWord.test(lines[n]) || /\bF[xyz]\b/.test(lines[n]));
+    const other = above.slice(0, 3).some(n => reOtherWord.test(lines[n].replace(reMethodWord, ' ')) || /\bF[xyz]\b/.test(lines[n]));
     // (not rows of one element: "D0 10.313 10.434 0.121 10.238 10.373 0.135", a table of the energies of states)
     const molecules = !other && !xyz && new Set(rows.map(n => elementOf(t[n][0]).z)).size >= 2 && sets.every(looksMolecule);
     if (damaged || rows.length < 3 || !molecules) {
