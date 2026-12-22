@@ -692,7 +692,11 @@ test('site: the same atomic weights as HRMS Calc, and the English page written f
 });
 
 test('figure: element colors by palette', () => {
-  assert.equal(paletteColor(6), '#909090'); assert.equal(paletteColor(6, 'standard', true), '#94b3cc'); assert.equal(paletteColor(6, 'mono'), '#999999'); assert.equal(paletteColor(92, 'mono'), '#666666'); assert.equal(paletteColor(92), '#8b9bb4');
+  assert.equal(paletteColor(6), '#909090'); assert.equal(paletteColor(6, 'standard', true), '#94b3cc'); assert.equal(paletteColor(6, 'mono'), '#999999'); assert.equal(paletteColor(92, 'mono'), '#666666'); assert.equal(paletteColor(92), '#008fff');
+  // metals have the colors of Jmol, one for each element; dark ones are lighter on a dark background
+  assert.deepEqual([13, 19, 26, 46, 50].map(z => paletteColor(z)), ['#bfa6a6', '#8f40d4', '#e06633', '#006985', '#668080']);
+  assert.equal(new Set(Array.from({ length: 109 }, (_, i) => paletteColor(i + 1))).size, 109); assert.equal(paletteColor(112), '#8b9bb4');
+  assert.notEqual(paletteColor(77, 'standard', true), paletteColor(77)); assert.equal(paletteColor(77, 'mono', true), '#666666'); assert.equal(paletteColor(7, 'standard', true), '#2563eb');
 });
 
 test('figure: the PNG records the resolution in a pHYs chunk', () => {
@@ -3247,4 +3251,103 @@ test('review 4: side-by-side tables one after another without headings are read 
 test('review 4: a structure of atomic numbers after a run-on Gaussian table is not a damaged row of it', () => {
   const table = 'Standard orientation\n1 8 0 0.000 0.000 0.000 2 1 0 0.960 0.000 0.000 3 1 0 -0.240 0.930 0.000', next = '8 10.000 0.000 0.000\n1 10.960 0.000 0.000\n1 9.760 0.930 0.000';
   for (const gap of ['\n\n', '\nmol-2\n', '\n']) { const r = parseCoordinates(table + gap + next); assert.equal(r.structures.reduce((n, s) => n + s.atoms.length, 0), 6, JSON.stringify(gap)); assert.ok(!r.notices.some(n => n.kind === 'tablePartial')); }
+});
+
+// ethanol, with values in every position of both signs
+const FLOW = [['C', -1.168, -0.402, 0.012], ['C', 0.041, 0.548, -0.021], ['O', 1.213, -0.241, 0.034], ['H', -2.098, 0.178, -0.041], ['H', -1.171, -1.012, 0.921], ['H', -1.149, -1.083, -0.845], ['H', 0.021, 1.231, 0.838], ['H', 0.019, 1.161, -0.931], ['H', 1.982, 0.339, 0.011]];
+const flowRows = sym => FLOW.map(a => [sym ? a[0] : { C: '6', O: '8', H: '1' }[a[0]], ...a.slice(1).map(v => v.toFixed(6))]);
+const FLOW_FOOT = 'Downloaded from pubs.example.org/x/pdf/x_si_001/ by guest on 22 December 2026';
+
+test('rows of atomic number (or symbol), x, y, z whose line breaks were lost or moved are put back', () => {
+  const head = '(1) P1 E= -154.12 a.u. G= -154.05 a.u.\nCartesian coordinates\nAtom X Y Z\n';
+  for (const sym of [false, true]) {
+    const rows = flowRows(sym), line = rows.map(r => r.join(' ')).join(' ');
+    const copies = {
+      line: head + line, one: (head + line).replace(/\n/g, ' '), minus: head + line.replace(/ -/g, '\n-'), values: head + rows.flat().join('\n'),
+      foot: head + rows.slice(0, 4).flat().join('\n') + ` ${FLOW_FOOT}\nS12\n` + rows.slice(4).flat().join('\n'),
+    };
+    copies.si = head + line.replace(rows[4].slice(2).join(' '), `SI- 13 ${rows[4].slice(2).join(' ')}`).replace(/ -/g, '\n-');
+    copies.inside = head + rows.slice(0, 4).flat().join('\n') + `\n${rows[4].slice(0, 2).join('\n')} ${FLOW_FOOT}\nS12\n${rows[4].slice(2).join('\n')}\n` + rows.slice(5).flat().join('\n');
+    for (const [k, t] of Object.entries(copies)) {
+      const r = parseCoordinates(t);
+      assert.deepEqual(r.structures.map(s => [s.name, s.atoms.map(a => [a.sym, a.x, a.y, a.zc])]), [['(1) P1', FLOW]], `${k} ${sym}`);
+      assert.equal(r.unread.length, 0, k);
+    }
+  }
+  assert.ok(parseCoordinates(flowRows(false).flat().join('\n')).fixes.some(f => f.kind === 'atomicRows'));
+  // other text among the rows: the atoms after it are read too (the H atoms come last, bonded to the atoms before it)
+  const cut = flowRows(true).map(r => r.join(' ')); cut.splice(3, 0, 'Some other text');
+  assert.equal(parseCoordinates(cut.join(' ').replace(/ -/g, '\n-')).structures.reduce((n, s) => n + s.atoms.length, 0), 9);
+  // structures before such a table keep the empty line between them
+  const water = d => [['O', 0, 0, 0], ['H', 0.96, 0, 0], ['H', -0.24, 0.93, 0]].map(([e, x, y, z]) => `${e} ${(x + d).toFixed(6)} ${y.toFixed(6)} ${z.toFixed(6)}`).join('\n');
+  assert.deepEqual(parseCoordinates(`${water(0)}\n\n${water(20)}\n\nEtOH\n${flowRows(false).map(r => r.join(' ')).join(' ')}`).structures.map(s => [s.atoms.length, s.name]), [[3, ''], [3, ''], [9, 'EtOH']]);
+  // also with whole numbers as coordinates, and with one value per line
+  const whole = d => `O ${d} 0 0\nH ${d + 0.96} 0 0\nH ${d - 0.24} 0.93 0`, run = flowRows(false).map(r => r.join(' ')).join(' ');
+  for (const w of [whole, d => water(d).replace(/ /g, '\n')]) assert.deepEqual(parseCoordinates(`${w(0)}\n\n${w(20)}\n\nEtOH\n${run}`).structures.map(s => [s.atoms.length, s.name]), [[3, ''], [3, ''], [9, 'EtOH']]);
+  // rows on lines of their own are read as they are
+  assert.ok(!parseCoordinates(flowRows(false).map(r => r.join(' ')).join('\n')).fixes.some(f => f.kind === 'atomicRows'));
+  // an atomic number missing in the copy is told
+  const lost = flowRows(false); lost.splice(5, 1, lost[5].slice(1));
+  assert.ok(parseCoordinates(lost.flat().join('\n')).notices.some(x => x.kind === 'tablePartial'));
+});
+
+test('a Gaussian table in one line whose atomic type is joined to a negative value ("6 0-0.691058")', () => {
+  const heads = 'Center Atomic Atomic Coordinates(Angstroms) Number Number Type X Y Z';
+  const table = flowRows(false).map((r, i) => `${i + 1} ${r[0]} 0${r.slice(1).map(v => (v[0] === '-' ? '' : ' ') + v).join('')}`);
+  const at = s => s.atoms.map(a => [a.sym, a.x, a.y, a.zc]);
+  const r = parseCoordinates(`3-01 ${heads} ${table.join(' ')} 3-02 ${heads} ${table.slice(0, 4).join(' ')} ${FLOW_FOOT}56 ${table.slice(4).join(' ')}`);
+  assert.deepEqual(r.structures.map(s => [s.name, at(s)]), [['3-01', FLOW], ['3-02', FLOW]]); assert.equal(r.unread.length, 0);
+});
+
+test('the first atom on the line of the title; a page number over a title is not the number of atoms', () => {
+  const rows = flowRows(true).map(r => r.join(' ')), at = s => s.atoms.map(a => [a.sym, a.x, a.y, a.zc]);
+  for (const [title, name] of [['1b-01 Energy = -154.12000000 a.u.', /^1b-01/], ['[2]2-', /^\[2\]2-$/]]) {
+    const r = parseCoordinates(`${title} ${rows.join('\n')}`);
+    assert.deepEqual(r.structures.map(at), [FLOW], title); assert.match(r.structures[0].name, name);
+  }
+  // a page break after five atoms, and the page number 6 over the title
+  const r = parseCoordinates(`6\nTS-3\n${rows.slice(0, 5).join('\n')}\n\n${FLOW_FOOT}\n${rows.slice(5).join('\n')}`);
+  assert.deepEqual(r.structures.map(at), [FLOW]);
+});
+
+test('names: a table title that mentions the energy, a row of an energy table, a heading with the energies', () => {
+  const rows = flowRows(true).map(r => r.join(' ')).join('\n'), name = t => one(`${t}\n${rows}`).name;
+  assert.equal(name('1 -154.120000 0 100.00%\nTable S8. The coordinates for the lowest energy conformers of 2. 2-01'), '2-01');
+  assert.equal(name('Cartesian Coordinates and Raw Hartree Energies for 1DFT 1DFT SCF (BP86) Energy = -154.12000000 Lowest Frequency = 9.2649 cm-1'), '1DFT');
+});
+
+test('a Sn4 cluster bridged by Al: no line along the bridged edges, contacts of K+ with Sn, not with the Sn or Si of SnR4 and SiR4', () => {
+  const pairs = (atoms, list) => list.map(([i, j]) => [atoms[i].sym + (i + 1), atoms[j].sym + (j + 1)].join('-'));
+  // a tetrahedron of Sn with two edges of 3.28 A (Sn1-Sn2, Sn3-Sn4), each bridged by Al, and four of 2.95 A; K+ over an edge
+  const h = 1.64, z = Math.sqrt(2.95 ** 2 - 2 * h * h) / 2, al = Math.sqrt(2.85 ** 2 - h * h), f = v => v.toFixed(6);
+  const s = one([`Sn ${f(h)} 0 ${f(z)}`, `Sn ${f(-h)} 0 ${f(z)}`, `Sn 0 ${f(h)} ${f(-z)}`, `Sn 0 ${f(-h)} ${f(-z)}`, `Al 0 0 ${f(z + al)}`, `Al 0 0 ${f(-z - al)}`, `K ${f(3.27)} ${f(3.27)} 0`].map(l => l.replace(/ 0(?= |$)/g, ' 0.000000')).join('\n'));
+  const b = findBonds(s.atoms);
+  assert.deepEqual(pairs(s.atoms, b.bonds), ['Sn1-Sn3', 'Sn1-Sn4', 'Sn1-Al5', 'Sn2-Sn3', 'Sn2-Sn4', 'Sn2-Al5', 'Sn3-Al6', 'Sn4-Al6']);
+  assert.deepEqual(pairs(s.atoms, b.contacts), ['Sn1-K7', 'Sn3-K7']);
+  // Ge too (Ge...Ge 2.76 A bridged by Al)
+  const ge = one('Ge -1.380000 0.000000 0.000000\nGe 1.380000 0.000000 0.000000\nAl 0.000000 1.800000 0.000000').atoms;
+  assert.deepEqual(pairs(ge, findBonds(ge).bonds), ['Ge1-Al3', 'Ge2-Al3']); assert.deepEqual(pairs(ge, findBonds(ge.slice(0, 2)).bonds), ['Ge1-Ge2']);
+  // without Al the same distance is drawn
+  assert.equal(findBonds(s.atoms.filter(a => a.sym === 'Sn')).bonds.length, 6);
+  // K+ next to E(CH3)4 (no contact with E) and to E(CH3)3 - (contact)
+  for (const [el, d] of [['Sn', 2.15], ['Si', 1.88]]) {
+    const q = d / Math.sqrt(3), me = [[1, 1, 1], [-1, -1, 1], [-1, 1, -1], [1, -1, -1]].map(v => `C ${v.map(x => f(x * q)).join(' ')}`), k = `K ${[-1, -1, -1].map(x => f(x * 3.4 / Math.sqrt(3))).join(' ')}`;
+    const at = n => { const t = one([`${el} 0.000000 0.000000 0.000000`, ...me.slice(4 - n), k, 'O ' + [-1, -1, -1].map(x => f(x * 6.1 / Math.sqrt(3))).join(' ')].join('\n')); return pairs(t.atoms, findBonds(t.atoms).contacts).filter(x => x.startsWith(el)).length; };
+    assert.deepEqual([at(4), at(3)], [0, 1], el);
+  }
+});
+
+test('a list on every other line stays whole when a table whose line breaks were lost follows it', () => {
+  const list = flowRows(true).map(r => r.join(' ')).join('\n\n'), run = flowRows(false).map(r => r.join(' ')).join(' ');
+  const r = parseCoordinates(`EtOH-1\n\n${list}\n\n\nEtOH-2\n\n${run}\n\n\nEtOH-3\n\n${list}\n`);
+  assert.deepEqual(r.structures.map(s => [s.name, s.atoms.length]), [['EtOH-1', 9], ['EtOH-2', 9], ['EtOH-3', 9]]);
+  // with a column of charges after the coordinates, or center numbers before the elements: two waters 10 A apart are one list
+  const waters = [0, 10].flatMap(d => [['O', d, 0, 0], ['H', d + 0.96, 0, 0], ['H', d - 0.24, 0.93, 0]]).map(([e, ...v]) => `${e} ${v.map(x => x.toFixed(6)).join(' ')}`);
+  for (const rows of [waters, waters.map(l => `${l} 0.123456`), waters.map((l, i) => `${i + 1} ${l}`)]) {
+    const x = parseCoordinates(`W2\n\n${rows.join('\n\n')}\n\n\nEtOH-2\n\n${run}\n`);
+    assert.deepEqual(x.structures.map(s => [s.name, s.atoms.length]), [['W2', 6], ['EtOH-2', 9]], rows[0]);
+  }
+  // four atoms (two H2 10 A apart)
+  const h2 = [0, 0.74, 10, 10.74].map(x => `H ${x.toFixed(6)} 0.000000 0.000000`).join('\n\n');
+  assert.deepEqual(parseCoordinates(`H2-2\n\n${h2}\n\n\nEtOH-2\n\n${run}\n`).structures.map(s => [s.name, s.atoms.length]), [['H2-2', 4], ['EtOH-2', 9]]);
 });
