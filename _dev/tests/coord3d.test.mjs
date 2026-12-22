@@ -3446,6 +3446,9 @@ test('pages copied as all symbols, then all values: rows, columns within the val
   const lone = [...rest.slice(0, 5), ['H', 20, 21, 22], ['H', 30, 31, 32]], odd = [[20, 30, 21, 31, 22].map(num).join('    '), num(32)];
   const no = parseCoordinates(head + syms(lone) + lines([...rest.slice(0, 5).map(row), ...odd]) + ' S49S50');
   assert.deepEqual(no.notices.filter(n => n.kind === 'orderUnsure').map(n => n.count), [7]); assert.ok(no.structures.every(s => s.atoms.length <= 2));
+  // a numbered table on its own lines in the same text is left as it is
+  const numbered = l.map(([e, ...v], i) => `${i + 1} ${e} ${v.map(x => x.toFixed(6)).join(' ')}`).join('\n');
+  assert.deepEqual(parseCoordinates(`Conformer 1\n${numbered}\n\nConformer 2\n${syms(moved)}${lines(moved.map(row))}`).structures.map(s => [s.name, s.atoms.length]), [['Conformer 1', 9], ['Conformer 2', 9]]);
   // one order in angstrom, another in Bohr: not certain
   const six = parseCoordinates(`Coordinates (Bohr) ${'C'.padEnd(19).repeat(6)}0.000000   0.000000   0.000000 1.800000   0.000000   0.000000 1.800000   1.800000   0.000000 0.000000   1.800000   0.000000 3.209285    -2.212019    3.997213    -1.302083    -0.385130-0.449854`);
   assert.ok(six.notices.some(n => n.kind === 'orderUnsure')); assert.equal(six.structures.length, 0);

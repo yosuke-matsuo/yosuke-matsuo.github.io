@@ -1994,8 +1994,10 @@ function rebuildColumnBlocks(sign) {
   if (!edits.length || other) return sign;
   // (one symbol before many rows of values: the symbol of another atom, so that it is not joined to the first row)
   for (const x of alone) edits.push({ from: w[x.i].at, to: w[x.end - 1].end, text: '\n', missing: x.n });
-  // (the other rows of such a copy: each on a line of its own)
-  for (const x of single) edits.push({ from: w[x.i].at, to: w[x.i + 3].end, rows: [x.row], single: true });
+  // (the other rows in the same line as such a block: each on a line of its own. Not a row with its number before the symbol)
+  const lineAt = []; { let n = 0, at = 0; for (const x of w) { for (; at < x.at; at++) if (text[at] === '\n') n++; lineAt.push(n); } }
+  const touched = new Set(); for (let i = 0, k = 0, list = [...edits].sort((a, b) => a.from - b.from); i < w.length && k < list.length; i++) { while (k < list.length && w[i].at >= list[k].to) k++; if (k < list.length && w[i].at >= list[k].from) touched.add(lineAt[i]); }
+  for (const x of single) if (touched.has(lineAt[x.i]) && !(x.i && lineAt[x.i - 1] === lineAt[x.i] && /^\d+$/.test(w[x.i - 1].t))) edits.push({ from: w[x.i].at, to: w[x.i + 3].end, rows: [x.row], single: true });
   edits.sort((a, b) => a.from - b.from);
   const out = [], origin = [], blocks = [], missing = [], unsure = []; let cur = '', line = 0, started = 0, pos = 0;
   const flush = next => { out.push(cur); origin.push(sign.origin[started]); cur = ''; started = next; };
