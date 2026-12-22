@@ -72,41 +72,39 @@ async function recognize(img,progress=()=>{}){
   }
   fail('構造を読み切れませんでした。分子を1つだけ切り抜いてください。');
 }
-// The drawing without a pair of repeat brackets and their count: the two parentheses crossing the chain and the number
-// after the second one are erased from the line image (the chain is drawn through), and the lines are traced again.
-// null unless one row of digits reads the count and stands at the foot of the closing parenthesis.
+// Repeat brackets in the traced drawing.
 let bracketDigits=null,bracketWhy='';
-function bracketTrace(t,count){
-  if(!t||!t.graph||!t.blobs||!t.mask0)return null;
-  const W=t.W,H=t.H,cap=t.cap;
+// the digit (or the n, m or x of a repeat count) of a small mark, or null
+function bracketDigit(t,s){
+  const W=t.W;
   if(!bracketDigits){bracketDigits=[];const c=document.createElement('canvas');c.width=c.height=160;const ctx=c.getContext('2d',{willReadFrequently:true});
-    for(const font of ['80px Arial, "Liberation Sans", Helvetica, sans-serif','bold 80px Arial, "Liberation Sans", Helvetica, sans-serif'])for(const ch of '0123456789'){
+    for(const font of ['80px Arial, "Liberation Sans", Helvetica, sans-serif','bold 80px Arial, "Liberation Sans", Helvetica, sans-serif'])for(const ch of '0123456789nmx'){
       ctx.fillStyle='#000';ctx.fillRect(0,0,160,160);ctx.fillStyle='#fff';ctx.font=font;ctx.textBaseline='top';ctx.fillText(ch,30,20);
       const d=ctx.getImageData(0,0,160,160).data,m=new Uint8Array(160*160);for(let i=0;i<m.length;i++)m[i]=d[i*4]>128?1:0;
       const v=letterVector(m,160,160);if(v)bracketDigits.push({ch,...v})}}
-  const digit=s=>{const m=new Uint8Array(s.w*s.h);for(let y=0;y<s.h;y++)for(let x=0;x<s.w;x++)m[y*s.w+x]=(s.lab?t.weak:t.mask0)[(s.y+y)*W+s.x+x];
-    const q=letterVector(m,s.w,s.h);if(!q)return null;let best=[null,0];
-    // 1 is the one narrow digit (its foot differs between fonts)
-    if(q.asp<.54)return '1';
-    for(const d of bracketDigits){if(d.ch==='1'||Math.abs(Math.log((q.asp+1e-3)/(d.asp+1e-3)))>.45)continue;let inter=0,uni=0;for(let i=0;i<q.v.length;i++){inter+=Math.min(q.v[i],d.v[i]);uni+=Math.max(q.v[i],d.v[i])}
-      const sc=inter/(uni+1e-6);if(sc>best[1])best=[d.ch,sc]}
-    return best[1]>=.5?best[0]:null};
-  // rows of digit-sized marks, read from left to right
-  // (a digit may have been read as a letter: 3 as S)
-  const marks=[...t.blobs.filter(b=>b.box&&b.len<4*b.thick).map(b=>b.box),...t.labels.filter(l=>l.boxes.length===1).map(l=>({...l.boxes[0],lab:l}))].filter(b=>b.h>=.3*cap&&b.h<=1.05*cap&&b.w<=.7*cap).sort((p,q)=>p.x-q.x);
-  const next=p=>marks.find(q=>q!==p&&q.x>p.x&&q.x-(p.x+p.w)<.3*cap&&Math.min(p.y+p.h,q.y+q.h)-Math.max(p.y,q.y)>.6*Math.min(p.h,q.h));
-  const rows=[];
+  const m=new Uint8Array(s.w*s.h);for(let y=0;y<s.h;y++)for(let x=0;x<s.w;x++)m[y*s.w+x]=(s.lab?t.weak:t.mask0)[(s.y+y)*W+s.x+x];
+  const q=letterVector(m,s.w,s.h);if(!q)return null;let best=[null,0];
+  // 1 is the one narrow digit (its foot differs between fonts)
+  if(q.asp<.54)return '1';
+  for(const d of bracketDigits){if(d.ch==='1'||Math.abs(Math.log((q.asp+1e-3)/(d.asp+1e-3)))>.45)continue;let inter=0,uni=0;for(let i=0;i<q.v.length;i++){inter+=Math.min(q.v[i],d.v[i]);uni+=Math.max(q.v[i],d.v[i])}
+    const sc=inter/(uni+1e-6);if(sc>best[1])best=[d.ch,sc]}
+  return best[1]>=.5?best[0]:null}
+// rows of digit-sized marks, read from left to right: {row, text}
+// (a digit may have been read as a letter: 3 as S)
+function bracketRows(t){
+  const cap=t.cap,marks=[...t.blobs.filter(b=>b.box&&b.len<4*b.thick).map(b=>b.box),...t.labels.filter(l=>l.boxes.length===1).map(l=>({...l.boxes[0],lab:l}))].filter(b=>b.h>=.3*cap&&b.h<=1.15*cap&&b.w<=.8*cap).sort((p,q)=>p.x-q.x);
+  const next=p=>marks.find(q=>q!==p&&q.x>p.x&&q.x-(p.x+p.w)<.3*cap&&Math.min(p.y+p.h,q.y+q.h)-Math.max(p.y,q.y)>.6*Math.min(p.h,q.h)),rows=[];
   for(const m of marks){if(marks.some(p=>next(p)===m))continue;const row=[m];for(let q=next(m);q&&row.length<3;q=next(q))row.push(q);
-    if(row.map(digit).join('')===String(count)&&row.every(b=>digit(b)))rows.push(row)}
-  if(rows.length!==1)return (bracketWhy='digits '+marks.map(digit).join(','),null);
-  const row=rows[0],rx=row[0].x,ry=row.reduce((s,b)=>s+b.y+b.h/2,0)/row.length;
-  // parentheses: a crossing of the traced lines with two free ends, one above and one below it, the three on a curve
-  const N=t.graph.nodes,adj=t.graph.adj,parens=[],done=new Set();
+    const d=row.map(b=>bracketDigit(t,b));if(d.every(Boolean))rows.push({row,text:d.join('')})}
+  return rows}
+// parentheses (or square brackets): a crossing of the traced lines with two free ends, one above and one below it, the three on a curve
+// (tall: the greatest height, in letter heights)
+function bracketMarks(t,inRow=()=>false,tall=3.5){
+  const cap=t.cap,arm=tall>3.5?.65*tall:2,N=t.graph.nodes,adj=t.graph.adj,parens=[],done=new Set();
   // a free end reached from a crossing through bends only, within two letter heights
   const armEnd=(from,first)=>{let prev=from,cur=first,len=Math.hypot(N[cur].x-N[prev].x,N[cur].y-N[prev].y);
-    while(adj[cur].size===2&&len<2*cap){const nx=[...adj[cur]].find(v=>v!==prev);len+=Math.hypot(N[nx].x-N[cur].x,N[nx].y-N[cur].y);prev=cur;cur=nx}
-    return adj[cur].size===1&&len<2*cap?cur:-1};
-  const inRow=q=>row.some(s=>q.x>=s.x-2&&q.x<=s.x+s.w+2&&q.y>=s.y-2&&q.y<=s.y+s.h+2);
+    while(adj[cur].size===2&&len<arm*cap){const nx=[...adj[cur]].find(v=>v!==prev);len+=Math.hypot(N[nx].x-N[cur].x,N[nx].y-N[cur].y);prev=cur;cur=nx}
+    return adj[cur].size===1&&len<arm*cap?cur:-1};
   N.forEach((_,c)=>{if(adj[c].size<3||done.has(c)||inRow(N[c]))return;
     // the crossing: junction points close together
     const J=[c];for(let k=0;k<J.length;k++)for(const v of adj[J[k]])if(adj[v].size>=3&&!J.includes(v)&&Math.hypot(N[v].x-N[c].x,N[v].y-N[c].y)<.3*cap)J.push(v);
@@ -114,30 +112,35 @@ function bracketTrace(t,count){
     const C={x:J.reduce((q,v)=>q+N[v].x,0)/J.length,y:J.reduce((q,v)=>q+N[v].y,0)/J.length};
     const ends=[...new Set(J.flatMap(v=>[...adj[v]].filter(w=>!J.includes(w)).map(w=>armEnd(v,w))).filter(e=>e>=0))];
     for(let i=0;i<ends.length;i++)for(let j=i+1;j<ends.length;j++){let P=N[ends[i]],Q=N[ends[j]];if(P.y>Q.y)[P,Q]=[Q,P];
-      const dx=Q.x-P.x,dy=Q.y-P.y,d=Math.hypot(dx,dy);if(d<.6*cap||d>3.5*cap||Math.abs(dy)<2.5*Math.abs(dx)||C.y<=P.y||C.y>=Q.y)continue;
-      const off=C.x-(P.x+dx*(C.y-P.y)/dy);if(Math.abs(off)<.02*d||Math.abs(off)>.5*d)continue;
+      const dx=Q.x-P.x,dy=Q.y-P.y,d=Math.hypot(dx,dy);if(d<.6*cap||d>tall*cap||Math.abs(dy)<2.5*Math.abs(dx)||C.y<=P.y||C.y>=Q.y)continue;
+      const off=C.x-(P.x+dx*(C.y-P.y)/dy);if(Math.abs(off)<.02*d||Math.abs(off)>.5*d||d>3.5*cap&&Math.abs(off)>.25*d)continue;
       parens.push({P,C,Q,d,close:off>0})}});
-  const open=parens.filter(p=>!p.close),close=parens.filter(p=>p.close);
-  if(open.length!==1||close.length!==1)return (bracketWhy='parens '+open.length+' '+close.length+' '+JSON.stringify(parens.map(p=>[p.P,p.C,p.Q].map(q=>[Math.round(q.x),Math.round(q.y)]))),null);
-  const a=open[0],b=close[0];
-  if(a.C.x>=b.C.x||Math.abs(a.C.y-b.C.y)>.8*cap||a.d>1.6*b.d||b.d>1.6*a.d)return (bracketWhy='pair',null);
-  if(rx-b.C.x<-.3*cap||rx-b.C.x>.9*cap||ry<b.C.y||ry>b.Q.y+.9*cap)return (bracketWhy='count place',null);
+  return parens}
+const bracketPair=(a,b,cap)=>!(a.C.x>=b.C.x||Math.abs(a.C.y-b.C.y)>.8*cap||a.d>1.6*b.d||b.d>1.6*a.d);
+const bracketCount=(row,b,cap)=>{const rx=row[0].x,ry=row.reduce((s,q)=>s+q.y+q.h/2,0)/row.length;return !(rx-b.C.x<-.3*cap||rx-b.C.x>.9*cap||ry<b.C.y||ry>b.Q.y+.9*cap)};
+// The drawing without the given brackets and marks (counts): they are erased from the line image (the chain is drawn through),
+// and the lines are traced again. Null when a bracket is not crossed by one line.
+function bracketErase(t,parens,row){
+  const W=t.W,H=t.H,cap=t.cap;
   // erase each parenthesis; the chain goes on between the two places where it enters and leaves the erased box
   const m=Uint8Array.from(t.mask),ink=(x,y)=>x>=0&&y>=0&&x<W&&y<H&&m[y*W+x]===1,boxes=[];
   const gone=new Set(row.map(s=>s.lab).filter(Boolean));
   for(const s of row){boxes.push([s.x-1,s.y-1,s.x+s.w,s.y+s.h]);for(let y=Math.max(0,s.y-1);y<=Math.min(H-1,s.y+s.h);y++)for(let x=Math.max(0,s.x-1);x<=Math.min(W-1,s.x+s.w);x++)m[y*W+x]=0}
-  for(const {P,C,Q,d,close} of [a,b]){
+  for(const {P,C,Q,d,close,shape} of parens){const out=shape==='square'?.04*d:.2*d;
     const px=Math.max(2,Math.round(.1*cap)),py=Math.max(3,Math.round(.2*cap));
     // (the curve bulges beyond the crossing)
-    const x0=Math.max(0,Math.floor(Math.min(P.x,C.x,Q.x)-(close?0:.2*d))-px),x1=Math.min(W-1,Math.ceil(Math.max(P.x,C.x,Q.x)+(close?.2*d:0))+px),y0=Math.max(0,Math.floor(P.y)-py),y1=Math.min(H-1,Math.ceil(Q.y)+py);
+    const x0=Math.max(0,Math.floor(Math.min(P.x,C.x,Q.x)-(close?0:out))-px),x1=Math.min(W-1,Math.ceil(Math.max(P.x,C.x,Q.x)+(close?out:0))+px),y0=Math.max(0,Math.floor(P.y)-py),y1=Math.min(H-1,Math.ceil(Q.y)+py);
     const ring=[];for(let x=x0-1;x<=x1+1;x++)ring.push([x,y0-1]);for(let y=y0;y<=y1+1;y++)ring.push([x1+1,y]);for(let x=x1;x>=x0-1;x--)ring.push([x,y1+1]);for(let y=y1;y>=y0;y--)ring.push([x0-1,y]);
     const on=ring.map(([x,y])=>ink(x,y)),runs=[];
     const start=on.indexOf(false);if(start<0)return null;
     for(let k=1,cur=null;k<=ring.length;k++){const i=(start+k)%ring.length;if(on[i]){if(!cur){cur=[];runs.push(cur)}cur.push(ring[i])}else cur=null}
+    // (a letter right at the bracket, H[NH...: its short bond is hidden there and goes to the edge of the letter)
+    if(runs.length===1){const right=runs[0].reduce((s,q)=>s+q[0],0)/runs[0].length>C.x,l=t.labels.filter(l=>!gone.has(l)).flatMap(l=>l.boxes).filter(q=>q.y<C.y&&q.y+q.h>C.y&&(right?q.x+q.w<C.x&&C.x-q.x-q.w<.8*cap:q.x>C.x&&q.x-C.x<.8*cap));
+      if(l.length===1)runs.push([[Math.round(right?Math.min(x0-1,l[0].x+l[0].w+1):Math.max(x1+1,l[0].x-1)),Math.round(C.y)]])}
     if(runs.length!==2)return (bracketWhy='crossing '+runs.length+' '+[x0,y0,x1,y1]+' '+JSON.stringify(runs.map(r=>[r[0],r.length])),null);
     const [u,v]=runs.map(r=>[r.reduce((s,p)=>s+p[0],0)/r.length,r.reduce((s,p)=>s+p[1],0)/r.length]),len=Math.hypot(v[0]-u[0],v[1]-u[1])||1;
     // the line width, from the length of each cut across the line (a cut along a vertical side is longer by 1/cos)
-    const wide=r=>r.length*(r[0][0]===r[r.length-1][0]?Math.abs(v[0]-u[0]):Math.abs(v[1]-u[1]))/len,lw=Math.max(0,Math.min(Math.round(.1*cap),Math.round((Math.min(wide(runs[0]),wide(runs[1]))-1)/2)));
+    const wide=r=>r.length*(r[0][0]===r[r.length-1][0]?Math.abs(v[0]-u[0]):Math.abs(v[1]-u[1]))/len,lw=Math.max(0,Math.min(Math.round(.1*cap),Math.round((Math.min(...runs.filter(r=>r.length>1).map(wide),cap)-1)/2)));
     for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)m[y*W+x]=0;
     const n=Math.ceil(Math.hypot(v[0]-u[0],v[1]-u[1]))*2;
     for(let k=0;k<=n;k++){const x=Math.round(u[0]+(v[0]-u[0])*k/n),y=Math.round(u[1]+(v[1]-u[1])*k/n);
@@ -147,8 +150,79 @@ function bracketTrace(t,count){
   // specks left at the tips
   {const M=components(m,W,H),u=Math.max(W,H)/300;for(let i=0;i<W*H;i++)if(M.lab[i]&&M.stats[M.lab[i]].area<4*u*u)m[i]=0}
   const inBox=(x,y)=>boxes.some(([x0,y0,x1,y1])=>x>=x0&&x<=x1&&y>=y0&&y<=y1);
-  return {...t,parens:(a.d+b.d)/2,mask:m,mask0:m,graph:strokeGraph(thinImage(m,W,H),W,H,cap),blobs:t.blobs.filter(bl=>!inBox(bl.x,bl.y)),labels:t.labels.filter(l=>!gone.has(l))};
+  return {...t,parens:parens.reduce((s,p)=>s+p.d,0)/(parens.length||1),mask:m,mask0:m,graph:strokeGraph(thinImage(m,W,H),W,H,cap),blobs:t.blobs.filter(bl=>!inBox(bl.x,bl.y)),labels:t.labels.filter(l=>!gone.has(l))};
 }
+// The drawing without a pair of repeat brackets and their count, for a count known beforehand.
+// null unless one row of digits reads the count and stands at the foot of the closing parenthesis.
+function bracketTrace(t,count){
+  if(t?.raw)t=t.raw;
+  if(!t||!t.graph||!t.blobs||!t.mask0)return null;
+  const cap=t.cap,rows=bracketRows(t).filter(r=>r.text===String(count));
+  if(rows.length!==1)return (bracketWhy='digits '+bracketRows(t).map(r=>r.text).join(','),null);
+  const row=rows[0].row,parens=bracketMarks(t,q=>row.some(s=>q.x>=s.x-2&&q.x<=s.x+s.w+2&&q.y>=s.y-2&&q.y<=s.y+s.h+2));
+  const open=parens.filter(p=>!p.close),close=parens.filter(p=>p.close);
+  if(open.length!==1||close.length!==1)return (bracketWhy='parens '+open.length+' '+close.length+' '+JSON.stringify(parens.map(p=>[p.P,p.C,p.Q].map(q=>[Math.round(q.x),Math.round(q.y)]))),null);
+  const a=open[0],b=close[0];
+  if(!bracketPair(a,b,cap))return (bracketWhy='pair',null);
+  if(!bracketCount(row,b,cap))return (bracketWhy='count place',null);
+  return bracketErase(t,[a,b],row);
+}
+// The bow of a bracket in the line image: 1 for a curve or a straight upright line with short feet, 0 for two straight arms
+// that meet at the crossing (two methyl groups of a chain atom are no bracket).
+function bracketShape(t,p){
+  const W=t.W,{P,C,Q,d}=p,at=y=>{y=Math.round(y);const x0=Math.round(Math.min(P.x,C.x,Q.x)-.12*d),x1=Math.round(Math.max(P.x,C.x,Q.x)+.12*d);let runs=[],cur=null;
+    for(let x=Math.max(0,x0);x<=Math.min(W-1,x1);x++){if(t.mask0[y*W+x]){if(!cur){cur=[x,x];runs.push(cur)}cur[1]=x}else cur=null}
+    // (the mark nearest to the curve through the three points: a count may stand close by)
+    const v=(y-P.y)/(Q.y-P.y),w=(C.y-P.y)/(Q.y-P.y),e=P.x+(Q.x-P.x)*v+(C.x-P.x-(Q.x-P.x)*w)*v*(1-v)/(w*(1-w)),mid=r=>(r[0]+r[1])/2,r=runs.sort((p,q)=>Math.abs(mid(p)-e)-Math.abs(mid(q)-e))[0];
+    return r&&r[1]-r[0]<.25*d?mid(r):null};
+  const pts=[];for(let u=.06;u<=.941;u+=.04){const y=P.y+(Q.y-P.y)*u,x=at(y);if(x!==null&&Math.abs(y-C.y)>.1*d)pts.push([u,x,y])}
+  if(pts.length<8)return null;
+  // straight and upright: a square bracket (its feet are the free ends)
+  const mean=pts.reduce((s,q)=>s+q[1],0)/pts.length,foot=p.close?mean-(P.x+Q.x)/2:(P.x+Q.x)/2-mean;
+  if(pts.every(q=>Math.abs(q[1]-mean)<.03*d)&&foot>.04*d)return 'square';
+  // an arc (its middle and the points at a quarter lie on one parabola), against two straight arms
+  const line=(f)=>{let A=0,B=0,D=0,E=0,F=0;for(const [,x,y] of pts){const g=f(y),n=1;A+=g*g;B+=g;D+=n;E+=g*x;F+=x}const det=A*D-B*B;if(Math.abs(det)<1e-9)return 1e9;const a=(E*D-B*F)/det,b=(A*F-B*E)/det;return Math.sqrt(pts.reduce((s,[,x,y])=>s+(x-a*f(y)-b)**2,0)/pts.length)};
+  const my=(P.y+Q.y)/2,arc=line(y=>((y-my)/d)**2),arms=line(y=>Math.abs(y-C.y)/d);
+  // (two methyl groups open to 120 degrees or less; a flatter pair of arms is told from an arc by its bend)
+  const off=Math.abs(C.x-(P.x+(Q.x-P.x)*(C.y-P.y)/(Q.y-P.y)));return arc<.03*d&&off<.24*d&&arc<1.6*arms?'round':null}
+// All repeat brackets of the drawing, taken out of it: the trace without them, with .brk = [{open, close, square, label}] and
+// .raw = the trace before. The trace itself when there are none, or when one of them cannot be taken out.
+function readBrackets(t){
+  if(!t||!t.graph||!t.blobs||!t.mask0||t.brk)return t;
+  try{const cap=t.cap,parens=[];
+    for(const p of bracketMarks(t,undefined,6)){p.shape=bracketShape(t,p);if(p.shape)parens.push(p)}
+    if(parens.length<2)return t;
+    const used=new Set(),brk=[],marks=[],rows=bracketRows(t);
+    for(const a of parens.filter(p=>!p.close).sort((p,q)=>q.C.x-p.C.x)){
+      const b=parens.filter(p=>p.close&&!used.has(p)&&p.shape===a.shape&&bracketPair(a,p,cap)).sort((p,q)=>p.C.x-q.C.x)[0];if(!b)continue;
+      let label='';const hit=rows.filter(r=>bracketCount(r.row,b,cap)&&/^([1-9]\d*|[nmx])$/.test(r.text)),word=t.labels.filter(l=>/^[nmxyzkpq]$/.test(l.text)&&bracketCount(l.boxes,b,cap));
+      if(word.length===1){label=word[0].text;marks.push(...word[0].boxes.map(q=>({...q,lab:word[0]})))}else if(hit.length===1){label=hit[0].text;marks.push(...hit[0].row)}
+      used.add(a);used.add(b);brk.push({open:a,close:b,square:a.shape==='square',label})}
+    if(!brk.length||used.size!==parens.length)return t;
+    const x=bracketErase(t,[...used],marks);return x?{...x,brk,raw:t}:t}catch{return t}}
+// The brackets as part of a structure laid on the drawing: at = the place of each atom in the drawing. For each pair the atoms
+// inside, and where the two bonds are crossed. Null when a bracket does not cross exactly one bond.
+function bracketsOn(info,at,t){
+  const out=[],n=info.atoms.length;if(!t?.brk||!at)return null;
+  const ls=info.bonds.filter(b=>at[b.atoms[0]]&&at[b.atoms[1]]).map(b=>Math.hypot(at[b.atoms[0]][0]-at[b.atoms[1]][0],at[b.atoms[0]][1]-at[b.atoms[1]][1])).sort((p,q)=>p-q),L=ls[ls.length>>1];if(!L)return null;
+  const cut=p=>{const hit=[];for(const b of info.bonds){const [i,j]=b.atoms,A=at[i],B=at[j];if(!A||!B)continue;
+      const u=(p.C.x-A[0])*(B[0]-A[0])+(p.C.y-A[1])*(B[1]-A[1]),l2=(B[0]-A[0])**2+(B[1]-A[1])**2,f=u/(l2||1),x=A[0]+(B[0]-A[0])*f,y=A[1]+(B[1]-A[1])*f;
+      if(f>.02&&f<.98&&Math.hypot(x-p.C.x,y-p.C.y)<.15*L)hit.push({b,f,x,y})}
+    return hit.length===1&&(hit[0].b.bo??1)===1?hit[0]:null};
+  for(const k of t.brk){const c=[cut(k.open),cut(k.close)];if(!c[0]||!c[1]||c[0].b===c[1].b)return null;
+    const nb=Array.from({length:n},()=>[]);for(const b of info.bonds)if(b!==c[0].b&&b!==c[1].b){nb[b.atoms[0]].push(b.atoms[1]);nb[b.atoms[1]].push(b.atoms[0])}
+    const from=v=>{const s=new Set([v]),q=[v];while(q.length)for(const w of nb[q.pop()])if(!s.has(w)){s.add(w);q.push(w)}return s};
+    // the end inside: right of the opening bracket, left of the closing one
+    // (a bond nearly level with the bracket: the part that holds one end of each)
+    let found=null;for(const p of c[0].b.atoms){const s=from(p),q=c[1].b.atoms.filter(v=>s.has(v)),o=c[0].b.atoms.find(v=>v!==p);if(q.length!==1||s.has(o))continue;
+      const xs=[...s].map(v=>at[v]).filter(Boolean),mid=xs.filter(q=>q[0]>k.open.C.x-.2*L&&q[0]<k.close.C.x+.2*L).length;if(!found||mid/xs.length>found.r)found={s,p,q:q[0],r:mid/xs.length}}
+    if(!found||found.r<.5)return null;
+    const tie=(c,p,k)=>({inner:p,outer:c.b.atoms.find(v=>v!==p),f:c.b.atoms[0]===p?c.f:1-c.f,up:(c.y-k.P.y)/L,down:(k.Q.y-c.y)/L});
+    out.push({atoms:[...found.s].sort((p,q)=>p-q),label:k.label,numeric:/^\d+$/.test(k.label),square:k.square,ties:[tie(c[0],found.p,k.open),tie(c[1],found.q,k.close)],drawn:true})}
+  return out.length?{...out[0],atom:out[0].atoms[0],also:out.slice(1)}:null}
+// every bracket of a style; the atoms in one, and the bonds [index, inner atom, outer atom] that it crosses
+const bracketList=b=>b?[b,...(b.also||[])]:[],bracketAtoms=b=>b.atoms||[b.atom];
+function bracketTies(b,bonds){const s=new Set(bracketAtoms(b));return bonds.flatMap(([p,q],i)=>s.has(p)&&!s.has(q)?[[i,p,q]]:s.has(q)&&!s.has(p)?[[i,q,p]]:[])}
 // A chain atom in repeat brackets, (CH2)13 or (CH2)n, is kept as drawn: the atom once, with the bracket and its label in the
 // outputs. b: {smi, at, len, label} from expandLabels. Returns the bracket for the outputs: the atom index, the label, and for
 // a number the SMILES with the atom written out that many times (the option to expand).
@@ -216,7 +290,8 @@ function drawnSigns(t){
   const ink=(x,y)=>{x=Math.round(x);y=Math.round(y);return px(x,y)||px(x+1,y)||px(x-1,y)||px(x,y+1)||px(x,y-1)};
   // share of ink along the row (dx=1) or the column (dx=0) through (cx,cy), r to each side
   const arm=(cx,cy,dx,r)=>{let n=0,k=0;for(let d=-r;d<=r;d++){k++;if(ink(cx+dx*d,cy+(1-dx)*d))n++}return n/k};
-  const found=[],far=(x,y)=>found.every(s=>Math.hypot(s.x-x,s.y-y)>.6*cap);
+  // (a minus beside the electrons drawn about an atom, read with them)
+  const found=t.labels.filter(l=>l.dotSign).map(l=>({x:l.dotSign.x+l.dotSign.w/2,y:l.dotSign.y+l.dotSign.h/2,s:-1})),far=(x,y)=>found.every(s=>Math.hypot(s.x-x,s.y-y)>.6*cap);
   const boxes=[...t.labels.filter(l=>l.boxes.length===1&&/^[OoQ0D]$/.test(l.text)).map(l=>l.boxes[0]),...t.blobs.map(b=>b.box).filter(Boolean)];
   // a ring with a sign inside: ink at the middle of each side, none in the corners, and + or - through the centre
   for(const b of boxes){
@@ -247,13 +322,13 @@ function drawnSigns(t){
   return {plus:found.filter(s=>s.s>0).length,minus:found.filter(s=>s.s<0).length,found};
 }
 // centres of complexes whose charge is written once for the whole ion
-const COMPLEX_Z=[14,32,50,12,13,22,24,25,26,27,28,29,30,31,40,44,45,46,47,48,76,77,78,79,80];
+const COMPLEX_Z=[14,32,50,12,13,22,24,25,26,27,28,29,30,31,40,44,45,46,47,48,76,77,78,79,80,104];
 // A complex drawn without signs on its atoms: the net charge is written once outside a bracket (]+). The formal charges stay in
 // the data (Charge of each atom), the labels carry no sign, and the bracket, the net sign and a counterion are set where they are
 // drawn. Returns null, or {net, lines, sign, ion}: the last three in the coordinates of the traced picture, when found.
 function overallCharge(info,t,ions=''){
   const ch=info.atoms.map(a=>a.chg||0),net=ch.reduce((x,y)=>x+y,0);
-  if(!info.atoms.some(a=>COMPLEX_Z.includes(a.z)&&a.chg)||ch.filter(Boolean).length<=Math.abs(net))return null;
+  if(!info.atoms.some(a=>COMPLEX_Z.includes(a.z)&&a.chg)||ch.filter(Boolean).length<=Math.abs(net)&&!info.atoms.some(a=>a.z===104))return null;
   const out={net},s=net?drawnSigns(t):null,sign=s?.found?.filter(q=>q.s===Math.sign(net));if(!sign||sign.length!==1)return out;
   const cap=t.cap,p=sign[0];out.sign=[p.x,p.y];
   // the bracket: a separate stroke of level and upright lines (a corner, or a bracket with both feet) just before the sign
@@ -267,6 +342,11 @@ function overallCharge(info,t,ions=''){
     const w=ink/(q.w+q.h+(full(bot)?q.w:0))/2,x1=q.x+q.w-w,y0=q.y+w,y1=q.y+q.h,lines=[[q.x,y0,x1,y0],[x1,y0,x1,full(bot)?y1-w:y1]];if(full(bot))lines.push([x1,y1-w,q.x,y1-w]);
     if(!best||q.x+q.w>best.r)best={r:q.x+q.w,lines}}
   if(best)out.lines=best.lines;
+  // the left bracket of the pair: as tall as the right one, open to the right
+  if(best?.lines.length===3){const [r]=best.lines,y1=best.lines[2][1];
+    for(let k=1;k<C.stats.length;k++){const q=C.stats[k];if(!q||q.x+q.w>=r[0]||q.w>.35*q.h||Math.abs(q.y-r[1])>.25*cap||Math.abs(q.y+q.h-y1)>.25*cap)continue;
+      const e=Math.max(2,Math.round(.16*cap));let edge=0,ink=0;for(let y=q.y;y<q.y+q.h;y++)for(let x=q.x;x<q.x+q.w;x++)if(C.lab[y*t.W+x]===k){ink++;if(x<q.x+e||y<q.y+e||y>=q.y+q.h-e)edge++}
+      if(edge<.97*ink||ink<.8*q.h)continue;out.lines=best.lines.concat([[q.x+q.w,r[1],q.x,r[1]],[q.x,r[1],q.x,y1],[q.x,y1,q.x+q.w,y1]]);break}}
   // one counterion with its own sign: where that sign stands, on the line of the letters before it
   if(ions&&!ions.includes('.')){const m=s.found.filter(q=>q.s===-Math.sign(net));if(m.length===1){const b=t.labels.flatMap(l=>l.boxes).filter(b=>b.h>.7*cap&&b.x<m[0].x&&m[0].x-b.x<3*cap&&m[0].y>b.y-.5*cap&&m[0].y<b.y+b.h).sort((x,y)=>y.x-x.x)[0];
     if(b)out.ion=[m[0].x,b.y+b.h/2]}}
@@ -283,7 +363,7 @@ function chargesDrawn(info,t,ions=''){
   // bracket, ]+): its net charge and the counterions written beside it are the signs drawn
   if(info.atoms.some(a=>COMPLEX_Z.includes(a.z)&&a.chg)){
     const s=drawnSigns(t),net=ch.reduce((x,[c])=>x+c,0);
-    return !!s&&net+ip-im===0&&s.plus===Math.max(net,0)+ip&&s.minus===Math.max(-net,0)+im}
+    return !!s&&(net+ip-im===0||!io.length&&info.atoms.some(a=>a.z===104))&&s.plus===Math.max(net,0)+ip&&s.minus===Math.max(-net,0)+im}
   if(ch.some(([c])=>Math.abs(c)!==1))return false;
   const s=drawnSigns(t);if(!s)return false;
   const implied=impliedCharges(info),count=list=>[list.filter(x=>x[0]>0).length,list.filter(x=>x[0]<0).length];
@@ -326,7 +406,7 @@ function labelRuns(text,size,raised){
   return text.split(/(?<![A-Za-z])([tisn])(?=-[A-Z])/).filter(x=>x).map((x,i,a)=>'<s font="3" size="'+size+'" face="'+(/^[tisn]$/.test(x)&&a[i+1]?.startsWith('-')?2:96)+'">'+x+'</s>').join('');
 }
 // metals bound in a complex (the bonds to them become coordination bonds where the donor has no free valence)
-const METAL=/\[(?:Li|Na|K|Be|Mg|Ca|Sr|Ba|Al|Ga|In|Tl|Sn|Pb|Bi|Sc|Ti|V|Cr|Mn|Fe|Co|Ni|Cu|Zn|Y|Zr|Nb|Mo|Ru|Rh|Pd|Ag|Cd|Hf|Ta|W|Re|Os|Ir|Pt|Au|Hg|La|Ce|Eu|Gd|Yb|Lu|Lr)[+\-\d@H]*\]/;
+const METAL=/\[(?:Li|Na|K|Be|Mg|Ca|Sr|Ba|Al|Ga|In|Tl|Sn|Pb|Bi|Sc|Ti|V|Cr|Mn|Fe|Co|Ni|Cu|Zn|Y|Zr|Nb|Mo|Ru|Rh|Pd|Ag|Cd|Hf|Ta|W|Re|Os|Ir|Pt|Au|Hg|La|Ce|Eu|Gd|Yb|Lu|Lr|Rf)[+\-\d@H]*\]/;
 function convert(rd,smi,seen=[],rep=null){
   let {main,hcl}=splitSalt(smi);
   // a bond of unknown kind to a metal (read as ~): a single bond
@@ -346,14 +426,16 @@ function convert(rd,smi,seen=[],rep=null){
     const dummies=info.atoms.filter(a=>a.z===0).length,maps=[...main.matchAll(/\[\*:(\d+)\]/g)].map(m=>+m[1]);
     if(dummies&&(dummies!==maps.length||dummies!==GENERIC.size||!maps.every(n=>GENERIC.has(n))))fail('略号・可変基などの未対応の表記があります。構造式だけを切り抜いてください。');
     {// (a radical only where its dot was read in the drawing)
-      const rad=info.atoms.filter(a=>a.nRad),dots=typeof lastTrace==='undefined'?0:lastTrace?.built?.radicals||0;if(info.atoms.some(a=>a.isotope)||rad.some(a=>a.nRad!==1)||rad.length&&rad.length!==dots)fail('同位体・ラジカルには未対応です。')}
+      const rad=info.atoms.filter(a=>a.nRad),dots=typeof lastTrace==='undefined'?0:lastTrace?.built?.radicals||0;if(info.atoms.some(a=>a.isotope)||rad.some(a=>a.nRad!==1&&!(lastTrace?.built?.dotted&&[14,32,50].includes(a.z)))||rad.length&&rad.length!==dots)fail('同位体・ラジカルには未対応です。')}
     // charged atoms: nitro and isocyanide groups, otherwise only with the signs drawn in the image
     {const im=impliedCharges(info);if(!info.atoms.every((a,i)=>!a.chg||im.has(i))){
       if(!chargesDrawn(info,typeof lastTrace==='undefined'?null:lastTrace,typeof hcl==='string'?hcl:''))fail('原図で電荷の記号を確認できない荷電種には未対応です。');
       // a charged atom that can be a stereocentre and has no configuration (a sulfoxide drawn S+-O- with a hashed bond): not guessed
       let tags=[];try{tags=JSON.parse(mol.get_stereo_tags()).CIP_atoms||[]}catch{}
-      if(tags.some(([i,l])=>l==='(?)'&&info.atoms[i].chg))fail('電荷をもつ原子の立体配置を確認できませんでした。')}}
-    const block=mol.get_molblock(), smiles=mol.get_smiles();
+      // (when the whole drawing was read and shows no wedge there, it is left open as drawn: S⁺ or O⁺ in a small ring)
+      const asRead=typeof lastTrace!=='undefined'&&lastTrace?.built?.smiles&&lastTrace.built.smiles===mol.get_smiles();
+      if(!asRead&&tags.some(([i,l])=>l==='(?)'&&info.atoms[i].chg))fail('電荷をもつ原子の立体配置を確認できませんでした。')}}
+    const block=placeOpen(info,mol.get_molblock()), smiles=mol.get_smiles();
     // an attachment point ends one single bond
     if(dummies){const d=degrees(info),rows=block.split('\n');if(info.atoms.some((a,i)=>a.z===0&&GENERIC.get(+rows[4+i].slice(34).trim().split(/\s+/)[9])===ATTACH&&(d[i]!==1||info.bonds.some(b=>b.atoms.includes(i)&&(b.bo??1)!==1))))fail('略号・可変基などの未対応の表記があります。構造式だけを切り抜いてください。')}
     const check=rd.get_mol(block);
@@ -369,7 +451,32 @@ function convert(rd,smi,seen=[],rep=null){
   }finally{mol?.delete()}
 }
 const cdxSide=p=>p==='Right'?'Left':p==='Left'?'Right':p;
-function toXML(block,info,methyl=false,groups=[],plain=[],bold=[],persp=[],labs=null,dbl={},wavy=[],behind=[],generic=GENERIC,bracket=null,overall=null,raised=null){
+// A group drawn at no fixed place of a ring (R on a line across a ring bond) is carried through as Md, tied to one atom of
+// the ring by a bond of type 9. The atoms it may stand on: those of the ring its point lies in (else the smallest one) that
+// have a hydrogen to give (whole: every atom of that ring)
+function openAtoms(info,pts,md,whole=false){
+  const near=info.atoms.map(()=>[]);let tied=-1;
+  info.bonds.forEach(b=>{const [p,q]=b.atoms;if(p===md||q===md){const o=p===md?q:p;if(info.atoms[o].z!==0&&isTie(info,b))tied=o;return}near[p].push(q);near[q].push(p)});
+  if(tied<0)fail('結合位置を確認できませんでした。');
+  const rings=[];
+  for(const s of near[tied]){const from=new Map([[s,-1]]),q=[s];for(let k=0;k<q.length&&!from.has(tied);k++)for(const w of near[q[k]])if(!from.has(w)&&!(q[k]===s&&w===tied)){from.set(w,q[k]);q.push(w)}
+    if(from.has(tied)){const r=[tied];while(from.get(r[r.length-1])>=0)r.push(from.get(r[r.length-1]));rings.push(r)}}
+  if(!rings.length)fail('結合位置を確認できませんでした。');
+  const inside=r=>{let c=false;const [x,y]=pts[md];for(let i=0,j=r.length-1;i<r.length;j=i++){const [a,b]=pts[r[i]],[p,q]=pts[r[j]];if(b>y!==q>y&&x<(p-a)*(y-b)/(q-b)+a)c=!c}return c};
+  const ring=(rings.find(inside)||rings.sort((a,b)=>a.length-b.length)[0]).slice().sort((a,b)=>a-b),free=whole?ring:ring.filter(i=>info.atoms[i].impHs>0);
+  return free.length?free:[tied]}
+const isTie=(info,b)=>b.bo===17;
+// Laid out anew, such a group stands outside its ring on a line across the middle of the bond beside the atom it is tied to
+function placeOpen(info,block){
+  if(!info.atoms.some(a=>a.z===101))return block;
+  const l=block.split('\n'),near=info.atoms.map(()=>[]);info.bonds.forEach(b=>{if(isTie(info,b)&&b.atoms.some(i=>info.atoms[i].z===101))return;const [p,q]=b.atoms;near[p].push(q);near[q].push(p)});
+  const at=i=>[+l[4+i].slice(0,10),+l[4+i].slice(10,20)],put=(i,[x,y])=>{l[4+i]=x.toFixed(4).padStart(10)+y.toFixed(4).padStart(10)+l[4+i].slice(20)};
+  info.atoms.forEach((a,md)=>{if(a.z!==101)return;const ring=openAtoms(info,info.atoms.map((_,i)=>i===md?[1e6,1e6]:at(i)),md,true),tied=info.bonds.find(b=>isTie(info,b)&&b.atoms.includes(md)).atoms.find(i=>i!==md);
+    const u=near[tied].filter(i=>ring.includes(i)).sort((p,q)=>near[p].length-near[q].length)[0],[ax,ay]=at(tied),[bx,by]=at(u),mx=(ax+bx)/2,my=(ay+by)/2,cx=ring.reduce((s,i)=>s+at(i)[0],0)/ring.length,cy=ring.reduce((s,i)=>s+at(i)[1],0)/ring.length;
+    const d=Math.hypot(mx-cx,my-cy)||1,ox=(mx-cx)/d,oy=(my-cy)/d,L=Math.hypot(ax-bx,ay-by),root=near[md][0];put(md,[mx-.25*L*ox,my-.25*L*oy]);if(root===undefined)return;
+    const [rx,ry]=at(root),dx=mx+.8*L*ox-rx,dy=my+.8*L*oy-ry,seen=new Set([md,root]),q=[root];for(const v of q){const [x,y]=at(v);put(v,[x+dx,y+dy]);for(const w of near[v])if(!seen.has(w)){seen.add(w);q.push(w)}}});
+  return l.join('\n')}
+function toXML(block,info,methyl=false,groups=[],plain=[],bold=[],persp=[],labs=null,dbl={},wavy=[],behind=[],generic=GENERIC,bracket=null,overall=null,raised=null,dots=labs){
   const lines=block.split('\n'), field=(s,i)=>Number(s.slice(i*3,i*3+3));
   const na=field(lines[3],0), nb=field(lines[3],1);
   if(!lines[3].includes('V2000')||na!==info.atoms.length||na<2||nb<1)fail('構造を確認できませんでした。');
@@ -377,7 +484,7 @@ function toXML(block,info,methyl=false,groups=[],plain=[],bold=[],persp=[],labs=
     const row=lines[4+i],sym=row.slice(31,34).trim();
     if(!/^([A-Z][a-z]?|R)$/.test(sym)) fail('未対応の元素または略号が含まれています。');
     const gen=sym==='R'?generic.get(+row.slice(34).trim().split(/\s+/)[9]):null;if(sym==='R'&&!gen)fail('可変基の表記を確認できませんでした。');
-    return {x:Number(row.slice(0,10)),y:-Number(row.slice(10,20)),sym,z:a.z??6,h:a.impHs??0,chg:a.chg||0,rad:a.nRad||0,nei:[],generic:gen||(sym==='Lr'?'M':null)};
+    return {x:Number(row.slice(0,10)),y:-Number(row.slice(10,20)),sym,z:a.z??6,h:a.impHs??0,chg:a.chg||0,rad:a.nRad===1?1:0,nei:[],generic:gen||(sym==='Lr'?'M':sym==='Rf'?'E':null)};
   });
   // (in a metal complex, RDKit leaves the double bonds of the macrocycle around the metal (a porphyrin) open, 3; their
   // geometry is fixed by the rings through the metal, so they are drawn as plain double bonds)
@@ -385,13 +492,14 @@ function toXML(block,info,methyl=false,groups=[],plain=[],bold=[],persp=[],labs=
   const bonds=lines.slice(4+na,4+na+nb).map(s=>{
     let [a,b,o,d]=[0,1,2,3].map(i=>field(s,i));if(chelate&&o===2&&d===3)d=0;
     if(![1,2,3,9].includes(o)||![0,1,6].includes(d))fail('未指定の立体結合など、保存できない結合が含まれています。');
-    atoms[a-1].nei.push(atoms[b-1]);atoms[b-1].nei.push(atoms[a-1]);
-    return {a,b,o,d};
+    const tie=o===9&&(atoms[a-1].sym==='Md'||atoms[b-1].sym==='Md');
+    if(!tie){atoms[a-1].nei.push(atoms[b-1]);atoms[b-1].nei.push(atoms[a-1])}
+    return {a,b,o,d,tie};
   });
-  const distance=bonds.map(({a,b})=>Math.hypot(atoms[a-1].x-atoms[b-1].x,atoms[a-1].y-atoms[b-1].y)).sort((a,b)=>a-b);
+  const distance=bonds.filter(b=>!b.tie).map(({a,b})=>Math.hypot(atoms[a-1].x-atoms[b-1].x,atoms[a-1].y-atoms[b-1].y)).sort((a,b)=>a-b);
   // two atoms written with two letters each (Ge=Ge, Si-Si) leave no room for the bond between them at the usual length: the
   // whole structure is drawn larger, until the bond shows
-  let scale=14.4/distance[Math.floor(nb/2)];
+  let scale=14.4/distance[Math.floor(distance.length/2)];
   {const two=a=>/^(Ge|Si|Sn|Se|Te|As|Sb|Bi|Pb)$/.test(a.generic||a.sym)&&!groups.some(k=>k.atoms.includes(atoms.indexOf(a)));let s=1;
     for(const {a,b} of bonds){const A=atoms[a-1],B=atoms[b-1];if(!two(A)||!two(B))continue;const dx=Math.abs(A.x-B.x)*scale,dy=Math.abs(A.y-B.y)*scale;if(dy<.9*dx)s=Math.max(s,Math.min(1.7,23/Math.max(dx,1)))}
     scale*=s}
@@ -404,7 +512,7 @@ function toXML(block,info,methyl=false,groups=[],plain=[],bold=[],persp=[],labs=
   const P=a=>[40+(a.x-minX)*scale,40+(a.y-minY)*scale];
   // Abbreviated groups: the first atom becomes a ChemDraw fragment node that keeps the full structure.
   const hidden=new Set(groups.flatMap(k=>k.atoms.slice(1))),head=new Map(groups.map(k=>[k.first,k]));
-  const shown=bonds.filter(b=>!hidden.has(b.a-1)&&!hidden.has(b.b-1));
+  const shown=bonds.filter(b=>!b.tie&&!hidden.has(b.a-1)&&!hidden.has(b.b-1));
   // labs: labels as written in the drawing, by atom index (a methyl drawn as a line end has none)
   const drawnOf=a=>labs?.[atoms.indexOf(a)];
   // H on a ring or chain N (NH, OH is terminal): away from the bonds, above or below the symbol when that direction is
@@ -413,7 +521,7 @@ function toXML(block,info,methyl=false,groups=[],plain=[],bold=[],persp=[],labs=
     for(const o of a.nei){const l=Math.hypot(o.x-a.x,o.y-a.y)||1;x-=(o.x-a.x)/l;y-=(o.y-a.y)/l}
     return Math.hypot(x,y)<.3?null:{x,y}};
   const hposOf=a=>{const d=drawnOf(a);if(d)return d.hpos;const w=awayOf(a);return w&&Math.abs(w.y)>1.2*Math.abs(w.x)?(w.y>0?'below':'above'):undefined};
-  const labelled=a=>a.chg?true:labs&&a.z===6?!!drawnOf(a):!(a.z===6&&!(methyl&&methyl!=='drawn'&&a.h===3&&a.nei.length===1));
+  const labelled=a=>a.sym==='Md'?false:a.chg?true:labs&&a.z===6?!!drawnOf(a):!(a.z===6&&!(methyl&&methyl!=='drawn'&&a.h===3&&a.nei.length===1));
   const textOf=(a,left)=>{const hs=a.h?'H'+(a.h===1?'':a.h):'',d=drawnOf(a);
     // a charge after the symbol, as typed in ChemDraw (N+, C-); none when the charge is written for the whole ion
     if(a.chg&&!overall)return (left?hs+a.sym:a.sym+hs)+(a.chg>0?'+':'-').repeat(Math.abs(a.chg));
@@ -474,6 +582,8 @@ function toXML(block,info,methyl=false,groups=[],plain=[],bold=[],persp=[],labs=
     // a generic group (R1, X, PG): its text as drawn, on the side away from its bond
     if(a.generic===ATTACH){xml+='<n id="'+id+'" p="'+pos(a)+'" NodeType="ExternalConnectionPoint" ExternalConnectionType="Wavy" ExternalConnectionNum="'+(atoms.slice(0,i).filter(o=>o.generic===ATTACH).length+1)+'"/>\n';return}
     if(a.generic){const left=a.nei.length===1&&a.nei[0].x>a.x+.1&&!/^O[\u03b1\u03b2]-/.test(a.generic);xml+='<n id="'+id+'" p="'+pos(a)+'" NodeType="GenericNickname" GenericNickname="'+a.generic+'" LabelDisplay="'+(left?'Right':'Left')+'"><t Justification="'+(left?'Right':'Left')+'" LabelJustification="'+(left?'Right':'Left')+'">'+labelRuns(a.generic,10,raised)+'</t></n>\n';return}
+    // a group at no fixed place of a ring: its line ends at a point that stands for any of the atoms listed
+    if(a.sym==='Md'){xml+='<n id="'+id+'" p="'+pos(a)+'" NodeType="VariableAttachment" Attachments="'+openAtoms(info,lines.slice(4,4+na).map(s=>[+s.slice(0,10),+s.slice(10,20)]),i).map(j=>10+j).join(' ')+'"/>\n';return}
     if(!labelled(a)){xml+='<n id="'+id+'" p="'+pos(a)+'"'+(a.rad?' Radical="Doublet"':'')+'/>\n';return}
     let left=a.nei.length===1 && a.nei[0].x>a.x+.1;
     const d=drawnOf(a),hs=a.h?'H'+(a.h===1?'':a.h):'';
@@ -530,12 +640,18 @@ function toXML(block,info,methyl=false,groups=[],plain=[],bold=[],persp=[],labs=
   const isBehind=({a,b})=>{const x=behind.find(([p,q])=>p===a-1&&q===b-1||p===b-1&&q===a-1);return x?x[2]||1:0};
   // wedges that show depth, not a configuration: [narrow, wide], a third entry 'hash' for a hashed one (at a metal)
   const inDepth=(a,b)=>{const x=persp.find(([p,q])=>p===a-1&&q===b-1||p===b-1&&q===a-1);return x?(x[2]==='hash'?'WedgedHash':'Wedge')+(x[0]===a-1?'Begin':'End'):''};
-  bonds.map((x,i)=>[x,i]).sort((p,q)=>isBehind(q[0])-isBehind(p[0])).forEach(([{a,b,o,d},i])=>{
-    if(hidden.has(a-1)||hidden.has(b-1))return;
+  bonds.map((x,i)=>[x,i]).sort((p,q)=>isBehind(q[0])-isBehind(p[0])).forEach(([{a,b,o,d,tie},i])=>{
+    if(tie||hidden.has(a-1)||hidden.has(b-1))return;
     xml+='<b id="'+(10+na+i)+'" B="'+(9+a)+'" E="'+(9+b)+'" Order="'+(o===9?'dative':o)+'"'+(d&&o===1&&!plain.includes(a-1)?' Display="'+(d===1?'WedgeBegin':'WedgedHashBegin')+'"':(o===1||o===9)&&inDepth(a,b)?' Display="'+inDepth(a,b)+'"':bold.some(([p,q])=>p===a-1&&q===b-1||p===b-1&&q===a-1)?' Display="'+(bold.find(([p,q])=>p===a-1&&q===b-1||p===b-1&&q===a-1)[2]==='hash'?'Hash':'Bold')+'"':o===1&&wavy.some(([p,q])=>p===a-1&&q===b-1||p===b-1&&q===a-1)?' Display="Wavy"':'')+(o===2&&(dbl[i]||autoDbl({a,b}))?' DoublePosition="'+cdxSide(dbl[i]||autoDbl({a,b}))+'"':'')+'/>\n';
   });
   // the dot of a radical: on the side away from the bonds, clear of the label (a symbol tied to the atom, as ChemDraw writes it)
-  atoms.forEach((a,i)=>{if(!a.rad||hidden.has(i))return;const [x,y]=P(a),lab=labelled(a);let dx=0,dy=0;for(const o of a.nei){const l=Math.hypot(o.x-a.x,o.y-a.y)||1;dx-=(o.x-a.x)/l;dy-=(o.y-a.y)/l}
+  // (dots read around the letters of the drawing keep their places there: lone pairs and the unpaired electron, each dot by itself;
+  // they belong to the structure and stay when its labels are written another way)
+  const dotted=new Set();atoms.forEach((a,i)=>{const ds=!hidden.has(i)&&dots?.[i]?.dots;if(!ds)return;dotted.add(i);
+    const name=a.generic||textOf(a,false).replace(/[+-]+$/,''),[x0,y0,x1,y1]=boxOf(a,name,false,10),edge=([s,d],lo,hi,k=0)=>s<0?lo-Math.max(1.8,d*7.2):s>0?hi+k+Math.max(1.8,d*7.2):lo+d*(hi-lo);
+    const pts=ds.map(([h,v])=>[edge(h,x0,x1,a.chg&&!overall?1.8:0),edge(v,y0,y1)]),alone=pts.findIndex((p,j)=>pts.every((q,k)=>k===j||Math.hypot(p[0]-q[0],p[1]-q[1])>4.2));
+    pts.forEach(([cx,cy],j)=>{xml+='<graphic id="'+(200000+i*10+j)+'" BoundingBox="'+[cx,cy,cx,cy+1.6].map(v=>v.toFixed(3)).join(' ')+'" GraphicType="Symbol" SymbolType="Electron"'+(a.rad&&j===alone?'><represent attribute="Radical" object="'+(10+i)+'"/></graphic>\n':'/>\n')})});
+  atoms.forEach((a,i)=>{if(!a.rad||hidden.has(i)||dotted.has(i))return;const [x,y]=P(a),lab=labelled(a);let dx=0,dy=0;for(const o of a.nei){const l=Math.hypot(o.x-a.x,o.y-a.y)||1;dx-=(o.x-a.x)/l;dy-=(o.y-a.y)/l}
     const l=Math.hypot(dx,dy);if(l<.2){dx=0;dy=1}else{dx/=l;dy/=l}
     // (beside letters: at the corner, or above or below them, that is farthest from every bond, the upper right one first)
     if(lab){const w=width(textOf(a,false),10)/2-1,gap=([p,q])=>{const l=Math.hypot(p,q);return Math.min(...a.nei.map(o=>{const m=Math.hypot(o.x-a.x,o.y-a.y)||1;return Math.acos(Math.max(-1,Math.min(1,(p*(o.x-a.x)+q*(o.y-a.y))/l/m)))}))};
@@ -545,16 +661,19 @@ function toXML(block,info,methyl=false,groups=[],plain=[],bold=[],persp=[],labs=
   // A repeat bracket around one chain atom: two round brackets across its bonds and the group they enclose
   // (a number is a repeat count, a letter an SRU label; ChemDraw writes the label at the closing bracket)
   let extra='';
-  if(bracket&&!hidden.has(bracket.atom)&&atoms[bracket.atom]?.nei.length===2){const A=atoms[bracket.atom],[ax,ay]=P(A),att=[];
-    bonds.forEach(({a,b},i)=>{if(a-1!==bracket.atom&&b-1!==bracket.atom)return;const [bx,by]=P(atoms[(a-1===bracket.atom?b:a)-1]),l=Math.hypot(bx-ax,by-ay)||1,mx=(ax+bx)/2,up=Math.abs(by-ay)<=Math.abs(bx-ax)*Math.tan(Math.PI/3),
+  bracketList(bracket).forEach((bk,no)=>{const ins=bracketAtoms(bk).filter(i=>!hidden.has(i)),ties=bracketTies(bk,bonds.map(({a,b})=>[a-1,b-1]));if(ties.length!==2||ties.some(([,p,q])=>hidden.has(p)||hidden.has(q)))return;const att=[],id=6001+20*no;
+    for(const [i,k,o] of ties){const [ax,ay]=P(atoms[k]),[bx,by]=P(atoms[o]),l=Math.hypot(bx-ax,by-ay)||1,D=bk.ties?.find(t=>t.inner===k&&t.outer===o);let mx=(ax+bx)/2,box;
+      if(D){const x=ax+(bx-ax)*D.f,y=ay+(by-ay)*D.f;mx=x;box=[x,y-D.up*14.4,x,y+D.down*14.4]}
+      else{const up=Math.abs(by-ay)<=Math.abs(bx-ax)*Math.tan(Math.PI/3),
         // (an upright bracket stands level with the atom inside it, as drawn, and reaches past the bond it crosses)
-        my=up?ay:(ay+by)/2,h=Math.max(bracket.size?bracket.size*14.4/2:8.6,up?1.2*Math.abs(by-ay)/2:0);
+        my=up&&ins.length===1?ay:(ay+by)/2,h=Math.max(bk.size?bk.size*14.4/2:8.6,up?1.2*Math.abs(by-ay)/2:0);
       // (upright across a bond within 60 degrees of horizontal, as brackets are usually drawn; across the bond otherwise)
-      att.push({i,mx,box:(up?[mx,my-h,mx,my+h]:[mx+(by-ay)/l*h,my-(bx-ax)/l*h,mx-(by-ay)/l*h,my+(bx-ax)/l*h]).map(v=>v.toFixed(3)).join(' ')})});
+      box=up?[mx,my-h,mx,my+h]:[mx+(by-ay)/l*h,my-(bx-ax)/l*h,mx-(by-ay)/l*h,my+(bx-ax)/l*h]}
+      att.push({i,k,mx,box:box.map(v=>v.toFixed(3)).join(' ')})}
     att.sort((p,q)=>p.mx-q.mx);
-    att.forEach((t,j)=>{extra+='<graphic id="'+(6001+j)+'" BoundingBox="'+t.box+'" GraphicType="Bracket" BracketType="Round"/>\n'});
-    extra+='<bracketedgroup id="6003" BracketedObjectIDs="'+(10+bracket.atom)+'" '+(bracket.numeric?'BracketUsage="MultipleGroup" RepeatCount="'+bracket.label+'"':'BracketUsage="SRU" RepeatPattern="HeadToTail" SRULabel="'+bracket.label+'"')+'>'+
-      att.map((t,j)=>'<bracketattachment id="'+(6004+2*j)+'" GraphicID="'+(6001+j)+'"><crossingbond id="'+(6005+2*j)+'" BondID="'+(10+na+t.i)+'" InnerAtomID="'+(10+bracket.atom)+'"/></bracketattachment>').join('')+'</bracketedgroup>\n'}
+    att.forEach((t,j)=>{extra+='<graphic id="'+(id+j)+'" BoundingBox="'+t.box+'" GraphicType="Bracket" BracketType="'+(bk.square?'Square':'Round')+'"/>\n'});
+    extra+='<bracketedgroup id="'+(id+2)+'" BracketedObjectIDs="'+ins.map(i=>10+i).join(' ')+'" '+(bk.numeric?'BracketUsage="MultipleGroup" RepeatCount="'+bk.label+'"':bk.label?'BracketUsage="SRU" RepeatPattern="HeadToTail" SRULabel="'+bk.label+'"':'BracketUsage="Unspecified"')+'>'+
+      att.map((t,j)=>'<bracketattachment id="'+(id+3+2*j)+'" GraphicID="'+(id+j)+'"><crossingbond id="'+(id+4+2*j)+'" BondID="'+(10+na+t.i)+'" InnerAtomID="'+(10+t.k)+'"/></bracketattachment>').join('')+'</bracketedgroup>\n'});
   return xml+'</fragment>'+extra+'</page></CDXML>\n';
 }
 function square(img,padding=0){

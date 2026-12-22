@@ -95,6 +95,37 @@ function dativeMOL(rd,mb){
   const v3=m.get_v3Kmolblock();c=rd.get_mol(v3,JSON.stringify({removeHs:false}));if(!c||c.get_smiles()!==m.get_smiles())fail('配位結合を含む MOL を書き出せませんでした。');return v3}
  finally{m?.delete();c?.delete()}
 }
+// A group at no fixed place of a ring (Md in the structure carried here): the coordinates of a block as points
+const blockPoints=(block,n)=>block.split('\n').slice(4,4+n).map(s=>[+s.slice(0,10),+s.slice(10,20)]);
+const hasOpen=info=>info.atoms.some(a=>a.z===101);
+// written the way V3000 molfiles do: the bond runs from an any-atom to the group and lists the atoms it may stand on, and the
+// bond that ties it to the ring here is left out
+function openMOL(info,block,v3){
+ if(!hasOpen(info))return v3;
+ const pts=blockPoints(block,info.atoms.length),md=i=>info.atoms[i-1]?.z===101,num=new Map(),out=[];let inBonds=false,n=0,ties=0;
+ for(const s of v3.split('\n')){
+  if(/^M  V30 END BOND/.test(s))inBonds=false;
+  const m=inBonds&&/^M  V30 (\d+) (\d+) (\d+) (\d+)(.*)$/.exec(s);
+  if(!m){out.push(/^M  V30 \d+ Md /.test(s)?s.replace(/ VAL=-?\d+/,'').replace(' Md ',' * '):s);if(/^M  V30 BEGIN BOND/.test(s))inBonds=true;continue}
+  const [k,o,a,b]=m.slice(1,5).map(Number);
+  if(o===9&&(md(a)||md(b))){ties++;continue}
+  num.set(k,++n);let t='M  V30 '+n+' '+o+' '+a+' '+b+m[5];
+  if(md(a)||md(b)){const at=openAtoms(info,pts,(md(a)?a:b)-1);t+=' ENDPTS=('+at.length+' '+at.map(i=>i+1).join(' ')+') ATTACH=ANY'}
+  out.push(t)}
+ return out.join('\n').replace(/^(M  V30 COUNTS \d+ )(\d+)/m,(_,a,b)=>a+(b-ties)).replace(/\b([XC]BONDS)=\((\d+)((?: \d+)+)\)/g,(_,w,c,l)=>w+'=('+c+l.replace(/\d+/g,k=>num.get(+k))+')')}
+// and in SMILES as a part of its own, "*R", with the atoms it may stand on in a note (m: the CXSMILES of a variable attachment)
+function openSMILES(rd,info,block,tail){
+ const n=info.atoms.length,l=block.split('\n'),pts=blockPoints(block,n),gen=new Map(),nb=+l[3].slice(3,6);
+ for(let i=0;i<n;i++){const row=l[4+i].padEnd(69),k=+row.slice(60,63);if(k)gen.set(i,k);l[4+i]=row.slice(0,60)+String(i+1).padStart(3)+row.slice(63)}
+ const keep=l.slice(4+n,4+n+nb).filter(s=>!(+s.slice(6,9)===9&&[s.slice(0,3),s.slice(3,6)].some(x=>info.atoms[x-1].z===101)));
+ l.splice(4+n,nb,...keep);l[3]=l[3].slice(0,3)+String(keep.length).padStart(3)+l[3].slice(6);
+ let m,c,d;try{m=rd.get_mol(l.join('\n').replace(/^(.{31})Md/gm,'$1Lr'));if(!m||!m.is_valid())fail('結合位置を書き出せませんでした。');
+  const order=new Map(),mapped=m.get_smiles();let k=0;
+  const full=mapped.replace(/\[([^\]:]+):(\d+)\]/g,(_,x,i)=>{i-=1;order.set(i,k++);return /^Lr/.test(x)?'*':gen.has(i)?'[*:'+gen.get(i)+']':'['+x+']'}),short=full.replace(/\[(Cl|Br|[BCNOPSFIcosp]|n(?!H))(?:H\d?)?\]/g,'$1');
+  c=rd.get_mol(full);d=rd.get_mol(short);if(k!==n||!c)fail('結合位置を書き出せませんでした。');
+  const smi=d&&c.get_smiles()===d.get_smiles()?short:full;
+  return smi+tail+' |m:'+info.atoms.flatMap((a,i)=>a.z===101?[order.get(i)+':'+openAtoms(info,pts,i).map(j=>order.get(j)).sort((x,y)=>x-y).join('.')]:[]).join(',')+'|'}
+ finally{m?.delete();c?.delete();d?.delete()}}
 function outputs(rd,block,mol,core,count,style={}){
  // generic groups (R, PG) as read for this candidate: a later reading replaces the shared map
  const generic=style.generic||GENERIC;
@@ -103,24 +134,27 @@ function outputs(rd,block,mol,core,count,style={}){
  const sites=junctions(info,block);
  const draw=style.bridge&&sites.length?showJunctions(rd,block,core,info,sites,style.hdir):{block,added:0};
  const shown=labelGroups(style);
- const cdxml=saltXML(toXML(draw.block,info,style.me,shown,style.plain||[],style.bold||[],style.persp||[],style.me==='drawn'&&!draw.added?style.labs||{}:null,!draw.added?style.dbl||{}:{},!draw.added?style.wavy||[]:[],!draw.added?style.behind||[]:[],generic,style.bracket,style.overall,style.raised),count,style.overall),molExport=dativeMOL(rd,saltMOL(genericMOL(sruMOL(supMOL(draw.block,shown),style.bracket),generic),count));
+ const cdxml=saltXML(toXML(draw.block,info,style.me,shown,style.plain||[],style.bold||[],style.persp||[],style.me==='drawn'&&!draw.added?style.labs||{}:null,!draw.added?style.dbl||{}:{},!draw.added?style.wavy||[]:[],!draw.added?style.behind||[]:[],generic,style.bracket,style.overall,style.raised,style.labs),count,style.overall),closed=dativeMOL(rd,saltMOL(genericMOL(sruMOL(supMOL(draw.block,shown),style.bracket),generic),count));
  let smiles=core;
  if(count){
   let a,b;
   try{
-    a=rd.get_mol(molExport,JSON.stringify({removeHs:true}));b=rd.get_mol(core.replace(/\[\*:\d+\]/g,'*')+(typeof count==='string'?'.'+count:'.Cl'.repeat(count)));
+    a=rd.get_mol(closed,JSON.stringify({removeHs:true}));b=rd.get_mol(core.replace(/\[\*:\d+\]/g,'*')+(typeof count==='string'?'.'+count:'.Cl'.repeat(count)));
     if(!a||!b||a.get_smiles()!==b.get_smiles())fail(typeof count==='string'?'対イオンを含む構造の一致を確認できません。':'塩酸を含む構造の一致を確認できません。');
     smiles=a.get_smiles();
   }finally{a?.delete();b?.delete()}
  }
+ const open=hasOpen(info),molExport=open?openMOL(info,draw.block,closed):closed;
+ if(open)smiles=openSMILES(rd,info,block,count?typeof count==='string'?'.'+count:'.Cl'.repeat(count):'');
  // a repeat bracket: the atom in brackets and its label, as a CXSMILES note
  // (its index in the atom order of the SMILES written, which RDKit may have reordered)
- if(style.bracket){let at=style.bracket.atom,q,t;
-  try{q=rd.get_mol(block);t=rd.get_mol(smiles);const m=q&&t?JSON.parse(t.get_substruct_match(q)||'{}'):{};if(m.atoms?.[at]!==undefined)at=m.atoms[at];else fail('括弧の位置を確認できません。')}
+ // (brackets drawn without a label have no such note)
+ if(style.bracket&&!open){const list=bracketList(style.bracket).filter(b=>b.label);let q,t,to;
+  try{q=rd.get_mol(block);t=rd.get_mol(smiles);const m=q&&t?JSON.parse(t.get_substruct_match(q)||'{}'):{};to=list.map(b=>bracketAtoms(b).map(k=>m.atoms?.[k]).sort((x,y)=>x-y));if(to.some(l=>l.some(k=>k===undefined)))fail('括弧の位置を確認できません。')}
   finally{q?.delete();t?.delete()}
-  smiles+=' |Sg:n:'+at+':'+style.bracket.label+':ht|'}
+  if(list.length)smiles+=' |'+list.map((b,i)=>'Sg:n:'+to[i].join(',')+':'+b.label+':ht').join(',')+'|'}
  // (M, any metal, is carried through as Lr)
- smiles=smiles.replace(/\[Lr\]/g,'[*]');const molOut=molExport.replace(/^(M  V30 \d+ )Lr /gm,'$1* ').replace(/^(.{31})Lr/gm,'$1* ');
+ smiles=smiles.replace(/\[(?:Lr|Rf)([+-]?\d*)\]/g,'[*$1]');const molOut=molExport.replace(/^(M  V30 \d+ )(?:Lr|Rf) /gm,'$1* ').replace(/^(.{31})(?:Lr|Rf)/gm,'$1* ');
  const svg=acsPreview(cdxml);
  return {cdxml,svg,smiles,molExport:molOut,core,hcl:count,style,hasMe:methyl,bridges:sites.length,added:draw.added,abbrs:(style.groups||[]).length};
 }
