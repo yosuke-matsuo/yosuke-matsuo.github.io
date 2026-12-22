@@ -3024,6 +3024,23 @@ test('a page number joined to the symbol of the next atom ("S52N") is not read a
   assert.deepEqual(read(labels.join('\n')).flat().slice(0, 2), ['S', 'S']);
 });
 
+test('the text of a page break joined to the atoms before or after it, in one line and in lines', () => {
+  const ring = [1.397, 2.481].flatMap((r, k) => [0, 1, 2, 3, 4, 5].map(i => [k ? 'H' : i ? 'C' : 'N', (r * Math.cos(i * Math.PI / 3)).toFixed(6), (r * Math.sin(i * Math.PI / 3)).toFixed(6), '0.100000'])).slice(0, 11);
+  const row = c => c.join(' '), stamp = 'Downloaded from pubs.example.org/ by guest on 22 December 2026', title = 'Supporting Information';
+  // [joined to the value before, before the symbol after]
+  const breaks = [['', ' S52'], ['', ' 52'], ['S52', ' '], ['', ` ${stamp} S52`], ['', ` ${stamp}S52 `], ['', ` ${stamp}`], ['', ` S52${title}`], ['', ` S52 ${title}`], ['', ` ${title} S52`], ['', ` ${title}S52 `], [title, ' S52 '], ['', ' S52 of S130 ']];
+  for (const at of [3, 7]) for (const [after, before] of breaks) {
+    const top = ring.slice(0, at).map(row), low = ring.slice(at).map(row);
+    const line = `Compound 7c ${top.join(' ')}${after}${before}${low.join(' ')}`;
+    const lines = `Compound 7c\n${top.join('\n')}${after}\n${before.trim()}${/\s$/.test(before) ? '\n' : ''}${low.join('\n')}`;
+    for (const text of [line, lines]) {
+      const r = parseCoordinates(text).structures;
+      assert.deepEqual(r.map(x => [x.name, x.atoms.map(a => row([a.sym, a.x.toFixed(6), a.y.toFixed(6), a.zc.toFixed(6)]).replace(/-0\.000000/g, '0.000000'))]),
+        [['Compound 7c', ring.map(c => row(c).replace(/-0\.000000/g, '0.000000'))]], text);
+    }
+  }
+});
+
 test('a page copied as a run of symbols, then x y z of each row in turn, is read row by row', () => {
   const rows = [1.397, 2.481].flatMap((r, k) => [0, 1, 2, 3, 4, 5].map(i => [k ? 'H' : 'C', (r * Math.cos(i * Math.PI / 3)).toFixed(8), (r * Math.sin(i * Math.PI / 3)).toFixed(8), (0.2 * Math.sin(i)).toFixed(8)]));
   const text = `Product ${rows.slice(0, 4).map(c => c.join(' ')).join(' ')} ${rows.slice(4).map(c => c[0]).join(' ')} ${rows.slice(4).map(c => c.slice(1).join(' ')).join(' ')}`;

@@ -965,18 +965,50 @@ function pageOnSymbol(lines) {
   if (!found.length || bare < 5 * found.length || found.some((m, k) => k && page(m) <= page(found[k - 1])) || labels) return new Map();
   return new Map(found.map(m => [m[0], [m[1], m[2]]]));
 }
+// The text of a page break (the line of the publisher, the page number, the running title) joined to the row of an atom
+// before or after it, with or without a space ("-1.458177S71", "0.512Supporting Information", "Supporting InformationN 0.43
+// -3.15 -0.59", "... on 22 December 2026 S52N 0.43 -3.15 -0.59"): a space is put between them, and in a copy with one atom
+// per line the text goes on a line of its own.
+const ROW3 = `(?:\\s+[+\\-${MINUS_CLASS}]?\\d+\\.\\d{2,}){3}(?=\\s|$)`;
+const reTitleSymbol = new RegExp(`((?:[Ss]upporting|SUPPORTING|[Ss]upplementary|SUPPLEMENTARY|[Ss]upplemental)\\s+(?:[Ii]nformation|INFORMATION|[Mm]aterials?|MATERIALS?))(?=[A-Z][a-z]?${ROW3})`, 'g');
+const reTitleI = new RegExp(RUN_TITLE, 'i');
+const reValueBreak = new RegExp(`(\\d\\.\\d{2,})(?=(?:S\\d{1,4}(?:\\s|$)|(?:S\\d{1,4}\\s*)?(?:Electronic\\s+)?(?:Supporting|Supplementary|Supplemental)\\s+(?:Information|Materials?)))`, 'gi');
+const reYearSymbol = new RegExp(`(\\son\\s.{0,24}\\b(?:19|20)\\d\\d)(?=[A-Z][a-z]?${ROW3})`, 'g');
+const reRowStart = new RegExp(`[A-Z][a-z]?${ROW3}`, 'g');
+const reOneRow = new RegExp(`^(.*?)((?:^|(?<=\\s))[A-Z][a-z]?${ROW3})(.*)$`);
+const isBreakText = x => {
+  const s = x.trim(); if (!s) return true;
+  if (rePageJunk.test(s) || reRunTitle.test(s) || reRunTitlePage.test(s) || reDownloaded.test(s)) return true;
+  const k = s.search(reTitleI); return k > 0 && /^S?\d{1,4}$|\bon\s.*\d{4}(?:\s*S?\d{1,4})?$/.test(s.slice(0, k).trim()) && reRunTitleTail.test(s.slice(k));
+};
+const reRunTitleTail = new RegExp(`^${RUN_TITLE}(?:\\s*S?\\d{1,4})?$`, 'i');
+function splitPageText(lines) {
+  const out = [], origin = [], cuts = [], glued = pageOnSymbol(lines);
+  lines.forEach((line, i) => {
+    // (a line of four atoms or more is a copy run on in one line: only spaces are put in)
+    const long = (line.match(reRowStart) || []).length >= 4, text = /[a-z]{4}|\dS\d/i.test(line);
+    let l = glued.size ? line.replace(/\S+/g, x => glued.has(x) ? glued.get(x).join(' ') : x) : line;
+    if (text) l = l.replace(reTitleSymbol, '$1 ').replace(reYearSymbol, '$1 ');
+    const spaced = text ? l.replace(reValueBreak, '$1 ') : l;
+    const m = !long && (text || l !== line) ? reOneRow.exec(spaced) : null;
+    if (m && (m[1].trim() || m[3].trim()) && isBreakText(m[1]) && isBreakText(m[3]) && (spaced !== line || /[A-Za-z]{4}/.test(m[1]))) {
+      cuts.push({ line: i + 1, text: line.trim() });
+      for (const x of m.slice(1)) if (x.trim()) { out.push(x.trim()); origin.push(i); }
+      return;
+    }
+    if (long) l = spaced;
+    if (l !== line) cuts.push({ line: i + 1, text: long ? '' : line.trim() });
+    out.push(l); origin.push(i);
+  });
+  return cuts.length ? { out, origin, cuts } : { out: lines, origin: lines.map((_, i) => i), cuts };
+}
 function splitRunOnLines(lines, options) {
-  const out = [], origin = [], runs = [], cuts = [], glued = pageOnSymbol(lines);
+  const out = [], origin = [], runs = [];
   // a line of atoms only after a split line goes on in the text order too (the next page of the same copy)
   let after = false;
   lines.forEach((line, i) => {
-    // (a row of its own, "S52N 0.43 -3.15 -0.59": read without the page number)
-    const first = glued.size ? line.trim().split(/\s+/) : [];
-    first.forEach((x, k) => { if (glued.has(x)) cuts.push({ line: i + 1, text: first.slice(k, k + 4).join(' ') }); });
-    if (first.length === 4 && glued.has(first[0])) line = [glued.get(first[0])[1], ...first.slice(1)].join(' ');
     // a minus sign that took the place of the space before a number ("C-1.27245 4.107289-0.33379")
     const t = line.trim().split(/\s+/).flatMap(x => {
-      if (glued.has(x)) return glued.get(x);
       const p = /^(S\d{1,4})([\-\u2212]\d+\.\d.*)$/.exec(x);
       if (p && reGluedValues.test(p[2])) return [p[1], ...p[2].split(reBeforeMinus)];
       // the page number joined to the end of the last value of a page ("-2.00081300S65")
@@ -1075,7 +1107,7 @@ function splitRunOnLines(lines, options) {
     for (const p of pieces) { out.push(p); origin.push(i); }
     runs.push({ line: i + 1, atoms: groups });
   });
-  return { out, origin, runs, cuts };
+  return { out, origin, runs };
 }
 
 // A Gaussian table of center number, atomic number and X, Y, Z copied into one line ("Center Number Atomic Number X Y Z
@@ -1442,20 +1474,20 @@ export function parseCoordinates(input, options = {}) {
   const raw = String(input).replace(/\r\n?/g, '\n').split('\n'), twice = undoubleLines(raw), sign = restoreMinusSigns(twice.out);
   const zero = rebuildGaussianRows(sign.out), two = rebuildTwoColumnPages(zero.out), center = splitCenterRows(two.out);
   const s0 = n => twice.origin[sign.origin[n]], z0 = n => s0(zero.origin[n]), at0 = n => z0(two.origin[center.origin[n]]);
-  const src = center.out, first = splitRunOnLines(src, options);
+  const src = center.out, page = splitPageText(src), first = splitRunOnLines(page.out, options);
   const second = splitStructureColumns(first.out), out = second.out, runs = first.runs, tables = second.tables;
-  const origin = second.origin.map(n => at0(first.origin[n]));
+  const origin = second.origin.map(n => at0(page.origin[first.origin[n]]));
   const r = parseText(out, options);
   // (a side-by-side table whose rows were not read as a structure, as serial numbers without elements, is not reported as read)
   r.notices = r.notices.filter(x => x.kind !== 'sideBySide' || r.structures.some(s => s.from <= x.to && s.to >= x.from));
-  if (runs.length || first.cuts.length || tables.length || src !== raw || sign.joined || sign.lost || twice.n) {
+  if (runs.length || page.cuts.length || tables.length || src !== raw || sign.joined || sign.lost || twice.n) {
     const at = n => origin[n - 1] + 1;
     for (const s of r.structures) { s.from = at(s.from); s.to = at(s.to); for (const a of s.atoms) a.line = at(a.line); }
     for (const key of ['fixes', 'unread', 'ignored']) for (const x of r[key]) x.line = at(x.line);
     for (const x of r.notices) { if (x.from != null) { x.from = at(x.from); x.to = at(x.to); } if (x.line != null) x.line = at(x.line); }
-    for (const x of first.cuts) r.fixes.push({ line: at0(x.line - 1) + 1, kind: 'pageGlued', text: x.text });
-    for (const x of runs) r.fixes.push({ line: at0(x.line - 1) + 1, kind: 'runOn', text: `${x.atoms}` });
-    for (const x of tables) r.fixes.push({ line: at0(first.origin[x.line - 1]) + 1, kind: 'structureColumns', text: `${x.structures}` });
+    for (const x of page.cuts) r.fixes.push({ line: at0(x.line - 1) + 1, kind: 'pageGlued', text: x.text });
+    for (const x of runs) r.fixes.push({ line: at0(page.origin[x.line - 1]) + 1, kind: 'runOn', text: `${x.atoms}` });
+    for (const x of tables) r.fixes.push({ line: at0(page.origin[first.origin[x.line - 1]]) + 1, kind: 'structureColumns', text: `${x.structures}` });
     if (zero.out !== sign.out) r.fixes.push({ line: z0(zero.out.findIndex(l => /^\d+ \d+ -?\d \S+ \S+ \S+$/.test(l))) + 1, kind: 'gaussianRows', text: '' });
     if (two.out !== zero.out) r.fixes.push({ line: z0(two.line - 1) + 1, kind: 'twoColumns', text: `${two.pages}` });
     if (center.rows) r.fixes.push({ line: z0(two.origin[center.line - 1]) + 1, kind: 'centerRows', text: `${center.rows}` });
