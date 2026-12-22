@@ -1532,7 +1532,9 @@ function rebuildAtomicNumberRows(lines, symbols = false, wanted = null) {
     if (m >= 2 && m <= 7 && !(m === 3 && z > q)) partial.push(tok[q].i);
   }
   // (when the other atoms of the text are on every other line, so are these: such a list is known by its empty lines)
-  const own = lines.map((l, i) => i).filter(i => reOwnRow.test(lines[i])), spaced = own.length >= 6 && own.every(i => i + 1 >= lines.length || !lines[i + 1].trim());
+  // (told as in isDoubleSpaced: three rows or more with an empty line and another row after them, and no row right after a row)
+  const own = new Set(lines.map((l, i) => i).filter(i => reOwnRow.test(lines[i])));
+  const spaced = ![...own].some(i => own.has(i + 1)) && [...own].filter(i => own.has(i + 2) && !lines[i + 1].trim()).length >= 3;
   let at = 0, line = 0;
   for (const rows of good) {
     const s = rows[0].at[0]; rest(at, s, line, tok[s].i - 1, true);

@@ -3347,4 +3347,7 @@ test('a list on every other line stays whole when a table whose line breaks were
     const x = parseCoordinates(`W2\n\n${rows.join('\n\n')}\n\n\nEtOH-2\n\n${run}\n`);
     assert.deepEqual(x.structures.map(s => [s.name, s.atoms.length]), [['W2', 6], ['EtOH-2', 9]], rows[0]);
   }
+  // four atoms (two H2 10 A apart)
+  const h2 = [0, 0.74, 10, 10.74].map(x => `H ${x.toFixed(6)} 0.000000 0.000000`).join('\n\n');
+  assert.deepEqual(parseCoordinates(`H2-2\n\n${h2}\n\n\nEtOH-2\n\n${run}\n`).structures.map(s => [s.name, s.atoms.length]), [['H2-2', 4], ['EtOH-2', 9]]);
 });
