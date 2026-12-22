@@ -3227,7 +3227,17 @@ test('review 4: text after a run-on Gaussian table does not make it a damaged ta
 test('review 4: a structure after the side-by-side table is not a damaged row of it', () => {
   const w = ['Atom conf1 conf2', 'O 0.000 0.000 0.000 5.000 0.000 0.000', 'H 0.960 0.000 0.000 5.960 0.000 0.000', 'H -0.240 0.930 0.000 4.760 0.930 0.000'].join('\n');
   for (const gap of ['\n', '\n\n', '\nS12\n']) for (const d of [0, 9]) assert.deepEqual(list4(`${w}${gap}O ${d}.000 0.000 0.000\nH ${d}.960 0.000 0.000\nH ${(d - 0.24).toFixed(3)} 0.930 0.000`).map(x => x[1]), ['H2O', 'H2O', 'H2O']);
+  // the same right before a table without a heading
+  assert.deepEqual(list4(`O 10.000 0.000 0.000\nH 10.960 0.000 0.000\nH 9.760 0.930 0.000\n${w.split('\n').slice(1).join('\n')}`).map(x => x[1]), ['H2O', 'H2O', 'H2O']);
   // rows bonded to the atoms of the table still belong to it
   const e = ['Atom c1 c2', ...ATOMS4.slice(0, 7).map(a => `${a[0]} ${xyz4(a)} ${xyz4(a, 5)}`)].join('\n'), rest = ATOMS4.slice(7).map(a => `${a[0]} ${xyz4(a)}`).join('\n');
   for (const gap of ['\n\n', '\nS12\n']) assert.ok(has4(e + gap + rest, 'tablePartial'));
+});
+
+test('review 4: side-by-side tables one after another without headings are read one by one', () => {
+  const w = d => ['O 0.000 0.000 0.000', 'H 0.960 0.000 0.000', 'H -0.240 0.930 0.000'].map(r => r.split(' ')).map(([e, x, y, z]) => [e, ...[d, d + 5].flatMap(k => [(+x + k).toFixed(3), y, z])].join(' ')).join('\n');
+  for (const gap of ['\n\n', '\nS12\n', '\n\nS12\n\n']) for (const d of [0, 1]) assert.deepEqual(list4([w(0), w(d), w(0)].join(gap)).map(x => x[1]), Array(6).fill('H2O'), JSON.stringify([gap, d]));
+  // one table over a page break stays one table
+  const e = ATOMS4.map(a => `${a[0]} ${xyz4(a)} ${xyz4(a, 6)}`);
+  assert.deepEqual(list4([...e.slice(0, 4), 'S12', ...e.slice(4)].join('\n')).map(x => x[1]), ['C2H6O', 'C2H6O']);
 });

@@ -368,7 +368,8 @@ function regroupColumnCopies(structures, notices, fixes) {
     // (the same rows printed twice, as over a page break, in one molecule: kept as they are, with the close atoms reported)
     if (overlap && found.close.every(([p, q]) => at[p].z === at[q].z && ['x', 'y', 'zc'].every(c => at[p][c] === at[q][c]))) {
       const twice = new Set(found.close.map(([p, q]) => Math.max(p, q))), once = at.filter((_, k) => !twice.has(k));
-      if (piecesOf(once) === 1) continue;
+      // (not when every row is there twice: two copies of one structure)
+      if (twice.size < once.length && piecesOf(once) === 1) continue;
     }
     const cutOf = rows => {
       const one = bestColumnCut(rows, 1, overlap);
@@ -1219,13 +1220,22 @@ function splitStructureColumns(lines) {
   // (a value may be the integer 0, not most of them)
   const width = r => r.length >= 7 && (r.length - 1) % 3 === 0 && !/^[+\-\d.]/.test(r[0]) && !!elementOf(r[0]) && r.slice(1).every(x => reRunValue.test(x)) && decimals(r) >= (r.length - 1) / 2 ? (r.length - 1) / 3 : 0;
   const atomRow = r => r.length >= 4 && !/^[+\-\d.]/.test(r[0]) && !!elementOf(r[0]) && decimals(r) >= 2;
+  // rows of one structure that make a molecule of their own, not bonded to the atoms of any set of the rows of a table
+  const isOwn = (list, rows, k) => {
+    const own = list.map(r => atom(elementOf(r[0]), r.slice(1, 4)));
+    return list.every(r => r.length === 4 && r.slice(1).every(isNum)) && looksMolecule(own)
+      && Array.from({ length: k }, (_, c) => rows.map(r => atom(elementOf(r[0]), r.slice(1 + 3 * c, 4 + 3 * c)))).every(set => !joinsOn(set, own));
+  };
   const heading = r => /^table\b/i.test(r[0] || '') || r.filter(x => /^[XYZ]$/i.test(x)).length >= 2;
   const out = [], origin = [], tables = [], partial = [], skipped = [], labels = [];
   for (let i = 0; i < lines.length;) {
     const k = width(t[i]);
     if (!k) { out.push(lines[i]); origin.push(i); i++; continue; }
     // (a row of another width right above or among the rows: the values of one set are missing, and which one is not known)
-    const rows = [i], text = []; let ownNext = 0, end = i + 1, damaged = i > 0 && atomRow(t[i - 1]);
+    let up = i, down = i; while (up > 0 && atomRow(t[up - 1]) && !width(t[up - 1])) up--;
+    while (down < lines.length && width(t[down]) === k) down++;
+    const ownBefore = up < i && isOwn(t.slice(up, i), t.slice(i, down), k);
+    const rows = [i], text = []; let ownNext = 0, end = i + 1, damaged = i > 0 && atomRow(t[i - 1]) && !ownBefore;
     for (let j = i + 1; j < lines.length;) {
       if (width(t[j]) === k) { rows.push(j); j++; end = j; continue; }
       // (up to four lines of text and some empty lines)
@@ -1235,14 +1245,29 @@ function splitStructureColumns(lines) {
       if (m < lines.length && atomRow(t[m]) && !width(t[m]) && lines.slice(j, m).every(isBreakText)) {
         // (a molecule of its own, not bonded to the atoms of any of the sets, is the next structure)
         let e = m; while (e < lines.length && atomRow(t[e]) && !width(t[e])) e++;
-        const own = t.slice(m, e).map(r => atom(elementOf(r[0]), r.slice(1, 4)));
-        if (t.slice(m, e).every(r => r.length === 4 && r.slice(1).every(isNum)) && looksMolecule(own)
-          && Array.from({ length: k }, (_, c) => rows.map(n => atom(elementOf(t[n][0]), t[n].slice(1 + 3 * c, 4 + 3 * c)))).every(set => !joinsOn(set, own))) { ownNext = m; for (let q = j; q < m; q++) if (t[q].length) text.push(q); break; }
+        if (isOwn(t.slice(m, e), rows.map(n => t[n]), k)) { ownNext = m; for (let q = j; q < m; q++) if (t[q].length) text.push(q); break; }
         damaged = true; end = m; while (end < lines.length && atomRow(t[end])) end++; break; }
       if (m > j && m < lines.length && width(t[m]) === k) { for (let q = j; q < m; q++) if (t[q].length) text.push(q); j = m; continue; }
       break;
     }
-    const sets = Array.from({ length: k }, (_, c) => rows.map(n => atom(elementOf(t[n][0]), t[n].slice(1 + 3 * c, 4 + 3 * c))));
+    const setsOf = list => Array.from({ length: k }, (_, c) => list.map(n => atom(elementOf(t[n][0]), t[n].slice(1 + 3 * c, 4 + 3 * c))));
+    // (two or more tables of the same width with only empty lines or page lines between them: each is read on its own when
+    // every part is a set of molecules)
+    if (!damaged && !setsOf(rows).every(looksMolecule)) {
+      const gaps = rows.flatMap((n, q) => (q && n > rows[q - 1] + 1 ? [q] : [])), good = new Map();
+      const part = (a, b) => b - a >= 3 && setsOf(rows.slice(a, b)).every(looksMolecule);
+      const cutAt = a => {
+        if (good.has(a)) return good.get(a);
+        const next = [rows.length, ...gaps.filter(g => g > a).reverse()].find(g => part(a, g) && (g === rows.length || cutAt(g)));
+        good.set(a, next); return next;
+      };
+      const first = gaps.length && gaps.length <= 20 ? cutAt(0) : 0;
+      if (first && first < rows.length) {
+        ownNext = rows[first]; rows.length = first;
+        const kept = text.filter(n => n < ownNext); text.length = 0; text.push(...kept);
+      }
+    }
+    const sets = setsOf(rows);
     // the lines above the rows, up to the atoms of another structure: a number of atoms of the rows (an XYZ block, whose other
     // columns are not coordinates), a heading of forces or velocities, a unit, a charge and multiplicity
     const above = []; for (let n = i - 1; n >= 0 && i - n <= 12 && above.length < 6 && !atomRow(t[n]); n--) if (t[n].length) above.push(n);
@@ -1272,6 +1297,7 @@ function splitStructureColumns(lines) {
       if (!axes && !/^atoms?$/i.test(r[0])) { if (!names.length && r.length === k) names.push(...r); break; }
       names.unshift(...r.filter(x => !/^(?:atoms?|elements?|symbols?|no\.?|#|[XYZ]|[XYZ]\/.*)$/i.test(x) && !reAxisHead.test(x) && !/^\(.*\)$/.test(x)));
     }
+    if (ownBefore) { out.push(''); origin.push(i); }
     for (let c = 0; c < k; c++) {
       // (the unit and the charge above the table hold for each structure)
       if (c) { out.push(''); origin.push(rows[0]); for (const [x, n] of repeat) { out.push(x); origin.push(n); } }
