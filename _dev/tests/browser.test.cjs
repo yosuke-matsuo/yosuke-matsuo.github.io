@@ -701,7 +701,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     ok(new Set(chks).size === chks.length, `${lang || 'ja/'}reaction: no two inputs write the same checkpoint file (${chks.join(' ')})`);
     await p.goto(`${BASE}/${lang}tools.html`);
     const heads = await p.$$eval('main h2', hs => hs.map(h => [h.closest('section').id, h.querySelector('a')?.getAttribute('href'), h.textContent]));
-    ok(JSON.stringify(heads) === JSON.stringify(lang ? [['coord3d', '../coord3d/en/index.html', 'Coord3D'], ['hrms-calc', '../hrms-calc/en/index.html', 'HRMS Calc'], ['snap2cdxml', '../snap2cdxml/index.html', 'Snap2CDXML']] : [['coord3d', './coord3d/index.html', 'Coord3D'], ['hrms-calc', './hrms-calc/index.html', 'HRMS Calc'], ['snap2cdxml', './snap2cdxml/index.html', 'Snap2CDXML']]) && (await p.$$('.tool-summary')).length === 0,
+    ok(JSON.stringify(heads) === JSON.stringify(lang ? [['snap2cdxml', '../snap2cdxml/index.html', 'Snap2CDXML'], ['coord3d', '../coord3d/en/index.html', 'Coord3D'], ['hrms-calc', '../hrms-calc/en/index.html', 'HRMS Calc']] : [['snap2cdxml', './snap2cdxml/index.html', 'Snap2CDXML'], ['coord3d', './coord3d/index.html', 'Coord3D'], ['hrms-calc', './hrms-calc/index.html', 'HRMS Calc']]) && (await p.$$('.tool-summary')).length === 0,
       `${lang || 'ja/'}tools: each heading links to its tool; no list above (${JSON.stringify(heads)})`);
     await p.goto(`${BASE}/${lang}gaussian/troubleshooting.html`);
     ok((await p.$$eval('.copy-btn', b => b.length)) === 0, `${lang || 'ja/'}troubleshooting: error messages have no copy button`);

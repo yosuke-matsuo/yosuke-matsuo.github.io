@@ -4,7 +4,7 @@
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
-<meta name="description" content="Web tools for research: Coord3D (3D Viewer and Converter for Molecular Coordinates), HRMS Calc (Exact Mass Calculator) and Snap2CDXML (Structure Image to CDXML Converter)." data-ja="Coord3D（分子座標の3D表示・変換ツール）、HRMS Calc（精密質量計算ツール）、Snap2CDXML（構造式の画像の変換ツール）。研究に使うウェブツール。" data-en="Web tools for research: Coord3D (3D Viewer and Converter for Molecular Coordinates), HRMS Calc (Exact Mass Calculator) and Snap2CDXML (Structure Image to CDXML Converter)."/>
+<meta name="description" content="Web tools for research: Snap2CDXML (Structure Image to CDXML Converter), Coord3D (3D Viewer and Converter for Molecular Coordinates) and HRMS Calc (Exact Mass Calculator)." data-ja="Snap2CDXML（構造式の画像の変換ツール）、Coord3D（分子座標の3D表示・変換ツール）、HRMS Calc（精密質量計算ツール）。研究に使うウェブツール。" data-en="Web tools for research: Snap2CDXML (Structure Image to CDXML Converter), Coord3D (3D Viewer and Converter for Molecular Coordinates) and HRMS Calc (Exact Mass Calculator)."/>
 <link rel="canonical" href="https://yosuke-matsuo.github.io/en/tools.html"/>
 <link rel="alternate" hreflang="ja" href="https://yosuke-matsuo.github.io/tools.html"/>
 <link rel="alternate" hreflang="en" href="https://yosuke-matsuo.github.io/en/tools.html"/>
@@ -12,7 +12,7 @@
 <meta property="og:type" content="website"/>
 <meta property="og:site_name" content="Yosuke Matsuo"/>
 <meta property="og:title" content="Tools — Yosuke Matsuo"/>
-<meta property="og:description" content="Web tools for research: Coord3D (3D Viewer and Converter for Molecular Coordinates), HRMS Calc (Exact Mass Calculator) and Snap2CDXML (Structure Image to CDXML Converter)." data-ja="Coord3D（分子座標の3D表示・変換ツール）、HRMS Calc（精密質量計算ツール）、Snap2CDXML（構造式の画像の変換ツール）。研究に使うウェブツール。" data-en="Web tools for research: Coord3D (3D Viewer and Converter for Molecular Coordinates), HRMS Calc (Exact Mass Calculator) and Snap2CDXML (Structure Image to CDXML Converter)."/>
+<meta property="og:description" content="Web tools for research: Snap2CDXML (Structure Image to CDXML Converter), Coord3D (3D Viewer and Converter for Molecular Coordinates) and HRMS Calc (Exact Mass Calculator)." data-ja="Snap2CDXML（構造式の画像の変換ツール）、Coord3D（分子座標の3D表示・変換ツール）、HRMS Calc（精密質量計算ツール）。研究に使うウェブツール。" data-en="Web tools for research: Snap2CDXML (Structure Image to CDXML Converter), Coord3D (3D Viewer and Converter for Molecular Coordinates) and HRMS Calc (Exact Mass Calculator)."/>
 <meta property="og:url" content="https://yosuke-matsuo.github.io/en/tools.html"/>
 <meta property="og:locale" content="en_US"/>
 <meta name="twitter:card" content="summary"/>
@@ -20,8 +20,8 @@
 <title data-ja="ツール — 松尾洋介（Yosuke Matsuo）" data-en="Tools — Yosuke Matsuo">Tools — Yosuke Matsuo</title>
 <link rel="icon" href="../images/icon.svg?v=20261211-3" type="image/svg+xml"/>
 <link rel="apple-touch-icon" href="../images/apple-touch-icon.png?v=20261211-3"/>
-<link rel="stylesheet" href="../styles.css?v=20261222-1"/>
-<script defer src="../app.js?v=20261222-1"></script>
+<link rel="stylesheet" href="../styles.css?v=20261222-2"/>
+<script defer src="../app.js?v=20261222-2"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">Skip to content</a>
@@ -34,6 +34,13 @@
 
 <div class="page-body">
 <section class="intro"><h1 data-ja="ツール" data-en="Tools">Tools</h1></section>
+<section class="content-section reading" id="snap2cdxml">
+<h2><a href="../snap2cdxml/index.html" hreflang="ja"><img class="tool-icon-small" src="../snap2cdxml/icon.svg" alt="" width="20" height="20"/>Snap2CDXML</a></h2>
+<p data-ja="構造式の画像を貼り付けて、ChemDrawで開けるCDXMLとMOLに変換できます。" data-en="Paste an image of a chemical structure to convert it to CDXML for ChemDraw and to MOL. The page is in Japanese.">Paste an image of a chemical structure to convert it to CDXML for ChemDraw and to MOL. The page is in Japanese.</p>
+<ul class="compact-list">
+<li data-ja="原子の配置、くさび、略記を元の画像に合わせて描きます。" data-en="Atom positions, wedges and abbreviations follow the original image.">Atom positions, wedges and abbreviations follow the original image.</li>
+</ul>
+</section>
 <section class="content-section reading" id="coord3d">
 <h2><a href="../coord3d/en/index.html"><img class="tool-icon-small" src="../coord3d/icon.svg" alt="" width="20" height="20"/>Coord3D</a></h2>
 <p data-ja="論文の補足資料（SI）から直交座標を貼り付けて、分子の立体構造を表示・保存できます。" data-en="Paste Cartesian coordinates from a paper’s supporting information (SI) to view and save molecular structures in 3D.">Paste Cartesian coordinates from a paper’s supporting information (SI) to view and save molecular structures in 3D.</p>
@@ -51,16 +58,6 @@
 <li data-ja="同位体パターンと、実測値との差（ppm、mDa）を確認できます。" data-en="View the isotope pattern and the difference between measured and calculated values in ppm and mDa.">View the isotope pattern and the difference between measured and calculated values in ppm and mDa.</li>
 <li><span data-lang="en">Search for candidate formulas by measured <i>m</i>/<i>z</i>, mass tolerance and atom count ranges.</span></li>
 <li data-ja="複数の化合物を一括計算し、論文やSIに載せるHRMSの記載を作成・チェックできます。" data-en="Calculate values for a list of compounds, draft HRMS entries or check entries pasted from a paper or its SI.">Calculate values for a list of compounds, draft HRMS entries or check entries pasted from a paper or its SI.</li>
-</ul>
-</section>
-<section class="content-section reading" id="snap2cdxml">
-<h2><a href="../snap2cdxml/index.html" hreflang="ja"><img class="tool-icon-small" src="../snap2cdxml/icon.svg" alt="" width="20" height="20"/>Snap2CDXML</a></h2>
-<p data-ja="構造式の画像を貼り付けて、ChemDrawで開けるCDXMLとMOLに変換できます。" data-en="Paste an image of a chemical structure to convert it to CDXML for ChemDraw and to MOL. The page is in Japanese.">Paste an image of a chemical structure to convert it to CDXML for ChemDraw and to MOL. The page is in Japanese.</p>
-<ul class="compact-list">
-<li data-ja="原子の配置、くさび、略記を元の画像に合わせて描きます。" data-en="Atom positions, wedges and abbreviations follow the original image.">Atom positions, wedges and abbreviations follow the original image.</li>
-<li data-ja="変換した構造を元の画像に重ねて、原子と結合を修正できます。" data-en="Lay the converted structure over the image to correct its atoms and bonds.">Lay the converted structure over the image to correct its atoms and bonds.</li>
-<li data-ja="大環状やかご形などの複雑な構造では誤読があります。元の画像と見比べてから使ってください。" data-en="Complex structures such as macrocycles and cages can be misread. Compare the result with the image before use.">Complex structures such as macrocycles and cages can be misread. Compare the result with the image before use.</li>
-<li data-ja="画像の認識はブラウザー内で行います。初回は約35 MBのデータを読み込みます。" data-en="Recognition runs in the browser. The first visit downloads about 35 MB.">Recognition runs in the browser. The first visit downloads about 35 MB.</li>
 </ul>
 </section>
 </div>
