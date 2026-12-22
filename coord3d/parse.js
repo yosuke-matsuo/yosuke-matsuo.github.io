@@ -1225,14 +1225,20 @@ function splitStructureColumns(lines) {
     const k = width(t[i]);
     if (!k) { out.push(lines[i]); origin.push(i); i++; continue; }
     // (a row of another width right above or among the rows: the values of one set are missing, and which one is not known)
-    const rows = [i], text = []; let end = i + 1, damaged = i > 0 && atomRow(t[i - 1]);
+    const rows = [i], text = []; let ownNext = 0, end = i + 1, damaged = i > 0 && atomRow(t[i - 1]);
     for (let j = i + 1; j < lines.length;) {
       if (width(t[j]) === k) { rows.push(j); j++; end = j; continue; }
       // (up to four lines of text and some empty lines)
       // (a heading of the next table ends the rows: "Atom conf3 conf4", or a name for each set, "conf3 conf4")
       const next = r => /^(?:atoms?|elements?|symbols?|labels?)$/i.test(r[0] || '') || (r.length === k && !isBreakText(r.join(' ')) && r.every(x => !reRunValue.test(x)));
       let m = j, n = 0; while (m < lines.length && m - j < 12 && !width(t[m]) && !atomRow(t[m]) && !heading(t[m]) && !next(t[m]) && (t[m].length ? ++n : 0) <= 4) m++;
-      if (m < lines.length && atomRow(t[m]) && !width(t[m]) && lines.slice(j, m).every(isBreakText)) { damaged = true; end = m; while (end < lines.length && atomRow(t[end])) end++; break; }
+      if (m < lines.length && atomRow(t[m]) && !width(t[m]) && lines.slice(j, m).every(isBreakText)) {
+        // (a molecule of its own, not bonded to the atoms of any of the sets, is the next structure)
+        let e = m; while (e < lines.length && atomRow(t[e]) && !width(t[e])) e++;
+        const own = t.slice(m, e).map(r => atom(elementOf(r[0]), r.slice(1, 4)));
+        if (t.slice(m, e).every(r => r.length === 4 && r.slice(1).every(isNum)) && looksMolecule(own)
+          && Array.from({ length: k }, (_, c) => rows.map(n => atom(elementOf(t[n][0]), t[n].slice(1 + 3 * c, 4 + 3 * c)))).every(set => !joinsOn(set, own))) { ownNext = m; for (let q = j; q < m; q++) if (t[q].length) text.push(q); break; }
+        damaged = true; end = m; while (end < lines.length && atomRow(t[end])) end++; break; }
       if (m > j && m < lines.length && width(t[m]) === k) { for (let q = j; q < m; q++) if (t[q].length) text.push(q); j = m; continue; }
       break;
     }
@@ -1275,8 +1281,10 @@ function splitStructureColumns(lines) {
       out.push(plain ? name : `${NAME_MARK}${labels.length}`); origin.push(rows[0]);
       for (const n of rows) { out.push(t[n].slice(0, 1).concat(t[n].slice(1 + 3 * c, 4 + 3 * c)).join(' ')); origin.push(n); }
     }
+    if (ownNext) { out.push(''); origin.push(rows[rows.length - 1]); }
     tables.push({ line: i + 1, structures: k });
-    i = rows[rows.length - 1] + 1;
+    // (the page number before the next structure is left out: it would join the two)
+    i = ownNext || rows[rows.length - 1] + 1;
   }
   return { out, origin, tables, partial, skipped, labels };
 }

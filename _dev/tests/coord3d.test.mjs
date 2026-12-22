@@ -3223,3 +3223,11 @@ test('review 4: text after a run-on Gaussian table does not make it a damaged ta
   const bad = ['ethanol Standard orientation', six.slice(0, 4).join(' '), stamp, six[4].replace('-1.0500', '-1.O5OO'), six.slice(5).join(' ')].join(' ');
   assert.deepEqual(list4(bad), []); assert.ok(has4(bad, 'tablePartial'));
 });
+
+test('review 4: a structure after the side-by-side table is not a damaged row of it', () => {
+  const w = ['Atom conf1 conf2', 'O 0.000 0.000 0.000 5.000 0.000 0.000', 'H 0.960 0.000 0.000 5.960 0.000 0.000', 'H -0.240 0.930 0.000 4.760 0.930 0.000'].join('\n');
+  for (const gap of ['\n', '\n\n', '\nS12\n']) for (const d of [0, 9]) assert.deepEqual(list4(`${w}${gap}O ${d}.000 0.000 0.000\nH ${d}.960 0.000 0.000\nH ${(d - 0.24).toFixed(3)} 0.930 0.000`).map(x => x[1]), ['H2O', 'H2O', 'H2O']);
+  // rows bonded to the atoms of the table still belong to it
+  const e = ['Atom c1 c2', ...ATOMS4.slice(0, 7).map(a => `${a[0]} ${xyz4(a)} ${xyz4(a, 5)}`)].join('\n'), rest = ATOMS4.slice(7).map(a => `${a[0]} ${xyz4(a)}`).join('\n');
+  for (const gap of ['\n\n', '\nS12\n']) assert.ok(has4(e + gap + rest, 'tablePartial'));
+});
