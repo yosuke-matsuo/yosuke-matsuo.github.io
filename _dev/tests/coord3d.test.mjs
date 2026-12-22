@@ -3278,6 +3278,9 @@ test('rows of atomic number (or symbol), x, y, z whose line breaks were lost or 
   // other text among the rows: the atoms after it are read too (the H atoms come last, bonded to the atoms before it)
   const cut = flowRows(true).map(r => r.join(' ')); cut.splice(3, 0, 'Some other text');
   assert.equal(parseCoordinates(cut.join(' ').replace(/ -/g, '\n-')).structures.reduce((n, s) => n + s.atoms.length, 0), 9);
+  // structures before such a table keep the empty line between them
+  const water = d => [['O', 0, 0, 0], ['H', 0.96, 0, 0], ['H', -0.24, 0.93, 0]].map(([e, x, y, z]) => `${e} ${(x + d).toFixed(6)} ${y.toFixed(6)} ${z.toFixed(6)}`).join('\n');
+  assert.deepEqual(parseCoordinates(`${water(0)}\n\n${water(20)}\n\nEtOH\n${flowRows(false).map(r => r.join(' ')).join(' ')}`).structures.map(s => [s.atoms.length, s.name]), [[3, ''], [3, ''], [9, 'EtOH']]);
   // rows on lines of their own are read as they are
   assert.ok(!parseCoordinates(flowRows(false).map(r => r.join(' ')).join('\n')).fixes.some(f => f.kind === 'atomicRows'));
   // an atomic number missing in the copy is told

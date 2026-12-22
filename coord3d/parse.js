@@ -1386,10 +1386,16 @@ const reZValue = new RegExp(`^[+\\-${MINUS_CLASS}]?\\d*\\.\\d{3,}$`), reZ = /^(?
 const reBreakStart = /^(?:S?\d{1,4}|SI?-?\d{0,4}|Downloaded|Published|Supporting|Supplementary|Supplemental|Electronic|Page|p\.|[-–—])$/i;
 // The text before such rows ([text, line] each), whose lines may be cut in the same way ("E=" / "-4390.10 a.u. G=" /
 // "-4389.04 a.u" / "Atom" / "X" / "Y" / "Z"): the column headings, the energies and the title each on one line.
-function headLines(list) {
-  const all = list.filter(x => x[0].trim()), near = Math.max(0, all.length - 20), isPage = (x, k) => k >= near && isBreakText(x[0]) && !/^\s*\d\s*$/.test(x[0]);
+// Only the last lines are looked at (20 with text, below the last row of numbers): the structures before them stay as they are.
+const reThreeValues = /(?:[+\-−]?\d*\.\d+[\s,]+){2}[+\-−]?\d*\.\d+/;
+function headLines(whole) {
+  let from = whole.length;
+  for (let n = 0; from > 0 && n < 20 && !reThreeValues.test(whole[from - 1][0]); from--) if (whole[from - 1][0].trim()) n++;
+  while (from < whole.length && !whole[from][0].trim()) from++;
+  const list = whole.slice(from), all = list.filter(x => x[0].trim()), isPage = x => isBreakText(x[0]) && !/^\s*\d\s*$/.test(x[0]);
+  if (!all.length) return whole;
   // (the text of a page break near the rows goes before the title)
-  const kept = [...all.slice(0, near), ...all.filter(isPage), ...all.filter((x, k) => k >= near && !isPage(x, k))]; if (!kept.length) return list;
+  const kept = [...all.filter(isPage), ...all.filter(x => !isPage(x))];
   const take = n => { const p = kept.splice(kept.length - n, n); return [p.map(x => x[0].trim()).join(' '), p[0][1]]; };
   const words = x => x.trim().split(/\s+/), tail = [];
   // the column headings, at the end of the last line or on lines of their own
@@ -1421,7 +1427,7 @@ function headLines(list) {
     if (m > 1 && open === close) { const t = take(m); kept.push([t[0].replace(/ \)/g, ')'), t[1]]); }
     break;
   }
-  return [...kept, ...tail];
+  return [...whole.slice(0, from), ...kept, ...tail];
 }
 // (with symbols: rows of a symbol, x, y, z. Only for the places where the usual reading found fewer atoms, see parseRepaired:
 // wanted tells them by the first line of the rows)
