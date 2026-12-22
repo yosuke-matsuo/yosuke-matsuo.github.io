@@ -1,5 +1,5 @@
 // Files written by Coord3D: XYZ, Gaussian input, ORCA input, CSV, PDB, MOL, SDF, MOL2. Coordinates are in angstrom.
-import { BOHR } from './elements.js?v=20261222-2';
+import { BOHR } from './elements.js?v=20261222-3';
 // (a value too long for its field is still set off by a space: "Cl -900000.00000000 -900000.00000000")
 const num = (v, d = 8, w = 16) => ' ' + (Object.is(Number(v.toFixed(d)), -0) ? 0 : v).toFixed(d).padStart(w - 1);
 const sym = a => a.sym.padEnd(2);
