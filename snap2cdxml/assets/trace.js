@@ -1305,10 +1305,8 @@ function tracedPoseAs(r,t,sigma){
   {const off=[...now].filter(([atom,label])=>label!=='(?)'&&!opened.includes(atom)&&ref.get(atom)!==label).map(([atom])=>atom);
     // three or more centres with drawn wedges, and every one of them disagrees: the candidate is the mirror image
     const seen=[...now].filter(([a,x])=>x!=='(?)'&&ref.has(a)&&fixed.has(a)).length,mirror=off.length>2&&off.length===seen&&off.every(a=>fixed.has(a)&&!bridged(a)&&/^[RS]$/.test(now.get(a).replace(/[()]/g,'')));
-    if(mirror&&trustDrawn){poseConflict={atoms:off,block:firstStereo(l).join('\n')};
-      for(const [a,x] of ref)ref.set(a,x.replace(/[RS]/,c=>c==='R'?'S':'R'));
-      if(off.some(a=>ref.get(a)!==now.get(a)))return (poseWhy='p9',null);
-      drawnStereo=[...ref.keys()]}else
+    // (only those centres: one without a wedge of its own, whose configuration comes from a chair, keeps the candidate's)
+    if(mirror&&trustDrawn){poseConflict={atoms:off,block:firstStereo(l).join('\n')};for(const a of off)ref.set(a,now.get(a));drawnStereo=off}else
     // kept for the page: the centres drawn otherwise and the structure with the configuration as drawn
     if(off.length){poseConflict={atoms:off,block:firstStereo(l).join('\n')};
       // the drawing is followed only at one or two centres, each with a wedge or hashed wedge drawn on it
