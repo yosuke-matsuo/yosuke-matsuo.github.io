@@ -1,0 +1,148 @@
+<!doctype html>
+<!-- Written by qa/build_en.py from ../index.html; do not edit by hand. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src data: blob:; img-src 'self' data: blob: file:; style-src 'unsafe-inline'; script-src 'self' 'wasm-unsafe-eval' blob: file:; worker-src blob:">
+<title>Snap2CDXML (Chemical Structure Images to CDXML)</title>
+<meta name="description" content="Paste an image of a chemical structure and convert it to CDXML for ChemDraw and to MOL. The image is recognized in your browser.">
+<link rel="canonical" href="https://yosuke-matsuo.github.io/snap2cdxml/en/">
+<link rel="alternate" hreflang="ja" href="https://yosuke-matsuo.github.io/snap2cdxml/">
+<link rel="alternate" hreflang="en" href="https://yosuke-matsuo.github.io/snap2cdxml/en/">
+<link rel="alternate" hreflang="x-default" href="https://yosuke-matsuo.github.io/snap2cdxml/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Yosuke Matsuo">
+<meta property="og:title" content="Snap2CDXML (Chemical Structure Images to CDXML)">
+<meta property="og:description" content="Paste an image of a chemical structure and convert it to CDXML for ChemDraw and to MOL. The image is recognized in your browser.">
+<meta property="og:url" content="https://yosuke-matsuo.github.io/snap2cdxml/en/">
+<meta property="og:locale" content="en_US">
+<link rel="icon" href="../icon.svg?v=20261222-6" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png?v=20261222-6">
+<style>
+:root{--bg:#fbfaf5;--surface:#f0f3ec;--line:#d9dfd3;--edge:#b9c4ba;--text:#24302a;--muted:#5d6a62;--blue:#2c6a54;--blue-dark:#1f4c3c;--header:#2d5545;--header-text:#cfe0d6;--warn:#8a4b00;--max-width:1100px;font-family:"Segoe UI","Yu Gothic UI","Hiragino Kaku Gothic ProN",system-ui,sans-serif;color:var(--text);background:var(--bg)}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;min-width:320px;font-size:1rem;line-height:1.7;background:var(--bg)}
+h1,h2,p{margin:0}a{color:var(--blue);text-underline-offset:.18em}a:hover{color:var(--blue-dark)}
+:focus-visible{outline:3px solid #7a4b00;outline-offset:3px}.site-header :focus-visible,.skip-link:focus-visible{outline-color:#ffd27a}
+.skip-link{position:fixed;top:-5rem;left:1rem;padding:.55rem .8rem;background:#fff4c2;z-index:100}.skip-link:focus{top:1rem}
+.site-header{display:flex;align-items:center;gap:1rem;min-height:60px;padding:.55rem max(1.25rem,calc((100vw - var(--max-width))/2)) .65rem;background:var(--header)}
+.brand{min-width:0;color:#fff;font-size:1.15rem;font-weight:600;line-height:1.3}
+.brand-icon{display:inline-block;width:1.6rem;height:1.6rem;margin-right:.5rem;vertical-align:-.4rem}.brand-sub{display:inline-block;font-weight:500}
+.language{color:var(--header-text);font-size:.88rem;white-space:nowrap}.language a{color:inherit}.language a:hover{color:#fff}.language [aria-current]{color:#fff;font-weight:600}
+.home-link{margin-left:auto;color:var(--header-text);font-size:.88rem;white-space:nowrap;text-decoration:none}.home-link:hover{color:#fff;text-decoration:underline}
+main{width:min(var(--max-width),calc(100% - 2.5rem));margin:auto}
+.intro{padding:1.2rem 0 1rem}.lead{max-width:45em;color:var(--muted)}
+.pick{display:flex;gap:.6rem;justify-content:center}html:not([data-os=mac]) .mac,html[data-os=mac] .win,html[data-os=touch] .desk,html:not([data-os=touch]) .touch{display:none}
+kbd{border:1px solid var(--edge);border-bottom-width:2px;border-radius:.2rem;background:#fff;padding:0 .35em;font:600 .85em/1.5 ui-monospace,Consolas,monospace;white-space:nowrap}
+.privacy-note{margin:.5rem 0 0;font-size:.88rem;color:var(--muted)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1.4rem}
+.pane{min-width:0}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:.6rem;flex-wrap:wrap;min-height:2.4rem;margin-bottom:.35rem}.bar h2{font-size:.95rem;font-weight:600}
+.stage{position:relative;display:flex;align-items:center;justify-content:center;height:clamp(260px,50vh,500px);overflow:hidden;border:1px solid var(--edge);background:#fff}
+.stage img{display:block;max-width:100%;max-height:100%;width:100%;height:100%;object-fit:contain}
+.drop{cursor:pointer;border-style:dashed}.drop:hover,.over .drop{border-color:var(--blue);background:#eef3ec}.drop.filled{border-style:solid;background:#fff}
+.hint{display:grid;gap:.6rem;justify-items:center;text-align:center;color:var(--muted);padding:.5rem}.hint strong{color:var(--text);font-weight:600}
+button,select,input{font:inherit}
+button{cursor:pointer;border:1px solid var(--edge);border-radius:.2rem;padding:.4rem .8rem;background:#fff;color:var(--text);line-height:1.4}
+button:hover{border-color:var(--blue)}button:disabled{opacity:.5;cursor:default}
+button.link{border:0;background:none;padding:.2rem 0;color:var(--blue);text-decoration:underline;text-underline-offset:.18em}button.link:hover{color:var(--blue-dark)}
+.primary{background:var(--blue);border-color:var(--blue);color:#fff;padding:.4rem 1.3rem}.primary:hover{background:var(--blue-dark)}.primary:disabled{background:var(--blue)}
+select{border:1px solid var(--edge);border-radius:.2rem;padding:.3rem .4rem;background:#fff;color:var(--text)}
+button.small{font-size:.85rem;padding:.2rem .7rem}#tabs{display:flex;gap:1rem}#tabs button{border:0;border-bottom:2px solid transparent;border-radius:0;background:none;color:var(--muted);font-size:.9rem;padding:.2rem .1rem}#tabs button:hover{color:var(--text)}#tabs [aria-pressed=true]{border-bottom-color:var(--blue);color:var(--text);font-weight:600}
+#angles{margin-top:.5rem}.set{display:flex;align-items:center;gap:.4rem .8rem;padding:.4rem 0;border-top:1px solid var(--line)}.set>label{flex:0 0 7em;color:var(--muted)}.set>span{display:flex;align-items:center;flex-wrap:wrap;gap:.4rem .5rem;min-width:0}.set select,.set button{font-size:.88rem;padding:.2rem .5rem}.set button.link{padding:.2rem 0}
+#degrees{accent-color:var(--blue);width:120px}#degree{min-width:2.8em}.set input[type=checkbox]{accent-color:var(--blue);vertical-align:middle}#bridgeCount{color:var(--muted)}
+#info{margin:.6rem 0 0;color:var(--muted);font-size:.88rem;line-height:1.6}#info.warn{color:var(--warn)}
+#fixBox{display:flex;flex-wrap:wrap;gap:.2rem 1.4rem;margin:.6rem 0 0;font-size:.92rem}.drop.filled:not(.demo)~.sample{display:none}.sample{display:flex;align-items:center;flex-wrap:wrap;gap:.3rem 1rem;margin:.5rem 0 0;font-size:.92rem;color:var(--muted)}
+#status{margin-top:.6rem;font-size:.92rem}#status:empty{display:none}#status.warn{color:var(--warn)}small{color:var(--muted);font-size:.88rem}
+.actions{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.8rem}.actions button{font-size:.92rem;padding:.4rem .75rem}.actions .primary{padding:.4rem 1.2rem}#more{display:flex;gap:.8rem;margin-top:.8rem;font-size:.82rem;color:var(--muted)}#more::before{content:"SMILES";line-height:1.5}
+#copied:not(:empty){color:var(--blue);margin-top:.6rem}#manual{display:block;width:100%;height:64px;margin-top:.6rem;font:.82rem/1.5 ui-monospace,Consolas,monospace}
+details{margin-top:.8rem;font-size:.92rem}summary{cursor:pointer;color:var(--blue)}details p{max-width:45em;margin-top:.5rem}
+code{word-break:break-all;user-select:all;font:.82rem/1.5 ui-monospace,Consolas,monospace;color:var(--text)}.help{margin-top:1.8rem}.help dl{display:grid;grid-template-columns:6em minmax(0,46em);gap:.5rem 1rem;margin:.8rem 0 0}.help dt{color:var(--muted)}.help dd{margin:0}
+.busy .drop{pointer-events:none}.spin{width:26px;height:26px;border:3px solid var(--line);border-top-color:var(--blue);border-radius:50%;animation:sp .9s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
+#previewFrame.scaled{overflow:auto;display:grid;justify-content:normal;align-items:normal}#previewFrame.scaled img{max-width:none;max-height:none;height:auto;margin:auto;align-self:center}
+#overlay{width:min(1000px,96vw);max-width:96vw;max-height:95vh;margin-top:2.5vh;color:var(--text);border:1px solid var(--line);border-radius:.3rem;padding:1.2rem 1.4rem;background:var(--bg)}#overlay::backdrop{background:#1b2a2366}
+#overlay p{font-size:.9rem;margin-top:.3rem;color:var(--muted)}#overlay h2{font-size:1.1rem;font-weight:600}
+#drawing{display:block;width:100%;height:clamp(220px,46vh,580px);margin:.6rem 0;border:1px solid var(--line);background:#fff;touch-action:none}
+.row{display:flex;align-items:center;flex-wrap:wrap;gap:.6rem}#overlay label{font-size:.9rem}#overlay input{accent-color:var(--blue);vertical-align:middle}#overlay #editMsg{color:var(--warn);font-weight:600}#editMsg:empty{display:none}
+#tool{margin-top:.5rem;font-size:.9rem}#tool button,#selBox button{font-size:.85rem;padding:.25rem .55rem}#tool [aria-pressed=true],#selBox [aria-pressed=true]{background:#dfe9e0;border-color:var(--blue);font-weight:600}
+#selBox{margin-bottom:.7rem;padding:.45rem .6rem;border:1px solid var(--line);border-radius:.2rem;background:var(--surface);font-size:.9rem;color:var(--muted)}#selBox .row{gap:.4rem .9rem;color:var(--text)}.els,.pair{display:flex;flex-wrap:wrap;align-items:center;gap:.25rem}.pair{gap:.4rem}#els button{min-width:2.1rem}
+#labelText{width:7.5em;border:1px solid var(--edge);border-radius:.2rem;padding:.2rem .4rem;background:#fff;color:var(--text)}
+.modalBar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.7rem}.modalBar.end{margin-top:1rem;border-top:1px solid var(--line);padding-top:.8rem}
+footer{margin-top:2rem;padding:1.6rem 0 2.2rem;border-top:1px solid var(--line);color:var(--muted);font-size:.82rem}footer p{margin:0 0 .6rem}footer a{color:var(--muted)}
+@media(max-width:720px){.grid{grid-template-columns:1fr;gap:1rem}.stage{height:225px}}
+@media(max-width:560px){.site-header{flex-wrap:wrap;row-gap:.25rem;padding-left:.85rem;padding-right:.85rem}.brand{flex-basis:100%;font-size:1.05rem}.brand-sub{display:block;font-size:.85rem}.home-link{margin-left:0}main{width:calc(100% - 1.5rem)}.paste-help{grid-template-columns:1fr}.paste-help dd{margin-bottom:.4rem}#degrees{width:90px}#overlay{padding:.8rem}#drawing{height:42vh}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}.spin{animation-duration:3s}}
+.opt{display:flex;gap:.4rem;align-items:center;margin-top:.5rem;font-size:.9rem}
+#givenSmiles{flex:1;min-width:0;border:1px solid var(--edge);border-radius:.2rem;padding:.3rem .5rem;background:#fff}
+@media(max-width:560px){.help dl{grid-template-columns:1fr;gap:.1rem}.help dd{margin-bottom:.6rem}.actions .primary{flex:1 0 100%}.actions button{flex:1;padding:.45rem .3rem;font-size:.85rem;white-space:nowrap}.actions .primary{font-size:.95rem}.set>label{flex-basis:6.6em;white-space:nowrap}#degrees{width:84px}}
+</style>
+<script defer src="../assets/text.js?v=20261222-6"></script><script defer src="../assets/data.js?v=20261222-6"></script><script defer src="../assets/molparser-mobile-v2.js?v=20261222-6"></script><script defer src="../assets/molparser-mobile-v2-write.js?v=20261222-6"></script><script defer src="../assets/rdkit.js?v=20261222-6"></script><script defer src="../assets/abbrev.js?v=20261222-6"></script>
+<script defer src="../assets/chair.js?v=20261222-6"></script>
+<script defer src="../assets/trace.js?v=20261222-6"></script><script defer src="../assets/labels.js?v=20261222-6"></script><script defer src="../assets/salt.js?v=20261222-6"></script><script defer src="../assets/preview.js?v=20261222-6"></script><script defer src="../assets/engine.js?v=20261222-6"></script><script defer src="../assets/samples.js?v=20261222-6"></script><script defer src="../assets/layout.js?v=20261222-6"></script><script defer src="../assets/ui.js?v=20261222-6"></script><script defer src="../assets/edit.js?v=20261222-6"></script><script defer src="../assets/overlay.js?v=20261222-6"></script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to main content</a>
+<header class="site-header">
+<h1 class="brand"><img class="brand-icon" src="../icon.svg?v=20261222-6" alt="" width="26" height="26">Snap2CDXML<span class="brand-sub">&nbsp;(Chemical Structure Images to CDXML)</span></h1>
+<a class="home-link" href="../../en/tools.html">← Tools</a>
+<nav class="language" aria-label="Language"><a href="../" lang="ja" hreflang="ja">日本語</a> / <span lang="en" aria-current="page">English</span></nav>
+</header>
+<main id="main">
+<div class="intro">
+<p class="lead">Crop a single chemical structure and paste it here to convert it to CDXML for ChemDraw and to MOL.</p>
+<p class="privacy-note">The image is recognized entirely in your browser. The images you paste are not sent anywhere.</p>
+</div>
+<div class="grid"><div class="pane"><div class="bar"><h2>Original image</h2><button id="reset" class="small" disabled>Clear</button></div>
+<div id="drop" class="stage drop"><img id="original" hidden alt="Input image"><div id="prompt" class="hint">
+<strong class="desk">Paste here (<span class="win"><kbd>Ctrl</kbd> + <kbd>V</kbd></span><span class="mac"><kbd>Command</kbd> + <kbd>V</kbd></span>) or drop an image</strong><span class="desk"><span class="win"><kbd>Win</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd></span><span class="mac"><kbd>Command</kbd> + <kbd>Control</kbd> + <kbd>Shift</kbd> + <kbd>4</kbd></span> to select an area, then paste</span><span class="touch">Choose an image cropped to the structure, or paste a copied image</span><span class="desk">Zoom in on a PDF before cropping for a better reading</span><span class="pick"><button id="open">Choose image</button><button id="pasteBtn" class="touch" hidden>Paste</button></span><small>PNG, JPEG, WebP, GIF</small></div></div>
+<input type="file" id="file" hidden accept="image/png,image/jpeg,image/webp,image/gif"><label class="opt"><input type="checkbox" id="nocolor"> Ignore coloured lines (such as arrows)</label>
+<div class="sample">Try a sample<button class="link" data-id="asp">Aspirin</button><button class="link" data-id="03">L-Valine</button><button class="link" data-id="09">Catechin</button><button class="link" data-id="14">Minocycline</button></div>
+</div>
+<div class="pane"><div class="bar"><h2>Result</h2><div id="tabs" role="group" aria-label="Candidates" hidden><button id="first">Candidate A</button><button id="second">Candidate B</button><button id="third" hidden>Candidate C</button></div></div>
+<div class="stage" id="previewFrame"><img id="result" hidden alt="2D preview of the recognized structure"><div class="hint" id="notice"><div class="spin" hidden id="spin"></div><span id="message">The structure appears here</span></div></div>
+<p id="status" role="status"></p>
+<div class="actions"><button id="copy" class="primary" disabled>Copy CDXML</button><button id="save" disabled>Save CDXML</button><button id="mol" disabled>Save MOL</button><button id="png" disabled>Save PNG</button></div>
+<p id="copied" role="status"></p><textarea readonly hidden id="manual" aria-label="CDXML to copy"></textarea>
+<p id="info" hidden><span id="saltNote"></span></p>
+<p id="fixBox" hidden><button id="compare" class="link">Correct over the original</button><button id="others" class="link" hidden>Show the other candidates</button></p>
+<div id="more" hidden><code id="smiles" aria-label="SMILES"></code></div>
+<details id="adjust" hidden><summary>Layout and notation</summary><div id="angles">
+<div class="set" id="modeBox" hidden><label for="mode">Layout</label><span><select id="mode" aria-label="Layout"><option value="0">Match the image</option><option value="1">Rotate only</option><option value="-1">Standard redraw</option><option value="2" hidden>Corrected by hand</option><option value="3" hidden>Sugars as chairs</option><option value="4" hidden>Atoms as drawn</option></select></span></div>
+<div class="set"><label for="degrees">Rotation</label><span><button id="ccw" aria-label="15 degrees to the left">−15°</button><input id="degrees" type="range" min="-180" max="180" value="0"><button id="cw" aria-label="15 degrees to the right">+15°</button><output id="degree">0°</output><button id="zero" class="link">Reset</button></span></div>
+<div class="set" id="meLabel" hidden><label for="me">Terminal methyl</label><span><select id="me"><option value="drawn">As drawn</option><option value="">Line only</option><option value="CH3">CH₃</option><option value="Me">Me</option></select></span></div>
+<div class="set" id="abLabel" hidden><label for="abbr">Abbreviations</label><span><select id="abbr"><option value="">As drawn</option><option value="full">All as structures</option><option value="all">All as abbreviations</option></select></span></div>
+<div class="set" id="expandLabel" hidden><span class="wide"><label><input id="expand" type="checkbox"> Expand the repeating unit in brackets</label></span></div>
+<div class="set" id="bridgeLabel" hidden><span class="wide"><label><input id="bridge" type="checkbox"> Show H at ring fusions</label><span id="bridgeCount"></span></span></div>
+<div class="set" id="diff" hidden><span class="wide"><label><input type="checkbox" id="mark"> Show differences in stereochemistry in orange (on screen only)</label></span></div>
+<div class="set"><label for="zoom">Zoom</label><span><select id="zoom"><option value="0">Fit to frame</option><option value="1">100%</option><option value="2">200%</option><option value="4">400%</option></select></span></div>
+<div class="set"><label for="dpi">PNG resolution</label><span><select id="dpi"><option value="300">300 dpi</option><option value="600" selected>600 dpi</option><option value="1200">1200 dpi</option></select></span></div>
+</div></details>
+<details id="given" hidden><summary>Draw from SMILES or build from the lines</summary><p>Enter a SMILES to draw it in the orientation of the original.</p><div class="opt"><input id="givenSmiles" aria-label="SMILES" spellcheck="false" autocomplete="off"><button id="givenGo">Draw</button></div><p>A structure can also be built from the lines and text of the original alone, without the recognition model (experimental).</p><div class="opt"><button id="traceBuild">Build from the lines</button></div></details>
+</div></div>
+
+<details class="help"><summary>How to use and what is supported</summary><dl>
+<dt>Image</dt><dd>Crop a single, sharp structure on a white background. Zoom in on a PDF before cropping for a better reading. The first use takes a few seconds to prepare.</dd>
+<dt>Candidates</dt><dd>The image is read two or three times, and the structure that lies on the lines of the original becomes candidate A. Candidates that do not match are hidden when another one does (“Show the other candidates” shows them). Misreadings are possible, so compare the result with the original before use.</dd>
+<dt>Corrections</dt><dd>“Correct over the original” lets you change atom positions, elements, charges and bond types, and add or delete atoms and bonds.</dd>
+<dt>Output</dt><dd>CDXML with ACS Document 1996 settings. In ChemDraw, details such as text spacing, wedge shapes and double-bond positions differ slightly from the screen.</dd>
+<dt>Supported</dt><dd>Single molecules, hydrochlorides and counterions, variable groups such as R, and common abbreviations. Reaction schemes, isotopes and radicals are not supported.</dd>
+</dl></details>
+<footer><p>© 2026 <a href="../../en/index.html">Yosuke Matsuo</a> · <a href="../../en/tools.html">Tools</a></p>
+<p>Image recognition: <a href="https://huggingface.co/UniParser/MolParser-Mobile-V2" target="_blank" rel="noopener noreferrer">MolParser Mobile V2</a> (<a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-NC-SA 4.0</a>, <a href="../assets/licenses/MolParser-Mobile-V2.txt" target="_blank" rel="noopener noreferrer">source and changes</a>) · Structure handling: <a href="https://github.com/rdkit/rdkit-js" target="_blank" rel="noopener noreferrer">RDKit.js</a> (<a href="../assets/licenses/RDKit.txt" target="_blank" rel="noopener noreferrer">BSD 3-Clause</a>) · Inference: <a href="https://onnxruntime.ai/" target="_blank" rel="noopener noreferrer">ONNX Runtime Web</a> (<a href="../assets/licenses/ONNXRuntime.txt" target="_blank" rel="noopener noreferrer">MIT</a>)</p>
+</footer>
+</main>
+<dialog id="overlay" aria-labelledby="editTitle">
+<div class="modalBar"><h2 id="editTitle">Correct over the original</h2><button id="closeEdit" class="link">Cancel</button></div>
+<p>Drag a green dot to move an atom. Drag the background to move the whole skeleton.</p>
+<div class="row" id="tool" role="group" aria-label="Dragging from an atom">Dragging from an atom<button id="toolMove" aria-pressed="true">Move atom</button><button id="toolBond" aria-pressed="false">Draw bond</button></div>
+<canvas id="drawing" tabindex="0" aria-label="The skeleton over the original image. Arrow keys select atoms and bonds; Delete removes them"></canvas>
+<div id="selBox"><span id="selHint">Click an atom or a bond to change its element, charge or bond type.</span>
+<div class="row" id="atomBox" role="group" aria-label="Selected atom" hidden><span class="els" id="els"></span><span class="pair"><input id="labelText" aria-label="Abbreviation or variable group" placeholder="OMe, R1, etc." spellcheck="false" autocomplete="off" maxlength="12"><button id="labelSet">Set</button></span><span class="pair">Charge<span class="els" id="chg"><button data-chg="-1" aria-label="Negative charge">−</button><button data-chg="0" aria-label="No charge">0</button><button data-chg="1" aria-label="Positive charge">+</button></span></span><button id="delAtom">Delete atom</button></div>
+<div class="row" id="bondBox" role="group" aria-label="Selected bond" hidden><span class="els" id="bts"><button data-bt="1">Single</button><button data-bt="2">Double</button><button data-bt="3">Triple</button><button data-bt="w">Wedge</button><button data-bt="h">Hashed</button><button data-bt="v">Wavy</button></span><button id="flip">Reverse wedge</button><button id="delBond">Delete bond</button></div></div>
+<div class="modalBar"><div class="row"><label>Skeleton opacity <input id="alpha" type="range" min="0" max="100" value="88"></label><label><input type="checkbox" id="spring" checked> Even out bond lengths</label></div>
+<div class="row">Overlay size<button id="shrink" aria-label="Make the skeleton smaller">−</button><button id="grow" aria-label="Make the skeleton larger">+</button></div></div>
+<p>Green lines show the positions of the bonds. Changing the overlay size does not change the standard bond length of the CDXML (14.4 pt).</p>
+<p role="alert" id="editMsg"></p>
+<div class="modalBar end"><div class="row"><button id="undoPoint">Undo</button><button class="link" id="resetPoints">Back to the state at opening</button><button class="link" id="toRecognized" hidden>Back to the recognized structure</button></div><button id="applyPoints" class="primary">Apply correction</button></div>
+</dialog></body></html>

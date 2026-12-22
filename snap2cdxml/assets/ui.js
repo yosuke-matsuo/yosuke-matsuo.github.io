@@ -15,7 +15,7 @@ let showAll=false;
 const fits=r=>!!r.asBuilt||!!r.poses?.[4]&&r.traced!=='partial',shownRows=()=>rows.filter(r=>showAll||!r.hide);
 // Copy and save always export the candidate on display.
 const canExport=()=>!!chosen&&!busy;
-function status(text,bad=false){el('status').textContent=text;el('status').title='';el('status').classList.toggle('warn',bad)}
+function status(text,bad=false){el('status').textContent=tr(text);el('status').title='';el('status').classList.toggle('warn',bad)}
 function lock(value){
   busy=value; document.body.classList.toggle('busy',value);
   document.querySelectorAll('[data-id], #open, #reset').forEach(x=>x.disabled=value);
@@ -31,7 +31,7 @@ function clearAll(){
   el('save').disabled=el('png').disabled=el('mol').disabled=el('reset').disabled=true;
   el('notice').hidden=el('prompt').hidden=false;
   el('drop').classList.remove('filled');
-  el('message').textContent='ここに構造式が表示されます';
+  el('message').textContent=tr('ここに構造式が表示されます');
   status('');
 }
 // Only compare stereocentres when atom indices, bond graph and underlying SMILES agree.
@@ -119,11 +119,11 @@ function renderPreview(){
  if(r.unexpanded)check.push('展開した鎖の長さを原図と確認してください。');
  if(typeof r.hcl==='string')about.push('対イオン '+ionText(r.hcl)+' を含みます。');else if(r.hcl)about.push('HCl × '+r.hcl+' を含みます。');
  if(chair||r.mode===4&&r.style.perspWarn)about.push('この図の立体配置の一部は、ChemDraw では立体配置として読まれません。MOL には正しく含まれます。');
- el('saltNote').textContent=check.concat(about).join('');el('info').hidden=!check.length&&!about.length;el('info').classList.toggle('warn',!!check.length);
+ el('saltNote').textContent=tr(check.concat(about).join(''));el('info').hidden=!check.length&&!about.length;el('info').classList.toggle('warn',!!check.length);
  el('expandLabel').hidden=!(br?.numeric&&br.expanded||r.unexpanded);el('expand').checked=!!r.unexpanded;
  el('meLabel').hidden=!r.hasMe;el('abLabel').hidden=!r.abbrs;el('abbr').value=r.style.abbr||'';el('bridgeLabel').hidden=!r.bridges;
  el('me').value=r.style.me||'';el('bridge').checked=!!r.style.bridge;
- el('bridgeCount').textContent=r.style.bridge&&r.bridges?(r.added+' / '+r.bridges+' か所を反映'):'';
+ el('bridgeCount').textContent=tr(r.style.bridge&&r.bridges?(r.added+' / '+r.bridges+' か所を反映'):'');
 
  const svg=ids.length&&el('mark').checked?acsPreview(r.cdxml,ids):r.svg;
  el('result').src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
@@ -138,7 +138,7 @@ function show(i){
   el('mode').options[4].hidden=!chosen.poses[3];
   el('mode').options[5].hidden=!chosen.poses[4];
   el('compare').disabled=!chosen.target;
-  el('mode').options[0].textContent=chosen.poses[0]&&chosen.poses[0].score<.65?'元画像に合わせる（推定困難）':'元画像に合わせる';
+  el('mode').options[0].textContent=tr(chosen.poses[0]&&chosen.poses[0].score<.65?'元画像に合わせる（推定困難）':'元画像に合わせる');
   el('mode').value=String(chosen.mode);
   // The layout choice is shown only when matching the original is weak.
   el('modeBox').hidden=!!chosen.poses[0]&&chosen.poses[0].score>=.65&&chosen.mode!==-1&&!chosen.poses[3]&&!chosen.poses[4];
@@ -153,7 +153,7 @@ function show(i){
   ['first','second','third'].forEach((id,k)=>{
     el(id).hidden=k>=rows.length||!seen.includes(rows[k]);
     el(id).setAttribute('aria-pressed',String(k===i));
-    el(id).textContent='候補 '+LETTERS[k]+(rows[k]?.edited?'（修正）':'');
+    el(id).textContent=tr('候補 '+LETTERS[k]+(rows[k]?.edited?'（修正）':''));
   });
   // one short line, only when there is something to decide; why A is A stays in the tooltip
   if(rows.length>1){
@@ -222,7 +222,7 @@ async function handle(file,label){
     status('24 MB 以下の PNG、JPEG、WebP、GIF 画像を選択してください。',true);el('reset').disabled=false;return;
   }
   lock(true);status('構造式を読み取っています。');
-  el('message').textContent=ready?'画像を解析中…':'認識モデルを準備中…';
+  el('message').textContent=tr(ready?'画像を解析中…':'認識モデルを準備中…');
   try{
     source=file?URL.createObjectURL(file):samples[label];
     filename=(file?.name||'sample-'+label).replace(/\.[^.]+$/,'').replace(/[^a-zA-Z0-9_ぁ-んァ-ヶ一-龠-]/g,'_').slice(0,70)||'structure';
@@ -240,7 +240,7 @@ async function handle(file,label){
     const add=r=>{if(!rows.some(m=>m.smiles===r.smiles))rows.push(r)};
     for(const [i,pic] of [work,square(work)].entries()){
       try{
-        add(await recognize(pic,()=>{el('message').textContent=i?'別の縮尺で照合中…':'構造を解析中…'}));
+        add(await recognize(pic,()=>{el('message').textContent=tr(i?'別の縮尺で照合中…':'構造を解析中…')}));
       }catch(e){misses++;err=err??e}
     }
     // A third pass with a margin runs after a failure or a disagreement.
@@ -248,7 +248,7 @@ async function handle(file,label){
     const retried=misses>0||rows.length===2;
     if(retried && ready){
       const before=rows.length;
-      el('message').textContent=misses?'余白を加えて読み取りを再試行中…':'候補が異なるため、余白を変えて再確認中…';
+      el('message').textContent=tr(misses?'余白を加えて読み取りを再試行中…':'候補が異なるため、余白を変えて再確認中…');
       let note='追加の読み取りでは照合できませんでした。',extra=null,hitRow=null;
       try{extra=await recognize(square(work,24))}catch(e){misses++;err=err??e}
       if(extra){
@@ -267,7 +267,7 @@ async function handle(file,label){
     // a reading that names every atom comes before one with a label kept as text
     if(rows.some(r=>r.kept?.length)&&rows.some(r=>!r.kept?.length)){rows.sort((a,b)=>!!a.kept?.length-!!b.kept?.length);
       for(const r of rows)if(r.hitRow){const k=rows.indexOf(r.hitRow);r.note=k<0?'':r.note.replace(/候補 [A-C] と一致/,'候補 '+LETTERS[k]+' と一致')}}
-    el('message').textContent='原図の原子の位置を読み取り中…';
+    el('message').textContent=tr('原図の原子の位置を読み取り中…');
     await new Promise(resolve=>setTimeout(resolve,16));
     // A second, independent reading: the structure built from the lines and letters of the drawing alone.
     // It exists only when every mark beside the structure is accounted for (buildFromTrace).
@@ -289,7 +289,7 @@ async function handle(file,label){
     // the candidate that both readings give comes first
     // unless a candidate before it has the same skeleton with more stereocentres (a wedge the drawing reading missed)
     else if(same>0&&!rows.slice(0,same).some(r=>moreCentres(r,built))){rows.unshift(...rows.splice(same,1));builtNote='原図の線と文字から組み立てた構造と一致した候補を A にしました。'}
-    el('message').textContent='原図と結合の位置を照合中…';
+    el('message').textContent=tr('原図と結合の位置を照合中…');
     await new Promise(resolve=>setTimeout(resolve,16));
     place(work,lastTrace);
     // the candidate kept ahead for its stereocentres must also agree with the wedges drawn; otherwise the matching one comes first
@@ -372,10 +372,10 @@ async function handle(file,label){
     for(const r of rows)levelRow(r);
     show(0);
     // a single candidate: a line only when the reading is in doubt and the drawing does not confirm it
-    if(rows.length===1){status((alone||misses)&&!fits(rows[0])?'読み取りが不確かです。原図と見比べてください。':'',true);el('status').title=builtNote;
+    if(rows.length===1){status((alone||misses)&&!fits(rows[0])?'読み取りが不確かです。原図と見比べてください。':'',true);el('status').title=tr(builtNote);
     }
   }catch(e){
-    el('message').textContent='構造を表示できませんでした';
+    el('message').textContent=tr('構造を表示できませんでした');
     status(/[ぁ-ん]/.test(e?.message)?e.message:'読み込みに失敗しました。ZIP をすべて展開し、最新版の Chrome または Edge で開き直してください。',true);
     if(!rows.length&&ready)ready.catch(()=>ready=undefined);
   }finally{ISO_HINT=0;lock(false)}
@@ -547,7 +547,7 @@ async function fromSmiles(built=null){
     const r=built?convertBuilt(rd,built):convert(rd,smi);
     rows=[r];chosen=null;resetCopy();
     el('tabs').hidden=true;
-    el('message').textContent='原図と結合の位置を照合中…';
+    el('message').textContent=tr('原図と結合の位置を照合中…');
     await new Promise(resolve=>setTimeout(resolve,16));
     place(lastWork,lastTrace,null,true);levelRow(rows[0]);show(0);
     status('入力した SMILES の構造を表示しています。');
@@ -641,7 +641,7 @@ function blockTilt(block,at){
 // (a turn of the whole like the one of the slider, which goes back to the angle of the drawing with its reset button;
 // not for chairs and rings in perspective, whose directions carry meaning)
 function levelRow(r){
-  r.level=0;if(r.mode===3||r.style.persp?.length)return;
+  r.level=0;if(r.mode===3||r.style.persp?.some(p=>!p[2]))return;
   const t=blockTilt(r.block,r.mode===4?r.poses[4]?.drawnAt:null);if(!t)return;
   const base=r.base,degree=r.degree;try{applyPose(r,r.block,t);r.base=base;r.degree=wrapAngle((degree||0)+t);r.offset=r.level=t}catch{}}
 function orientView(mode,offset){
@@ -671,10 +671,10 @@ el('copy').onclick=async()=>{
   resetCopy();
   try{
     await navigator.clipboard.writeText(xml);
-    if(chosen?.cdxml===xml)el('copied').textContent='CDXML をコピーしました。ChemDraw で貼り付けてください（構造にならない場合は Edit → Paste Special → MOL/CDXML Text）。';
+    if(chosen?.cdxml===xml)el('copied').textContent=tr('CDXML をコピーしました。ChemDraw で貼り付けてください（構造にならない場合は Edit → Paste Special → MOL/CDXML Text）。');
   }catch{
     if(chosen?.cdxml!==xml)return;
     const box=el('manual');box.hidden=false;box.value=xml;box.focus();box.select();
-    el('copied').textContent='自動コピーが許可されませんでした。選択済みの文字列を Ctrl + C でコピーしてください。';
+    el('copied').textContent=tr('自動コピーが許可されませんでした。選択済みの文字列を Ctrl + C でコピーしてください。');
   }
 };

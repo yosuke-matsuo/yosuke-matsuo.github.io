@@ -642,6 +642,42 @@ function cleanGraph(t){
     for(const v of ends){const [w]=[...adj[v]];nodes[id].tips.set(w,{x:nodes[v].x,y:nodes[v].y});
       const back=crosses(nodes[v],{x:b.x+b.w/2,y:b.y+b.h/2});del(v);link(id,w);if(back)behind.push([w,id])}
   }
+  // A ring drawn at a slant (the pyridine of a complex seen from the side): the short bond from its last atom to the N hardly
+  // shows between the corner and the letter. An N with one bond, and a line end five bonds on right beside the letter, close a
+  // six-membered ring. (The inner line of the double bond at that corner may hang on it: it goes to the second lines.)
+  function closeRings(){
+    for(const lab of t.labels){if(lab.text!=='N'||lab.boxes.length!==1)continue;const b=lab.boxes[0],id=nodes.findIndex((n,i)=>alive[i]&&n.kind==='label'&&n.lab===lab);
+      if(id<0||adj[id].size!==1)continue;const gap=p=>Math.hypot(Math.max(b.x-p.x,0,p.x-b.x-b.w),Math.max(b.y-p.y,0,p.y-b.y-b.h));
+      const far=new Map([[id,0]]),st=[id];for(const v of st)for(const w of adj[v])if(!far.has(w)){far.set(w,far.get(v)+1);st.push(w)}
+      const leaf=(v,w)=>adj[w].size===1&&nodes[w].kind==='pt'&&tdist(nodes[v],nodes[w])<.8*L;
+      const at=[...far].filter(([v,d])=>d===5&&nodes[v].kind==='pt'&&gap(nodes[v])<.7*cap&&(adj[v].size===1||adj[v].size===2&&[...adj[v]].some(w=>far.get(w)===6&&leaf(v,w)))).map(([v])=>v);
+      if(at.length!==1)continue;const v=at[0];
+      for(const w of [...adj[v]])if(far.get(w)===6){seconds.push([{x:nodes[v].x,y:nodes[v].y},{x:nodes[w].x,y:nodes[w].y}]);del(w)}
+      nodes[id].from=[...(nodes[id].from||[]),v];link(id,v);(nodes[id].closed??=new Set()).add(v)}}
+  // The bonds of a metal to the letters around it are short: a dash, two or three marks of a hashed bond or a small wedge in the
+  // gap between the two labels. Each mark belongs to the letter whose line from the metal runs through it. Returns
+  // {m, x: the nodes of the metal and the other label, kind: line, hash or wedge, narrow, seg: the gap, marks}.
+  function metalBonds(){
+    const out=[];if(!t.weak)return out;
+    const gapTo=(bs,p)=>Math.min(...bs.map(b=>Math.hypot(Math.max(b.x-p.x,0,p.x-b.x-b.w),Math.max(b.y-p.y,0,p.y-b.y-b.h))));
+    const nodeFor=(lab,k)=>{let i=nodes.findIndex((n,v)=>alive[v]&&n.kind==='label'&&n.lab===lab);if(i<0){const b=lab.boxes[k];nodes.push({x:b.x+b.w/2,y:b.y+b.h/2,kind:'label',el:lab.text[k],text:lab.text,touch:lab.text[k],lab,from:[]});adj.push(new Set());alive.push(true);i=nodes.length-1}return i};
+    for(const lab of t.labels){if(!TRACE_METAL.test(lab.text))continue;
+      const bs=lab.boxes,x0=Math.min(...bs.map(b=>b.x)),x1=Math.max(...bs.map(b=>b.x+b.w)),y0=Math.min(...bs.map(b=>b.y)),y1=Math.max(...bs.map(b=>b.y+b.h)),M={x:(x0+x1)/2,y:(y0+y1)/2},to=[];
+      for(const o of t.labels){if(o===lab||TRACE_METAL.test(o.text))continue;const k=[...o.text].findIndex(ch=>'ONSPFBIC'.includes(ch)),b=o.boxes[Math.max(0,k)];if(k<0||b.h<.7*cap)continue;
+        const P={x:b.x+b.w/2,y:b.y+b.h/2},d=tdist(M,P);if(d>2*L)continue;
+        const ux=(P.x-M.x)/d,uy=(P.y-M.y)/d,out=(l,e,s)=>{let q=e;while(q<d&&q>0&&gapTo(l,{x:M.x+ux*q,y:M.y+uy*q})<1)q+=s;return q},lo=out(bs,1,1),hi=out(o.boxes,d-1,-1);
+        if(hi-lo>=.1*L)to.push({o,k,ux,uy,lo,hi,marks:[]})}
+      for(const m of t.blobs||[]){if(m.len>.6*L)continue;let best=null;for(const e of to){const al=(m.x-M.x)*e.ux+(m.y-M.y)*e.uy,off=Math.abs((m.x-M.x)*e.uy-(m.y-M.y)*e.ux);
+          if(al>e.lo-.1*L&&al<e.hi+.1*L&&off<.14*L&&(!best||off<best.off))best={e,off,al}}
+        if(best)best.e.marks.push({m,al:best.al})}
+      for(const e of to){if(!e.marks.length)continue;
+        const m=nodeFor(lab,0),x=nodeFor(e.o,e.k),n=e.hi-e.lo,at=u=>({x:M.x+e.ux*u,y:M.y+e.uy*u}),seg=[at(e.lo),at(e.hi)];nodes[m].x=M.x;nodes[m].y=M.y;link(m,x);
+        // one mark: a plain line, or a wedge when it is much wider than a line, wider toward one end
+        const w=u=>{const p=at(u);let c=0;for(let q=-Math.round(.2*L);q<=.2*L;q++){const X=Math.round(p.x-e.uy*q),Y=Math.round(p.y+e.ux*q);if(t.weak[Y*t.W+X])c++}return c};
+        const us=[];for(let u=e.lo+1;u<e.hi;u++)if(w(u))us.push(u);const wa=us.length?w(us[us.length*.2|0]):0,wb=us.length?w(us[us.length*.8|0]):0;
+        const kind=e.marks.length>=2?'hash':Math.max(wa,wb)>.14*L&&Math.abs(wa-wb)>.05*L?'wedge':'line';
+        out.push({m,x,kind,narrow:kind==='wedge'&&wa>wb?x:m,seg,marks:e.marks.map(q=>q.m)})}}
+    return out}
   shortBonds();paleBonds();
   // bridges (a straight bridge over a line drawn across the gap is a bond behind another one, drawn with a white gap)
   for(;;){
@@ -702,8 +738,9 @@ function cleanGraph(t){
       const cx=(Math.max(...xs)+Math.min(...xs))/2,cy=(Math.max(...ys)+Math.min(...ys))/2;
       const near=(t.labels||[]).some(l=>l.boxes.some(b=>Math.hypot(Math.max(b.x-cx,0,cx-b.x-b.w),Math.max(b.y-cy,0,cy-b.y-b.h))<.8*cap));
       if(near)comp.forEach(j=>{alive[j]=false;for(const o of adj[j])adj[o].delete(j);adj[j].clear()})}}
+  closeRings();const metals=metalBonds();
   const waves=t.mask?wavyBonds(t,nodes,adj,alive,L):[];
-  return {nodes,adj,alive,L,seconds,behind,waves};
+  return {nodes,adj,alive,L,seconds,behind,waves,metals};
 }
 // A wavy bond is traced along its swings, and the atoms at its ends come out inside the wave: the bond looks far too short.
 // Each end is set where the lines of its other two bonds meet, when the ink between the two places then swings from side to
@@ -1271,6 +1308,10 @@ function tracedPoseAs(r,t,sigma){
   // the drawn H atoms join the structure before the bond styles are read, so that a wedge or a hash to H is kept as drawn
   hs.forEach((h,i)=>{const k=g.types.length;g.types.push('H');g.adj.push([h.atom]);g.adj[h.atom].push(k);g.bonds.push([h.atom,k]);f.set(k,h.node)});
   const drawn=bondStyles(t,g,f,skipped,N,G.L,poseFine);
+  // the wedges and hashed bonds of a metal show the depth of the complex: kept for the drawing (added to persp below)
+  const metalStyle=[],metalBond=new Set();
+  g.bonds.forEach(([a,b],k)=>{const p=f.get(a),q=f.get(b),e=(G.metals||[]).find(e=>e.m===p&&e.x===q||e.m===q&&e.x===p);if(!e)return;drawn.delete(k);metalBond.add(k);
+    if(e.kind!=='line'){const from=e.narrow===p?a:b;metalStyle.push([from,from===a?b:a,e.kind])}});
   g.bonds.forEach(([a,b],k)=>{if(covered.has(a)||covered.has(b))return;const na=f.get(a),nb=f.get(b);if(na===undefined||nb===undefined)return;
     const e=hashEdge.get(ekey(na,nb));if(e)drawn.set(k,{kind:'hash',narrow:e.from===na?a:b,...(e.flat?{flat:true}:{})})});
   // a bond whose ink swings along its full length is wavy, also where a blurred picture lets its swings look like dashes
@@ -1293,7 +1334,7 @@ function tracedPoseAs(r,t,sigma){
     const l=Math.hypot(B.x-A.x,B.y-A.y),px=-(B.y-A.y)/l,py=(B.x-A.x)/l,offs=side?[0,.05,-.05,.1,-.1].map(v=>v*G.L):[0];
     let on=0,k=0;for(let i=0;i<=6;i++){const u=s0+(s1-s0)*i/6,x=A.x+(B.x-A.x)*u,y=A.y+(B.y-A.y)*u;k++;if(offs.some(o=>ink(x+px*o,y+py*o)))on++}
     total++;if(on/k>=.6)onInk++};
-  g.bonds.forEach(([a,b],bi)=>{if(!skipped.has(a)&&!skipped.has(b)&&!unread.has(a)&&!unread.has(b)&&!['hash','wavy'].includes(drawn.get(bi)?.kind)&&!stackEdge.has(ekey(f.get(a),f.get(b))))onLine(a,b)});
+  g.bonds.forEach(([a,b],bi)=>{if(!skipped.has(a)&&!skipped.has(b)&&!unread.has(a)&&!unread.has(b)&&!['hash','wavy'].includes(drawn.get(bi)?.kind)&&!stackEdge.has(ekey(f.get(a),f.get(b)))&&!metalBond.has(bi))onLine(a,b)});
   // an alkyne run drawn in line: the line between its two outer neighbours
   for(const run of lin){const p=run[0],q=run[run.length-1];if(!skipped.has(p)&&!skipped.has(q))onLine(p,q)}
   if(!total||onInk/total<.85)return (poseWhy='p6',null);
@@ -1528,6 +1569,7 @@ function tracedPoseAs(r,t,sigma){
     const seen=cipMap(r.rd,firstStereo(v).join('\n'));
     if([...seen].some(([atom,label])=>label!=='(?)'&&ref.get(atom)!==label))perspWarn=true;
   }
+  persp.push(...metalStyle);
   let block=firstStereo(l).join('\n');
   // with the configuration as drawn, the structure is the candidate with only those centres inverted
   if(opened.length&&!drawnStereo)drawnStereo=[];
@@ -2463,6 +2505,7 @@ function nSub(raw){
     if(m&&N_SUBS.includes(m[1])&&EXPANSIONS[m[1]])return {name:m[1],count:m[2]?2:1}}
   return null}
 const VALENCE_OF={O:2,S:2,N:3};
+const TRACE_METAL=/^(Mg|Al|Ti|Cr|Mn|Fe|Co|Ni|Cu|Zn|Ga|Zr|Ru|Rh|Pd|Ag|Cd|Os|Ir|Pt|Au|Hg)$/;
 function buildFromTrace(t,rd){
   buildWhy='';
   if(!t)return null;
@@ -2526,8 +2569,13 @@ function buildFromTrace(t,rd){
       const a=at(p,-ux,-uy),b=at(q,ux,uy);if(!a||!b||a===b)return;
       const i=labelNode(a),j=labelNode(b),k=Math.min(i,j)+','+Math.max(i,j);link(i,j);between.set(k,Math.min(3,(between.get(k)||0)+1));labSeg.push([p,q])})}
   // hashed wedges join the atom at the narrow end to the atom or label at the wide end
-  const hashed=new Map(),hashSeg=[];
-  for(const h of hashes){
+  const hashed=new Map(),hashSeg=[],fixed0=new Set();
+  // (the bonds of a metal to the letters around it, read with the lines)
+  const metalWedge=new Map(),metalMarks=new Set();
+  for(const e of G.metals){const key=Math.min(e.m,e.x)+','+Math.max(e.m,e.x);if(gone.has(N[e.m].lab)||gone.has(N[e.x].lab))continue;
+    hashSeg.push({narrow:e.seg[0],wide:e.seg[1],blobs:[]});e.marks.forEach(m=>metalMarks.add(m));
+    if(e.kind==='hash')hashed.set(key,e.m);else{fixed0.add(key);if(e.kind==='wedge')metalWedge.set(key,e.narrow)}}
+  for(const h of hashes){if(h.blobs.length&&h.blobs.every(i=>metalMarks.has(t.blobs[i])))continue;
     const end=(p,q)=>{let best=null;const ux=(p.x-q.x),uy=(p.y-q.y),ul=Math.hypot(ux,uy)||1;
       // (not the ends of a short loose line: a dash of the same row read as a line)
       const dash=i=>{if(G.adj[i].size!==1)return false;const [j]=[...G.adj[i]];return G.adj[j].size===1&&tdist(N[i],N[j])<.3*L};
@@ -2570,7 +2618,7 @@ function buildFromTrace(t,rd){
     link(a,b);hashed.set(a<b?a+','+b:b+','+a,a);hashSeg.push(h);
   }
   // groups written as one label (CO2H, OMe): the first atom takes the bond, the others are added beside it
-  const fixed=new Map(between),charge=new Map(),fragOf=new Map();
+  const fixed=new Map([...between,...[...fixed0].map(k=>[k,1])]),charge=new Map(),fragOf=new Map();
   for(const [lab,i] of nodeOf){if(gone.has(lab)||!G.alive[i])continue;const raw=textOf.get(lab),fr=isoAt(raw,N[i])?TRACE_ISO:TRACE_FRAGS[raw]||TRACE_FRAGS[raw.replace(/o/g,'O')]||groupFrag(rd,raw)||genericFrag(raw);
     if(!fr){
       // N with one or two groups and its other bonds drawn: the label becomes N, each group joins it
@@ -2722,7 +2770,7 @@ function buildFromTrace(t,rd){
   // porphyrin complex): the N gives its lone pair, a dative bond N→centre, left out of the bond counts below
   // (Si, Ge and Sn with five or six bonds keep them all, the centre charged −1 or −2 and each N of four bonds +1, as RDKit
   // checks their valence)
-  const METAL=/^(Mg|Al|Ti|Cr|Mn|Fe|Co|Ni|Cu|Zn|Ga|Zr|Ru|Rh|Pd|Ag|Cd|Os|Ir|Pt|Au|Hg)$/,dative=new Set();
+  const METAL=TRACE_METAL,dative=new Set();
   {const own=types.map(()=>0);bonds.forEach(([a,b],k)=>{if(!METAL.test(types[a])&&!METAL.test(types[b])){own[a]+=order[k];own[b]+=order[k]}});
     bonds.forEach(([a,b],k)=>{const [m,x]=METAL.test(types[a])?[a,b]:[b,a];if(!METAL.test(types[m])||types[x]!=='N'||order[k]!==1||hcount[x])return;
       if(own[x]>=3)dative.add(k)})}
@@ -2758,6 +2806,7 @@ function buildFromTrace(t,rd){
   const flags=new Map();
   bonds.forEach(([a,b],k)=>{const from=hashed.get(pk(a,b));if(from!==undefined){drawn.set(k,{kind:'hash',narrow:id.get(from)})}});
   for(const [k,d] of [...drawn]){const [a,b]=bonds[k];if(N[part[a]].kind==='frag'||N[part[b]].kind==='frag'||between.has(pk(a,b)))drawn.delete(k)}
+  bonds.forEach(([a,b],k)=>{const from=metalWedge.get(pk(a,b));if(from!==undefined)drawn.set(k,{kind:'wedge',narrow:id.get(from)})});
   // a bond that widens toward one end, but not clearly enough for a wedge
   if([...drawn].some(([k,d])=>d.kind==='unsure'&&order[k]===1)){if(buildStop('unclear wedge'))return null}
   for(const [k,d] of drawn){if(order[k]!==1||(d.kind!=='wedge'&&d.kind!=='hash'))continue;

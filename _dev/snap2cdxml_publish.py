@@ -49,15 +49,17 @@ if old not in n:
 notice.write_text(n.replace(old, 'embedded in assets/molparser-mobile-v2.js and\nassets/molparser-mobile-v2-write.js are'),
                   encoding='utf8')
 
-page = out / 'index.html'
-h = page.read_text(encoding='utf8')
-tag = '<script defer src="assets/molparser-mobile-v2.js"></script>'
-if h.count(tag) != 1:
-    raise SystemExit('model script tag not found')
-h = h.replace(tag, tag + '<script defer src="assets/molparser-mobile-v2-write.js"></script>')
-h = re.sub(r'src="assets/([a-z0-9-]+\.js)"', lambda m: f'src="assets/{m.group(1)}?v={version}"', h)
-h = re.sub(r'\?v=\d{8}-\d+', '?v=' + version, h)
-page.write_text(h, encoding='utf8')
+# the Japanese page and the English page use the same assets
+for name, up in (('index.html', ''), ('en/index.html', '../')):
+    page = out / name
+    h = page.read_text(encoding='utf8')
+    tag = f'<script defer src="{up}assets/molparser-mobile-v2.js"></script>'
+    if h.count(tag) != 1:
+        raise SystemExit('model script tag not found: ' + name)
+    h = h.replace(tag, tag + f'<script defer src="{up}assets/molparser-mobile-v2-write.js"></script>')
+    h = re.sub(rf'src="{re.escape(up)}assets/([a-z0-9-]+\.js)"', lambda m: f'src="{up}assets/{m.group(1)}?v={version}"', h)
+    h = re.sub(r'\?v=\d{8}-\d+', '?v=' + version, h)
+    page.write_text(h, encoding='utf8')
 
 big = [p.name for p in out.rglob('*') if p.is_file() and p.stat().st_size >= LIMIT]
 if big:

@@ -212,14 +212,14 @@ el('applyPoints').onclick=()=>{
  if(draft.drag)return;
  const bonds=pairs(),u=bonds.length?typical({points:p,bonds}):1,index=rows.indexOf(chosen);
  if(u<.1||!draft.loose&&!safeGeometry({bonds},p,u)){
-   el('editMsg').textContent='原子の重なり、結合の交差、極端な長さがないか確認してください。';return;
+   el('editMsg').textContent=tr('原子の重なり、結合の交差、極端な長さがないか確認してください。');return;
  }
  // A changed structure becomes the candidate on display once RDKit accepts it; otherwise only the layout changes.
  if(editKey(mol)!==draft.key){
    try{const row=editedRow(chosen,mol,p);if(chosen.level&&chosen.offset===chosen.level)levelRow(row);else row.level=0;rows[index]=row;panel.close();show(index)}
    catch(e){
      if(e.atom>=0)select({a:mol.atoms[e.atom]});
-     el('editMsg').textContent=/[ぁ-ん]/.test(e?.message)?e.message:'構造を確認できないため反映できません。';
+     el('editMsg').textContent=tr(/[ぁ-ん]/.test(e?.message)?e.message:'構造を確認できないため反映できません。');
    }
    return;
  }
@@ -234,7 +234,7 @@ el('applyPoints').onclick=()=>{
    panel.close();show(index,confirmed);
    if(confirmed)status('修正した配置を反映しました。立体結合の向きを確認してください。');
  }catch{
-   el('editMsg').textContent='立体化学を含む元の構造と一致しないため反映できません。位置を戻してください。';
+   el('editMsg').textContent=tr('立体化学を含む元の構造と一致しないため反映できません。位置を戻してください。');
  }
 };
 // ---- structure edits: each is one undo step ----
@@ -244,7 +244,7 @@ function change(act){
    // nothing is changed; the choice stays
    const i=draft.mol.atoms.indexOf(draft.sel?.a),j=draft.mol.bonds.indexOf(draft.sel?.b);
    restore(draft.undo.pop());if(i>=0||j>=0)select(i>=0?{a:draft.mol.atoms[i]}:{b:draft.mol.bonds[j]});
-   el('editMsg').textContent=/[ぁ-ん]/.test(e?.message)?e.message:'この変更はできません。';return;
+   el('editMsg').textContent=tr(/[ぁ-ん]/.test(e?.message)?e.message:'この変更はできません。');return;
  }
  showSel();renderOverlay();
 }
@@ -274,7 +274,7 @@ function setElement(s){const a=draft.sel?.a;if(a&&(a.gen||a.s!==s))change(()=>{e
 function setCharge(c){const a=draft.sel?.a;if(a&&a.c!==c)change(()=>{editTouch(draft.mol,draft.mol.atoms.indexOf(a));a.c=c})}
 function setLabel(){
  const a=draft.sel?.a,kind=editLabel(el('labelText').value);if(!a)return;
- if(!kind){el('editMsg').textContent='この略号には対応していません。元素記号、R1 などの可変基、OMe・Ph などの略号を入力してください。';return}
+ if(!kind){el('editMsg').textContent=tr('この略号には対応していません。元素記号、R1 などの可変基、OMe・Ph などの略号を入力してください。');return}
  if(kind.el)return setElement(kind.el);
  change(()=>{
    const m=draft.mol;
