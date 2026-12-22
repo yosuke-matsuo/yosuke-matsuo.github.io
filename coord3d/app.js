@@ -646,6 +646,7 @@ function renderReport() {
     else if (x.kind === 'ciName') strong.push(t.warnCiName(label(x.structure)));
     else if (x.kind === 'missingCenters') strong.push(t.warnMissingCenters(x.line, x.text));
     else if (x.kind === 'minusLost') strong.push(t.warnMinusLost(x.line, x.count));
+    else if (x.kind === 'orderUnsure') strong.push(t.warnOrderUnsure(x.count, x.line));
     else if (x.kind === 'symbolsMissing') strong.push(t.warnSymbolsMissing(x.count, x.line));
     else if (x.kind === 'tablePartial') strong.push(t.warnTablePartial(x.line));
     else if (x.kind === 'pageSymbol') strong.push(t.warnPageSymbol(x.line, x.text, x.symbol));

@@ -1904,47 +1904,49 @@ function splitLetterNames(sign) {
 // line, then a line "y z" for each further row; or all x, all y and the first z in one line, then a line for each further z
 // (there the first y may come right after the first x: the order in which the atoms are bonded is taken, and none when both or
 // neither fit). The symbol of the last atom may stand after the values, before the page number. Blocks whose symbols and values
-// do not match in number are left as they are. missing: rows of values with no symbols, in a text with such blocks.
+// do not match in number are left as they are. unsure: rows whose order is not certain, not read. missing: rows of values with no symbols, in a text with such blocks.
 const reBlockValue = new RegExp(`^[+\\-${MINUS_CLASS}]?\\d{1,3}\\.\\d{3,}$`), reBlockHint = /(?:\b[A-Z][a-z]?\s+){5}[+\-\u2212]?\d+\.\d{3}/;
-// (near: rows of atoms above and below the block, which its atoms may be bonded to)
-function blockFits(rows, near, only) {
-  const all = [...rows, ...near], p = all.map(r => r.slice(1).map(v => +v.replace(/^[^\d.+-]/, '-'))), z = all.map(r => elementOf(r[0]).z);
-  return [1, BOHR].some(f => {
-    let bonded = 0;
-    const of = only || rows.map((_, i) => i);
-    for (const i of of) {
-      let found = false;
-      for (let j = 0; j < all.length; j++) {
-        if (j === i) continue;
-        const d = Math.hypot(p[i][0] - p[j][0], p[i][1] - p[j][1], p[i][2] - p[j][2]) * f, r = covalentRadius(z[i]) + covalentRadius(z[j]);
-        if (d <= 0.6 * r) { if (j < rows.length) return false; } else if (d <= 1.2 * r) found = true;
-      }
-      if (found) bonded++;
-    }
-    return bonded >= (only ? 1 : 0.7) * of.length;
-  });
-}
+// The rows of a block, or null when they are not certain. near: rows of atoms above and below it, which its atoms may be bonded
+// to. A set of rows with several possible orders keeps those in which every atom is bonded to an atom of the block or of near
+// (in any order still possible for the other sets) and none is too close to a certain one; at the end one must be left.
 function rowsOfBlock(symbols, lines, near) {
-  const rows = [], unsure = [], at = () => symbols[rows.length], add = v => rows.push([at(), ...v]);
+  const spans = []; let count = 0;
+  const add = ways => { spans.push(ways.map(w => w.map((v, k) => [symbols[count + k], ...v]))); count += ways[0].length; };
   for (let i = 0; i < lines.length; i++) {
-    const l = lines[i], m = l.length, next = (n, size) => i + n <= lines.length - 1 && lines.slice(i + 1, i + 1 + n).every(x => x.length === size) ? lines.slice(i + 1, i + 1 + n) : null;
-    if (m === 3) { add(l); continue; }
+    const l = lines[i], m = l.length, next = (n, size) => i + n < lines.length && lines.slice(i + 1, i + 1 + n).every(x => x.length === size) ? lines.slice(i + 1, i + 1 + n) : null;
+    if (m === 3) { add([[l]]); continue; }
     if (m < 4) return null;
     const pairs = next(m - 3, 2), ones = m % 2 ? next((m - 3) / 2, 1) : null;
-    if (pairs) { const yz = [l.slice(-2), ...pairs]; yz.forEach((v, k) => add([l[k], ...v])); i += pairs.length; continue; }
+    if (pairs) { add([[l.slice(-2), ...pairs].map((v, k) => [l[k], ...v])]); i += pairs.length; continue; }
     if (!ones) return null;
-    const n = (m - 1) / 2, z = [l[m - 1], ...ones.map(x => x[0])], from = rows.length;
-    unsure.push({ from, n, ways: [z.map((v, k) => [l[k], l[n + k], v]), z.map((v, k) => k ? [l[k + 1], l[n + k], v] : [l[0], l[1], v])] });
-    z.forEach((v, k) => add([l[k], l[n + k], v])); i += ones.length;
+    const n = (m - 1) / 2, z = [l[m - 1], ...ones.map(x => x[0])];
+    add([z.map((v, k) => [l[k], l[n + k], v]), z.map((v, k) => k ? [l[k + 1], l[n + k], v] : [l[0], l[1], v])]); i += ones.length;
   }
-  if (rows.length !== symbols.length) return null;
-  for (const u of unsure) {
-    const known = rows.filter((_, k) => !unsure.some(x => x !== u && k >= x.from && k < x.from + x.n) && (k < u.from || k >= u.from + u.n));
-    const fit = u.ways.map(w => w.map((v, k) => [symbols[u.from + k], ...v])).filter(w => blockFits([...w, ...known], near, w.map((_, k) => k)));
-    if (fit.length !== 1) return null;
-    fit[0].forEach((r, k) => { rows[u.from + k] = r; });
-  }
-  return blockFits(rows, near) ? rows : null;
+  if (count !== symbols.length) return null;
+  const place = r => ({ z: elementOf(r[0]).z, p: r.slice(1).map(v => +v.replace(/^[^\d.+-]/, '-')), r }), around = near.map(place);
+  const found = [1, BOHR].map(f => {
+    const far = (a, b) => Math.hypot(a.p[0] - b.p[0], a.p[1] - b.p[1], a.p[2] - b.p[2]) * f / (covalentRadius(a.z) + covalentRadius(b.z));
+    const sets = spans.map(ways => ways.map(w => w.map(place)));
+    for (let changed = true; changed;) {
+      changed = false;
+      for (const [q, ways] of sets.entries()) {
+        if (ways.length < 2) continue;
+        const others = sets.filter((_, k) => k !== q), sure = others.filter(x => x.length === 1).flatMap(x => x[0]), any = [...around, ...others.flat(2)];
+        const kept = ways.filter(w => w.every(a => !sure.some(b => far(a, b) <= 0.7) && !w.some(b => b !== a && far(a, b) <= 0.7) && (any.some(b => { const d = far(a, b); return d > 0.7 && d <= 1.2; }) || w.some(b => b !== a && far(a, b) <= 1.2))));
+        if (!kept.length) return null;
+        if (kept.length < ways.length) { sets[q] = kept; changed = true; }
+      }
+    }
+    if (sets.some(x => x.length > 1)) return null;
+    const rows = sets.flatMap(x => x[0]); let bonded = 0;
+    for (const a of rows) {
+      let has = false;
+      for (const b of rows) if (b !== a) { const d = far(a, b); if (d <= 0.6) return null; if (d <= 1.2) has = true; }
+      if (has || around.some(b => { const d = far(a, b); return d > 0.6 && d <= 1.2; })) bonded++;
+    }
+    return bonded >= (spans.some(x => x.length > 1) ? 1 : 0.7) * rows.length ? rows.map(x => x.r) : null;
+  });
+  return found[0] || found[1];
 }
 function rebuildColumnBlocks(sign) {
   const text = sign.out.join('\n');
@@ -1973,6 +1975,8 @@ function rebuildColumnBlocks(sign) {
         const two = end < w.length && /^(S\d{1,3})(S\d{1,3})$/.exec(w[end].t); if (two) edits.push({ from: w[end].at, to: w[end].end, text: `\n${two[1]}\n${two[2]}\n` });
       }
     }
+    // (rows and columns mixed, whose order is not certain: not read)
+    if (symbols.length >= 5 && n === symbols.length && edits.every(e => e.from !== w[i].at) && lines.some(l => l.length === 3) && lines.some(l => l.length > 3)) edits.push({ from: w[i].at, to: w[end - 1].end, text: '\n', unsure: n });
     if (symbols.length > 1 && edits.every(e => e.from !== w[i].at)) other++;
     // (the text ends with the values: the symbol of the last atom, which stood after them, was not copied)
     if (n === symbols.length + 1 && symbols.length >= 5 && end === w.length && lines[lines.length - 1].length === 3) cut = { i, end, symbols, lines };
@@ -1989,18 +1993,19 @@ function rebuildColumnBlocks(sign) {
   // (the other rows of such a copy: each on a line of its own)
   for (const x of single) edits.push({ from: w[x.i].at, to: w[x.i + 3].end, rows: [x.row], single: true });
   edits.sort((a, b) => a.from - b.from);
-  const out = [], origin = [], blocks = [], missing = []; let cur = '', line = 0, started = 0, pos = 0;
+  const out = [], origin = [], blocks = [], missing = [], unsure = []; let cur = '', line = 0, started = 0, pos = 0;
   const flush = next => { out.push(cur); origin.push(sign.origin[started]); cur = ''; started = next; };
   const copy = to => { const parts = text.slice(pos, to).split('\n'); parts.forEach((x, k) => { if (k) { line++; flush(line); } cur += x; }); pos = to; };
   for (const e of edits) {
     copy(e.from);
+    if (e.unsure) unsure.push({ line: sign.origin[line], count: e.unsure });
     if (e.missing) missing.push({ line: sign.origin[line], count: e.missing });
     if (e.rows) { if (!e.single) blocks.push({ line: sign.origin[line], atoms: e.rows.length }); if (cur.trim()) flush(line); for (const r of e.rows) { cur = r.join(' '); flush(line); } }
     else { e.text.split('\n').forEach((x, k) => { if (k) flush(line); cur += x; }); }
     line += text.slice(e.from, e.to).split('\n').length - 1; started = line; pos = e.to;
   }
   copy(text.length); flush(line);
-  return { ...sign, out, origin, blocks, missing };
+  return { ...sign, out, origin, blocks, missing, unsure };
 }
 
 // Rows of structures side by side ("C x y z C x y z C x y z") (three rows or more, each of one element) whose last rows were copied with line breaks inside them
@@ -2076,6 +2081,7 @@ function parseFlow(raw, options, twice, sign, flow) {
     // (signs that were put back without being in the text: to be checked)
     if (sign.lost) { const line = twice.origin[sign.lostAt] + 1; r.fixes.push({ line, kind: 'minusLost', text: `${sign.lost}` }); r.notices.push({ kind: 'minusLost', line, count: sign.lost }); }
   }
+  if (sign.unsure?.length) r.notices.push({ kind: 'orderUnsure', line: twice.origin[sign.unsure[0].line] + 1, count: sign.unsure.reduce((n, b) => n + b.count, 0) });
   if (sign.missing?.length) r.notices.push({ kind: 'symbolsMissing', line: twice.origin[sign.missing[0].line] + 1, count: sign.missing.reduce((n, b) => n + b.count, 0) });
   for (const g of zero.gaps) r.notices.push({ kind: 'missingCenters', line: s0(g.line - 1) + 1, text: g.text });
   for (const g of center.gaps) r.notices.push({ kind: 'missingCenters', line: z0(two.origin[g.line - 1]) + 1, text: g.text });

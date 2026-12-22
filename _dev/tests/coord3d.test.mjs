@@ -3439,6 +3439,10 @@ test('pages copied as all symbols, then all values: rows, columns within the val
   // the first page without its symbols: not read, and reported with the number of rows; so is the last atom when its symbol is missing
   const cut = parseCoordinates('C ' + lines(all.slice(0, 10).map(row)) + ` Downloaded from example.org C${' '.repeat(18)}S40 ${rowWith(moved[0])} ` + syms(moved.slice(1, 7)) + lines(moved.slice(1, 8).map(row)) + ` H${' '.repeat(18)}S41`);
   assert.deepEqual(got(cut), sorted(moved.slice(0, 8))); assert.deepEqual(cut.notices.filter(n => n.kind === 'symbolsMissing').map(n => n.count), [10]);
+  // an order that is not certain (two H far from the others, bonded in neither order): not read, and reported
+  const lone = [...rest.slice(0, 5), ['H', 20, 21, 22], ['H', 30, 31, 32]], odd = [[20, 30, 21, 31, 22].map(num).join('    '), num(32)];
+  const no = parseCoordinates(head + syms(lone) + lines([...rest.slice(0, 5).map(row), ...odd]) + ' S49S50');
+  assert.deepEqual(no.notices.filter(n => n.kind === 'orderUnsure').map(n => n.count), [7]); assert.ok(no.structures.every(s => s.atoms.length <= 2));
   // numbers of symbols and values that do not match: no atoms made up
   assert.ok(!parseCoordinates(head + syms(rest.slice(0, -3)) + lines(rest.map(row))).fixes.some(f => f.kind === 'symbolBlock'));
 });
