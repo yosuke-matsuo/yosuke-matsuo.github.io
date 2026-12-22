@@ -1171,10 +1171,12 @@ function splitCenterRows(lines) {
     const t = raw.flatMap(w => { const g = /^([+\-\u2212]?\d+\.\d{2,})(S\d{1,4})$/.exec(w); return g ? [g[1], g[2]] : [w]; })
       .flatMap(w => reGluedMinus.test(w) ? w.split(new RegExp(`(?=[-${MINUS_CLASS}]\\d)`)) : [w]);
     const tables = [];
+    // (a center number still missing in the rows so far, or the one after the highest: the columns of a page may take turns)
+    const nextOf = (rows, c) => { const have = (rows || []).map(r => +r[0]); return have.length >= 4 && !have.includes(c) && c <= Math.max(...have) + 1; };
     const isRow = k => k + 4 < t.length && /^\d{1,5}$/.test(t[k]) && /^\d{1,3}$/.test(t[k + 1]) && +t[k + 1] >= 1 && +t[k + 1] <= 118 && [2, 3, 4].every(c => reCenterValue.test(t[k + c]) || t[k + c] === '0') && [2, 3, 4].filter(c => t[k + c] !== '0').length >= 2
       // (a value after them: a row with the atomic type, "8 1 0 x y z")
       // (but the last row of a table may have the values of other text after it)
-      && (!reCenterValue.test(t[k + 5] || '') || (t[k + 2] !== '0' && tables.length > 0 && tables[tables.length - 1].rows.length >= 4 && +t[k] === +tables[tables.length - 1].rows.at(-1)[0] + 1));
+      && (!reCenterValue.test(t[k + 5] || '') || (t[k + 2] !== '0' && nextOf(tables[tables.length - 1]?.rows, +t[k])));
     // each table keeps the text before it (its heading) and the text between its rows (a page line), put after its rows
     let pend = [], k = 0;
     while (k < t.length) {

@@ -3219,7 +3219,8 @@ test('review 4: text after a run-on Gaussian table does not make it a damaged ta
     const r = parseCoordinates(table + after);
     assert.deepEqual([r.structures.map(s => analyze(s).formula), r.notices.some(n => n.kind === 'tablePartial')], [['H2O'], false], after);
   }
-  assert.equal(analyze(one(`mol-1 Center Number Atomic Number X Y Z ${ATOMS4.map((a, k) => `${k + 1} ${{ C: 6, O: 8, H: 1 }[a[0]]} ${xyz4(a)}`).join(' ')} 0.123456 (Hartree/Particle)`)).formula, 'C2H6O');
+  const centers = ATOMS4.map((a, k) => `${k + 1} ${{ C: 6, O: 8, H: 1 }[a[0]]} ${xyz4(a)}`);
+  for (const order of [[0, 1, 2, 3, 4, 5, 6, 7, 8], [0, 5, 1, 6, 2, 7, 3, 8, 4]]) for (const after of ['0.123456 (Hartree/Particle)', '12.3456 23.4567', 'E = -76.4']) same(one(`mol-1 Center Number Atomic Number X Y Z ${order.map(k => centers[k]).join(' ')} ${after}`), ATOMS4);
   const Z = { C: 6, O: 8, H: 1 }, six = ATOMS4.map((a, k) => `${k + 1} ${Z[a[0]]} 0 ${xyz4(a)}`), stamp = 'Downloaded from example.org on 21 December 2026 S71';
   const bad = ['ethanol Standard orientation', six.slice(0, 4).join(' '), stamp, six[4].replace('-1.0500', '-1.O5OO'), six.slice(5).join(' ')].join(' ');
   assert.deepEqual(list4(bad), []); assert.ok(has4(bad, 'tablePartial'));
