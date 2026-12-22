@@ -14,6 +14,8 @@ const ABBREVIATIONS=[
  ['CO2t-Bu','t-BuO2C','[!#7]-[CX3;D3](=[OX1;D1])-[OX2;D2]-'+TBU],
  ['OBn','BnO','*-[OX2;D2]-[CH2;D2]-'+PH],
  ['OTMS','TMSO','*-[OX2;D2]-[Si;D4]('+ME+')('+ME+')'+ME],
+ ['Mes','Mes','*-[c;D3]1[c;D3]([CH3;D1])[cH1;D2][c;D3]([CH3;D1])[cH1;D2][c;D3]1[CH3;D1]'],
+ ['Dipp','Dipp','*-[c;D3]1[c;D3]('+IPR+')[cH1;D2][cH1;D2][cH1;D2][c;D3]1'+IPR],
  ['Ts','Ts','*-[SX4;D4](=[OX1;D1])(=[OX1;D1])-'+TOL],
  ['CO2Et','EtO2C','*-[CX3;D3](=[OX1;D1])-[OX2;D2]-[CH2;D2]-'+ME],
  ['SAc','AcS','*-[SX2;D2]-[CX3;D3](=[OX1;D1])-'+ME],
@@ -34,6 +36,10 @@ const ABBREVIATIONS=[
  ['Et','Et','*-[CH2;D2]-'+ME], // isocyanide, written NC as drawn (CN on the left)
  ['NC','CN','*-[N+;D2]#[C-;D1]'],
  ['NO2','O2N','*-[N+;D3](=[OX1;D1])-[O-;D1]'],
+ ['SnBu3','SnBu3','*-[Sn;D4]('+['','',''].map(()=>'[CH2;D2][CH2;D2][CH2;D2]'+ME).join(')(')+')'],
+ ['SnMe3','SnMe3','*-[Sn;D4]('+ME+')('+ME+')'+ME],
+ ['N3','N3','*-[N;D2]=[N+;D2]=[N-;D1]'],
+ ['N2','N2','[#6]=[N+;D2]=[N-;D1]'],
 ];
 // Groups from labels the recognizer read: the expansion fragment after the attachment atom, kept only
 // where it is terminal (no bond from the group to other atoms). Single atoms (OH, NH2) need no label.
@@ -194,26 +200,30 @@ function labelGroups(style){
 const REVERSED={MeO:'OMe',EtO:'OEt',PhO:'OPh',BnO:'OBn',AcO:'OAc',BzO:'OBz',PivO:'OPiv',TsO:'OTs',MsO:'OMs',TfO:'OTf',TMSO:'OTMS',
   TESO:'OTES',TBSO:'OTBS',TBDMSO:'OTBDMS',TIPSO:'OTIPS',TBDPSO:'OTBDPS',MOMO:'OMOM',PMBO:'OPMB',THPO:'OTHP',BocO:'OBoc',AcS:'SAc',
   MeS:'SMe',PhS:'SPh',HO:'OH',HS:'SH',H2N:'NH2',MeHN:'NHMe',Me2N:'NMe2',BocHN:'NHBoc',AcHN:'NHAc',TsHN:'NHTs',CbzHN:'NHCbz',
-  NC:'CN',F3C:'CF3',F5S:'SF5',HO2C:'CO2H',HOOC:'CO2H',MeO2C:'CO2Me',MeOOC:'CO2Me',EtO2C:'CO2Et',EtOOC:'CO2Et',tBuO2C:'CO2tBu','t-BuO2C':'CO2tBu','CO2t-Bu':'CO2tBu',BnO2C:'CO2Bn',
+  NC:'CN',F3C:'CF3',F5S:'SF5',HO2C:'CO2H',HOOC:'CO2H',MeO2C:'CO2Me',MeOOC:'CO2Me',EtO2C:'CO2Et',EtOOC:'CO2Et',tBuO2C:'CO2tBu','t-BuO2C':'CO2tBu','CO2t-Bu':'CO2tBu',BnO2C:'CO2Bn',BnOOC:'CO2Bn',tBuOOC:'CO2tBu',
   OHC:'CHO',F3CO:'OCF3',MeO2S:'SO2Me',FmocHN:'NHFmoc',O2N:'NO2',PhthN:'NPhth',TrS:'STr',DMTrO:'ODMTr',DMTO:'ODMTr',MMTrO:'OMMTr',TrO:'OTr',PhO2S:'SO2Ph',F5C2:'C2F5',TrtS:'STrt',EEO:'OEE',PhHN:'NHPh',
-  BnHN:'NHBn',NAPO:'ONAP',pinB:'Bpin',PPO:'OPP'};
+  BnHN:'NHBn',NAPO:'ONAP',pinB:'Bpin',PPO:'OPP',FmO:'OFm',LevO:'OLev',F2HC:'CHF2',MeOC:'COMe',F3CH2CO:'OCH2CF3',CF3CH2O:'OCH2CF3',F3CCH2O:'OCH2CF3',
+  tBuO:'OtBu','t-BuO':'OtBu','Ot-Bu':'OtBu',iPrO:'OiPr','i-PrO':'OiPr','Oi-Pr':'OiPr',nBuO:'OnBu',tBuS:'StBu',EtS:'SEt',tBuHN:'NHtBu',iPrHN:'NHiPr',Et2N:'NEt2',EtHN:'NHEt',iPrO2C:'CO2iPr',BzHN:'NHBz',MsHN:'NHMs',Me3Si:'SiMe3',Me3Sn:'SnMe3',Bu3Sn:'SnBu3',Cl3C:'CCl3'};
 // Labels the recognizer writes as "*" with an <a>index:label</a> note. Each fragment's first atom
-// bonds to the rest of the molecule. Only unambiguous groups are expanded; nitro is the one charged group.
+// bonds to the rest of the molecule. Only unambiguous groups are expanded; nitro and azide are the charged groups.
 const EXPANSIONS=(()=>{
  const t={Me:'C',Et:'CC',Pr:'CCC',nPr:'CCC','n-Pr':'CCC',iPr:'C(C)C','i-Pr':'C(C)C',Bu:'CCCC',nBu:'CCCC','n-Bu':'CCCC',
   tBu:'C(C)(C)C','t-Bu':'C(C)(C)C',iBu:'CC(C)C',Ph:'c%91ccccc%91',Bn:'Cc%91ccccc%91',Cy:'C%91CCCCC%91',Ac:'C(C)=O',Bz:'C(=O)c%91ccccc%91',
   Piv:'C(=O)C(C)(C)C',Boc:'C(=O)OC(C)(C)C',Cbz:'C(=O)OCc%91ccccc%91',Ts:'S(=O)(=O)c%91ccc(C)cc%91',Ms:'S(=O)(=O)C',Tf:'S(=O)(=O)C(F)(F)F',
   TMS:'[Si](C)(C)C',TES:'[Si](CC)(CC)CC',TBS:'[Si](C)(C)C(C)(C)C',TBDMS:'[Si](C)(C)C(C)(C)C',TIPS:'[Si](C(C)C)(C(C)C)C(C)C',
   TBDPS:'[Si](c%91ccccc%91)(c%91ccccc%91)C(C)(C)C',PMB:'Cc%91ccc(OC)cc%91',PMP:'c%91ccc(OC)cc%91',MOM:'COC',THP:'C%91CCCCO%91',
-  CF3:'C(F)(F)F',SF5:'S(F)(F)(F)(F)F',CN:'C#N',CO2H:'C(=O)O',COOH:'C(=O)O',CO2Me:'C(=O)OC',COOMe:'C(=O)OC',CO2Et:'C(=O)OCC',COOEt:'C(=O)OCC',
+  CF3:'C(F)(F)F',SF5:'S(F)(F)(F)(F)F',CN:'C#N',CO2H:'C(=O)O',COOH:'C(=O)O',CO2Me:'C(=O)OC',COOMe:'C(=O)OC',CO2Et:'C(=O)OCC',COOEt:'C(=O)OCC',COOBn:'C(=O)OCc%91ccccc%91',COOtBu:'C(=O)OC(C)(C)C',
   CO2tBu:'C(=O)OC(C)(C)C',CO2Bn:'C(=O)OCc%91ccccc%91',CHO:'C=O',NH2:'N',NHMe:'NC',NMe2:'N(C)C',NHBoc:'NC(=O)OC(C)(C)C',
   NHAc:'NC(C)=O',NHTs:'NS(=O)(=O)c%91ccc(C)cc%91',NHCbz:'NC(=O)OCc%91ccccc%91',OH:'O',SH:'S',SMe:'SC',SPh:'Sc%91ccccc%91',
   OMe:'OC',OEt:'OCC',OPh:'Oc%91ccccc%91',OBn:'OCc%91ccccc%91',OAc:'OC(C)=O',OBz:'OC(=O)c%91ccccc%91',OPiv:'OC(=O)C(C)(C)C',
   OTs:'OS(=O)(=O)c%91ccc(C)cc%91',OMs:'OS(=O)(=O)C',OTf:'OS(=O)(=O)C(F)(F)F',OTMS:'O[Si](C)(C)C',OTES:'O[Si](CC)(CC)CC',
   OTBS:'O[Si](C)(C)C(C)(C)C',OTBDMS:'O[Si](C)(C)C(C)(C)C',OTIPS:'O[Si](C(C)C)(C(C)C)C(C)C',OTBDPS:'O[Si](c%91ccccc%91)(c%91ccccc%91)C(C)(C)C',
   OMOM:'OCOC',OPMB:'OCc%91ccc(OC)cc%91',OTHP:'OC%91CCCCO%91',OBoc:'OC(=O)OC(C)(C)C',SAc:'SC(C)=O',OCF3:'OC(F)(F)F',SO2Me:'S(=O)(=O)C',NO2:'[N+](=O)[O-]',
-  'i-Bu':'CC(C)C',sBu:'C(C)CC','s-Bu':'C(C)CC',Tol:'c%91ccc(C)cc%91','p-Tol':'c%91ccc(C)cc%91',
+  'i-Bu':'CC(C)C',sBu:'C(C)CC','s-Bu':'C(C)CC',Tol:'c%91ccc(C)cc%91',Mes:'c%91c(C)cc(C)cc%91C',Dipp:'c%91c(C(C)C)cccc%91C(C)C','p-Tol':'c%91ccc(C)cc%91',
   Fmoc:'C(=O)OCC%91c%92ccccc%92-c%92ccccc%92%91',NHFmoc:'NC(=O)OCC%91c%92ccccc%92-c%92ccccc%92%91',
+  Fm:'CC%91c%92ccccc%92-c%92ccccc%92%91',OFm:'OCC%91c%92ccccc%92-c%92ccccc%92%91',Lev:'C(=O)CCC(C)=O',OLev:'OC(=O)CCC(C)=O',CHF2:'C(F)F',COMe:'C(C)=O',N3:'N=[N+]=[N-]',OCH2CF3:'OCC(F)(F)F',CH2CF3:'CC(F)(F)F',
+  OtBu:'OC(C)(C)C',OiPr:'OC(C)C',OnBu:'OCCCC',OnPr:'OCCC',StBu:'SC(C)(C)C',SEt:'SCC',NHtBu:'NC(C)(C)C',NHiPr:'NC(C)C',NEt2:'N(CC)CC',NHEt:'NCC',CO2iPr:'C(=O)OC(C)C',COPh:'C(=O)c%91ccccc%91',
+  NHBz:'NC(=O)c%91ccccc%91',NHMs:'NS(=O)(=O)C',SiMe3:'[Si](C)(C)C',SnMe3:'[Sn](C)(C)C',SnBu3:'[Sn](CCCC)(CCCC)CCCC',CCl3:'C(Cl)(Cl)Cl',CONHMe:'C(=O)NC',CONMe2:'C(=O)N(C)C',OCHO:'OC=O',
   Bpin:'B%91OC(C)(C)C(C)(C)O%91',NPhth:'N%91C(=O)c%92ccccc%92C%91=O',
   All:'CC=C',Allyl:'CC=C',Tr:'C(c%91ccccc%91)(c%91ccccc%91)c%91ccccc%91',Trt:'C(c%91ccccc%91)(c%91ccccc%91)c%91ccccc%91',
   STr:'SC(c%91ccccc%91)(c%91ccccc%91)c%91ccccc%91',STrt:'SC(c%91ccccc%91)(c%91ccccc%91)c%91ccccc%91',

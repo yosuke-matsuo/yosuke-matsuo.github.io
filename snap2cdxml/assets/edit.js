@@ -5,20 +5,23 @@
 const EDIT_ELEMENTS=['C','H','N','O','S','P','F','Cl','Br','I','Si','B'];
 const EDIT_SYMBOLS={1:'H',5:'B',6:'C',7:'N',8:'O',9:'F',14:'Si',15:'P',16:'S',17:'Cl',34:'Se',35:'Br',53:'I'};
 function editModel(r){
- const g=parseBlock(r.block),n=g.points.length,st=r.style||{},generic=st.generic||GENERIC,chg=new Map();
+ const g=parseBlock(r.block),n=g.points.length,st=r.style||{},generic=st.generic||GENERIC,chg=new Map(),rad=new Set();
  for(const s of g.l)if(s.startsWith('M  CHG')){const f=s.slice(9).trim().split(/\s+/).map(Number);for(let k=0;k+1<f.length;k+=2)chg.set(f[k]-1,f[k+1])}
- const atoms=g.types.map((s,k)=>({s,c:chg.get(k)||0,gen:s==='R'?generic.get(+g.l[4+k].slice(34).trim().split(/\s+/)[9])||'R':null,k}));
+ for(const s of g.l)if(s.startsWith('M  RAD')){const f=s.slice(9).trim().split(/\s+/).map(Number);for(let k=0;k+1<f.length;k+=2)if(f[k+1]===2)rad.add(f[k]-1)}
+ const atoms=g.types.map((s,k)=>({s,c:chg.get(k)||0,gen:s==='R'?generic.get(+g.l[4+k].slice(34).trim().split(/\s+/)[9])||'R':null,k,...(rad.has(k)?{r:1}:{})}));
  const wavy=(a,b)=>(st.wavy||[]).some(([p,q])=>p===a&&q===b||p===b&&q===a);
  const bonds=g.bonds.map(([a,b],k)=>{const d=+g.l[4+n+k].slice(9,12),o=g.order[k];return {a,b,o,st:d===1||d===6?d:0,w:o===1&&wavy(a,b),k}});
  const shown=labelGroups(st),groups=(st.groups||[]).map(x=>{const G={g:x,atoms:x.atoms.map(i=>atoms[i]),shown:shown.includes(x)};G.atoms.forEach(a=>a.grp=G);return G});
  return {atoms,bonds,groups};
 }
 // what decides the structure (not the layout)
-const editKey=m=>JSON.stringify([m.atoms.map(a=>[a.s,a.c,a.gen]),m.bonds.map(b=>[b.a,b.b,b.o,b.st,b.w])]);
+const editKey=m=>JSON.stringify([m.atoms.map(a=>[a.s,a.c,a.gen,a.r?1:0]),m.bonds.map(b=>[b.a,b.b,b.o,b.st,b.w])]);
 // A changed atom is no longer part of an abbreviation; a group joined to it is written out again as well.
 function editTouch(m,i,element=false){
  const a=m.atoms[i],drop=G=>{if(!G)return;G.atoms.forEach(x=>delete x.grp);m.groups.splice(m.groups.indexOf(G),1)};
  a.t=true;drop(a.grp);
+ // (another element or label: the dot of a radical goes with the old one)
+ if(element)delete a.r;
  if(element)for(const b of m.bonds)if(b.a===i||b.b===i){const G=m.atoms[b.a===i?b.b:b.a].grp;if(G)drop(G)}
 }
 // A label typed for an atom: an element, a generic group (R1, X) or an abbreviation the app can expand (OMe, Ph).
@@ -39,7 +42,7 @@ function editGroup(rd,m,p,i,{name,rev,frag}){
  try{
    t=rd.get_mol('*'+frag);if(!t||!t.is_valid())fail('この略号には対応していません。');
    const info=JSON.parse(t.get_json()).molecules[0],T=parseBlock(t.get_molblock()).points,at=nb[0].a===i?nb[0].b:nb[0].a;
-   const set=(a,x)=>{a.s=EDIT_SYMBOLS[x.z??6];a.c=x.chg||0;a.gen=null};
+   const set=(a,x)=>{a.s=EDIT_SYMBOLS[x.z??6];a.c=x.chg||0;a.gen=null;delete a.r};
    if(!EDIT_SYMBOLS[info.atoms[1].z??6])fail('この略号には対応していません。');
    editTouch(m,i);set(m.atoms[i],info.atoms[1]);
    if(info.atoms.length===2)return;
@@ -56,6 +59,11 @@ function editGroup(rd,m,p,i,{name,rev,frag}){
    m.groups.push(G);
  }finally{t?.delete()}
 }
+// Atoms with the dot of a radical that still have a place for it
+function editRadicals(m){
+ const full={C:4,Si:4,Ge:4,Sn:4,N:3,O:2,P:3,B:3},sum=m.atoms.map(()=>0);for(const b of m.bonds){sum[b.a]+=b.o;sum[b.b]+=b.o}
+ return m.atoms.map((a,i)=>a.r&&!a.gen&&sum[i]<(full[a.s]||0)?i:-1).filter(i=>i>=0);
+}
 // V2000 block in the units of the app (bond length 1.5), with wedges as set, charges and the numbers of the R atoms
 function editBlock(m,p){
  const unit=typical({points:p,bonds:m.bonds.map(b=>[b.a,b.b])}),s=1.5/unit,f=x=>x.toFixed(4).padStart(10),f3=v=>String(v).padStart(3),generic=new Map();
@@ -63,6 +71,8 @@ function editBlock(m,p){
    return f((p[i][0]-96)*s)+f(-(p[i][1]-96)*s)+'    0.0000 '+(a.gen?'R':a.s).padEnd(3)+' 0'+'  0'.repeat(8)+f3(map)+'  0  0'});
  const bonds=m.bonds.map(b=>f3(b.a+1)+f3(b.b+1)+f3(b.o)+f3(b.o===1?b.st:0)),charged=m.atoms.map((a,i)=>[i+1,a.c]).filter(x=>x[1]),chg=[];
  for(let k=0;k<charged.length;k+=8){const part=charged.slice(k,k+8);chg.push('M  CHG'+f3(part.length)+part.map(([i,c])=>' '+f3(i)+' '+f3(c)).join(''))}
+ // (an atom that a new bond has filled is no radical any more)
+ for(const i of editRadicals(m))chg.push('M  RAD  1 '+f3(i+1)+'   2');
  return {block:['','  Snap2CDXML','',f3(atoms.length)+f3(bonds.length)+'  0  0  0  0  0  0  0  0999 V2000',...atoms,...bonds,...chg,'M  END',''].join('\n'),generic};
 }
 // The first atom with more bonds than its element takes (to point at it; RDKit decides whether the structure is valid)

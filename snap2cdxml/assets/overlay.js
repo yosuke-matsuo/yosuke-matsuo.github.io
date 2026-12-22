@@ -54,7 +54,7 @@ function renderOverlay(){
    }
  }
  p.forEach(([x,y],i)=>{
-   const a=mol.atoms[i],active=d?.i===i||sel?.a===a,text=a.gen||(a.s==='C'&&!a.c?'':a.s+(a.c?a.c>0?'+':'\u2212':'')),het=!!text;
+   const a=mol.atoms[i],active=d?.i===i||sel?.a===a,text=a.gen||(a.s==='C'&&!a.c&&!a.r?'':a.s+(a.c?a.c>0?'+':'\u2212':'')+(a.r?'\u2022':'')),het=!!text;
    ctx.fillStyle=active?'#f07728':het?'#fff':'#007d77';
    ctx.strokeStyle=active?'#c25018':het?'#007d77':'#fff';
    ctx.lineWidth=1.35/scale;

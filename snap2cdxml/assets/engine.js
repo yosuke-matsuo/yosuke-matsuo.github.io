@@ -189,6 +189,9 @@ function impliedCharges(info){
   const d=degrees(info),z=i=>info.atoms[i].z??6,pair=new Set();
   for(const {atoms:[p,q],bo} of info.bonds)if(bo===3)for(const [n,c] of [[p,q],[q,p]])
     if(z(n)===7&&info.atoms[n].chg===1&&d[n]===2&&z(c)===6&&info.atoms[c].chg===-1&&d[c]===1){pair.add(n);pair.add(c)}
+  // azides R-N=[N+]=[N-] and diazo groups C=[N+]=[N-], written N3 and N2
+  for(const {atoms:[p,q],bo} of info.bonds)if(bo===2)for(const [n,e] of [[p,q],[q,p]])
+    if(z(n)===7&&info.atoms[n].chg===1&&d[n]===2&&!info.atoms[n].impHs&&z(e)===7&&info.atoms[e].chg===-1&&d[e]===1){pair.add(n);pair.add(e)}
   // nitro groups R-[N+](=O)[O-]
   for(let n=0;n<info.atoms.length;n++){
     if(z(n)!==7||info.atoms[n].chg!==1||d[n]!==3)continue;
@@ -323,7 +326,7 @@ function labelRuns(text,size,raised){
   return text.split(/(?<![A-Za-z])([tisn])(?=-[A-Z])/).filter(x=>x).map((x,i,a)=>'<s font="3" size="'+size+'" face="'+(/^[tisn]$/.test(x)&&a[i+1]?.startsWith('-')?2:96)+'">'+x+'</s>').join('');
 }
 // metals bound in a complex (the bonds to them become coordination bonds where the donor has no free valence)
-const METAL=/\[(?:Li|Na|K|Be|Mg|Ca|Sr|Ba|Al|Ga|In|Tl|Sn|Pb|Bi|Sc|Ti|V|Cr|Mn|Fe|Co|Ni|Cu|Zn|Y|Zr|Nb|Mo|Ru|Rh|Pd|Ag|Cd|Hf|Ta|W|Re|Os|Ir|Pt|Au|Hg|La|Ce|Eu|Gd|Yb|Lu)[+\-\d@H]*\]/;
+const METAL=/\[(?:Li|Na|K|Be|Mg|Ca|Sr|Ba|Al|Ga|In|Tl|Sn|Pb|Bi|Sc|Ti|V|Cr|Mn|Fe|Co|Ni|Cu|Zn|Y|Zr|Nb|Mo|Ru|Rh|Pd|Ag|Cd|Hf|Ta|W|Re|Os|Ir|Pt|Au|Hg|La|Ce|Eu|Gd|Yb|Lu|Lr)[+\-\d@H]*\]/;
 function convert(rd,smi,seen=[],rep=null){
   let {main,hcl}=splitSalt(smi);
   // a bond of unknown kind to a metal (read as ~): a single bond
@@ -342,7 +345,8 @@ function convert(rd,smi,seen=[],rep=null){
     // R atoms only for the generic groups read from labels (R, X, PG), each once
     const dummies=info.atoms.filter(a=>a.z===0).length,maps=[...main.matchAll(/\[\*:(\d+)\]/g)].map(m=>+m[1]);
     if(dummies&&(dummies!==maps.length||dummies!==GENERIC.size||!maps.every(n=>GENERIC.has(n))))fail('略号・可変基などの未対応の表記があります。構造式だけを切り抜いてください。');
-    if(info.atoms.some(a=>a.isotope||a.nRad))fail('同位体・ラジカルには未対応です。');
+    {// (a radical only where its dot was read in the drawing)
+      const rad=info.atoms.filter(a=>a.nRad),dots=typeof lastTrace==='undefined'?0:lastTrace?.built?.radicals||0;if(info.atoms.some(a=>a.isotope)||rad.some(a=>a.nRad!==1)||rad.length&&rad.length!==dots)fail('同位体・ラジカルには未対応です。')}
     // charged atoms: nitro and isocyanide groups, otherwise only with the signs drawn in the image
     {const im=impliedCharges(info);if(!info.atoms.every((a,i)=>!a.chg||im.has(i))){
       if(!chargesDrawn(info,typeof lastTrace==='undefined'?null:lastTrace,typeof hcl==='string'?hcl:''))fail('原図で電荷の記号を確認できない荷電種には未対応です。');
@@ -373,7 +377,7 @@ function toXML(block,info,methyl=false,groups=[],plain=[],bold=[],persp=[],labs=
     const row=lines[4+i],sym=row.slice(31,34).trim();
     if(!/^([A-Z][a-z]?|R)$/.test(sym)) fail('未対応の元素または略号が含まれています。');
     const gen=sym==='R'?generic.get(+row.slice(34).trim().split(/\s+/)[9]):null;if(sym==='R'&&!gen)fail('可変基の表記を確認できませんでした。');
-    return {x:Number(row.slice(0,10)),y:-Number(row.slice(10,20)),sym,z:a.z??6,h:a.impHs??0,chg:a.chg||0,nei:[],generic:gen};
+    return {x:Number(row.slice(0,10)),y:-Number(row.slice(10,20)),sym,z:a.z??6,h:a.impHs??0,chg:a.chg||0,rad:a.nRad||0,nei:[],generic:gen||(sym==='Lr'?'M':null)};
   });
   // (in a metal complex, RDKit leaves the double bonds of the macrocycle around the metal (a porphyrin) open, 3; their
   // geometry is fixed by the rings through the metal, so they are drawn as plain double bonds)
@@ -385,7 +389,13 @@ function toXML(block,info,methyl=false,groups=[],plain=[],bold=[],persp=[],labs=
     return {a,b,o,d};
   });
   const distance=bonds.map(({a,b})=>Math.hypot(atoms[a-1].x-atoms[b-1].x,atoms[a-1].y-atoms[b-1].y)).sort((a,b)=>a-b);
-  const scale=14.4/distance[Math.floor(nb/2)], minX=Math.min(...atoms.map(a=>a.x)),minY=Math.min(...atoms.map(a=>a.y));
+  // two atoms written with two letters each (Ge=Ge, Si-Si) leave no room for the bond between them at the usual length: the
+  // whole structure is drawn larger, until the bond shows
+  let scale=14.4/distance[Math.floor(nb/2)];
+  {const two=a=>/^(Ge|Si|Sn|Se|Te|As|Sb|Bi|Pb)$/.test(a.generic||a.sym)&&!groups.some(k=>k.atoms.includes(atoms.indexOf(a)));let s=1;
+    for(const {a,b} of bonds){const A=atoms[a-1],B=atoms[b-1];if(!two(A)||!two(B))continue;const dx=Math.abs(A.x-B.x)*scale,dy=Math.abs(A.y-B.y)*scale;if(dy<.9*dx)s=Math.max(s,Math.min(1.7,23/Math.max(dx,1)))}
+    scale*=s}
+  const minX=Math.min(...atoms.map(a=>a.x)),minY=Math.min(...atoms.map(a=>a.y));
   if(!Number.isFinite(scale))fail('座標が不正です。');
   const pos=a=>[(40+(a.x-minX)*scale).toFixed(3),(40+(a.y-minY)*scale).toFixed(3)].join(' ');
   let xml='<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE CDXML SYSTEM "http://www.cambridgesoft.com/xml/cdxml.dtd">\n'+
@@ -407,6 +417,8 @@ function toXML(block,info,methyl=false,groups=[],plain=[],bold=[],persp=[],labs=
   const textOf=(a,left)=>{const hs=a.h?'H'+(a.h===1?'':a.h):'',d=drawnOf(a);
     // a charge after the symbol, as typed in ChemDraw (N+, C-); none when the charge is written for the whole ion
     if(a.chg&&!overall)return (left?hs+a.sym:a.sym+hs)+(a.chg>0?'+':'-').repeat(Math.abs(a.chg));
+    // (a carbon written out within a chain or ring takes the hydrogens it has: CH2)
+    if(a.z===6&&d&&/^(C|CH2?|H2?C)$/.test(d.t))return left?hs+'C':'C'+hs;
     if(a.z===6&&d)return d.t==='Me'?'Me':left?'H3C':'CH3';
     return a.z===6&&methyl==='Me'?'Me':left?hs+a.sym:a.sym+hs};
   // Approximate Arial advance widths (pt at size 10); subscript digits are narrower.
@@ -454,13 +466,15 @@ function toXML(block,info,methyl=false,groups=[],plain=[],bold=[],persp=[],labs=
       // the label as written in the drawing (NC above a bond, CN below it): the attached atom's symbol starts or ends it
       const dt=drawnOf(a)?.t||(k.label===k.rev?k.label:null),same=!!dt&&[...dt].sort().join('')===[...k.label].sort().join('')&&(dt.startsWith(a.sym)||dt.endsWith(a.sym));
       const right=same?!dt.startsWith(a.sym):left;
-      xml+=f.replace('NodeType="Fragment"','NodeType="Fragment" LabelDisplay="'+(right?'Right':'Left')+'"')+'</fragment><t Justification="'+(right?'Right':'Left')+'" LabelJustification="'+(right?'Right':'Left')+'">'+labelRuns(same?dt:left?k.rev:k.label,10,raised)+'</t></n>\n';
+      // the charge of the group is written at the end of its label (NMe3+), unless it is there or is written for the whole ion
+      const net=k.atoms.reduce((c,j)=>c+(atoms[j].chg||0),0),sign=net&&!overall&&!/[+-]$/.test(k.label)?(net>0?'+':'-').repeat(Math.abs(net)):'';
+      xml+=f.replace('NodeType="Fragment"','NodeType="Fragment" LabelDisplay="'+(right?'Right':'Left')+'"')+'</fragment><t Justification="'+(right?'Right':'Left')+'" LabelJustification="'+(right?'Right':'Left')+'">'+labelRuns((same?dt:left?k.rev:k.label)+sign,10,raised)+'</t></n>\n';
       return;
     }
     // a generic group (R1, X, PG): its text as drawn, on the side away from its bond
     if(a.generic===ATTACH){xml+='<n id="'+id+'" p="'+pos(a)+'" NodeType="ExternalConnectionPoint" ExternalConnectionType="Wavy" ExternalConnectionNum="'+(atoms.slice(0,i).filter(o=>o.generic===ATTACH).length+1)+'"/>\n';return}
     if(a.generic){const left=a.nei.length===1&&a.nei[0].x>a.x+.1&&!/^O[\u03b1\u03b2]-/.test(a.generic);xml+='<n id="'+id+'" p="'+pos(a)+'" NodeType="GenericNickname" GenericNickname="'+a.generic+'" LabelDisplay="'+(left?'Right':'Left')+'"><t Justification="'+(left?'Right':'Left')+'" LabelJustification="'+(left?'Right':'Left')+'">'+labelRuns(a.generic,10,raised)+'</t></n>\n';return}
-    if(!labelled(a)){xml+='<n id="'+id+'" p="'+pos(a)+'"/>\n';return}
+    if(!labelled(a)){xml+='<n id="'+id+'" p="'+pos(a)+'"'+(a.rad?' Radical="Doublet"':'')+'/>\n';return}
     let left=a.nei.length===1 && a.nei[0].x>a.x+.1;
     const d=drawnOf(a),hs=a.h?'H'+(a.h===1?'':a.h):'';
     // H written above or below the atom symbol (NH with the H underneath); a charged atom keeps the ordinary label, which carries Charge
@@ -496,7 +510,7 @@ function toXML(block,info,methyl=false,groups=[],plain=[],bold=[],persp=[],labs=
     const label=textOf(a,left);
     // A label that still collides is set slightly smaller, as drawn in many originals.
     const size=a.h&&overlaps(i,boxOf(a,label,left,10))>0&&!overlaps(i,boxOf(a,label,left,8))?8:10;
-    xml+='<n id="'+id+'" p="'+pos(a)+'" Element="'+a.z+'" NumHydrogens="'+a.h+'"'+(a.chg?' Charge="'+a.chg+'"':'')+' LabelDisplay="'+(left?'Right':'Left')+'"><t Justification="'+(left?'Right':'Left')+'" LabelJustification="'+(left?'Right':'Left')+'"><s font="3" size="'+size+'" face="96">'+label+'</s></t></n>\n';
+    xml+='<n id="'+id+'" p="'+pos(a)+'" Element="'+a.z+'" NumHydrogens="'+a.h+'"'+(a.chg?' Charge="'+a.chg+'"':'')+(a.rad?' Radical="Doublet"':'')+' LabelDisplay="'+(left?'Right':'Left')+'"><t Justification="'+(left?'Right':'Left')+'" LabelJustification="'+(left?'Right':'Left')+'"><s font="3" size="'+size+'" face="96">'+label+'</s></t></n>\n';
   });
   // (atom labels carry LabelDisplay and LabelJustification: without them ChemDraw turns NH2 into H2N, OH into HO, by its own rule)
   // ChemDraw places the second line of DoublePosition="Right" to the left of the bond from B to E as seen on the page
@@ -520,6 +534,14 @@ function toXML(block,info,methyl=false,groups=[],plain=[],bold=[],persp=[],labs=
     if(hidden.has(a-1)||hidden.has(b-1))return;
     xml+='<b id="'+(10+na+i)+'" B="'+(9+a)+'" E="'+(9+b)+'" Order="'+(o===9?'dative':o)+'"'+(d&&o===1&&!plain.includes(a-1)?' Display="'+(d===1?'WedgeBegin':'WedgedHashBegin')+'"':(o===1||o===9)&&inDepth(a,b)?' Display="'+inDepth(a,b)+'"':bold.some(([p,q])=>p===a-1&&q===b-1||p===b-1&&q===a-1)?' Display="'+(bold.find(([p,q])=>p===a-1&&q===b-1||p===b-1&&q===a-1)[2]==='hash'?'Hash':'Bold')+'"':o===1&&wavy.some(([p,q])=>p===a-1&&q===b-1||p===b-1&&q===a-1)?' Display="Wavy"':'')+(o===2&&(dbl[i]||autoDbl({a,b}))?' DoublePosition="'+cdxSide(dbl[i]||autoDbl({a,b}))+'"':'')+'/>\n';
   });
+  // the dot of a radical: on the side away from the bonds, clear of the label (a symbol tied to the atom, as ChemDraw writes it)
+  atoms.forEach((a,i)=>{if(!a.rad||hidden.has(i))return;const [x,y]=P(a),lab=labelled(a);let dx=0,dy=0;for(const o of a.nei){const l=Math.hypot(o.x-a.x,o.y-a.y)||1;dx-=(o.x-a.x)/l;dy-=(o.y-a.y)/l}
+    const l=Math.hypot(dx,dy);if(l<.2){dx=0;dy=1}else{dx/=l;dy/=l}
+    // (beside letters: at the corner, or above or below them, that is farthest from every bond, the upper right one first)
+    if(lab){const w=width(textOf(a,false),10)/2-1,gap=([p,q])=>{const l=Math.hypot(p,q);return Math.min(...a.nei.map(o=>{const m=Math.hypot(o.x-a.x,o.y-a.y)||1;return Math.acos(Math.max(-1,Math.min(1,(p*(o.x-a.x)+q*(o.y-a.y))/l/m)))}))};
+      let best=null;for(const p of [[w,-5.6],[-w,-5.6],[0,-6.6],[w,6],[-w,6],[0,7]]){const g=gap(p);if(!best||g>best.g+.12)best={p,g}}[dx,dy]=best.p}
+    const d=lab?1:4.6,cx=x+dx*d,cy=y+dy*d,id=10+na+nb+40+i;
+    xml+='<graphic id="'+id+'" BoundingBox="'+[cx,cy,cx,cy+1.6].map(v=>v.toFixed(3)).join(' ')+'" GraphicType="Symbol" SymbolType="Electron"><represent attribute="Radical" object="'+(10+i)+'"/></graphic>\n'});
   // A repeat bracket around one chain atom: two round brackets across its bonds and the group they enclose
   // (a number is a repeat count, a letter an SRU label; ChemDraw writes the label at the closing bracket)
   let extra='';
