@@ -4,8 +4,7 @@ usage: python3 _dev/snap2cdxml_publish.py <staged snap2cdxml dir> <version, e.g.
 
 The model file is split into two scripts (each under 50 MB): the first keeps the tokens and the
 encoder graph ("read"), the second adds the decoder graph ("write"). engine.js checks the SHA-256
-of both decoded graphs before use. Script URLs get ?v=<version>; the page is noindex until it is
-listed on tools.html.
+of both decoded graphs before use. Script URLs get ?v=<version>.
 """
 import base64
 import hashlib
@@ -58,8 +57,6 @@ if h.count(tag) != 1:
 h = h.replace(tag, tag + '<script defer src="assets/molparser-mobile-v2-write.js"></script>')
 h = re.sub(r'src="assets/([a-z0-9-]+\.js)"', lambda m: f'src="assets/{m.group(1)}?v={version}"', h)
 h = re.sub(r'\?v=\d{8}-\d+', '?v=' + version, h)
-viewport = '<meta name="viewport" content="width=device-width,initial-scale=1">'
-h = h.replace(viewport, viewport + '\n<meta name="robots" content="noindex">', 1)
 page.write_text(h, encoding='utf8')
 
 big = [p.name for p in out.rglob('*') if p.is_file() and p.stat().st_size >= LIMIT]
