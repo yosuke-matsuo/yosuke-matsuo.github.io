@@ -171,14 +171,15 @@ function supMOL(block,groups){
  return l.join('\n');
 }
 // A repeat bracket in a MOL file: an SRU Sgroup around the bracketed atom, with the label as its subscript
+// (brackets without a label are written as generic ones, GEN)
 function sruMOL(block,bracket){
- if(!bracket)return block;
- const l=block.split('\n'),end=l.findIndex(s=>s.startsWith('M  END')),g=parseBlock(block),p=(v,w)=>String(v).padStart(w);
- const id=l.filter(s=>s.startsWith('M  STY')).reduce((n,s)=>n+ +s.slice(6,9),0)+1,k=bracket.atom;
- const cross=g.bonds.map(([a,b],i)=>a===k||b===k?i+1:0).filter(Boolean);
- if(cross.length!==2)return block;
- l.splice(end<0?l.length:end,0,'M  STY  1 '+p(id,3)+' SRU','M  SAL '+p(id,3)+'  1 '+p(k+1,3),'M  SBL '+p(id,3)+'  2 '+p(cross[0],3)+' '+p(cross[1],3),'M  SMT '+p(id,3)+' '+bracket.label,'M  SCN  1 '+p(id,3)+' HT ');
- return l.join('\n');
+ for(const bk of bracketList(bracket)){
+  const l=block.split('\n'),end=l.findIndex(s=>s.startsWith('M  END')),g=parseBlock(block),p=(v,w)=>String(v).padStart(w),rows=(tag,id,v)=>{const o=[];for(let i=0;i<v.length;i+=15)o.push('M  '+tag+' '+p(id,3)+p(Math.min(15,v.length-i),3)+v.slice(i,i+15).map(x=>' '+p(x,3)).join(''));return o};
+  const id=l.filter(s=>s.startsWith('M  STY')).reduce((n,s)=>n+ +s.slice(6,9),0)+1,cross=bracketTies(bk,g.bonds).map(t=>t[0]+1);
+  if(cross.length!==2)continue;
+  l.splice(end<0?l.length:end,0,'M  STY  1 '+p(id,3)+(bk.label?' SRU':' GEN'),...rows('SAL',id,bracketAtoms(bk).map(k=>k+1)),...rows('SBL',id,cross),...(bk.label?['M  SMT '+p(id,3)+' '+bk.label,'M  SCN  1 '+p(id,3)+' HT ']:[]));
+  block=l.join('\n')}
+ return block;
 }
 // Generic groups in a MOL file: an R atom with its text as an alias (A line); the map number is not written
 function genericMOL(block,generic=GENERIC){
@@ -248,7 +249,7 @@ const ATTACH='*';
 const genericText=l=>{const t=l.replace(/\[(\d+)\]/g,'$1');
   return /^(R|X|Y|Z|Ar|Het|Hal|PG|Nu|E|L)(\d{0,2}|'{1,2})$/.test(t)||/^C(\d{1,2})H(\d{1,2})$/.test(t)&&+RegExp.$2===2*+RegExp.$1+1?t:null};
 // a variable group (R1, X, PG), as opposed to a label kept as written because its structure is not known (C9H19, Anth, M)
-const isVariable=t=>/^(R|X|Y|Z|Ar|Het|Hal|PG|Nu|E|L)(\d{0,2}|'{1,2})$/.test(t);
+const isVariable=t=>/^(SiR3|R3Si)$|^(R|X|Y|Z|Ar|Het|Hal|PG|Nu|E|L)(\d{0,2}|'{1,2})$/.test(t);
 // Any other label is kept as written on an R atom: its structure is not guessed ([2] is a raised or lowered 2)
 const keptText=l=>{const t=l.replace(/\[(\d+)\]/g,'$1');return /^[A-Za-z][A-Za-z0-9()'-]{0,11}$/.test(t)?t:null};
 // Labels read from the drawing itself (OTBDPS, OPMB written in the original while the recognizer gave the full

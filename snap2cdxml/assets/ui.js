@@ -235,7 +235,7 @@ async function handle(file,label){
     el('given').hidden=false;el('givenSmiles').value='';
     let misses=0,err;
     // the drawing is read first: NC and CN labels joined at N make the nitriles of the candidates isocyanides
-    const readTrace=zoom=>{try{return readLabels(traceImage(work,zoom))}catch{return null}};
+    const readTrace=(zoom,even)=>{try{return readBrackets(readLabels(traceImage(work,zoom,even)))}catch{return null}};
     lastTrace=readTrace(1);
     try{const c=cyanoLabels(lastTrace);ISO_HINT=c.nitrile?0:c.iso}catch{ISO_HINT=0}
     const add=r=>{if(!rows.some(m=>m.smiles===r.smiles))rows.push(r)};
@@ -274,8 +274,11 @@ async function handle(file,label){
     // It exists only when every mark beside the structure is accounted for (buildFromTrace).
     let built=null;
     if(BUILT_AUTO)try{const {rd}=await ready;let b=buildFromTrace(lastTrace,rd);
+      if(b&&lettersSwapped(rd,b.smiles,rows))b=null;
       // (nothing built: the drawing is looked at once more, larger, for letters too small to be read)
       for(const zoom of b?[]:[1.6,2.2]){const t=readTrace(zoom);if(!t)continue;const c=buildFromTrace(t,rd);if(c&&!lostInk(lastTrace,t)&&!lettersMissed(c.smiles,rows)){lastTrace=t;b=c;break}}
+      // (lines that fade with their depth: read once more with all of them equally dark)
+      if(!b&&fadedLines(lastTrace))for(const zoom of [1.6,2.2]){const t=readTrace(zoom,true);if(!t)continue;const c=buildFromTrace(t,rd);if(c&&!lostInk(lastTrace,t)&&!lettersMissed(c.smiles,rows)){lastTrace=t;b=c;break}}
       if(b){lastTrace.built=b;built=convertBuilt(rd,b);built.from=b.block;built.wavy=b.wavy;built.radicals=b.radicals}}catch{}
     ISO_HINT=0;
     if(!rows.length&&!built)throw err;
@@ -406,6 +409,14 @@ function wedgesAs(r,drawn){
   if(one(want,have)&&one(have,want)||D.na!==R.na)return r.block;
   for(let k=0;k<R.nb;k++){const t=R.l[R.at+k],w=want.get(key(t));R.l[R.at+k]=w?w.slice(0,6)+t.slice(6,9)+w.slice(9,12)+t.slice(12):t.slice(0,9)+'  0'+t.slice(12)}
   const b=R.l.join('\n');return sameMol(r.rd,b,r.core)?b:null}
+// The brackets of the drawing for a row laid on it (see bracketsOn). One CH2 of a chain with a number keeps the choice to write it out.
+function drawnBrackets(r,pose,traced){
+  let m,x;try{m=r.rd.get_mol(r.block);const info=JSON.parse(m.get_json()).molecules[0],b=bracketsOn(info,pose.drawnAt,traced);if(!b)return null;
+    const k=b.atoms[0],A=info.atoms[k];b.checked=true;b.seen=r.style.bracket?.seen||[];
+    if(!b.also.length&&b.numeric&&b.atoms.length===1&&(A.z??6)===6&&!A.chg&&A.impHs===2){
+      const l=r.block.split('\n'),row=l[4+k].padEnd(69);l[4+k]=row.slice(0,60)+' 99'+row.slice(63);x=r.rd.get_mol(l.join('\n'));const s=x?.get_smiles()||'';
+      if(s.split('[CH2:99]').length===2)b.expanded=s.replace('[CH2:99]','C'.repeat(+b.label))}
+    return b}catch{return null}finally{m?.delete();x?.delete()}}
 function place(work,traced,only,given){
   const target=inkMap(cleanAlignment(work,rows.some(r=>r.hcl)));
   const drawnRows=[];
@@ -428,6 +439,9 @@ function place(work,traced,only,given){
     // so that the atom inside sits at the bend of the chain, not where a bracket crosses it)
     let tr=traced;if(r.style.bracket?.checked&&traced)try{tr=bracketTrace(traced,+r.style.bracket.label)||traced}catch{}
     try{pose=tracedPose(r,tr)}catch{}
+    // the brackets of the drawing, on the atoms where they stand (they replace the one named by the recognizer);
+    // a structure that cannot carry them is not the drawing
+    if(traced?.brk&&pose){const b=drawnBrackets(r,pose,traced);if(b)r.style={...r.style,bracket:b};else{pose=null;poseWhy='bracket'}}
     // R1, R2 and R3 in each other's places (two of them on one carbon, or read in another order): numbered as in the drawing
     if(pose?.named?.size>1&&r.style.generic){const G=r.style.generic,ks=[...pose.named.keys()].filter(k=>G.has(k)),bag=f=>ks.map(f).sort().join();
       if(ks.some(k=>G.get(k)!==pose.named.get(k))&&bag(k=>G.get(k))===bag(k=>pose.named.get(k)))r.style={...r.style,generic:new Map([...G].map(([k,v])=>[k,ks.includes(k)?pose.named.get(k):v]))}}
@@ -455,7 +469,7 @@ function place(work,traced,only,given){
       const orders=b=>{const l=b.split('\n'),na=+l[3].slice(0,3),nb=+l[3].slice(3,6),m=new Map();for(const t of l.slice(4+na,4+na+nb)){const a=+t.slice(0,3),c=+t.slice(3,6);m.set(Math.min(a,c)+'-'+Math.max(a,c),+t.slice(6,9))}return m};
       const sameOrders=(p,q)=>{const P=orders(p),Q=orders(q);for(const [k,v] of P)if(Q.has(k)&&Q.get(k)!==v)return false;return true};
       // (nor when bonds are drawn bold, which the regular layout does not show)
-      if(r.mode>=0&&tr===traced&&!pose.bold?.length&&shapeGap(r.block,pose.block)<.12&&bondTurn(r.block,pose.block,pose.drawnGroups)<8&&flags(pose.block)<=flags(r.block)&&sameOrders(pose.block,r.block)&&(moved=wedgesAs(r,pose.block))){const style=r.style;let m;r.traced='regular';
+      if(r.mode>=0&&tr===traced&&!traced?.brk&&!pose.bold?.length&&shapeGap(r.block,pose.block)<.12&&bondTurn(r.block,pose.block,pose.drawnGroups)<8&&flags(pose.block)<=flags(r.block)&&sameOrders(pose.block,r.block)&&(moved=wedgesAs(r,pose.block))){const style=r.style;let m;r.traced='regular';
         const block=r.block;try{r.block=alignBlock(moved,pose.block);r.style={...r.style,me:'drawn',auto:pose.abbr,labs:pose.labs,dbl:pose.dbl,wavy:pose.wavy||[],...drawnGroups(r.style,pose)};m=r.rd.get_mol(r.block);Object.assign(r,outputs(r.rd,r.block,m,r.core,r.hcl,r.style))}catch{r.style=style;r.block=block}finally{m?.delete()}
         pose=null}
     }

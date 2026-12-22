@@ -117,7 +117,10 @@ function editedRow(old,m,p){
      wavy:m.bonds.filter(b=>b.w&&b.o===1&&!b.st).map(b=>[b.a,b.b]),perspWarn:!!st.perspWarn};
    // a repeat bracket stays on its atom when that atom and its two bonds are unchanged; the expanded structure was made
    // before the edit, so the option to expand is not offered
-   const bk=st.bracket,ba=bk&&same(bk.atom)?ix.get(bk.atom):-1,bracket=ba>=0&&adj[ba]?.length===2?{...bk,atom:ba,expanded:null}:null;
+   // (one around several atoms stays when none of them was changed and two bonds still leave it)
+   const stay=b=>{const as=bracketAtoms(b);if(!as.every(same))return null;const atoms=as.map(k=>ix.get(k)),o={...b,atoms,atom:atoms[0],expanded:null,also:[],...(b.ties?{ties:b.ties.map(t=>({...t,inner:ix.get(t.inner),outer:ix.get(t.outer)}))}:{})};
+     return bracketTies(o,m.bonds.map(x=>[x.a,x.b])).length===2?o:null};
+   const bks=bracketList(st.bracket).map(stay).filter(Boolean),bracket=bks.length?{...bks[0],also:bks.slice(1)}:null;
    // (the charge written once for the whole ion stays when the charges are as before)
    const charges=x=>(x.match(/[+-]\d*\]/g)||[]).sort().join(),overall=st.overall&&charges(core)===charges(old.core)?{...st.overall,at:null}:null;
    const style={...st,...pose,bracket,overall,behind:pairs(st.behind),groups,generic,labs:byAtom(st.labs),hdir:byAtom(st.hdir),dbl,

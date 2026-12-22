@@ -129,8 +129,17 @@ function acsPreview(xml,highlight=[]){
    shapes.push('<path d="M'+pt(i,j)+' L'+pt(k,l)+'" stroke-width="'+weight+'"/>');
   }
   if(display==='WedgeBegin'){
-    const r=bold*.59;
-    shapes.push('<path fill="#000" stroke="none" d="M'+pt(start,-width*.34)+' L'+pt(end,-r)+' '+pt(end,r)+' '+pt(start,width*.34)+'Z"/>');
+    const r=bold*.59,w0=width*.34,ends=[end,end],half=[r,r];
+    // the wide end is cut along the single bonds that go on from it, so that the wedge and the line meet without a gap (as ChemDraw
+    // draws it): one bond gives the whole cut, two bonds on opposite sides give one half each
+    const next=b.s?[]:edges.filter(q=>q!==e&&(q.a===b||q.b===b)).map(q=>{const o=q.a===b?q.b:q.a,x=(o.x-b.x)/q.len,y=(o.y-b.y)/q.len;
+      return {d:x*u+y*v,j:y*u-x*v,ok:q.order===1&&!/^Bold/.test(q.display||'')&&!(q.display==='WedgeBegin'&&q.b===b)}});
+    if(next.length&&next.length<3&&next.every(q=>q.ok&&Math.abs(q.j)>.3)&&(next.length===1||next[0].j*next[1].j<0))for(const k of [0,1]){
+      const sg=k?1:-1,q=next.length===1?next[0]:next.find(q=>q.j*sg>0),g=(r-w0)/(end-start),m=q.d/q.j*sg;
+      // the edge of the wedge, w0+g*(d-start) from its middle, meets the bond where d=end+m*that
+      const h=(w0+g*(end-start))/(1-g*m),d=end+m*h;
+      if(h>0&&Math.abs(d-end)<Math.min(3*r,.45*len)){ends[k]=d;half[k]=h}}
+    shapes.push('<path fill="#000" stroke="none" d="M'+pt(start,-w0)+' L'+pt(ends[0],-half[0])+(next.length===2?' '+pt(end,0):'')+' '+pt(ends[1],half[1])+' '+pt(start,w0)+'Z"/>');
   }else if(display==='Wavy'&&order===1){
     // as ChemDraw draws it: small half circles, about 2 pt across, on alternate sides of the bond
     const arcs=Math.max(3,Math.round((end-start)/2)),r=(end-start)/arcs/2;let d='M'+pt(start,0);
@@ -144,7 +153,9 @@ function acsPreview(xml,highlight=[]){
     for(let i=0;i<=num;i++){const s=start+(end-start)*i/num;line(s,-r,s,r,width)}
   }else if(display==='WedgedHashBegin'){
     const num=Math.max(3,Math.round((end-start)/hash));
-    for(let i=1;i<=num;i++){
+    // (where the wide ends of two hashed bonds meet, at the CH2 of a bridge, the last dash of each would cross the other's)
+    const facing=!b.s&&edges.some(q=>q!==e&&q.display===display&&q.b===b);
+    for(let i=1;i<=(facing?num-1:num);i++){
       const t=i/num,s=start+(end-start)*t,r=(.15+bold*.52*t);
       line(s,-r,s,r,width);
     }
@@ -197,7 +208,8 @@ function acsPreview(xml,highlight=[]){
  for(const g of root.querySelectorAll('page > bracketedgroup')){let last=null;
    for(const t of g.querySelectorAll('bracketattachment')){const gr=root.querySelector('graphic[id="'+t.getAttribute('GraphicID')+'"]'),inner=nodes.get(t.querySelector('crossingbond')?.getAttribute('InnerAtomID'));
      if(!gr||!inner)continue;const [x1,y1,x2,y2]=gr.getAttribute('BoundingBox').trim().split(/\s+/).map(Number),mx=(x1+x2)/2,my=(y1+y2)/2,gl=Math.hypot(x2-x1,y2-y1)||1,nx=(y2-y1)/gl,ny=(x1-x2)/gl,sg=Math.sign(nx*(mx-inner.x)+ny*(my-inner.y))||1,bulge=Math.min(5,.29*gl),cx=mx+sg*nx*bulge,cy=my+sg*ny*bulge;
-     shapes.push('<path d="M'+f(x1)+','+f(y1)+' Q'+f(cx)+','+f(cy)+' '+f(x2)+','+f(y2)+'" stroke-width="'+width+'"/>');bound(Math.min(x1,x2,cx),Math.min(y1,y2,cy),Math.abs(x1-x2)+5,Math.abs(y1-y2)+5);
+     if(gr.getAttribute('BracketType')==='Square'){const e=Math.min(3,.16*gl),t=(x,y)=>f(x-sg*nx*e)+','+f(y-sg*ny*e);shapes.push('<path d="M'+t(x1,y1)+' L'+f(x1)+','+f(y1)+' L'+f(x2)+','+f(y2)+' L'+t(x2,y2)+'" stroke-width="'+width+'"/>');bound(Math.min(x1,x2)-3,Math.min(y1,y2),Math.abs(x1-x2)+6,Math.abs(y1-y2))}
+     else shapes.push('<path d="M'+f(x1)+','+f(y1)+' Q'+f(cx)+','+f(cy)+' '+f(x2)+','+f(y2)+'" stroke-width="'+width+'"/>');bound(Math.min(x1,x2,cx),Math.min(y1,y2,cy),Math.abs(x1-x2)+5,Math.abs(y1-y2)+5);
      if(!last||mx>last.mx)last={mx,x:y1>y2?x1:x2,y:Math.max(y1,y2)}}
    const text=g.getAttribute('RepeatCount')||g.getAttribute('SRULabel')||'';
    if(last&&text){labels.push('<text x="'+f(last.x+2.5)+'" y="'+f(last.y+3.5)+'" font-size="7.5">'+esc(text)+'</text>');bound(last.x+2.5,last.y-4,tw(text,7.5),8)}}
