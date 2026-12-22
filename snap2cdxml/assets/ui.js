@@ -362,13 +362,14 @@ async function handle(file,label){
         let m=null;try{m=A.rd.get_mol(O.join('\n'));r.original=m&&heavySmiles(A.rd,m)===f.core?O.join('\n'):f.block}catch{r.original=f.block}finally{m?.delete()}
         applyPose(r,f.block,0);r.mode=4;r.offset=0;
         const old=rows.findIndex(x=>genericKey(x)===genericKey(r));if(old>0)rows.splice(old,1);
-        rows.unshift(r);rows.length=Math.min(rows.length,3);builtNote='原図の環の二重結合が認識モデルの候補より少ないため、原図どおりの構造を候補 A にしました。'}}catch{}
+        rows.unshift(r);rows.length=Math.min(rows.length,3);builtNote='原図の環の二重結合が認識モデルの候補と異なるため、原図どおりの構造を候補 A にしました。'}}catch{}
     builtInfo={built:built?built.smiles:null,same,note:builtNote};
     // a note that names a candidate by letter is dropped when the letters have moved
     if(builtNote&&rows.length>1)for(const r of rows)r.note=(rows[rows.length-1]===built?r.note||'':'')+builtNote;
     // (kept in the order that the letters follow: the ones on the drawing first)
     if(built)for(const r of rows)r.asBuilt=genericKey(r)===genericKey(built);
     if(fits(rows[0])){for(const r of rows)r.hide=!fits(r);rows.sort((a,b)=>!!a.hide-!!b.hide)}
+    for(const r of rows)levelRow(r);
     show(0);
     // a single candidate: a line only when the reading is in doubt and the drawing does not confirm it
     if(rows.length===1){status((alone||misses)&&!fits(rows[0])?'読み取りが不確かです。原図と見比べてください。':'',true);el('status').title=builtNote;
@@ -475,31 +476,50 @@ function fewerDoubles(r,block,t){
   if(r.hcl||r.kept?.length||r.style?.bracket)return null;
   const part=b=>{const l=b.split('\n'),na=+l[3].slice(0,3),nb=+l[3].slice(3,6);return {l,na,xy:l.slice(4,4+na).map(s=>[+s.slice(0,10),+s.slice(10,20),s.slice(31,34).trim()]),
     bonds:l.slice(4+na,4+na+nb).map(s=>[+s.slice(0,3)-1,+s.slice(3,6)-1,+s.slice(6,9)])}};
-  const A=part(r.poses[4].block),B=part(block);if(A.xy.some(p=>/^(R|\*)/.test(p[2])))return null;
+  const A=part(r.poses[4].block),B=part(block);const gen=e=>/^(R|\*)/.test(e);
   const heavy=X=>X.xy.map((p,i)=>i).filter(i=>X.xy[i][2]!=='H'),ha=heavy(A),hb=heavy(B);if(ha.length!==hb.length)return null;
-  const to=new Map(),used=new Set();
-  for(const i of ha){let best=-1,d=.6;for(const j of hb){const e=Math.hypot(A.xy[i][0]-B.xy[j][0],A.xy[i][1]-B.xy[j][1]);if(e<d&&!used.has(j)){d=e;best=j}}
-    if(best<0||A.xy[i][2]!==B.xy[best][2])return null;to.set(i,best);used.add(best)}
+  // the same atoms by their bonds and elements, the nearest first: the atoms of a group written as a label (Ph, OMe) stand
+  // elsewhere in the two, and a layout evened out into regular rings no longer has the origin of the drawing
+  const mid=(X,h)=>[0,1].map(c=>h.reduce((v,i)=>v+X.xy[i][c],0)/h.length),nbr=X=>{const n=X.xy.map(()=>[]);for(const [a,b] of X.bonds){n[a].push(b);n[b].push(a)}return n},na=nbr(A),nb=nbr(B);
+  let to=new Map(),used=new Set(),near=new Set();
+  for(const [sx,sy] of [[0,0],mid(A,ha).map((v,c)=>v-mid(B,hb)[c])]){
+    const dist=(i,j)=>Math.hypot(A.xy[i][0]-B.xy[j][0]-sx,A.xy[i][1]-B.xy[j][1]-sy),same=(i,j)=>A.xy[i][2]===B.xy[j][2]||gen(A.xy[i][2])&&gen(B.xy[j][2]);
+    const inA=new Set(ha),root=ha.map(i=>[Math.min(...hb.map(j=>same(i,j)?dist(i,j):9)),i]).sort((x,y)=>x[0]-y[0])[0][1],q=[root],at=new Set(q);
+    for(let k=0;k<q.length;k++)for(const j of na[q[k]])if(inA.has(j)&&!at.has(j)){at.add(j);q.push(j)}
+    if(q.length!==ha.length)return null;
+    const m=new Map(),u=new Set();let steps=0;
+    const go=k=>{if(k===q.length)return true;if(++steps>4000)return false;const i=q[k],p=na[i].filter(x=>m.has(x));
+      const c=(k?nb[m.get(p[0])]:hb).filter(j=>!u.has(j)&&B.xy[j][2]!=='H'&&same(i,j)&&p.every(x=>nb[j].includes(m.get(x)))).sort((x,y)=>dist(i,x)-dist(i,y));
+      for(const j of k?c:c.slice(0,1)){m.set(i,j);u.add(j);if(go(k+1))return true;m.delete(i);u.delete(j)}return false};
+    if(!go(0))continue;const close=ha.filter(i=>dist(i,m.get(i))<.6);
+    if(close.length>near.size){to=m;used=u;near=new Set(close)}}
+  if(near.size<.6*ha.length)return null;
   const key=(a,b)=>a<b?a+','+b:b+','+a,want=new Map(B.bonds.filter(([a,b])=>used.has(a)&&used.has(b)).map(([a,b,o])=>[key(a,b),o])),inner=A.bonds.filter(([a,b])=>to.has(a)&&to.has(b));
   if(inner.length!==want.size||inner.some(([a,b])=>!want.has(key(to.get(a),to.get(b)))))return null;
   const order=([a,b])=>want.get(key(to.get(a),to.get(b))),sum=(i,f)=>inner.reduce((n,x)=>n+(x[0]===i||x[1]===i?f(x):0),0);
+  // double bonds beside the place where they are drawn (as many as drawn): one carbon loses its double bond, another gains one;
+  // every bond that changes is looked at in the drawing below
+  const swing=[1,-1].map(k=>ha.filter(i=>sum(i,x=>x[2])-sum(i,order)===k)),moved=swing[0].length===1&&swing[1].length===1&&[...swing[0],...swing[1]].every(i=>near.has(i)&&A.xy[i][2]==='C')&&
+    ha.every(i=>swing[0].includes(i)||swing[1].includes(i)||sum(i,x=>x[2])===sum(i,order))&&inner.every(x=>x[2]===order(x)||x[2]+order(x)===3);
   // the atoms that lose their double bond, in pairs joined by a single line of the drawing; no atom gains one
   const lost=ha.filter(i=>{const d=sum(i,x=>x[2])-sum(i,order);return d===1});
-  if(!lost.length||lost.length>4||ha.some(i=>sum(i,x=>x[2])!==sum(i,order)&&!lost.includes(i))||lost.some(i=>A.xy[i][2]!=='C'))return null;
-  const pairs=inner.filter(x=>lost.includes(x[0])&&lost.includes(x[1]));if(pairs.length*2!==lost.length||new Set(pairs.flatMap(x=>[x[0],x[1]])).size!==lost.length)return null;
+  const pairs=moved?inner.filter(x=>x[2]!==order(x)):inner.filter(x=>lost.includes(x[0])&&lost.includes(x[1]));
+  if(!moved){if(!lost.length||lost.length>4||lost.some(i=>!near.has(i))||ha.some(i=>sum(i,x=>x[2])!==sum(i,order)&&!lost.includes(i))||lost.some(i=>A.xy[i][2]!=='C'))return null;
+  if(pairs.length*2!==lost.length||new Set(pairs.flatMap(x=>[x[0],x[1]])).size!==lost.length)return null;
   // (each in a ring of six whose two other double bonds are drawn as double lines, so that such lines are seen at this size)
   const next=i=>inner.filter(x=>x[0]===i||x[1]===i).map(x=>x[0]===i?x[1]:x[0]),ringOf=(a,b)=>{let hit=null;const go=path=>{const x=path[path.length-1];if(path.length===6){if(next(x).includes(a)&&path.every((v,i)=>i<2||v!==a)){const n=path.filter((v,i)=>{const w=path[(i+1)%6],o=want.get(key(to.get(v),to.get(w)));return o===2}).length;if(n===2)hit=path}return}
     for(const y of next(x))if(!path.includes(y))go([...path,y])};go([a,b]);return hit};
-  if(pairs.some(([a,b])=>!ringOf(a,b)))return null;
+  if(pairs.some(([a,b])=>!ringOf(a,b)))return null}
   // (cleaned on a copy: the trace is used again to build from the drawing)
   const L=cleanGraph({...t,graph:{nodes:t.graph.nodes.map(n=>({...n})),adj:t.graph.adj.map(s=>new Set(s))}}).L;
-  for(const [a,b] of pairs){const P=i=>{const q=B.xy[to.get(i)];return [q[0]*L/1.5,-q[1]*L/1.5]},[x1,y1]=P(a),[x2,y2]=P(b),l=Math.hypot(x2-x1,y2-y1);if(l<8)return null;const ux=(x2-x1)/l,uy=(y2-y1)/l;
+  for(const x of pairs){const [a,b]=x,two=order(x)===2;let seen=false;const P=i=>{const q=B.xy[to.get(i)];return [q[0]*L/1.5,-q[1]*L/1.5]},[x1,y1]=P(a),[x2,y2]=P(b),l=Math.hypot(x2-x1,y2-y1);if(l<8)return null;const ux=(x2-x1)/l,uy=(y2-y1)/l;
     for(const side of [1,-1]){let hit=0,all=0;
       for(let u=.3;u<=.701;u+=.05){all++;let off=false,ink=false;
         // out from the line: first past its own ink, then any other ink within a quarter of a bond
         for(let d=1;d<=.27*L;d++){const x=Math.round(x1+ux*l*u-side*uy*d),y=Math.round(y1+uy*l*u+side*ux*d),on=x>=0&&y>=0&&x<t.W&&y<t.H&&t.weak[y*t.W+x];if(!on)off=true;else if(off)ink=true}
         if(ink||!off)hit++}
-      if(hit>.2*all)return null}}
+      if(two?hit>=.8*all:hit>.2*all){if(!two)return null;seen=true}}
+    if(two&&!seen)return null}
   const single=[],l=A.l.slice();A.bonds.forEach((x,k)=>{if(to.has(x[0])&&to.has(x[1])&&order(x)!==2)single.push(k);if(to.has(x[0])&&to.has(x[1]))l[4+A.na+k]=l[4+A.na+k].slice(0,6)+String(order(x)).padStart(3)+l[4+A.na+k].slice(9)});
   let m;try{m=r.rd.get_mol(l.join('\n'));if(!m||!m.is_valid())return null;const s=heavySmiles(r.rd,m);return (s.match(/@+/g)||[]).length===(r.core.match(/@+/g)||[]).length?{core:s,block:l.join('\n'),single,lost}:null}catch{return null}finally{m?.delete()}}
 function convertBuilt(rd,b){const old=GENERIC;GENERIC=b.generic||new Map();try{return convert(rd,b.smiles)}finally{GENERIC=old}}
@@ -529,7 +549,7 @@ async function fromSmiles(built=null){
     el('tabs').hidden=true;
     el('message').textContent='原図と結合の位置を照合中…';
     await new Promise(resolve=>setTimeout(resolve,16));
-    place(lastWork,lastTrace,null,true);show(0);
+    place(lastWork,lastTrace,null,true);levelRow(rows[0]);show(0);
     status('入力した SMILES の構造を表示しています。');
     return true;
   }catch(e){
@@ -602,6 +622,28 @@ window.addEventListener('drop',e=>{e.preventDefault();document.body.classList.re
 function resetCopy(){
   el('manual').hidden=true;el('manual').value='';el('copied').textContent='';
 }
+// A structure drawn turned as a whole by a few degrees (at least 60% of its bonds at the same angle, up to 8 degrees, from the
+// multiples of 30, with a regular six-membered ring): the angle that sets it upright, else 0
+function blockTilt(block,at){
+  const g=parseBlock(block),P=g.points,len=(a,b)=>Math.hypot(P[a][0]-P[b][0],P[a][1]-P[b][1]);
+  // (`at`: the points of the atoms in the drawing; a ring inside a label such as Ph has none and is not looked at)
+  const seen=a=>!at||!!at[a];
+  const even=q=>{const l=q.map((a,i)=>len(a,q[(i+1)%6])),d=[0,1,2].map(i=>len(q[i],q[i+3])),m=l.reduce((u,v)=>u+v,0)/6;return l.every(x=>Math.abs(x-m)<.03*m)&&d.every(x=>Math.abs(x-2*m)<.05*m)};
+  const rings=[],walk=q=>{if(q.length===6){if(g.adj[q[5]].includes(q[0])&&even(q))rings.push(q);return}for(const x of g.adj[q[q.length-1]])if(x>q[0]&&seen(x)&&!q.includes(x))walk([...q,x])};
+  P.forEach((_,a)=>{if(seen(a))walk([a])});
+  const shown=g.bonds.filter(([a,b])=>seen(a)&&seen(b));if(shown.length<8||!rings.length)return 0;
+  const off=(x,m)=>{const r=x-m;return r-Math.round(r/30)*30},angle=(a,b)=>Math.atan2(P[b][1]-P[a][1],P[b][0]-P[a][0])*180/Math.PI,A=shown.map(([a,b])=>angle(a,b));
+  // the angle of the ring that most bonds follow
+  let t=0,most=0;
+  for(const q of rings){const e=q.map((a,i)=>angle(a,q[(i+1)%6])),m=e[0]+e.reduce((u,x)=>u+off(x,e[0]),0)/6,n=A.filter(x=>Math.abs(off(x,m))<1.5).length;if(n>most){most=n;t=-off(m,0)}}
+  if(most<.6*A.length)return 0;
+  const r=Math.round(t*10)/10;return Math.abs(r)>=.3&&Math.abs(r)<=8?r:0}
+// (a turn of the whole like the one of the slider, which goes back to the angle of the drawing with its reset button;
+// not for chairs and rings in perspective, whose directions carry meaning)
+function levelRow(r){
+  r.level=0;if(r.mode===3||r.style.persp?.length)return;
+  const t=blockTilt(r.block,r.mode===4?r.poses[4]?.drawnAt:null);if(!t)return;
+  const base=r.base,degree=r.degree;try{applyPose(r,r.block,t);r.base=base;r.degree=wrapAngle((degree||0)+t);r.offset=r.level=t}catch{}}
 function orientView(mode,offset){
   const r=chosen;if(!r||busy)return;
   const p=mode<0?{block:r.original,angle:0}:r.poses[mode];if(!p)return;
