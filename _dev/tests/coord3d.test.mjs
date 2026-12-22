@@ -1897,6 +1897,20 @@ test('a cation over an aromatic ring is in contact with all atoms of the ring', 
   assert.equal(ringC(mk([['K', 0.4, 0, 2.9], ...chex])), 0);
 });
 
+test('two metals bridged by F and far apart are not bonded; a short bridged pair and a long pair without a bridge are', () => {
+  const Z = { Mo: 42, Cr: 24, F: 9, Cl: 17 };
+  const mk = list => list.map(([sym, x, y, zc], k) => ({ sym, z: Z[sym], x, y, zc, line: k + 1 }));
+  const metals = atoms => findBonds(atoms).bonds.filter(([i, j]) => atoms[i].z > 20 && atoms[j].z > 20).length;
+  const ring = (d, x, r) => { const h = Math.sqrt(r * r - d * d / 4); return mk([['Mo', -d / 2, 0, 0], ['Mo', d / 2, 0, 0], [x, 0, h, 0], [x, 0, -h, 0]]); };
+  const open = ring(3.53, 'F', 2.11);
+  assert.equal(metals(open), 0);
+  assert.equal(findBonds(open).bonds.length, 4);
+  // a Mo-Mo bond with bridging Cl (2.66 A)
+  assert.equal(metals(ring(2.66, 'Cl', 2.5)), 1);
+  // the long Cr-Cr bond of Cp2Cr2(CO)6 (3.28 A), with no bridge
+  assert.equal(metals(mk([['Cr', 0, 0, 0], ['Cr', 3.28, 0, 0]])), 1);
+});
+
 test('a cation is not in contact with the C of an alkyl group or the H of a C-H bond, but is with a pi system and a hydride', () => {
   const Z = { Cs: 55, Li: 3, Na: 11, K: 19, Fe: 26, C: 6, H: 1, O: 8, B: 5 };
   const mk = list => list.map(([sym, x, y, zc], k) => ({ sym, z: Z[sym], x, y, zc, line: k + 1 }));
@@ -2978,6 +2992,53 @@ test('a Gaussian title block run on in one line: the title between rules of dash
   // in lines, "Symbolic Z-matrix:" (Gaussian's heading of the input geometry) is not taken as the name
   const lines = parseCoordinates(['complex-2', 'Symbolic Z-matrix:', 'Charge = 1 Multiplicity = 2', ...rows.map(c => c.join(' '))].join('\n')).structures;
   assert.deepEqual(lines.map(x => [x.name, x.charge, x.mult]), [['complex-2', 1, 2]]);
+});
+
+test('a page number joined to the running title does not split a structure, and the corrections to the energy are not its name', () => {
+  const ring = [1.397, 2.481].flatMap((r, k) => [0, 1, 2, 3, 4, 5].map(i => [k ? 'H' : 'C', (r * Math.cos(i * Math.PI / 3)).toFixed(6), (r * Math.sin(i * Math.PI / 3)).toFixed(6), '0.100000']));
+  const energies = ['E= -232.24865012', 'G correction = 0.071230', 'D3(0) correction= -0.00406571'];
+  const row = c => c.join(' '), show = t => parseCoordinates(t).structures.map(x => [x.name, x.atoms.length]);
+  for (const page of ['S70Supporting Information', 'S70 Supporting Information', 'Supporting Information S70']) {
+    const one = ['Compound 7c', ...energies, ...ring.slice(0, 5).map(row), page, ...ring.slice(5).map(row)];
+    assert.deepEqual(show(one.join(' ')), [['Compound 7c', 12]], page);
+    assert.deepEqual(show(one.join('\n')), [['Compound 7c', 12]], page);
+  }
+  // the title of the next structure after the page break
+  const two = ['Compound 7c', ...energies, ...ring.map(row), 'S71Supporting Information', 'Compound 8', ...energies, ...ring.map(row)];
+  assert.deepEqual(show(two.join(' ')), [['Compound 7c', 12], ['Compound 8', 12]]);
+  assert.deepEqual(show(two.join('\n')), [['Compound 7c', 12], ['Compound 8', 12]]);
+});
+
+test('a page number joined to the symbol of the next atom ("S52N") is not read as sulfur; the labels S1A and S1B are', () => {
+  const rows = [1.39, 2.48].flatMap((r, k) => [0, 1, 2, 3, 4, 5].map(i => [k ? 'H' : i ? 'C' : 'N', (r * Math.cos(i * Math.PI / 3)).toFixed(6), (r * Math.sin(i * Math.PI / 3)).toFixed(6), '0.100000'])).slice(0, 11);
+  rows.unshift(rows.splice(3, 1)[0]);
+  const at = rows.findIndex(c => c[0] === 'N'), symbols = rows.map(c => c[0]), line = c => c.join(' ');
+  const stamp = 'Downloaded from pubs.example.org/ by guest on 22 December 2026';
+  const read = t => parseCoordinates(t).structures.map(x => x.atoms.map(a => a.sym));
+  const before = rows.slice(0, at).map(line), after = [`S52${line(rows[at])}`, ...rows.slice(at + 1).map(line)];
+  assert.deepEqual(read(['Table S24. Complex-5', ...before, stamp, ...after].join(' ')), [symbols]);
+  assert.deepEqual(read(['Complex-5', ...before, stamp, ...after].join('\n')), [symbols]);
+  assert.ok(parseCoordinates(['Complex-5', ...before, stamp, ...after].join('\n')).fixes.some(f => f.kind === 'pageGlued' && /^S52N/.test(f.text)));
+  // two parts of a disordered sulfur atom
+  const labels = ['S1A 0.000 0.000 0.000', 'S1B 0.000 0.000 3.100', ...rows.map(c => `${c[0]} ${(+c[1] + 9).toFixed(6)} ${c[2]} ${c[3]}`)];
+  assert.deepEqual(read(labels.join('\n')).flat().slice(0, 2), ['S', 'S']);
+});
+
+test('the text of a page break joined to the atoms before or after it, in one line and in lines', () => {
+  const ring = [1.397, 2.481].flatMap((r, k) => [0, 1, 2, 3, 4, 5].map(i => [k ? 'H' : i ? 'C' : 'N', (r * Math.cos(i * Math.PI / 3)).toFixed(6), (r * Math.sin(i * Math.PI / 3)).toFixed(6), '0.100000'])).slice(0, 11);
+  const row = c => c.join(' '), stamp = 'Downloaded from pubs.example.org/ by guest on 22 December 2026', title = 'Supporting Information';
+  // [joined to the value before, before the symbol after]
+  const breaks = [['', ' S52'], ['', ' 52'], ['S52', ' '], ['', ` ${stamp} S52`], ['', ` ${stamp}S52 `], ['', ` ${stamp}`], ['', ` S52${title}`], ['', ` S52 ${title}`], ['', ` ${title} S52`], ['', ` ${title}S52 `], [title, ' S52 '], ['', ' S52 of S130 ']];
+  for (const at of [3, 7]) for (const [after, before] of breaks) {
+    const top = ring.slice(0, at).map(row), low = ring.slice(at).map(row);
+    const line = `Compound 7c ${top.join(' ')}${after}${before}${low.join(' ')}`;
+    const lines = `Compound 7c\n${top.join('\n')}${after}\n${before.trim()}${/\s$/.test(before) ? '\n' : ''}${low.join('\n')}`;
+    for (const text of [line, lines]) {
+      const r = parseCoordinates(text).structures;
+      assert.deepEqual(r.map(x => [x.name, x.atoms.map(a => row([a.sym, a.x.toFixed(6), a.y.toFixed(6), a.zc.toFixed(6)]).replace(/-0\.000000/g, '0.000000'))]),
+        [['Compound 7c', ring.map(c => row(c).replace(/-0\.000000/g, '0.000000'))]], text);
+    }
+  }
 });
 
 test('a page copied as a run of symbols, then x y z of each row in turn, is read row by row', () => {

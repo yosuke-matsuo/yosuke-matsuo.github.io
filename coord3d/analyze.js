@@ -1,6 +1,6 @@
 // Composition, molecular weight, bonds from distances, and checks of a structure read by parse.js.
-import { SYMBOLS, covalentRadius, BOND_TOLERANCE, BOHR } from './elements.js?v=20261222-2';
-import { ATOMIC_WEIGHTS } from './atomic-weights.js?v=20261222-2';
+import { SYMBOLS, covalentRadius, BOND_TOLERANCE, BOHR } from './elements.js?v=20261222-3';
+import { ATOMIC_WEIGHTS } from './atomic-weights.js?v=20261222-3';
 
 export const CLOSE_LIMIT = 0.5; // angstrom: two atoms closer than this are reported
 // Metals of groups 1 and 2 (Li, Na, K, Rb, Cs; Mg, Ca, Sr, Ba) with the charge of their ion: their contacts with other
@@ -129,7 +129,21 @@ export function findBonds(atoms) {
   const near = contacts.length ? withDonors(atoms, bonds, contacts) : contacts;
   const kept = near.length ? throughDonor(atoms, bonds, near, ringContacts(atoms, bonds, near)) : near;
   const order = (p, q) => p[0] - q[0] || p[1] - q[1];
-  return { bonds: bonds.sort(order), contacts: kept.sort(order), close: close.sort(order) };
+  return { bonds: withoutBridged(atoms, bonds).sort(order), contacts: kept.sort(order), close: close.sort(order) };
+}
+
+// Two metals held by a bridging atom with lone pairs (Mo-F-Mo, Pd-Cl-Pd, Cu-O-Cu) and farther apart than 1.1 x (sum of the
+// covalent radii) are not drawn as bonded (Mo...Mo 3.53 A in a Mo2(mu-F)2 ring): the bridge explains the distance. Metals
+// without such a bridge are drawn up to BOND_TOLERANCE (the long Cr-Cr bond of Cp2Cr2(CO)6, 3.28 A).
+const BRIDGE_LIMIT = 1.1, BRIDGES = new Set([7, 8, 9, 15, 16, 17, 33, 34, 35, 52, 53]);
+function withoutBridged(atoms, bonds) {
+  const isMetal = i => !NONMETALS.has(atoms[i].z);
+  const far = bonds.filter(([i, j]) => isMetal(i) && isMetal(j) && distance(atoms[i], atoms[j]) > BRIDGE_LIMIT * (covalentRadius(atoms[i].z) + covalentRadius(atoms[j].z)));
+  if (!far.length) return bonds;
+  const bridges = new Map();
+  for (const [i, j] of bonds) for (const [m, b] of [[i, j], [j, i]]) if (isMetal(m) && BRIDGES.has(atoms[b].z)) { if (!bridges.has(m)) bridges.set(m, new Set()); bridges.get(m).add(b); }
+  const drop = new Set(far.filter(([i, j]) => [...bridges.get(i) || []].some(b => bridges.get(j)?.has(b))));
+  return drop.size ? bonds.filter(p => !drop.has(p)) : bonds;
 }
 
 // A cation is in contact with a C only when the C has at most three bonds to nonmetals (a pi system, also one bound to a
@@ -253,7 +267,7 @@ export const spinPossible = (electrons, charge, mult) => Number.isInteger(charge
 
 // Corrections grouped by kind: [{ kind, lines: [..], examples: [text, ...] }] in a fixed order.
 // (the order of the kinds in text.js)
-const ORDER = ['column', 'sideBySide', 'joined', 'numberJoined', 'blankJoined', 'figureJoined', 'headingCut', 'runOn', 'tailCut', 'valueLines', 'columnCopy', 'structureColumns', 'gaussianRows', 'twoColumns', 'centerRows', 'pageSplit', 'skippedInside', 'doubled', 'minus', 'minusLine', 'minusLost', 'minusDoubled', 'signSpace', 'minusJoined', 'symbolJoined', 'downloadCut', 'headGlued', 'markCut', 'numbersJoined', 'spacedDigits', 'fullwidth', 'decimalComma', 'dExponent', 'extraColumns', 'comment', 'frozen', 'isotope', 'isotopeLabel', 'dummy', 'altLoc'];
+const ORDER = ['column', 'sideBySide', 'joined', 'numberJoined', 'blankJoined', 'figureJoined', 'headingCut', 'runOn', 'tailCut', 'valueLines', 'columnCopy', 'structureColumns', 'gaussianRows', 'twoColumns', 'centerRows', 'pageSplit', 'pageGlued', 'skippedInside', 'doubled', 'minus', 'minusLine', 'minusLost', 'minusDoubled', 'signSpace', 'minusJoined', 'symbolJoined', 'downloadCut', 'headGlued', 'markCut', 'numbersJoined', 'spacedDigits', 'fullwidth', 'decimalComma', 'dExponent', 'extraColumns', 'comment', 'frozen', 'isotope', 'isotopeLabel', 'dummy', 'altLoc'];
 export const FIX_ORDER = ORDER;
 export function summarizeFixes(fixes) {
   const by = new Map();
