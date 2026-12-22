@@ -463,7 +463,8 @@ function openAtoms(info,pts,md,whole=false){
     if(from.has(tied)){const r=[tied];while(from.get(r[r.length-1])>=0)r.push(from.get(r[r.length-1]));rings.push(r)}}
   if(!rings.length)fail('結合位置を確認できませんでした。');
   const inside=r=>{let c=false;const [x,y]=pts[md];for(let i=0,j=r.length-1;i<r.length;j=i++){const [a,b]=pts[r[i]],[p,q]=pts[r[j]];if(b>y!==q>y&&x<(p-a)*(y-b)/(q-b)+a)c=!c}return c};
-  return (rings.find(inside)||rings.sort((a,b)=>a.length-b.length)[0]).filter(i=>whole||i===tied||info.atoms[i].impHs>0).sort((a,b)=>a-b)}
+  const ring=(rings.find(inside)||rings.sort((a,b)=>a.length-b.length)[0]).slice().sort((a,b)=>a-b),free=whole?ring:ring.filter(i=>info.atoms[i].impHs>0);
+  return free.length?free:[tied]}
 const isTie=(info,b)=>b.bo===17;
 // Laid out anew, such a group stands outside its ring on a line across the middle of the bond beside the atom it is tied to
 function placeOpen(info,block){
