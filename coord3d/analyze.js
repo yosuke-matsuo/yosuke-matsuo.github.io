@@ -1,6 +1,6 @@
 // Composition, molecular weight, bonds from distances, and checks of a structure read by parse.js.
-import { SYMBOLS, covalentRadius, BOND_TOLERANCE, BOHR } from './elements.js?v=20261222-4';
-import { ATOMIC_WEIGHTS } from './atomic-weights.js?v=20261222-4';
+import { SYMBOLS, covalentRadius, BOND_TOLERANCE, BOHR } from './elements.js?v=20261222-5';
+import { ATOMIC_WEIGHTS } from './atomic-weights.js?v=20261222-5';
 
 const ROUNDING = 1e-6; // angstrom: a distance at the limit is the same wherever the molecule is placed
 export const CLOSE_LIMIT = 0.5; // angstrom: two atoms closer than this are reported
@@ -8,6 +8,9 @@ export const CLOSE_LIMIT = 0.5; // angstrom: two atoms closer than this are repo
 // atoms are ionic (coordination of the cation, a cation-pi contact), not covalent bonds, and are drawn dashed
 // the atoms a cation (of IONIC or RARE_EARTHS) is drawn in contact with: H, C, N, O, F, P, S, Cl, As, Se, Br, Te, I
 const DONORS = new Set([1, 6, 7, 8, 9, 15, 16, 17, 33, 34, 35, 52, 53]);
+// and with Si, Ge, Sn, Pb, Sb and Bi that have a lone pair or a negative charge: at most three bonds to nonmetals (a silyl or
+// stannyl anion, a cluster such as Sn4 4-), not SiR4
+const HEAVY_DONORS = new Set([14, 32, 50, 51, 82, 83]);
 export const IONIC = new Map([[3, 1], [11, 1], [19, 1], [37, 1], [55, 1], [12, 2], [20, 2], [38, 2], [56, 2]]);
 // Scandium, yttrium and the lanthanides (La to Lu): their bonds to ligands are mostly ionic too (Ln3+ coordinated by O
 // and N), and are drawn as contacts like those of IONIC. Their charge is not fixed (Sm2+, Eu2+, Yb2+, Ce4+), so they are
@@ -127,6 +130,11 @@ export function findBonds(atoms) {
       }
     }
   });
+  if (others.some(([i, j]) => HEAVY_DONORS.has(atoms[i].z) || HEAVY_DONORS.has(atoms[j].z))) {
+    const n = atoms.map(() => 0);
+    for (const [i, j] of bonds) { if (NONMETALS.has(atoms[j].z)) n[i]++; if (NONMETALS.has(atoms[i].z)) n[j]++; }
+    for (let k = others.length - 1; k >= 0; k--) { const [i, j] = others[k], x = isCation(atoms[i].z) ? j : i; if (HEAVY_DONORS.has(atoms[x].z) && n[x] <= 3) contacts.push(...others.splice(k, 1)); }
+  }
   // (a cation with no such atom near it is bound to what there is: Lu-Re, La-B or Yb-Si without other ligands)
   if (others.length) {
     const has = new Set(contacts.flat());
@@ -142,6 +150,7 @@ export function findBonds(atoms) {
 // Two metals held by a bridging atom with lone pairs (Mo-F-Mo, Pd-Cl-Pd, Cu-O-Cu) and farther apart than 1.1 x (sum of the
 // covalent radii) are not drawn as bonded (Mo...Mo 3.53 A in a Mo2(mu-F)2 ring): the bridge explains the distance. Metals
 // without such a bridge are drawn up to BOND_TOLERANCE (the long Cr-Cr bond of Cp2Cr2(CO)6, 3.28 A).
+const BRIDGED_HEAVY = new Set([32, 50, 51, 82, 83]);
 const BRIDGE_LIMIT = 1.1, BRIDGES = new Set([7, 8, 9, 15, 16, 17, 33, 34, 35, 52, 53]);
 function withoutBridged(atoms, bonds) {
   const isMetal = i => !NONMETALS.has(atoms[i].z);
@@ -150,6 +159,14 @@ function withoutBridged(atoms, bonds) {
   const bridges = new Map();
   for (const [i, j] of bonds) for (const [m, b] of [[i, j], [j, i]]) if (isMetal(m) && BRIDGES.has(atoms[b].z)) { if (!bridges.has(m)) bridges.set(m, new Set()); bridges.get(m).add(b); }
   const drop = new Set(far.filter(([i, j]) => [...bridges.get(i) || []].some(b => bridges.get(j)?.has(b))));
+  // two Ge, Sn, Pb, Sb or Bi atoms as far apart that share an Al or Ga atom: the edge of the cluster is a three-center bond
+  // through that atom (Sn-Al-Sn in Sn4{Al(NR2)2}2 4-, Sn...Sn 3.28 A), not a bond between the two
+  const heavy = far.filter(([i, j]) => BRIDGED_HEAVY.has(atoms[i].z) && BRIDGED_HEAVY.has(atoms[j].z));
+  if (heavy.length) {
+    const metal = new Map();
+    for (const [i, j] of bonds) for (const [m, b] of [[i, j], [j, i]]) if (atoms[b].z === 13 || atoms[b].z === 31) { if (!metal.has(m)) metal.set(m, new Set()); metal.get(m).add(b); }
+    for (const p of heavy) if ([...metal.get(p[0]) || []].some(b => metal.get(p[1])?.has(b))) drop.add(p);
+  }
   return drop.size ? bonds.filter(p => !drop.has(p)) : bonds;
 }
 
@@ -274,7 +291,7 @@ export const spinPossible = (electrons, charge, mult) => Number.isInteger(charge
 
 // Corrections grouped by kind: [{ kind, lines: [..], examples: [text, ...] }] in a fixed order.
 // (the order of the kinds in text.js)
-const ORDER = ['column', 'sideBySide', 'joined', 'numberJoined', 'blankJoined', 'figureJoined', 'headingCut', 'runOn', 'tailCut', 'valueLines', 'columnCopy', 'structureColumns', 'gaussianRows', 'twoColumns', 'centerRows', 'pageSplit', 'pageGlued', 'skippedInside', 'doubled', 'minus', 'minusLine', 'minusLost', 'minusDoubled', 'signSpace', 'minusJoined', 'symbolJoined', 'downloadCut', 'headGlued', 'markCut', 'numbersJoined', 'spacedDigits', 'fullwidth', 'decimalComma', 'dExponent', 'extraColumns', 'comment', 'frozen', 'isotope', 'isotopeLabel', 'dummy', 'altLoc'];
+const ORDER = ['column', 'sideBySide', 'joined', 'numberJoined', 'blankJoined', 'figureJoined', 'headingCut', 'runOn', 'atomicRows', 'tailCut', 'valueLines', 'columnCopy', 'structureColumns', 'gaussianRows', 'twoColumns', 'centerRows', 'pageSplit', 'pageGlued', 'skippedInside', 'doubled', 'minus', 'minusLine', 'minusLost', 'minusDoubled', 'signSpace', 'minusJoined', 'symbolJoined', 'downloadCut', 'headGlued', 'markCut', 'numbersJoined', 'spacedDigits', 'fullwidth', 'decimalComma', 'dExponent', 'extraColumns', 'comment', 'frozen', 'isotope', 'isotopeLabel', 'dummy', 'altLoc'];
 export const FIX_ORDER = ORDER;
 export function summarizeFixes(fixes) {
   const by = new Map();
