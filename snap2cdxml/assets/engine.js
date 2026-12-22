@@ -476,7 +476,7 @@ function placeOpen(info,block){
     const d=Math.hypot(mx-cx,my-cy)||1,ox=(mx-cx)/d,oy=(my-cy)/d,L=Math.hypot(ax-bx,ay-by),root=near[md][0];put(md,[mx-.25*L*ox,my-.25*L*oy]);if(root===undefined)return;
     const [rx,ry]=at(root),dx=mx+.8*L*ox-rx,dy=my+.8*L*oy-ry,seen=new Set([md,root]),q=[root];for(const v of q){const [x,y]=at(v);put(v,[x+dx,y+dy]);for(const w of near[v])if(!seen.has(w)){seen.add(w);q.push(w)}}});
   return l.join('\n')}
-function toXML(block,info,methyl=false,groups=[],plain=[],bold=[],persp=[],labs=null,dbl={},wavy=[],behind=[],generic=GENERIC,bracket=null,overall=null,raised=null){
+function toXML(block,info,methyl=false,groups=[],plain=[],bold=[],persp=[],labs=null,dbl={},wavy=[],behind=[],generic=GENERIC,bracket=null,overall=null,raised=null,dots=labs){
   const lines=block.split('\n'), field=(s,i)=>Number(s.slice(i*3,i*3+3));
   const na=field(lines[3],0), nb=field(lines[3],1);
   if(!lines[3].includes('V2000')||na!==info.atoms.length||na<2||nb<1)fail('構造を確認できませんでした。');
@@ -645,8 +645,9 @@ function toXML(block,info,methyl=false,groups=[],plain=[],bold=[],persp=[],labs=
     xml+='<b id="'+(10+na+i)+'" B="'+(9+a)+'" E="'+(9+b)+'" Order="'+(o===9?'dative':o)+'"'+(d&&o===1&&!plain.includes(a-1)?' Display="'+(d===1?'WedgeBegin':'WedgedHashBegin')+'"':(o===1||o===9)&&inDepth(a,b)?' Display="'+inDepth(a,b)+'"':bold.some(([p,q])=>p===a-1&&q===b-1||p===b-1&&q===a-1)?' Display="'+(bold.find(([p,q])=>p===a-1&&q===b-1||p===b-1&&q===a-1)[2]==='hash'?'Hash':'Bold')+'"':o===1&&wavy.some(([p,q])=>p===a-1&&q===b-1||p===b-1&&q===a-1)?' Display="Wavy"':'')+(o===2&&(dbl[i]||autoDbl({a,b}))?' DoublePosition="'+cdxSide(dbl[i]||autoDbl({a,b}))+'"':'')+'/>\n';
   });
   // the dot of a radical: on the side away from the bonds, clear of the label (a symbol tied to the atom, as ChemDraw writes it)
-  // (dots read around the letters of the drawing keep their places there: lone pairs and the unpaired electron, each dot by itself)
-  const dotted=new Set();atoms.forEach((a,i)=>{const ds=!hidden.has(i)&&drawnOf(a)?.dots;if(!ds)return;dotted.add(i);
+  // (dots read around the letters of the drawing keep their places there: lone pairs and the unpaired electron, each dot by itself;
+  // they belong to the structure and stay when its labels are written another way)
+  const dotted=new Set();atoms.forEach((a,i)=>{const ds=!hidden.has(i)&&dots?.[i]?.dots;if(!ds)return;dotted.add(i);
     const name=a.generic||textOf(a,false).replace(/[+-]+$/,''),[x0,y0,x1,y1]=boxOf(a,name,false,10),edge=([s,d],lo,hi,k=0)=>s<0?lo-Math.max(1.8,d*7.2):s>0?hi+k+Math.max(1.8,d*7.2):lo+d*(hi-lo);
     const pts=ds.map(([h,v])=>[edge(h,x0,x1,a.chg&&!overall?1.8:0),edge(v,y0,y1)]),alone=pts.findIndex((p,j)=>pts.every((q,k)=>k===j||Math.hypot(p[0]-q[0],p[1]-q[1])>4.2));
     pts.forEach(([cx,cy],j)=>{xml+='<graphic id="'+(200000+i*10+j)+'" BoundingBox="'+[cx,cy,cx,cy+1.6].map(v=>v.toFixed(3)).join(' ')+'" GraphicType="Symbol" SymbolType="Electron"'+(a.rad&&j===alone?'><represent attribute="Radical" object="'+(10+i)+'"/></graphic>\n':'/>\n')})});
