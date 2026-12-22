@@ -40,6 +40,7 @@ const kinds = r => [...new Set(r.fixes.map(f => f.kind))].sort();
 
 const ETHANE = [['C', -0.756, 0, 0], ['C', 0.756, 0, 0], ['H', -1.1404, 0.6586, 0.7845], ['H', -1.1404, 0.3501, -0.9626], ['H', -1.1404, -1.0087, 0.1781], ['H', 1.1404, -0.3501, 0.9626], ['H', 1.1404, 1.0087, -0.1781], ['H', 1.1404, -0.6586, -0.7845]];
 const WATER = [['O', 0, 0, 0.1173], ['H', 0, 0.7572, -0.4692], ['H', 0, -0.7572, -0.4692]];
+const inBohr = list => list.map(([e, ...v]) => [e, ...v.map(x => +(x / 0.529177210903).toFixed(6))]);
 const rows = (atoms, f = v => v.toFixed(4)) => atoms.map(([s, x, y, z]) => `${s}  ${f(x)}  ${f(y)}  ${f(z)}`).join('\n');
 
 test('1. atom lines only, without a count line', () => {
@@ -942,7 +943,7 @@ test('numbers joined by a minus sign are split', () => {
 test('units: a.u. of an energy in the heading; Units=AU in a Gaussian route line, also when writing', () => {
   const w = one(`Cartesian coordinates of 1 (E = -76.40 a.u.)\n${rows(WATER)}`);
   assert.equal(w.unit, 'angstrom'); assert.ok(close(dist(w, 0, 1), 0.9578, 1e-4));
-  assert.equal(one(`Coordinates (a.u.)\n${rows(WATER)}`).unit, 'bohr');
+  assert.equal(one(`Coordinates (a.u.)\n${rows(inBohr(WATER))}`).unit, 'bohr');
   const g = one('# HF/STO-3G Units=AU\n\nH2\n\n0 1\nH 0 0 0\nH 0 0 1.4\n');
   assert.equal(g.unit, 'bohr'); assert.ok(close(dist(g, 0, 1), 1.4 * BOHR, 1e-9)); assert.equal(g.name, 'H2');
   assert.equal(one('#p hf/sto-3g units=(au,rad)\n\nH2\n\n0 1\nH 0 0 0\nH 0 0 1.4\n').unit, 'bohr');
@@ -2138,8 +2139,8 @@ test('review 1.0.0: units, gold and a.u., titles written out without another uni
   const { orcaUnits } = await load('coord3d/export.js');
   // Au is gold, not a.u.
   assert.equal(brief('Water Au cluster\n' + WROWS)[0].unit, 'angstrom');
-  assert.equal(brief('Coordinates in a.u.\n' + WROWS)[0].unit, 'bohr');
-  assert.equal(brief('Atom X (a.u.) Y (a.u.) Z (a.u.)\n' + WROWS)[0].unit, 'bohr');
+  assert.equal(brief('Coordinates in a.u.\n' + rows(inBohr(WATER)))[0].unit, 'bohr');
+  assert.equal(brief('Atom X (a.u.) Y (a.u.) Z (a.u.)\n' + rows(inBohr(WATER)))[0].unit, 'bohr');
   assert.equal(brief('The coordinates are given in nm\nO 0.00000 0.00000 0.01173\nH 0.00000 0.07572 -0.04692\nH 0.00000 -0.07572 -0.04692')[0].unit, 'nm');
   // an energy in a.u. is not the unit of the coordinates
   assert.equal(brief('E = -76.4 a.u.\n' + WROWS)[0].unit, 'angstrom');
@@ -2815,12 +2816,14 @@ test('a Gaussian table of center number, atomic number and X, Y, Z in two column
   const r = parseCoordinates(`${chrome} ${chrome.replace('S7', 'S8')}`);
   assert.deepEqual(r.structures.map(s => s.atoms.length), [9, 9]); assert.deepEqual(atoms(r.structures[1]), want);
   // two tables in one line, each under its own heading and unit
-  const u = parseCoordinates(`${chrome} ${chrome.replace('S7. Cartesian coordinates', 'S8. Cartesian coordinates (Bohr)')}`).structures;
+  const bohr = inBohr(a.map(([e, ...v]) => [e, ...v.map(Number)])).map(([e, ...v], i) => [i + 1, Z[e], ...v.map(x => x.toFixed(6))].join(' '));
+  const chromeBohr = chrome.replace('S7. Cartesian coordinates', 'S8. Cartesian coordinates (Bohr)').replace(pairs.join(' ').replace(/ -/g, '-'), rows.slice(0, half).map((r, i) => [bohr[i], bohr[half + i]].filter(Boolean).join(' ')).join(' ').replace(/ -/g, '-'));
+  const u = parseCoordinates(`${chrome} ${chromeBohr}`).structures;
   assert.deepEqual(u.map(s => [s.name.slice(0, 9), s.unit]), [['Table S7.', 'angstrom'], ['Table S8.', 'bohr']]);
-  assert.ok(Math.abs(u[1].atoms[0].x - want[0][1] * BOHR) < 1e-9);
+  assert.ok(Math.abs(u[1].atoms[0].x - want[0][1]) < 1e-6);
   // the unit given in the column headings
-  const v = parseCoordinates(chrome.replace('X Y Z Center Number Atomic Number X Y Z', 'X (Bohr) Y (Bohr) Z (Bohr) Center Number Atomic Number X (Bohr) Y (Bohr) Z (Bohr)')).structures[0];
-  assert.deepEqual([v.name, v.unit], [head, 'bohr']); assert.ok(Math.abs(v.atoms[0].x - want[0][1] * BOHR) < 1e-9);
+  const v = parseCoordinates(chromeBohr.replace('S8. Cartesian coordinates (Bohr)', 'S7. Cartesian coordinates').replace('X Y Z Center Number Atomic Number X Y Z', 'X (Bohr) Y (Bohr) Z (Bohr) Center Number Atomic Number X (Bohr) Y (Bohr) Z (Bohr)')).structures[0];
+  assert.deepEqual([v.name, v.unit], [head, 'bohr']); assert.ok(Math.abs(v.atoms[0].x - want[0][1]) < 1e-6);
   // rows of atomic number and atomic type run on ("6 1 x y z 8 1 x y z"), not numbered 1 to n: Gaussian rows as before
   const gt = '6 1 0.000 0.000 0.000 8 1 1.400 0.000 0.000\n1 0 1.000 1.000 0.000 1 0 2.000 1.000 0.000\n1 0 1.000 -1.000 0.000 1 0 2.000 -1.000 0.000';
   assert.deepEqual(parseCoordinates(gt).structures.map(s => s.atoms.map(x => x.sym).join('')), ['COHHHH']);
@@ -3358,4 +3361,91 @@ test('lines of many whole numbers next to a table whose line breaks were lost ar
   const t = Date.now(), r = parseCoordinates(`${wide}\n\nEtOH\n${run}\n`);
   assert.ok(Date.now() - t < 3000, `${Date.now() - t} ms`);
   assert.equal(r.structures.at(-1).atoms.length, 9);
+});
+
+test('a.u. of energies or of another table is not the unit of rows that are bonded in angstrom', () => {
+  const read = (t, o) => parseCoordinates(t, o), bond = s => dist(s, 0, 1);
+  // the heading names the energies: no unit of the coordinates, no notice
+  const h = read(`Cartesian coordinates and energetic data (a.u.) of the optimized species.\n\nW1\n${rows(WATER)}\n\nW2\n${rows(WATER)}`);
+  assert.deepEqual(h.structures.map(s => [s.name, s.unit]), [['W1', 'angstrom'], ['W2', 'angstrom']]); assert.ok(!h.notices.some(n => n.kind === 'unitNotBohr'));
+  // the unit of a table on a line of its own, or a heading in Bohr over values in angstrom: read in angstrom with a notice
+  for (const head of ['(a.u.).', '(au)   (au)', 'Cartesian coordinates (Bohr)']) {
+    const r = read(`${head}\n\nW1\n${rows(WATER)}\n\nW2\n${rows(WATER)}`);
+    assert.ok(r.structures.every(s => s.unit === 'angstrom' && close(bond(s), 0.9578, 1e-4)), head);
+    assert.deepEqual(r.notices.filter(n => n.kind === 'unitNotBohr').map(n => [n.count, n.line]), [[2, 1]], head);
+  }
+  // values in Bohr stay in Bohr; the unit chosen on the page and that of an input are kept
+  const b = read(`Cartesian coordinates (Bohr)\n${rows(inBohr(WATER))}`);
+  assert.equal(b.structures[0].unit, 'bohr'); assert.ok(close(bond(b.structures[0]), 0.9578, 1e-3)); assert.ok(!b.notices.some(n => n.kind === 'unitNotBohr'));
+  assert.equal(read(`Cartesian coordinates (Bohr)\n${rows(WATER)}`, { unit: 'bohr' }).structures[0].unit, 'bohr');
+  assert.equal(read(`# HF/STO-3G Units=AU\n\nW\n\n0 1\n${rows(WATER)}\n`).structures[0].unit, 'bohr');
+});
+
+test('an unreadable row at a page break does not split the structure', () => {
+  const l = ETH2.split('\n'), bad = 'O 1.149700 -0.205000 447278 -1.458177';
+  for (const t of [`TS1\n${l.slice(0, 5).join('\n')}\n${bad}\n\n   S71\n Supporting Information\n\n${l.slice(5).join('\n')}`,
+    `TS1 ${l.slice(0, 5).join(' ')} ${bad} S71Supporting Information ${l.slice(5).join(' ')}`]) {
+    const r = parseCoordinates(t);
+    assert.deepEqual(r.structures.map(s => [s.name, s.atoms.length]), [['TS1', 9]], t); assert.ok(r.unread.length === 1 && r.unread[0].text.startsWith(bad));
+  }
+});
+
+test('a name of one letter at the end of the row above, or after the page number, starts the next structure', () => {
+  const l = ETH2.split('\n'), one = l.map(r => r.replace(/ /g, '\n')).join('\n');
+  // rows on their lines, and one value per line; B and C are also the symbols of elements
+  for (const body of [ETH2.replace(/(\d\.\d{4})/g, '$100'), one]) {
+    const last = 'H 1.901100 0.394000 0.000000', cut = body.replace(/\nH[\s]1\.9011(?:00)?[\s\S]*$/, '\n' + last);
+    const r = parseCoordinates(`TS5\n${cut} A\n${cut} B\n${cut} C\n${cut}\nS43 D\n${cut}`);
+    assert.deepEqual(r.structures.map(s => [s.name, s.atoms.length]), [['TS5', 9], ['A', 9], ['B', 9], ['C', 9], ['D', 9]], body);
+    assert.equal(r.unread.length, 0);
+  }
+  // the symbol of the next atom, whose values follow on the next line, is not a name
+  const w = parseCoordinates('O 0.000000 0.000000 0.117300 H\n0.000000 0.757200 -0.469200');
+  assert.ok(w.structures.every(s => !s.name));
+});
+
+test('the last rows of structures side by side, copied with line breaks inside them', () => {
+  const l = ETH2.split('\n').map(r => r.split(' ')), set = (r, c) => [r[0], (+r[1] + 0.4 * c).toFixed(4), (+r[2] - 0.3 * c).toFixed(4), r[3]];
+  const row = r => [0, 1, 2].map(c => set(r, c).join(' ')), full = l.slice(0, 7).map(r => row(r).join(' '));
+  const broken = l.slice(7).flatMap(r => row(r).map((x, c) => c === 1 ? x.replace(' ', '\r').replace(/ /g, '\n').replace('\r', ' ') : x.replace(/ /g, '\n')));
+  const r = parseCoordinates(['Conformer 4 Conformer 5 Conformer 6', ...full, ...broken, 'Table S7. Shieldings'].join('\n'));
+  assert.deepEqual(r.structures.map(s => [s.name, s.atoms.length]), [['Conformer 4', 9], ['Conformer 5', 9], ['Conformer 6', 9]]);
+  r.structures.forEach((s, c) => assert.deepEqual(s.atoms.map(a => a.x), l.map(x => +set(x, c)[1])));
+});
+
+test('pages copied as all symbols, then all values: rows, columns within the values, the symbol after the page number', () => {
+  const cell = v => (v < 0 ? '' : ' ') + v.toFixed(6), l = ETH2.split('\n').map(r => r.split(' ')).map(([e, ...v]) => [e, ...v.map(x => +x)]);
+  const moved = l.map(([e, x, y, z]) => [e, x + 1.5, y + 3.4, z + 0.8]), all = [...l, ...moved], sorted = list => list.map(([e, ...v]) => [e, ...v.map(x => +x.toFixed(6) + 0)].join()).sort();
+  const got = r => sorted(r.structures.flatMap(s => s.atoms.map(a => [a.sym, a.x, a.y, a.zc])));
+  const row = ([, ...v]) => v.map(cell).join('   ').trim(), rowWith = r => r[0] + ' '.repeat(18) + row(r), syms = list => list.map(r => r[0] + ' '.repeat(18)).join('');
+  // values of rows; the line of the next row starts after one space, or at once with a minus sign
+  const lines = list => list.reduce((s, x) => s + (s && !x.startsWith('-') ? ' ' : '') + x, '');
+  const head = `TS1 ${l.slice(0, 2).map(rowWith).join(' ')} `;
+  const rest = all.slice(2);
+  assert.deepEqual(got(parseCoordinates(head + syms(rest) + lines(rest.map(row)))), sorted(all));
+  // some rows as columns: x of n rows and the first y z, then y z; and x, (first y), y, z
+  const xs = g => g.map(r => cell(r[1]).trim()), A = rest.slice(3, 7), B = rest.slice(9, 14), num = v => cell(v).trim();
+  const pairs = [[...xs(A), num(A[0][2]), num(A[0][3])].join('    '), ...A.slice(1).map(r => `${num(r[2])}   ${num(r[3])}`)];
+  for (const first of [[...xs(B), ...B.map(r => num(r[2]))], [num(B[0][1]), num(B[0][2]), ...xs(B).slice(1), ...B.slice(1).map(r => num(r[2]))]]) {
+    const split = [[...first, num(B[0][3])].join('    '), ...B.slice(1).map(r => num(r[3]))];
+    const text = head + syms(rest) + lines([...rest.slice(0, 3).map(row), ...pairs, ...rest.slice(7, 9).map(row), ...split, ...rest.slice(14).map(row)]) + ' S49S50';
+    const r = parseCoordinates(text);
+    assert.deepEqual(got(r), sorted(all)); assert.ok(r.fixes.some(f => f.kind === 'symbolBlock'));
+  }
+  // the symbol of the last atom of a page after the values, before the page number
+  const p1 = all.slice(2, 10), p2 = all.slice(11);
+  const pages = head + syms(p1.slice(0, -1)) + lines(p1.map(row)) + ` Downloaded from example.org ${p1[7][0]}${' '.repeat(18)}S40 ${rowWith(all[10])} ` + syms(p2) + lines(p2.map(row));
+  assert.deepEqual(got(parseCoordinates(pages)), sorted(all));
+  // the first page without its symbols: not read, and reported with the number of rows; so is the last atom when its symbol is missing
+  const cut = parseCoordinates('C ' + lines(all.slice(0, 10).map(row)) + ` Downloaded from example.org C${' '.repeat(18)}S40 ${rowWith(moved[0])} ` + syms(moved.slice(1, 7)) + lines(moved.slice(1, 8).map(row)) + ` H${' '.repeat(18)}S41`);
+  assert.deepEqual(got(cut), sorted(moved.slice(0, 8))); assert.deepEqual(cut.notices.filter(n => n.kind === 'symbolsMissing').map(n => n.count), [10]);
+  // numbers of symbols and values that do not match: no atoms made up
+  assert.ok(!parseCoordinates(head + syms(rest.slice(0, -3)) + lines(rest.map(row))).fixes.some(f => f.kind === 'symbolBlock'));
+});
+
+test('a number on its own next to a page number of the form S31 is the name of the next structure', () => {
+  const a = ETH2, b = ETH2.replace(/^(\w+) (\S+)/gm, (_, e, x) => `${e} ${(+x + 0.3).toFixed(4)}`);
+  assert.deepEqual(parseCoordinates(`TS2\n${a}\n51\nS31\n${b}`).structures.map(s => [s.name, s.atoms.length]), [['TS2', 9], ['51', 9]]);
+  // the page number alone does not split a structure
+  const l = a.split('\n'); assert.deepEqual(parseCoordinates(`TS2\n${l.slice(0, 5).join('\n')}\nS31\n${l.slice(5).join('\n')}`).structures.map(s => s.atoms.length), [9]);
 });
