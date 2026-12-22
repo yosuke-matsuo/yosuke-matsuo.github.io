@@ -311,7 +311,15 @@ function drawnHydrogens(rd,smi){
   }catch{return []}finally{m?.delete()}
 }
 // Label text as CDXML runs: the t of t-Bu (and i-, s-, n-) in italics (ACS style), the rest as a formula with subscript digits.
-function labelRuns(text,size){
+// raised: the numbers of R1, OR2 set above the line in the drawing (see indexHeights) are written as superscripts.
+function raisedAt(text,raised){
+  const m=raised&&/R([1-9])(?!\d)/.exec(text);if(!m)return -1;
+  const up=raised.get(text)??(/^([NPB]R[23]|R[23][NPB])$/.test(text)?false:raised.get('R'+m[1])??raised.get(''));
+  return up?m.index+1:-1;
+}
+function labelRuns(text,size,raised){
+  const at=raisedAt(text,raised);
+  if(at>=0)return (at?labelRuns(text.slice(0,at),size):'')+'<s font="3" size="'+size+'" face="64">'+text[at]+'</s>'+(text[at+1]?labelRuns(text.slice(at+1),size):'');
   return text.split(/(?<![A-Za-z])([tisn])(?=-[A-Z])/).filter(x=>x).map((x,i,a)=>'<s font="3" size="'+size+'" face="'+(/^[tisn]$/.test(x)&&a[i+1]?.startsWith('-')?2:96)+'">'+x+'</s>').join('');
 }
 // metals bound in a complex (the bonds to them become coordination bonds where the donor has no free valence)
@@ -357,7 +365,7 @@ function convert(rd,smi,seen=[],rep=null){
   }finally{mol?.delete()}
 }
 const cdxSide=p=>p==='Right'?'Left':p==='Left'?'Right':p;
-function toXML(block,info,methyl=false,groups=[],plain=[],bold=[],persp=[],labs=null,dbl={},wavy=[],behind=[],generic=GENERIC,bracket=null,overall=null){
+function toXML(block,info,methyl=false,groups=[],plain=[],bold=[],persp=[],labs=null,dbl={},wavy=[],behind=[],generic=GENERIC,bracket=null,overall=null,raised=null){
   const lines=block.split('\n'), field=(s,i)=>Number(s.slice(i*3,i*3+3));
   const na=field(lines[3],0), nb=field(lines[3],1);
   if(!lines[3].includes('V2000')||na!==info.atoms.length||na<2||nb<1)fail('構造を確認できませんでした。');
@@ -446,12 +454,12 @@ function toXML(block,info,methyl=false,groups=[],plain=[],bold=[],persp=[],labs=
       // the label as written in the drawing (NC above a bond, CN below it): the attached atom's symbol starts or ends it
       const dt=drawnOf(a)?.t||(k.label===k.rev?k.label:null),same=!!dt&&[...dt].sort().join('')===[...k.label].sort().join('')&&(dt.startsWith(a.sym)||dt.endsWith(a.sym));
       const right=same?!dt.startsWith(a.sym):left;
-      xml+=f.replace('NodeType="Fragment"','NodeType="Fragment" LabelDisplay="'+(right?'Right':'Left')+'"')+'</fragment><t Justification="'+(right?'Right':'Left')+'" LabelJustification="'+(right?'Right':'Left')+'">'+labelRuns(same?dt:left?k.rev:k.label,10)+'</t></n>\n';
+      xml+=f.replace('NodeType="Fragment"','NodeType="Fragment" LabelDisplay="'+(right?'Right':'Left')+'"')+'</fragment><t Justification="'+(right?'Right':'Left')+'" LabelJustification="'+(right?'Right':'Left')+'">'+labelRuns(same?dt:left?k.rev:k.label,10,raised)+'</t></n>\n';
       return;
     }
     // a generic group (R1, X, PG): its text as drawn, on the side away from its bond
     if(a.generic===ATTACH){xml+='<n id="'+id+'" p="'+pos(a)+'" NodeType="ExternalConnectionPoint" ExternalConnectionType="Wavy" ExternalConnectionNum="'+(atoms.slice(0,i).filter(o=>o.generic===ATTACH).length+1)+'"/>\n';return}
-    if(a.generic){const left=a.nei.length===1&&a.nei[0].x>a.x+.1&&!/^O[\u03b1\u03b2]-/.test(a.generic);xml+='<n id="'+id+'" p="'+pos(a)+'" NodeType="GenericNickname" GenericNickname="'+a.generic+'" LabelDisplay="'+(left?'Right':'Left')+'"><t Justification="'+(left?'Right':'Left')+'" LabelJustification="'+(left?'Right':'Left')+'">'+labelRuns(a.generic,10)+'</t></n>\n';return}
+    if(a.generic){const left=a.nei.length===1&&a.nei[0].x>a.x+.1&&!/^O[\u03b1\u03b2]-/.test(a.generic);xml+='<n id="'+id+'" p="'+pos(a)+'" NodeType="GenericNickname" GenericNickname="'+a.generic+'" LabelDisplay="'+(left?'Right':'Left')+'"><t Justification="'+(left?'Right':'Left')+'" LabelJustification="'+(left?'Right':'Left')+'">'+labelRuns(a.generic,10,raised)+'</t></n>\n';return}
     if(!labelled(a)){xml+='<n id="'+id+'" p="'+pos(a)+'"/>\n';return}
     let left=a.nei.length===1 && a.nei[0].x>a.x+.1;
     const d=drawnOf(a),hs=a.h?'H'+(a.h===1?'':a.h):'';

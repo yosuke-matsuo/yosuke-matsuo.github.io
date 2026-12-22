@@ -195,7 +195,7 @@ const REVERSED={MeO:'OMe',EtO:'OEt',PhO:'OPh',BnO:'OBn',AcO:'OAc',BzO:'OBz',PivO
   TESO:'OTES',TBSO:'OTBS',TBDMSO:'OTBDMS',TIPSO:'OTIPS',TBDPSO:'OTBDPS',MOMO:'OMOM',PMBO:'OPMB',THPO:'OTHP',BocO:'OBoc',AcS:'SAc',
   MeS:'SMe',PhS:'SPh',HO:'OH',HS:'SH',H2N:'NH2',MeHN:'NHMe',Me2N:'NMe2',BocHN:'NHBoc',AcHN:'NHAc',TsHN:'NHTs',CbzHN:'NHCbz',
   NC:'CN',F3C:'CF3',F5S:'SF5',HO2C:'CO2H',HOOC:'CO2H',MeO2C:'CO2Me',MeOOC:'CO2Me',EtO2C:'CO2Et',EtOOC:'CO2Et',tBuO2C:'CO2tBu','t-BuO2C':'CO2tBu','CO2t-Bu':'CO2tBu',BnO2C:'CO2Bn',
-  OHC:'CHO',F3CO:'OCF3',MeO2S:'SO2Me',FmocHN:'NHFmoc',O2N:'NO2',PhthN:'NPhth',TrS:'STr',TrtS:'STrt',EEO:'OEE',PhHN:'NHPh',
+  OHC:'CHO',F3CO:'OCF3',MeO2S:'SO2Me',FmocHN:'NHFmoc',O2N:'NO2',PhthN:'NPhth',TrS:'STr',DMTrO:'ODMTr',DMTO:'ODMTr',MMTrO:'OMMTr',TrO:'OTr',PhO2S:'SO2Ph',F5C2:'C2F5',TrtS:'STrt',EEO:'OEE',PhHN:'NHPh',
   BnHN:'NHBn',NAPO:'ONAP',pinB:'Bpin',PPO:'OPP'};
 // Labels the recognizer writes as "*" with an <a>index:label</a> note. Each fragment's first atom
 // bonds to the rest of the molecule. Only unambiguous groups are expanded; nitro is the one charged group.
@@ -217,6 +217,8 @@ const EXPANSIONS=(()=>{
   Bpin:'B%91OC(C)(C)C(C)(C)O%91',NPhth:'N%91C(=O)c%92ccccc%92C%91=O',
   All:'CC=C',Allyl:'CC=C',Tr:'C(c%91ccccc%91)(c%91ccccc%91)c%91ccccc%91',Trt:'C(c%91ccccc%91)(c%91ccccc%91)c%91ccccc%91',
   STr:'SC(c%91ccccc%91)(c%91ccccc%91)c%91ccccc%91',STrt:'SC(c%91ccccc%91)(c%91ccccc%91)c%91ccccc%91',
+  DMTr:'C(c%91ccccc%91)(c%91ccc(OC)cc%91)c%91ccc(OC)cc%91',ODMTr:'OC(c%91ccccc%91)(c%91ccc(OC)cc%91)c%91ccc(OC)cc%91',MMTr:'C(c%91ccccc%91)(c%91ccccc%91)c%91ccc(OC)cc%91',OMMTr:'OC(c%91ccccc%91)(c%91ccccc%91)c%91ccc(OC)cc%91',OTr:'OC(c%91ccccc%91)(c%91ccccc%91)c%91ccccc%91',
+  SO2Ph:'S(=O)(=O)c%91ccccc%91',C2F5:'C(F)(F)C(F)(F)F',
   EE:'C(C)OCC',OEE:'OC(C)OCC',NHPh:'Nc%91ccccc%91',NHBn:'NCc%91ccccc%91',
   NAP:'Cc%91ccc%92ccccc%92c%91',ONAP:'OCc%91ccc%92ccccc%92c%91',
   OPP:'OP(=O)(O)OP(=O)(O)O', // diphosphate
