@@ -353,8 +353,9 @@ function regroupColumnCopies(structures, notices, fixes, sidesOf = () => null, s
     const found = findBonds(first.atoms), at = first.atoms;
     const short = ([p, q]) => Math.hypot(at[p].x - at[q].x, at[p].y - at[q].y, at[p].zc - at[q].zc) < 0.7 * (covalentRadius(at[p].z) + covalentRadius(at[q].z));
     if (!found.close.length && !found.bonds.some(short)) continue;
+    // (not when a number of atoms above them is theirs)
     // (the rows of both columns in one line, "C x1 y1 z1 C x2 y2 z2 ...", as a copy without line breaks has them: in turns)
-    const turns = source && source[first.from - 1] === source[first.to - 1] ? alternateCut(at) : null;
+    const turns = source && first.declared !== at.length && source[first.from - 1] === source[first.to - 1] ? alternateCut(at) : null;
     // most bonds of the right length: a structure read in a wrong unit (all bonds short) is not regrouped
     const ratio = found.bonds.map(([p, q]) => Math.hypot(at[p].x - at[q].x, at[p].y - at[q].y, at[p].zc - at[q].zc) / (covalentRadius(at[p].z) + covalentRadius(at[q].z))).sort((x, y) => x - y);
     if (!turns && (!ratio.length || ratio[ratio.length >> 1] < 0.85)) continue;

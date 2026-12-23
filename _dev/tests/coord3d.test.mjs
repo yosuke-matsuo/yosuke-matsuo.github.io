@@ -3627,6 +3627,9 @@ test('two structures side by side under a caption with (left) and (right): names
     const p = parseCoordinates(text);
     assert.deepEqual(sizes(p), [['4b', l.length], ['4a', r.length]]); same(p.structures[0], l); same(p.structures[1], r);
   }
+  // the number of all atoms above them, as in an XYZ block: kept as one structure
+  const counted = parseCoordinates(['34', 'cluster', table(A, B).slice(2).join(' ')].join('\n'));
+  assert.deepEqual(counted.structures.map(s => [s.atoms.length, s.declared]), [[34, 34]]);
   // a water bonded to neither column that lies on none: reported
   const q = parseCoordinates(table(A, C).join('\n')); assert.equal(q.structures.length, 2); assert.ok(q.notices.some(n => n.kind === 'columnTail'));
   for (const lang of ['ja', 'en']) assert.ok(strings[lang].warnColumnTail(5, 6).includes('5'));
