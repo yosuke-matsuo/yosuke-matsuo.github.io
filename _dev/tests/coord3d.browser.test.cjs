@@ -335,6 +335,12 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
     await p.click('[data-example="sideBySide"]'); await p.waitForSelector('#structureTable tbody tr', { state: 'attached' });
     const side = await p.$$eval('#structureTable tbody tr', r => r.map(x => [...x.cells].slice(0, 3).map(c => c.textContent.trim()).join(' ')));
     ok(side.join(' | ') === 'Ethane 8 C2H6 | Water 3 H2O', `the side-by-side example reads two structures (${side.join(' | ')})`);
+    // the other ways text comes out of a PDF: no line breaks, column by column, one value per line
+    for (const [key, want] of [['oneLine', 'Methanol 6 CH4O | Dimethyl ether 9 C2H6O'], ['columns', 'Acetic acid 8 C2H4O2'], ['cells', 'Acetonitrile 6 C2H3N | Methylamine 7 CH5N']]) {
+      await p.click('#example'); await p.click(`[data-example="${key}"]`); await p.waitForTimeout(400);
+      const got = await p.$$eval('#structureTable tbody tr', r => r.map(x => [...x.cells].slice(0, 3).map(c => c.textContent.trim()).join(' ')));
+      ok(got.join(' | ') === want, `the example "${key}" is read (${got.join(' | ')})`);
+    }
     await p.click('#clear');
     await p.fill('#paste', WATER); await p.waitForTimeout(400);
     await p.selectOption('#unit', 'bohr'); await p.waitForTimeout(200);
