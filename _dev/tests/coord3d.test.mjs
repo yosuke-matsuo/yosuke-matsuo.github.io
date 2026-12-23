@@ -3659,6 +3659,10 @@ test('names over energies, between rules and with a mark of a transition state; 
   // atoms in picometers, and one atom with a symbol in small letters, are still read
   assert.equal(parseCoordinates('Coordinates (pm)\nC 0.00 0.00 0.00\nC 154.00 0.00 0.00').structures[0].atoms.length, 2);
   for (const t of ['! HF def2-SVP\n* xyz 0 1\nhe 0.000 0.000 0.000\n*', 'he 0.000 0.000 0.000']) assert.equal(parseCoordinates(t).structures.length, 1, t);
+  // the same tables in a document that states a unit elsewhere
+  assert.equal(parseCoordinates('Cartesian coordinates are given in angstrom\nC─H…O\nb2 0.01 -0.008 0.007 -0.016 -2.5\nb3 0.009 -0.007 0.006 -0.014 -2.2').structures.length, 0);
+  // labels in small letters with one more column are still read, with and without a stated unit
+  for (const head of ['Coordinates (angstrom)\n', '']) assert.equal(parseCoordinates(head + 'c1 -0.7560 0.0000 0.0000 0.5\nc2 0.7560 0.0000 0.0000 0.5').structures[0]?.atoms.length, 2, head);
   // angles of conformers, and properties of bond critical points
   assert.equal(parseCoordinates('Φ1 Φ2 ΔG\nC1 143.2 16.2 18.9\nC2 133.3 6.3 19.9\nC3 123.2 -3.1 19.9\nC4 113.3 -13.3 19.9').structures.length, 0);
   assert.equal(parseCoordinates('b2 0.01 -0.008 0.007 -0.016 -2.5\nb3 0.009 -0.007 0.006 -0.014 -2.2\nb4 0.006 -0.006 0.005 -0.011 -1.7').structures.length, 0);

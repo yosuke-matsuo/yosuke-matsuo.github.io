@@ -719,7 +719,7 @@ function readAtomRow(t) {
     // (a row of a table of wavenumbers and intensities, "O(6) 1138.90 0.01 1050.5 0.00", has values of 1000 or more and
     // below 1 side by side; coordinates times 10^4 of a crystal structure, "H 4520.27 5114.03 7794.27 20", are read)
     const v3 = t.slice(1, 4).map(x => Math.abs(+x));
-    if (n >= 5 && dots(1, 4) && nums(4, n) && !/^[a-z]\d/.test(t[0]) && !energies(t.slice(1)) && !fewPlaces(t.slice(1)) && !(v3.some(x => x >= 1000) && v3.some(x => x < 1))) return atom(e0, t.slice(1, 4), { extraColumns: true });
+    if (n >= 5 && dots(1, 4) && nums(4, n) && !energies(t.slice(1)) && !fewPlaces(t.slice(1)) && !(v3.some(x => x >= 1000) && v3.some(x => x < 1))) return atom(e0, t.slice(1, 4), { extraColumns: true });
     return null;
   }
   if (e1 && !isNum(t[1]) && isIndex(t[0])) {
@@ -3675,8 +3675,8 @@ function buildStructures(ctx, runs) {
     // another table ("N1 68.68 26.10 73.20 0.69" of an NBO analysis, "b 3.05 2.28 90.00 180.00 -90.00 -42.80"), not a
     // structure (the nuclear charge of GAMESS and the flags of MOPAC are columns of known formats), and so are rows of
     // atomic numbers whose values look like energies in hartree
-    // (without a stated unit or a charge: a lower-case label with a number, "w0 0 39.7 37.6", and the rows of a table of angles or energies whose labels read as one element, "C2 133.3 6.3 19.9 ⏎ C3 123.2 -3.1 19.9")
-    const lone = declared === null && ((rows.length === 1 && ((rows[0].extraColumns && !rows[0].known) || (!stated && charge === null && !orca && /^\s*[a-z]{1,2}\d+\s/.test(rawLines[rows[0].line - 1])))) || (!stated && angles(rows)) || (rows.length && rows.every(a => a.zOnly && hartrees(a.coords))));
+    // (a unit may be stated for the whole document, so it does not show that the rows are atoms: a lower-case label with a number, "w0 0 39.7 37.6", and the rows of a table of angles or energies whose labels read as one element, "C2 133.3 6.3 19.9 ⏎ C3 123.2 -3.1 19.9")
+    const lone = declared === null && ((rows.length === 1 && ((rows[0].extraColumns && !rows[0].known) || (charge === null && !orca && (!stated || rows[0].coords.some(x => Math.abs(x) >= 10)) && /^\s*[a-z]{1,2}\d+\s/.test(rawLines[rows[0].line - 1])))) || (unit !== 'pm' && angles(rows)) || (unit !== 'nm' && tiny(rows, rawLines)) || (rows.length && rows.every(a => a.zOnly && hartrees(a.coords))));
     if (lone) for (const a of rows) unread.push({ line: a.line, text: rawLines[a.line - 1].trim(), reason: 'unclear' });
     // (the parts of rows numbered from 1 again: the name of the first with a number)
     if (countLine >= 0 && rec[countLine].numberName) { name = String(rec[countLine].count); declared = null; }
@@ -3713,6 +3713,10 @@ function buildStructures(ctx, runs) {
 // Rows of one element with at most two decimals, none within 3 angstrom of another, and values of 100 to 360: a table of angles.
 const angles = rows => rows.length >= 2 && rows.every(a => a.el.z === rows[0].el.z && a.coords.every(x => placesOf(x) <= 2)) && rows[0].el.z > 1 && rows.some(a => a.coords.some(x => Math.abs(x) >= 100)) && rows.every(a => a.coords.every(x => Math.abs(x) <= 360))
   && rows.every((a, i) => rows.every((b, j) => j <= i || Math.hypot(...a.coords.map((x, c) => x - b.coords[c])) > 3));
+
+// Rows with lower-case labels and more columns whose values are all below 0.1 (two atoms cannot be that close): a table of
+// properties of bond critical points ("b2 0.01 -0.008 0.007 -0.016 -2.5").
+const tiny = (rows, rawLines) => rows.length >= 2 && rows.every(a => a.extraColumns && a.coords.every(x => Math.abs(x) < 0.1) && /^\s*[a-z]\d+\s/.test(rawLines[a.line - 1]));
 
 // Stage 6 of parseLines: unreadable lines and other text.
 function listLeftovers(ctx, doubleSpaced) {
