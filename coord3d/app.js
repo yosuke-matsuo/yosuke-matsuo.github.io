@@ -1,14 +1,14 @@
 // Coord3D: the page. Reading is in parse.js, checks in analyze.js, files in export.js; this file shows them.
 // Pasted text and opened files are processed in the browser and sent nowhere: the page loads only its own files from
 // the same site and nothing from other hosts (checked by the tests).
-import { strings } from './text.js?v=20261223-4';
-import { parseCoordinates, plainTitle } from './parse.js?v=20261223-4';
-import { trimCif } from './formats.js?v=20261223-4';
-import { analyze, spinPossible, summarizeFixes, lineRanges, distance, angle, dihedral, mirrorImage, superpose } from './analyze.js?v=20261223-4';
-import { toXyz, toXyzAll, toGjf, toOrca, toCsv, toPdb, toMol, toSdf, toMol2, fileName, defaultName, gaussianUnits, orcaUnits, gjfRoute } from './export.js?v=20261223-4';
-import { perceiveBondOrders, checkInputBonds } from './bondorder.js?v=20261223-4';
-import { Z_OF, vdwRadius } from './elements.js?v=20261223-4';
-import { paletteColor, setPngDpi } from './figure.js?v=20261223-4';
+import { strings } from './text.js?v=20261223-5';
+import { parseCoordinates, plainTitle } from './parse.js?v=20261223-5';
+import { trimCif } from './formats.js?v=20261223-5';
+import { analyze, spinPossible, summarizeFixes, lineRanges, distance, angle, dihedral, mirrorImage, superpose } from './analyze.js?v=20261223-5';
+import { toXyz, toXyzAll, toGjf, toOrca, toCsv, toPdb, toMol, toSdf, toMol2, fileName, defaultName, gaussianUnits, orcaUnits, gjfRoute } from './export.js?v=20261223-5';
+import { perceiveBondOrders, checkInputBonds } from './bondorder.js?v=20261223-5';
+import { Z_OF, vdwRadius } from './elements.js?v=20261223-5';
+import { paletteColor, setPngDpi } from './figure.js?v=20261223-5';
 
 const $ = id => document.getElementById(id);
 const lang = document.documentElement.lang === 'en' ? 'en' : 'ja';
@@ -934,7 +934,112 @@ H    1.1404   −0.3501   0.9626
 H    1.1404   1.0087   −0.1781
 H    1.1404   −0.6586   −0.7845
 `;
-const EXAMPLES = { catechin: CATECHIN, ethanol: EXAMPLE, sideBySide: SIDE_EXAMPLE };
+// text whose line breaks are lost, as some copies of a PDF in a browser give it
+const ONE_LINE_EXAMPLE = `Cartesian coordinates (Å) Methanol atom x y z C −0.3711 −0.0022 0.0094 O 0.9129 −0.4394 −0.3964 H −0.4676 −0.1082 1.0927 H −1.1280 −0.6170 −0.4834 H −0.5092 1.0427 −0.2790 H 1.5630 0.1242 0.0567 Dimethyl ether atom x y z C 1.1718 0.0547 −0.0793 O −0.0364 0.2597 −0.7990 C −1.1754 −0.0290 0.0003 H 1.2577 −0.9899 0.2355 S15 H 1.2157 0.7157 0.7917 H 2.0107 0.2906 −0.7396 H −1.1653 −1.0763 0.3177 H −2.0717 0.1451 −0.6011 H −1.2072 0.6293 0.8739
+`;
+// a table copied column by column: the symbols, then all x, all y and all z
+const COLUMNS_EXAMPLE = `Cartesian coordinates (Å)
+Acetic acid
+C
+C
+O
+O
+H
+H
+H
+H
+−0.9539
+0.4857
+0.9577
+1.2706
+−1.3075
+−1.5431
+−1.0821
+2.1725
+−0.0742
+0.2949
+1.4164
+−0.7753
+−0.5447
+0.8297
+−0.7484
+−0.3983
+−0.1129
+0.0279
+−0.0410
+0.2509
+0.8079
+−0.2918
+−0.9632
+0.3223
+`;
+// a table with each cell on a line of its own
+const CELLS_EXAMPLE = `Cartesian coordinates (Å)
+Acetonitrile
+Atom
+X
+Y
+Z
+C
+−0.4862
+0.0037
+−0.0080
+C
+0.9754
+−0.0075
+0.0161
+N
+2.1355
+−0.0164
+0.0353
+H
+−0.8696
+−0.7591
+−0.6922
+H
+−0.8930
+−0.1973
+0.9875
+H
+−0.8621
+0.9765
+−0.3387
+S21
+Methylamine
+Atom
+X
+Y
+Z
+C
+−0.5645
+0.0999
+−0.0386
+N
+0.8503
+−0.0908
+−0.3034
+H
+−1.1564
+−0.6180
+−0.6132
+H
+−0.8704
+1.1088
+−0.3287
+H
+−0.7793
+−0.0398
+1.0247
+H
+1.1288
+−1.0234
+−0.0010
+H
+1.3916
+0.5633
+0.2604
+`;
+const EXAMPLES = { catechin: CATECHIN, ethanol: EXAMPLE, sideBySide: SIDE_EXAMPLE, oneLine: ONE_LINE_EXAMPLE, columns: COLUMNS_EXAMPLE, cells: CELLS_EXAMPLE };
 let beforeExample = null;
 function loadExample(key) {
   const prev = $('paste').value, prevUnit = $('unit').value;
@@ -967,14 +1072,14 @@ $('paste').addEventListener('input', () => { beforeExample = null; $('exampleUnd
 // Structures from the owner's published papers, opened by a link from the publications page (?s=name). Only the names
 // listed here are loaded, from files of this site. &compare=2 (&layout=overlay) compares the first structure with another.
 const SHARED = {
-  'epicatechin-trimer': { doi: '10.1002/ejoc.202001579', source: 'Eur. J. Org. Chem. 2021, 777–781', load: () => import('./structures/epicatechin-trimer.js?v=20261223-4') },
-  'vescalagin': { doi: '10.1021/ol503212v', source: 'Org. Lett. 2015, 17, 46–49', load: () => import('./structures/vescalagin.js?v=20261223-4') },
-  'castalagin': { doi: '10.1021/ol503212v', source: 'Org. Lett. 2015, 17, 46–49', load: () => import('./structures/castalagin.js?v=20261223-4') },
-  'theacitrins': { doi: '10.1021/acs.jnatprod.5b00832', source: 'J. Nat. Prod. 2016, 79, 189–195', load: () => import('./structures/theacitrins.js?v=20261223-4') },
-  'goupiolone-b': { doi: '10.1002/anie.201706532', source: 'Angew. Chem. Int. Ed. 2017, 56, 11855–11859', load: () => import('./structures/goupiolone-b.js?v=20261223-4') },
-  'davidiin': { doi: '10.1039/d5nj01278c', source: 'New J. Chem. 2025, 49, 11068–11079', load: () => import('./structures/davidiin.js?v=20261223-4') },
-  'punicafolin': { doi: '10.1039/d5nj01278c', source: 'New J. Chem. 2025, 49, 11068–11079', load: () => import('./structures/punicafolin.js?v=20261223-4') },
-  'mallotusinin': { doi: '10.1021/acs.jnatprod.5c01064', source: 'J. Nat. Prod. 2026, 89, 64–72', load: () => import('./structures/mallotusinin.js?v=20261223-4') },
+  'epicatechin-trimer': { doi: '10.1002/ejoc.202001579', source: 'Eur. J. Org. Chem. 2021, 777–781', load: () => import('./structures/epicatechin-trimer.js?v=20261223-5') },
+  'vescalagin': { doi: '10.1021/ol503212v', source: 'Org. Lett. 2015, 17, 46–49', load: () => import('./structures/vescalagin.js?v=20261223-5') },
+  'castalagin': { doi: '10.1021/ol503212v', source: 'Org. Lett. 2015, 17, 46–49', load: () => import('./structures/castalagin.js?v=20261223-5') },
+  'theacitrins': { doi: '10.1021/acs.jnatprod.5b00832', source: 'J. Nat. Prod. 2016, 79, 189–195', load: () => import('./structures/theacitrins.js?v=20261223-5') },
+  'goupiolone-b': { doi: '10.1002/anie.201706532', source: 'Angew. Chem. Int. Ed. 2017, 56, 11855–11859', load: () => import('./structures/goupiolone-b.js?v=20261223-5') },
+  'davidiin': { doi: '10.1039/d5nj01278c', source: 'New J. Chem. 2025, 49, 11068–11079', load: () => import('./structures/davidiin.js?v=20261223-5') },
+  'punicafolin': { doi: '10.1039/d5nj01278c', source: 'New J. Chem. 2025, 49, 11068–11079', load: () => import('./structures/punicafolin.js?v=20261223-5') },
+  'mallotusinin': { doi: '10.1021/acs.jnatprod.5c01064', source: 'J. Nat. Prod. 2026, 89, 64–72', load: () => import('./structures/mallotusinin.js?v=20261223-5') },
 };
 async function openShared() {
   const q = new URLSearchParams(location.search), key = q.get('s');

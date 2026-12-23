@@ -3669,3 +3669,18 @@ test('names over energies, between rules and with a mark of a transition state; 
   assert.equal(parseCoordinates('Φ1 Φ2 ΔG\nC1 143.2 16.2 18.9\nC2 133.3 6.3 19.9\nC3 123.2 -3.1 19.9\nC4 113.3 -13.3 19.9').structures.length, 0);
   assert.equal(parseCoordinates('b2 0.01 -0.008 0.007 -0.016 -2.5\nb3 0.009 -0.007 0.006 -0.014 -2.2\nb4 0.006 -0.006 0.005 -0.011 -1.7').structures.length, 0);
 });
+
+test('the examples of the page are read in full: no unread rows, and every bond in place', async () => {
+  const { findBonds } = await load('coord3d/analyze.js');
+  const app = fs.readFileSync(path.join(root, 'coord3d/app.js'), 'utf8');
+  const want = { ONE_LINE_EXAMPLE: [['Methanol', 6, 5], ['Dimethyl ether', 9, 8]], COLUMNS_EXAMPLE: [['Acetic acid', 8, 7]], CELLS_EXAMPLE: [['Acetonitrile', 6, 5], ['Methylamine', 7, 6]] };
+  for (const [key, list] of Object.entries(want)) {
+    const r = parseCoordinates(app.match(new RegExp('const ' + key + ' = `([^`]*)`'))[1]);
+    assert.deepEqual(r.structures.map(s => [s.name, s.atoms.length, findBonds(s.atoms).bonds.length]), list, key); assert.equal(r.unread.length, 0, key);
+  }
+});
+
+test('the heading of the table before the name on one line is not part of the name', () => {
+  const w = WATER.map(line6), name = head => parseCoordinates([head, ...w].join('\n')).structures.map(s => s.name);
+  assert.deepEqual(name('Cartesian coordinates (Å) Water dimer'), ['Water dimer']); assert.deepEqual(name('Optimized Cartesian coordinates (in Angstrom): TS1'), ['TS1']);
+});
