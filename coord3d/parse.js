@@ -8,10 +8,10 @@
 //   ignored = other lines that are not coordinates, each { line, text }
 //   notices = things to tell the user, each { kind, ... }
 // Line numbers are 1-based. Coordinates are returned in angstrom.
-import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261223-3';
-import { readFormat } from './formats.js?v=20261223-3';
-import { findBonds, IONIC } from './analyze.js?v=20261223-3';
-import { gaussianUnits } from './export.js?v=20261223-3';
+import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261223-4';
+import { readFormat } from './formats.js?v=20261223-4';
+import { findBonds, IONIC } from './analyze.js?v=20261223-4';
+import { gaussianUnits } from './export.js?v=20261223-4';
 
 const DUMMY = new Set(['X', 'Xx', 'Bq', 'Tv', 'Q', 'Du', 'Lp', 'Gh']);
 const MINUS_CLASS = '−–—‐‑‒﹣˗➖';
@@ -902,8 +902,13 @@ const reBasisSet = /\/\s*(?:6-31|6-311|3-21|def2-|ma-def2|(?:aug-|jun-|may-)?cc-
 const reEnergyNumber = new RegExp(`(?:^|[\\s=:：(,])[${MINUS_CLASS}+-]?\\d+(?:\\.\\d+)?(?:(?=cm(?:[${MINUS_CLASS}-]1|⁻¹)(?![\\w.]))|(?![\\w.]))`);
 // A name from a line of text: the text itself, or the part before the number of a line like "TS1: -1234.5 Hartree".
 function nameOf(raw) {
-  const s = raw.replace(/[　 \t]/g, ' ').trim().replace(/^(?:[•●■*\-–]|\.(?=\s+[A-Za-z]))\s+/, '').replace(/\(\s+(?=[+\-−]?\d)/g, '(');
+  // (a rule of dashes or points before or after the name, in text copied without line breaks, is left out)
+  const s = raw.replace(/[　 \t]/g, ' ').trim().replace(/^[-=_.]{8,}\s+(?=\S)(?!.*\d\.\d{3})/, '').replace(/(\S)\s+[-=_.]{8,}(?:\s.*)?$/, '$1').replace(/^(?:[•●■*\-–]|\.(?=\s+[A-Za-z]))\s+/, '').replace(/\(\s+(?=[+\-−]?\d)/g, '(');
   if (!s || /^[.,;:]+$/.test(s) || /^cont(?:inued)?\.?$/i.test(s)) return '';
+  // the name before the energy of a Gaussian output ("E SCF Done: -11529.19 A.U.", also a name of one letter; the number of
+  // atoms may stand before it in text without line breaks)
+  const done = /^(?:\d{2,4}\s+(?=\S*[A-Za-z]))?(\S(?:.{0,80}?\S)?)\s+SCF\s+Done\s*[:=]/i.exec(s);
+  if (done) return done[1].replace(/[,;:]$/, '');
   // the heading of Gaussian's input section, with or without the charge that followed it, is not a name
   if (/^symbolic\s+z-?matrix\s*:?$/i.test(s)) return '';
   // the unit of an energy carried over to a line of its own ("Gibbs free energy (G) = -1682.78 ⏎ Hartree")
@@ -1191,6 +1196,14 @@ function splitRunOnLines(lines, options) {
     for (let k = t.length - 4; k >= 0; k--) {
       const m = /^(.*\d{4})([A-Z][a-z]?)$/.exec(t[k]);
       if (m && elementOf(m[2]) && [1, 2, 3].every(c => reRunValue.test(t[k + c]))) t.splice(k, 1, m[1], m[2]);
+    }
+    // the page number inside a row ("C -0.177 S6 3.262 8.229 C H C ..."): after the row, when exactly the values missing follow it
+    for (let k = 0; k + 4 < t.length; k++) {
+      if (/^[+\-\d.]/.test(t[k]) || !elementOf(t[k]) || !reRunValue.test(t[k + 1])) continue;
+      const p = [2, 3].map(c => k + c).find(c => /^S\d{1,4}$/.test(t[c]));
+      if (!p || (p === k + 3 && !reRunValue.test(t[k + 2]))) continue;
+      let v = 0; while (v < 3 && reRunValue.test(t[p + 1 + v] || '')) v++;
+      if (v === k + 4 - p && (p + 1 + v === t.length || !/^[+\-\d.]/.test(t[p + 1 + v]))) t.splice(k + 4, 0, ...t.splice(p, 1));
     }
     const isGroup = k => k + 3 < t.length && !/^[+\-\d.]/.test(t[k]) && !!elementOf(t[k]) && [1, 2, 3].every(c => reRunValue.test(t[k + c]));
     // (a row of a table of several structures side by side has 6, 9, ... values: "C x1 y1 z1 x2 y2 z2")
@@ -3005,10 +3018,13 @@ function readAtomLines(ctx) {
     const loneZ = zAt(i) && [...Array(8).keys()].filter(d => zAt(i + 2 + d) || zAt(i - 2 - d)).length >= 2;
     const prefix = loneZ || (lead ? t.slice(lead).every(x => isNum(x) || x === '-' || x === '+') : t.length >= 2 && t.every(x => isNum(x) || x === '-' || x === '+') && isInt(t[0]));
     if (prefix) {
-      let joined = t.slice(), used = [], signs = 0;
+      let joined = t.slice(), used = [], signs = 0, page = -1;
       for (let j = i + 1; j < N && used.length - signs < (loneZ ? 4 : 3); j++) {
         if (rec[j]) { if (rec[j].cls === 'cont' && !tokens[j].length) continue; break; }
         const u = tokens[j];
+        // (the page number inside the row, once, before the values that are missing: "C -0.177 ⏎ S6 ⏎ 3.262 8.229")
+        if (lead && page < 0 && !loneZ && t.length > lead && !used.length && u.length === 1 && /^S\d{1,4}$/.test(u[0])) { page = j; continue; }
+        if (page >= 0 && u.length && !used.length && joined.length - lead + u.length !== 3) break;
         if (!u.length) { if (loneZ && !used.length) break; continue; }
         if (loneZ && !used.length ? !(elementOf(u[0]) && !isNum(u[0]) && u.slice(1).every(x => isNum(x) || x === '-' || x === '+') && u.length <= 4)
           // a sign alone on its line goes to the number on the next line ("N -1.633995 ⏎ -3.396321 ⏎ - ⏎ 0.076070")
@@ -3449,10 +3465,10 @@ function buildStructures(ctx, runs) {
       // Multiplicity = 1") are both taken. What is not stated stays null.
       if (cm && !chargeLine) { charge ??= cm.charge; mult ??= cm.mult; }
       // a charge sign carried to the next line ("... with cinnamylNH3 ⏎ + (Table S1, entry 1)"): the line above goes first
-      // (also with the number of charges, below a formula: "[Zn(H2O)6] ⏎ 2+ CPCM water")
-      const carried = /^[+\-−](?:\s|$)/.test(name) || (/^[1-9][+\-−](?:\s|$)/.test(name) && k > 0 && /^\S*[A-Z]\S*$/.test(cleaned[k - 1].text.trim()));
-      if (carried && k > prevEnd + 1 && rec[k - 1].cls === 'text' && rec[k - 1].kind === 'other' && !rec[k - 1].pageHead) {
-        const above = nameOf(rawLines[k - 1]); if (above) { name = `${above}${/^\d/.test(name) ? ' ' : ''}${name.replace(/^(\d?[+\-−])\s*/, '$1 ')}`.trim().slice(0, 120); rec[k - 1].usedAsName = true; }
+      // (also the mark of a transition state set as a superscript, "[2'-3'] ⏎ ‡", and with the number of charges, below a formula: "[Zn(H2O)6] ⏎ 2+ CPCM water")
+      const mark = /^[‡†]+$/.test(name), carried = mark || /^[+\-−](?:\s|$)/.test(name) || (/^[1-9][+\-−](?:\s|$)/.test(name) && k > 0 && /^\S*[A-Z]\S*$/.test(cleaned[k - 1].text.trim()));
+      if (carried && k > prevEnd + 1 && rec[k - 1].cls === 'text' && rec[k - 1].kind === 'other' && (mark || !rec[k - 1].pageHead)) {
+        const above = nameOf(rawLines[k - 1]); if (above) { name = mark ? `${above}${name}` : `${above}${/^\d/.test(name) ? ' ' : ''}${name.replace(/^(\d?[+\-−])\s*/, '$1 ')}`.trim().slice(0, 120); rec[k - 1].usedAsName = true; }
       }
       if (name) {
         q.usedAsName = true;
@@ -3467,6 +3483,11 @@ function buildStructures(ctx, runs) {
       if (reEnergyWord.test(cleaned[k].text) || /^\(\s*(?:au|a\.u\.|hartrees?)\s*\)/i.test(cleaned[k].text)) seen--;
       // a line with only the charge and multiplicity ("Charge = +1 Multiplicity = 1"): the name is looked for above it
       if (cm) q.usedAsName = true;
+    }
+    // a number alone between two rules of dashes ("----- ⏎ 2 ⏎ -----") is the name
+    if (!name) for (let k = start - 2; k > prevEnd + 1 && k > start - 40; k--) {
+      if (rec[k].kind !== 'count' || rec[k].count === first.atoms.length || ![k - 1, k + 1].every(j => /^[-=_]{8,}$/.test(cleaned[j].text.trim()))) continue;
+      name = cleaned[k].text.trim(); if (countLine === k) declared = null; break;
     }
     // the name run on after the last row of the structure before ("H x y z ⏎tab name")
     if (!name && prevEnd >= 0 && cleaned[prevEnd].tail) name = nameOf(cleaned[prevEnd].tail);
@@ -3654,7 +3675,8 @@ function buildStructures(ctx, runs) {
     // another table ("N1 68.68 26.10 73.20 0.69" of an NBO analysis, "b 3.05 2.28 90.00 180.00 -90.00 -42.80"), not a
     // structure (the nuclear charge of GAMESS and the flags of MOPAC are columns of known formats), and so are rows of
     // atomic numbers whose values look like energies in hartree
-    const lone = declared === null && ((rows.length === 1 && rows[0].extraColumns && !rows[0].known) || (rows.length && rows.every(a => a.zOnly && hartrees(a.coords))));
+    // (a unit may be stated for the whole document, so it does not show that the rows are atoms: a lower-case label with a number, "w0 0 39.7 37.6", and the rows of a table of angles or energies whose labels read as one element, "C2 133.3 6.3 19.9 ⏎ C3 123.2 -3.1 19.9")
+    const lone = declared === null && ((rows.length === 1 && ((rows[0].extraColumns && !rows[0].known) || (charge === null && !orca && (!stated || rows[0].coords.some(x => Math.abs(x) >= 10)) && /^\s*[a-z]{1,2}\d+\s/.test(rawLines[rows[0].line - 1])))) || (unit !== 'pm' && angles(rows, rawLines)) || (unit !== 'nm' && tiny(rows, rawLines)) || (rows.length && rows.every(a => a.zOnly && hartrees(a.coords))));
     if (lone) for (const a of rows) unread.push({ line: a.line, text: rawLines[a.line - 1].trim(), reason: 'unclear' });
     // (the parts of rows numbered from 1 again: the name of the first with a number)
     if (countLine >= 0 && rec[countLine].numberName) { name = String(rec[countLine].count); declared = null; }
@@ -3687,6 +3709,14 @@ function buildStructures(ctx, runs) {
   }
   return structures;
 }
+
+// Three or more rows of one element with numbered labels and at most one decimal, none within 3 angstrom of another, and values of 100 to 360: a table of angles.
+const angles = (rows, rawLines) => rows.length >= 3 && rows.every(a => a.el.z === rows[0].el.z && a.coords.every(x => placesOf(x) <= 1) && /^\s*[A-Za-z]{1,2}\d+\s/.test(rawLines[a.line - 1])) && rows[0].el.z > 1 && rows.some(a => a.coords.some(x => Math.abs(x) >= 100)) && rows.every(a => a.coords.every(x => Math.abs(x) <= 360))
+  && rows.every((a, i) => rows.every((b, j) => j <= i || Math.hypot(...a.coords.map((x, c) => x - b.coords[c])) > 3));
+
+// Rows with lower-case labels and more columns whose values are all below 0.1 (two atoms cannot be that close): a table of
+// properties of bond critical points ("b2 0.01 -0.008 0.007 -0.016 -2.5").
+const tiny = (rows, rawLines) => rows.length >= 2 && rows.every(a => a.extraColumns && a.coords.every(x => Math.abs(x) < 0.1) && /^\s*[a-z]\d+\s/.test(rawLines[a.line - 1]));
 
 // Stage 6 of parseLines: unreadable lines and other text.
 function listLeftovers(ctx, doubleSpaced) {

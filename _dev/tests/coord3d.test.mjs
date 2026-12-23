@@ -3637,3 +3637,35 @@ test('two structures side by side under a caption with (left) and (right): names
   const W = [['O', 0.1, 0.1, 0.1], ['H', 0.1, 0.86, 0.69], ['H', 0.1, 0.86, -0.49]], far = A.map(([s, x, y, z]) => [s, x + 9, y, z]), D = [...far, ...W];
   const p = parseCoordinates(table(A, D).join('\n')); assert.deepEqual(sizes(p), [['4b', 14], ['4a', 17]]); same(p.structures[1], D);
 });
+
+test('the page number inside a row, before the rest of the page copied column by column', () => {
+  const A = alkane(8), v = x => x.toFixed(6), k = 17, cols = [1, 2, 3].map(c => A.slice(k + 1).map(a => v(a[c])));
+  const top = ['Octane', 'atom x y z', ...A.slice(0, k).map(line6)], [e, x, y, z] = A[k], syms = A.slice(k + 1).map(a => a[0]);
+  for (const cut of [[[e, v(x)], [v(y), v(z)]], [[e, v(x), v(y)], [v(z)]]]) {
+    const lines = [...top, cut[0].join(' '), 'S6', cut[1].join(' ')];
+    for (const text of [[...lines, ...syms, ...cols.flat()].join('\n'), [...lines, ...syms, ...cols.flat()].join(' ')]) {
+      const r = parseCoordinates(text); assert.deepEqual(sizes(r), [['Octane', 26]]); same(r.structures[0], A); assert.equal(r.unread.length, 0);
+    }
+  }
+});
+
+test('names over energies, between rules and with a mark of a transition state; tables with labels like atoms', () => {
+  const w = WATER.map(line6), rule = '-'.repeat(60), name = (...head) => parseCoordinates([...head, ...w].join('\n')).structures.map(s => s.name);
+  assert.deepEqual(name('3', 'E SCF Done: -76.4257329 A.U.'), ['E']); assert.deepEqual(name('3', 'TS-DE2 SCF Done: -76.4257329 A.U.'), ['TS-DE2']);
+  assert.deepEqual(name(rule, "[2'-3']w0", '‡', rule, 'Number of imaginary frequencies:1', 'Electronic energy:HF=-76.16', '......', 'Cartesian Coordinates'), ["[2'-3']w0‡"]);
+  assert.deepEqual(name(rule, '2', rule, 'Electronic energy:HF=-76.16', '............', 'Cartesian Coordinates', '............'), ['2']);
+  const line = ['84 TS-DE2 SCF Done: -11.5 A.U.', ...alkane(8).map(line6)].join(' ');
+  assert.deepEqual(sizes(parseCoordinates(line)), [['TS-DE2', 26]]);
+  // atoms in picometers, and one atom with a symbol in small letters, are still read
+  assert.equal(parseCoordinates('Coordinates (pm)\nC 0.00 0.00 0.00\nC 154.00 0.00 0.00').structures[0].atoms.length, 2);
+  for (const t of ['! HF def2-SVP\n* xyz 0 1\nhe 0.000 0.000 0.000\n*', 'he 0.000 0.000 0.000']) assert.equal(parseCoordinates(t).structures.length, 1, t);
+  // the same tables in a document that states a unit elsewhere
+  assert.equal(parseCoordinates('Cartesian coordinates are given in angstrom\nC─H…O\nb2 0.01 -0.008 0.007 -0.016 -2.5\nb3 0.009 -0.007 0.006 -0.014 -2.2').structures.length, 0);
+  // atoms of one element far from each other and from the origin are still read
+  assert.equal(parseCoordinates('Cartesian coordinates (angstrom)\nCs 100.00 0.00 0.00\nCs 104.65 0.00 0.00').structures[0]?.atoms.length, 2);
+  // labels in small letters with one more column are still read, with and without a stated unit
+  for (const head of ['Coordinates (angstrom)\n', '']) assert.equal(parseCoordinates(head + 'c1 -0.7560 0.0000 0.0000 0.5\nc2 0.7560 0.0000 0.0000 0.5').structures[0]?.atoms.length, 2, head);
+  // angles of conformers, and properties of bond critical points
+  assert.equal(parseCoordinates('Φ1 Φ2 ΔG\nC1 143.2 16.2 18.9\nC2 133.3 6.3 19.9\nC3 123.2 -3.1 19.9\nC4 113.3 -13.3 19.9').structures.length, 0);
+  assert.equal(parseCoordinates('b2 0.01 -0.008 0.007 -0.016 -2.5\nb3 0.009 -0.007 0.006 -0.014 -2.2\nb4 0.006 -0.006 0.005 -0.011 -1.7').structures.length, 0);
+});
