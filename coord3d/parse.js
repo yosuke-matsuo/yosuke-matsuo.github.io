@@ -3675,8 +3675,8 @@ function buildStructures(ctx, runs) {
     // another table ("N1 68.68 26.10 73.20 0.69" of an NBO analysis, "b 3.05 2.28 90.00 180.00 -90.00 -42.80"), not a
     // structure (the nuclear charge of GAMESS and the flags of MOPAC are columns of known formats), and so are rows of
     // atomic numbers whose values look like energies in hartree
-    // (and the rows of a table of angles or energies whose labels read as one element, "C2 133.3 6.3 19.9 ⏎ C3 123.2 -3.1 19.9")
-    const lone = declared === null && ((rows.length === 1 && ((rows[0].extraColumns && !rows[0].known) || /^\s*[a-z]{1,2}\d*\s/.test(rawLines[rows[0].line - 1]))) || angles(rows) || (rows.length && rows.every(a => a.zOnly && hartrees(a.coords))));
+    // (without a stated unit or a charge: a lower-case label with a number, "w0 0 39.7 37.6", and the rows of a table of angles or energies whose labels read as one element, "C2 133.3 6.3 19.9 ⏎ C3 123.2 -3.1 19.9")
+    const lone = declared === null && ((rows.length === 1 && ((rows[0].extraColumns && !rows[0].known) || (!stated && charge === null && !orca && /^\s*[a-z]{1,2}\d+\s/.test(rawLines[rows[0].line - 1])))) || (!stated && angles(rows)) || (rows.length && rows.every(a => a.zOnly && hartrees(a.coords))));
     if (lone) for (const a of rows) unread.push({ line: a.line, text: rawLines[a.line - 1].trim(), reason: 'unclear' });
     // (the parts of rows numbered from 1 again: the name of the first with a number)
     if (countLine >= 0 && rec[countLine].numberName) { name = String(rec[countLine].count); declared = null; }

@@ -3656,6 +3656,9 @@ test('names over energies, between rules and with a mark of a transition state; 
   assert.deepEqual(name(rule, '2', rule, 'Electronic energy:HF=-76.16', '............', 'Cartesian Coordinates', '............'), ['2']);
   const line = ['84 TS-DE2 SCF Done: -11.5 A.U.', ...alkane(8).map(line6)].join(' ');
   assert.deepEqual(sizes(parseCoordinates(line)), [['TS-DE2', 26]]);
+  // atoms in picometers, and one atom with a symbol in small letters, are still read
+  assert.equal(parseCoordinates('Coordinates (pm)\nC 0.00 0.00 0.00\nC 154.00 0.00 0.00').structures[0].atoms.length, 2);
+  for (const t of ['! HF def2-SVP\n* xyz 0 1\nhe 0.000 0.000 0.000\n*', 'he 0.000 0.000 0.000']) assert.equal(parseCoordinates(t).structures.length, 1, t);
   // angles of conformers, and properties of bond critical points
   assert.equal(parseCoordinates('Φ1 Φ2 ΔG\nC1 143.2 16.2 18.9\nC2 133.3 6.3 19.9\nC3 123.2 -3.1 19.9\nC4 113.3 -13.3 19.9').structures.length, 0);
   assert.equal(parseCoordinates('b2 0.01 -0.008 0.007 -0.016 -2.5\nb3 0.009 -0.007 0.006 -0.014 -2.2\nb4 0.006 -0.006 0.005 -0.011 -1.7').structures.length, 0);
