@@ -3591,3 +3591,49 @@ test('two columns with a separate atom group in each: the rows of the last page 
   assert.deepEqual(no.structures.map(s => s.atoms.length), [26, 26, 4]); assert.ok(no.notices.some(n => n.kind === 'columnRest'));
   for (const lang of ['ja', 'en']) assert.ok(strings[lang].warnColumnRest(5, 6, 1, 4).includes('5'));
 });
+
+test('rows with the number of each atom in one line, and last digits set apart by the copy', () => {
+  const rows = [[1, 'Zn', '0.10000', '0.00200', '0.02000'], [2, 'C', '-1.80000', '-0.03000', '0.47000'], [3, 'H', '-2.17000', '-1.04000', '0.30000'], [4, 'H', '-1.90000', '0.13000', '1.55000'],
+    [5, 'C', '2.00000', '0.04000', '-0.42578'], [6, 'H', '2.10000', '0.30000', '-1.48000'], [7, 'H', '2.40000', '-0.97000', '-0.34000']];
+  const cut = l => l.replace('-0.42578', '-0.425 78'), head = ['ZnMe2 (staggered) CPCM toluene', 'Centre number Atom type', 'Coordinates (Angstroms)', 'X Y Z'];
+  const lines = [...head, ...rows.map(r => r.join(' '))], ok = (r, name) => {
+    assert.equal(r.structures.length, 1); const s = r.structures[0];
+    assert.deepEqual(s.atoms.map(a => [a.sym, a.x, a.y, a.zc]), rows.map(([, e, ...v]) => [e, ...v.map(Number)])); if (name) assert.equal(s.name, name);
+  };
+  ok(parseCoordinates(lines.join('\n')), head[0]);
+  const r = parseCoordinates(cut(lines.join('\n'))); ok(r, head[0]); assert.ok(r.fixes.some(f => f.kind === 'spacedDigits' && /-0\.425 78/.test(f.text)));
+  ok(parseCoordinates(lines.join(' '))); ok(parseCoordinates(cut(lines.join(' ')))); ok(parseCoordinates(cut(rows.map(x => x.join(' ')).join(' '))));
+  // a value whose last zeros were left out, before the number of the next atom, is not joined with it
+  const short = rows.map((x, i) => i === 4 ? [...x.slice(0, 4), '-0.4257'] : x), q = parseCoordinates(short.map(x => x.join(' ')).join(' '));
+  assert.equal(q.structures[0].atoms.length, 7); assert.equal(q.structures[0].atoms[4].zc, -0.4257);
+  // a column after the coordinates in every row is kept apart
+  const charged = parseCoordinates(rows.map((x, i) => [...x.slice(0, 4), i === 4 ? '-0.425' : x[4], 10 + i].join(' ')).join('\n'));
+  assert.equal(charged.structures[0].atoms[4].zc, -0.425);
+});
+
+test('a heading that names no structure: the number or the label above it is the name', () => {
+  const h = ['Final structure in terms of initial', 'Cartesian coordinates:'], w = z => [`O 0.000000 0.000000 ${z}.117300`, `H 0.000000 0.757200 ${z - 0}.704000`, `H 0.000000 -0.757200 ${z}.704000`];
+  const text = ['5', ...h, ...w(0), '6', ...h, ...w(0), 'TS1-7', ...h, ...w(0), '7', ...h, ...w(0)];
+  assert.deepEqual(parseCoordinates(text.join('\n')).structures.map(s => [s.name, s.atoms.length]), [['5', 3], ['6', 3], ['TS1-7', 3], ['7', 3]]);
+  // a charge carried to the line under the formula
+  assert.equal(parseCoordinates(['[Zn(OH2)6]', '2+ CPCM water', 'X Y Z', ...w(0)].join('\n')).structures[0].name, '[Zn(OH2)6] 2+ CPCM water');
+});
+
+test('two structures side by side under a caption with (left) and (right): names, rows of the longer column, rows in one line', () => {
+  const A = alkane(4), B = alkane(6, [0.3, 0.2, 0.4]), C = [...A.map(([s, x, y, z]) => [s, x + 0.2, y + 0.1, z + 0.3]), ['O', 4, 6, 0], ['H', 4, 6.76, 0.59], ['H', 4, 6.76, -0.59]];
+  const table = (l, r) => ['Table S5. Cartesian coordinates of the optimized structures of 4b (left) and 4a (right) in the gas', 'phase; PBE0, def2-TZVP.',
+    ...Array.from({ length: Math.max(l.length, r.length) }, (_, i) => [l[i], r[i]].filter(Boolean).map(line6).join(' '))];
+  for (const [l, r] of [[A, B], [B, A]]) for (const text of [table(l, r).join('\n'), table(l, r).join(' ')]) {
+    const p = parseCoordinates(text);
+    assert.deepEqual(sizes(p), [['4b', l.length], ['4a', r.length]]); same(p.structures[0], l); same(p.structures[1], r);
+  }
+  // the number of all atoms above them, as in an XYZ block: kept as one structure
+  const counted = parseCoordinates(['34', 'cluster', table(A, B).slice(2).join(' ')].join('\n'));
+  assert.deepEqual(counted.structures.map(s => [s.atoms.length, s.declared]), [[34, 34]]);
+  // a water bonded to neither column that lies on none: reported
+  const q = parseCoordinates(table(A, C).join('\n')); assert.equal(q.structures.length, 2); assert.ok(q.notices.some(n => n.kind === 'columnTail'));
+  for (const lang of ['ja', 'en']) assert.ok(strings[lang].warnColumnTail(5, 6).includes('5'));
+  // a group bonded to neither column that would lie on the left one goes to the right one
+  const W = [['O', 0.1, 0.1, 0.1], ['H', 0.1, 0.86, 0.69], ['H', 0.1, 0.86, -0.49]], far = A.map(([s, x, y, z]) => [s, x + 9, y, z]), D = [...far, ...W];
+  const p = parseCoordinates(table(A, D).join('\n')); assert.deepEqual(sizes(p), [['4b', 14], ['4a', 17]]); same(p.structures[1], D);
+});
