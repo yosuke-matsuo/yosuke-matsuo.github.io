@@ -3551,8 +3551,9 @@ test('the symbols one per line, then x, y and z of each atom on one line', () =>
   const paged = parseCoordinates(`TS21\nC\nH\nH\nS120\n${m.map(a => a[0]).join('\n')}\n${v.join('\n')}\nS121`);
   assert.deepEqual(paged.structures.map(s => s.atoms.length), [14]); same(paged.structures[0], m); assert.ok(paged.notices.some(x => x.kind === 'columnSuspect' && x.from === 2 && x.to === 4));
   // one line of values or one symbol too few: nothing is read (an atom could get the values of another), and it is reported
-  for (const [e, w] of [[m, v.slice(1)], [m, v.slice(0, -1)], [m.slice(1), v], [m.slice(0, -1), v]]) {
-    const bad = parseCoordinates(`Propane anion\n${e.map(a => a[0]).join('\n')}\n${w.join('\n')}`);
+  // (also when the name looks like the label of an atom, "X1", and makes the numbers equal)
+  for (const [e, w, name] of [[m, v.slice(1), 'Propane anion'], [m, v.slice(0, -1), 'Propane anion'], [m.slice(1), v, 'Propane anion'], [m.slice(0, -1), v, 'Propane anion'], [m.slice(1), v, 'X1'], [m.slice(0, -1), v, 'C1']]) {
+    const bad = parseCoordinates(`${name}\n${e.map(a => a[0]).join('\n')}\n${w.join('\n')}`);
     assert.equal(bad.structures.length, 0); assert.ok(bad.notices.some(x => x.kind === 'columnSuspect'));
   }
 });
@@ -3561,4 +3562,32 @@ test('many atoms on top of each other are checked in a short time', () => {
   const atoms = []; for (let k = 0; k < 6; k++) atoms.push(...alkane(16, [0.12 * k, 0.1 * k, 0.05 * k]));
   const t = Date.now(), r = parseCoordinates(`mixed\n${atoms.map(line6).join('\n')}`); r.structures.forEach(s => analyze(s));
   assert.equal(r.structures.reduce((n, s) => n + s.atoms.length, 0), 300); assert.ok(Date.now() - t < 20000);
+});
+
+test('structures of the same atoms with only page numbers between them, on top of each other, are separate', () => {
+  const a = alkane(6), b = alkane(6, [0.1, 9, 0]), c = alkane(6, [0.05, 0.1, 0.1], true), all = [...a, ...b, ...c].map(line6);
+  // pages of 15 rows, so the page numbers fall inside the structures; the last one lists its carbon atoms first
+  const paged = list => list.flatMap((l, i) => (i && i % 15 === 0 ? [String(24 + i / 15), l] : [l]));
+  const r = parseCoordinates(['TS1 and its minima', ...paged(all)].join('\n'));
+  assert.deepEqual(r.structures.map(s => s.atoms.length), [20, 20, 20]); same(r.structures[0], a); same(r.structures[1], b); same(r.structures[2], c);
+  // two molecules of one complex, not on top of each other: one structure
+  assert.deepEqual(parseCoordinates(['dimer', ...[...a, ...b].map(line6)].join('\n')).structures.map(s => s.atoms.length), [40]);
+  // the next part has a name of its own: no "(1)" on the first
+  assert.deepEqual(sizes(parseCoordinates(['TS1', ...a.map(line6), '25', 'TS2', ...c.map(line6)].join('\n'))), [['TS1', 20], ['TS2', 20]]);
+  // two dimers: not cut into four
+  const d = [...a, ...b, ...alkane(6, [0.1, 0.1, 0.1]), ...alkane(6, [0.2, 9.1, 0.1])];
+  assert.deepEqual(parseCoordinates(['dimers', ...paged(d.map(line6))].join('\n')).structures.map(s => s.atoms.length), [40, 40]);
+});
+
+test('two columns with a separate atom group in each: the rows of the last page go to their structures, or a notice is given', () => {
+  const ion = d => [['Cl', 3 + d, 4.2, 0], ['O', 3.2 + d, 7.6, 0], ['H', 3.2 + d, 8.2, 0.75], ['H', 3.2 + d, 8.2, -0.75]];
+  const A = [...alkane(8), ...ion(0)], B = [...alkane(8, [0.3, 0.2, 0.1]), ...ion(0.4)];
+  const text = (k, rest) => ['X@A X@B', ...A.slice(0, k), ...B.slice(0, k), ...rest].map(x => (Array.isArray(x) ? line6(x) : x)).join('\n');
+  // (everything on one page is one table; the ions come after a page break)
+  const r = parseCoordinates(text(26, ['Supplementary Material', '4', '', ...A.slice(26), ...B.slice(26)]));
+  assert.equal(r.structures.length, 2); same(r.structures[0], A); same(r.structures[1], B);
+  // where the ions of the two columns cannot be told apart (four single atoms): not given to either, and reported
+  const lone = [['Cl', 3, 4.2, 0], ['Cl', 3.5, 9, 0], ['Cl', 4, -5, 0], ['Cl', 4.5, -9, 0]], no = parseCoordinates(text(26, ['Supplementary Material', '7', '', ...lone]));
+  assert.deepEqual(no.structures.map(s => s.atoms.length), [26, 26, 4]); assert.ok(no.notices.some(n => n.kind === 'columnRest'));
+  for (const lang of ['ja', 'en']) assert.ok(strings[lang].warnColumnRest(5, 6, 1, 4).includes('5'));
 });
