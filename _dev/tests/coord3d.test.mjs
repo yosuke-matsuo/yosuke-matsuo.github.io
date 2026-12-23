@@ -3671,7 +3671,7 @@ test('names over energies, between rules and with a mark of a transition state; 
 });
 
 test('the examples of the page are read in full: no unread rows, and every bond in place', async () => {
-  const { findBonds } = await import('../../coord3d/analyze.js');
+  const { findBonds } = await load('coord3d/analyze.js');
   const app = fs.readFileSync(path.join(root, 'coord3d/app.js'), 'utf8');
   const want = { ONE_LINE_EXAMPLE: [['Methanol', 6, 5], ['Dimethyl ether', 9, 8]], COLUMNS_EXAMPLE: [['Acetic acid', 8, 7]], CELLS_EXAMPLE: [['Acetonitrile', 6, 5], ['Methylamine', 7, 6]] };
   for (const [key, list] of Object.entries(want)) {
