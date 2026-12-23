@@ -3648,3 +3648,15 @@ test('the page number inside a row, before the rest of the page copied column by
     }
   }
 });
+
+test('names over energies, between rules and with a mark of a transition state; tables with labels like atoms', () => {
+  const w = WATER.map(line6), rule = '-'.repeat(60), name = (...head) => parseCoordinates([...head, ...w].join('\n')).structures.map(s => s.name);
+  assert.deepEqual(name('3', 'E SCF Done: -76.4257329 A.U.'), ['E']); assert.deepEqual(name('3', 'TS-DE2 SCF Done: -76.4257329 A.U.'), ['TS-DE2']);
+  assert.deepEqual(name(rule, "[2'-3']w0", '‡', rule, 'Number of imaginary frequencies:1', 'Electronic energy:HF=-76.16', '......', 'Cartesian Coordinates'), ["[2'-3']w0‡"]);
+  assert.deepEqual(name(rule, '2', rule, 'Electronic energy:HF=-76.16', '............', 'Cartesian Coordinates', '............'), ['2']);
+  const line = ['84 TS-DE2 SCF Done: -11.5 A.U.', ...alkane(8).map(line6)].join(' ');
+  assert.deepEqual(sizes(parseCoordinates(line)), [['TS-DE2', 26]]);
+  // angles of conformers, and properties of bond critical points
+  assert.equal(parseCoordinates('Φ1 Φ2 ΔG\nC1 143.2 16.2 18.9\nC2 133.3 6.3 19.9\nC3 123.2 -3.1 19.9\nC4 113.3 -13.3 19.9').structures.length, 0);
+  assert.equal(parseCoordinates('b2 0.01 -0.008 0.007 -0.016 -2.5\nb3 0.009 -0.007 0.006 -0.014 -2.2\nb4 0.006 -0.006 0.005 -0.011 -1.7').structures.length, 0);
+});

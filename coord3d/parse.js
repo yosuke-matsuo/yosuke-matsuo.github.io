@@ -719,7 +719,7 @@ function readAtomRow(t) {
     // (a row of a table of wavenumbers and intensities, "O(6) 1138.90 0.01 1050.5 0.00", has values of 1000 or more and
     // below 1 side by side; coordinates times 10^4 of a crystal structure, "H 4520.27 5114.03 7794.27 20", are read)
     const v3 = t.slice(1, 4).map(x => Math.abs(+x));
-    if (n >= 5 && dots(1, 4) && nums(4, n) && !energies(t.slice(1)) && !fewPlaces(t.slice(1)) && !(v3.some(x => x >= 1000) && v3.some(x => x < 1))) return atom(e0, t.slice(1, 4), { extraColumns: true });
+    if (n >= 5 && dots(1, 4) && nums(4, n) && !/^[a-z]\d/.test(t[0]) && !energies(t.slice(1)) && !fewPlaces(t.slice(1)) && !(v3.some(x => x >= 1000) && v3.some(x => x < 1))) return atom(e0, t.slice(1, 4), { extraColumns: true });
     return null;
   }
   if (e1 && !isNum(t[1]) && isIndex(t[0])) {
@@ -902,8 +902,13 @@ const reBasisSet = /\/\s*(?:6-31|6-311|3-21|def2-|ma-def2|(?:aug-|jun-|may-)?cc-
 const reEnergyNumber = new RegExp(`(?:^|[\\s=:：(,])[${MINUS_CLASS}+-]?\\d+(?:\\.\\d+)?(?:(?=cm(?:[${MINUS_CLASS}-]1|⁻¹)(?![\\w.]))|(?![\\w.]))`);
 // A name from a line of text: the text itself, or the part before the number of a line like "TS1: -1234.5 Hartree".
 function nameOf(raw) {
-  const s = raw.replace(/[　 \t]/g, ' ').trim().replace(/^(?:[•●■*\-–]|\.(?=\s+[A-Za-z]))\s+/, '').replace(/\(\s+(?=[+\-−]?\d)/g, '(');
+  // (a rule of dashes or points before or after the name, in text copied without line breaks, is left out)
+  const s = raw.replace(/[　 \t]/g, ' ').trim().replace(/^[-=_.]{8,}\s+(?=\S)(?!.*\d\.\d{3})/, '').replace(/(\S)\s+[-=_.]{8,}(?:\s.*)?$/, '$1').replace(/^(?:[•●■*\-–]|\.(?=\s+[A-Za-z]))\s+/, '').replace(/\(\s+(?=[+\-−]?\d)/g, '(');
   if (!s || /^[.,;:]+$/.test(s) || /^cont(?:inued)?\.?$/i.test(s)) return '';
+  // the name before the energy of a Gaussian output ("E SCF Done: -11529.19 A.U.", also a name of one letter; the number of
+  // atoms may stand before it in text without line breaks)
+  const done = /^(?:\d{2,4}\s+(?=\S*[A-Za-z]))?(\S(?:.{0,80}?\S)?)\s+SCF\s+Done\s*[:=]/i.exec(s);
+  if (done) return done[1].replace(/[,;:]$/, '');
   // the heading of Gaussian's input section, with or without the charge that followed it, is not a name
   if (/^symbolic\s+z-?matrix\s*:?$/i.test(s)) return '';
   // the unit of an energy carried over to a line of its own ("Gibbs free energy (G) = -1682.78 ⏎ Hartree")
@@ -3460,10 +3465,10 @@ function buildStructures(ctx, runs) {
       // Multiplicity = 1") are both taken. What is not stated stays null.
       if (cm && !chargeLine) { charge ??= cm.charge; mult ??= cm.mult; }
       // a charge sign carried to the next line ("... with cinnamylNH3 ⏎ + (Table S1, entry 1)"): the line above goes first
-      // (also with the number of charges, below a formula: "[Zn(H2O)6] ⏎ 2+ CPCM water")
-      const carried = /^[+\-−](?:\s|$)/.test(name) || (/^[1-9][+\-−](?:\s|$)/.test(name) && k > 0 && /^\S*[A-Z]\S*$/.test(cleaned[k - 1].text.trim()));
-      if (carried && k > prevEnd + 1 && rec[k - 1].cls === 'text' && rec[k - 1].kind === 'other' && !rec[k - 1].pageHead) {
-        const above = nameOf(rawLines[k - 1]); if (above) { name = `${above}${/^\d/.test(name) ? ' ' : ''}${name.replace(/^(\d?[+\-−])\s*/, '$1 ')}`.trim().slice(0, 120); rec[k - 1].usedAsName = true; }
+      // (also the mark of a transition state set as a superscript, "[2'-3'] ⏎ ‡", and with the number of charges, below a formula: "[Zn(H2O)6] ⏎ 2+ CPCM water")
+      const mark = /^[‡†]+$/.test(name), carried = mark || /^[+\-−](?:\s|$)/.test(name) || (/^[1-9][+\-−](?:\s|$)/.test(name) && k > 0 && /^\S*[A-Z]\S*$/.test(cleaned[k - 1].text.trim()));
+      if (carried && k > prevEnd + 1 && rec[k - 1].cls === 'text' && rec[k - 1].kind === 'other' && (mark || !rec[k - 1].pageHead)) {
+        const above = nameOf(rawLines[k - 1]); if (above) { name = mark ? `${above}${name}` : `${above}${/^\d/.test(name) ? ' ' : ''}${name.replace(/^(\d?[+\-−])\s*/, '$1 ')}`.trim().slice(0, 120); rec[k - 1].usedAsName = true; }
       }
       if (name) {
         q.usedAsName = true;
@@ -3478,6 +3483,11 @@ function buildStructures(ctx, runs) {
       if (reEnergyWord.test(cleaned[k].text) || /^\(\s*(?:au|a\.u\.|hartrees?)\s*\)/i.test(cleaned[k].text)) seen--;
       // a line with only the charge and multiplicity ("Charge = +1 Multiplicity = 1"): the name is looked for above it
       if (cm) q.usedAsName = true;
+    }
+    // a number alone between two rules of dashes ("----- ⏎ 2 ⏎ -----") is the name
+    if (!name) for (let k = start - 2; k > prevEnd + 1 && k > start - 40; k--) {
+      if (rec[k].kind !== 'count' || rec[k].count === first.atoms.length || ![k - 1, k + 1].every(j => /^[-=_]{8,}$/.test(cleaned[j].text.trim()))) continue;
+      name = cleaned[k].text.trim(); if (countLine === k) declared = null; break;
     }
     // the name run on after the last row of the structure before ("H x y z ⏎tab name")
     if (!name && prevEnd >= 0 && cleaned[prevEnd].tail) name = nameOf(cleaned[prevEnd].tail);
@@ -3665,7 +3675,8 @@ function buildStructures(ctx, runs) {
     // another table ("N1 68.68 26.10 73.20 0.69" of an NBO analysis, "b 3.05 2.28 90.00 180.00 -90.00 -42.80"), not a
     // structure (the nuclear charge of GAMESS and the flags of MOPAC are columns of known formats), and so are rows of
     // atomic numbers whose values look like energies in hartree
-    const lone = declared === null && ((rows.length === 1 && rows[0].extraColumns && !rows[0].known) || (rows.length && rows.every(a => a.zOnly && hartrees(a.coords))));
+    // (and the rows of a table of angles or energies whose labels read as one element, "C2 133.3 6.3 19.9 ⏎ C3 123.2 -3.1 19.9")
+    const lone = declared === null && ((rows.length === 1 && ((rows[0].extraColumns && !rows[0].known) || /^\s*[a-z]{1,2}\d*\s/.test(rawLines[rows[0].line - 1]))) || angles(rows) || (rows.length && rows.every(a => a.zOnly && hartrees(a.coords))));
     if (lone) for (const a of rows) unread.push({ line: a.line, text: rawLines[a.line - 1].trim(), reason: 'unclear' });
     // (the parts of rows numbered from 1 again: the name of the first with a number)
     if (countLine >= 0 && rec[countLine].numberName) { name = String(rec[countLine].count); declared = null; }
@@ -3698,6 +3709,10 @@ function buildStructures(ctx, runs) {
   }
   return structures;
 }
+
+// Rows of one element with at most two decimals, none within 3 angstrom of another, and values of 100 to 360: a table of angles.
+const angles = rows => rows.length >= 2 && rows.every(a => a.el.z === rows[0].el.z && a.coords.every(x => placesOf(x) <= 2)) && rows[0].el.z > 1 && rows.some(a => a.coords.some(x => Math.abs(x) >= 100)) && rows.every(a => a.coords.every(x => Math.abs(x) <= 360))
+  && rows.every((a, i) => rows.every((b, j) => j <= i || Math.hypot(...a.coords.map((x, c) => x - b.coords[c])) > 3));
 
 // Stage 6 of parseLines: unreadable lines and other text.
 function listLeftovers(ctx, doubleSpaced) {
