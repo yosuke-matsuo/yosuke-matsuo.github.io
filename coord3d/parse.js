@@ -8,10 +8,10 @@
 //   ignored = other lines that are not coordinates, each { line, text }
 //   notices = things to tell the user, each { kind, ... }
 // Line numbers are 1-based. Coordinates are returned in angstrom.
-import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261223-3';
-import { readFormat } from './formats.js?v=20261223-3';
-import { findBonds, IONIC } from './analyze.js?v=20261223-3';
-import { gaussianUnits } from './export.js?v=20261223-3';
+import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261223-4';
+import { readFormat } from './formats.js?v=20261223-4';
+import { findBonds, IONIC } from './analyze.js?v=20261223-4';
+import { gaussianUnits } from './export.js?v=20261223-4';
 
 const DUMMY = new Set(['X', 'Xx', 'Bq', 'Tv', 'Q', 'Du', 'Lp', 'Gh']);
 const MINUS_CLASS = '−–—‐‑‒﹣˗➖';
@@ -1191,6 +1191,14 @@ function splitRunOnLines(lines, options) {
     for (let k = t.length - 4; k >= 0; k--) {
       const m = /^(.*\d{4})([A-Z][a-z]?)$/.exec(t[k]);
       if (m && elementOf(m[2]) && [1, 2, 3].every(c => reRunValue.test(t[k + c]))) t.splice(k, 1, m[1], m[2]);
+    }
+    // the page number inside a row ("C -0.177 S6 3.262 8.229 C H C ..."): after the row, when exactly the values missing follow it
+    for (let k = 0; k + 4 < t.length; k++) {
+      if (/^[+\-\d.]/.test(t[k]) || !elementOf(t[k]) || !reRunValue.test(t[k + 1])) continue;
+      const p = [2, 3].map(c => k + c).find(c => /^S\d{1,4}$/.test(t[c]));
+      if (!p || (p === k + 3 && !reRunValue.test(t[k + 2]))) continue;
+      let v = 0; while (v < 3 && reRunValue.test(t[p + 1 + v] || '')) v++;
+      if (v === k + 4 - p && (p + 1 + v === t.length || !/^[+\-\d.]/.test(t[p + 1 + v]))) t.splice(k + 4, 0, ...t.splice(p, 1));
     }
     const isGroup = k => k + 3 < t.length && !/^[+\-\d.]/.test(t[k]) && !!elementOf(t[k]) && [1, 2, 3].every(c => reRunValue.test(t[k + c]));
     // (a row of a table of several structures side by side has 6, 9, ... values: "C x1 y1 z1 x2 y2 z2")
@@ -3005,10 +3013,13 @@ function readAtomLines(ctx) {
     const loneZ = zAt(i) && [...Array(8).keys()].filter(d => zAt(i + 2 + d) || zAt(i - 2 - d)).length >= 2;
     const prefix = loneZ || (lead ? t.slice(lead).every(x => isNum(x) || x === '-' || x === '+') : t.length >= 2 && t.every(x => isNum(x) || x === '-' || x === '+') && isInt(t[0]));
     if (prefix) {
-      let joined = t.slice(), used = [], signs = 0;
+      let joined = t.slice(), used = [], signs = 0, page = -1;
       for (let j = i + 1; j < N && used.length - signs < (loneZ ? 4 : 3); j++) {
         if (rec[j]) { if (rec[j].cls === 'cont' && !tokens[j].length) continue; break; }
         const u = tokens[j];
+        // (the page number inside the row, once, before the values that are missing: "C -0.177 ⏎ S6 ⏎ 3.262 8.229")
+        if (lead && page < 0 && !loneZ && t.length > lead && !used.length && u.length === 1 && /^S\d{1,4}$/.test(u[0])) { page = j; continue; }
+        if (page >= 0 && u.length && !used.length && joined.length - lead + u.length !== 3) break;
         if (!u.length) { if (loneZ && !used.length) break; continue; }
         if (loneZ && !used.length ? !(elementOf(u[0]) && !isNum(u[0]) && u.slice(1).every(x => isNum(x) || x === '-' || x === '+') && u.length <= 4)
           // a sign alone on its line goes to the number on the next line ("N -1.633995 ⏎ -3.396321 ⏎ - ⏎ 0.076070")

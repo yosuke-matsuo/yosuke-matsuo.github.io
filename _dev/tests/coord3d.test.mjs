@@ -3637,3 +3637,14 @@ test('two structures side by side under a caption with (left) and (right): names
   const W = [['O', 0.1, 0.1, 0.1], ['H', 0.1, 0.86, 0.69], ['H', 0.1, 0.86, -0.49]], far = A.map(([s, x, y, z]) => [s, x + 9, y, z]), D = [...far, ...W];
   const p = parseCoordinates(table(A, D).join('\n')); assert.deepEqual(sizes(p), [['4b', 14], ['4a', 17]]); same(p.structures[1], D);
 });
+
+test('the page number inside a row, before the rest of the page copied column by column', () => {
+  const A = alkane(8), v = x => x.toFixed(6), k = 17, cols = [1, 2, 3].map(c => A.slice(k + 1).map(a => v(a[c])));
+  const top = ['Octane', 'atom x y z', ...A.slice(0, k).map(line6)], [e, x, y, z] = A[k], syms = A.slice(k + 1).map(a => a[0]);
+  for (const cut of [[[e, v(x)], [v(y), v(z)]], [[e, v(x), v(y)], [v(z)]]]) {
+    const lines = [...top, cut[0].join(' '), 'S6', cut[1].join(' ')];
+    for (const text of [[...lines, ...syms, ...cols.flat()].join('\n'), [...lines, ...syms, ...cols.flat()].join(' ')]) {
+      const r = parseCoordinates(text); assert.deepEqual(sizes(r), [['Octane', 26]]); same(r.structures[0], A); assert.equal(r.unread.length, 0);
+    }
+  }
+});
