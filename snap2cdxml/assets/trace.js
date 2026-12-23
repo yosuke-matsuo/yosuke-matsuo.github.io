@@ -3822,7 +3822,9 @@ function buildFromTrace(t,rd){
   // (a ring with a circle inside: single and double bonds in turn, each atom of such rings in one double bond)
   {const own=new Set(),rb=new Map();for(const {ring:q} of G.ovals||[]){if(q.length!==6)continue;const ids=q.map(v=>id.get(v));if(ids.some(i=>i===undefined||types[i]!=='C'&&types[i]!=='N'))continue;ids.forEach((a,i)=>{const b=ids[(i+1)%6];own.add(a);rb.set(pk(a,b),[a,b])})}
     const list=[...own],bs=[...rb.values()],mate=new Map(),go=()=>{const v=list.find(x=>!mate.has(x));if(v===undefined)return true;for(const [a,b] of bs){const w=a===v?b:b===v?a:-1;if(w<0||mate.has(w))continue;mate.set(v,w);mate.set(w,v);if(go())return true;mate.delete(v);mate.delete(w)}return false};
-    if(list.length&&go())for(const [k,[a,b]] of rb)fixed.set(k,mate.get(a)===b?2:1)}
+    if(list.length&&go())for(const [k,[a,b]] of rb)fixed.set(k,mate.get(a)===b?2:1);
+    // (a circle in a ring of another size, or one that the double bonds cannot be shared out in, would leave a ring of single bonds)
+    if((G.ovals||[]).some(({ring:q})=>!q.every((v,i)=>rb.has(pk(id.get(v),id.get(q[(i+1)%q.length]))))||!q.every(v=>mate.has(id.get(v)))))if(buildStop('ring circle'))return null}
   const crossed=k=>G.open.some(o=>!N[o[0]].middle&&pk(...bonds[k])===Math.min(o[2],o[3])+','+Math.max(o[2],o[3]));
   const secondOf=[];
   bonds.forEach(([a,b],k)=>{const A=N[part[a]],B=N[part[b]],len=Math.hypot(B.x-A.x,B.y-A.y);if(!len)return;
