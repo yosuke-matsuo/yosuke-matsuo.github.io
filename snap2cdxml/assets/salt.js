@@ -4,14 +4,23 @@
 const SALT_IONS=/^\[(?:F|Cl|Br|I)-\]$|^\[(?:Li|Na|K|Cs)\+\]$|^F\[P-\]\(F\)\(F\)\(F\)\(F\)F$|^F\[B-\]\(F\)\(F\)F$/;
 // polyatomic counterions: the central atom (charged) and its number of F atoms (PF6⁻, BF4⁻)
 const POLY_IONS={'F[P-](F)(F)(F)(F)F':{el:'P',z:15,n:6},'F[B-](F)(F)F':{el:'B',z:5,n:4}};
+// the perfluorinated alkoxyaluminate [Al{OC(CF3)3}4]⁻, known by its atoms however its SMILES is written
+const ALKOXYALUMINATE={el:'Al',z:13,n:4,name:'[Al{OC(CF3)3}4]',width:92,ink:70};
+{const cf3='C(F)(F)F',r='OC('+cf3+')('+cf3+')'+cf3;ALKOXYALUMINATE.smiles='['+'Al-]('+r+')('+r+')('+r+')'+r}
+const polyIon=s=>POLY_IONS[s]||(/\[Al-\]/.test(s)&&!/[a-z+=#@:%.\\\/]/.test(s.replace(/\[Al-\]/,''))&&(s.match(/F/g)||[]).length===36&&(s.match(/C/g)||[]).length===16&&(s.match(/O/g)||[]).length===4&&!/[^FCO()\[\]\d]/.test(s.replace(/\[Al-\]/,''))?ALKOXYALUMINATE:null);
+// the atoms of a polyatomic ion about its centre: [symbol, atomic number, the atom it is bonded to, x, y] in bond lengths
+function ionAtoms(P){const out=[[P.el,P.z,-1,0,0]],add=(el,z,p,an,d=1)=>out.push([el,z,p,out[p][3]+d*Math.cos(an),out[p][4]+d*Math.sin(an)])-1;
+ for(let k=0;k<P.n;k++){const an=(P.n===4?45:30)*Math.PI/180+k*2*Math.PI/P.n;if(!P.name){add('F',9,0,an);continue}
+  const o=add('O',8,0,an),c=add('C',6,o,an);for(const t of [-1,0,1]){const q=add('C',6,c,an+t*Math.PI/2.4,t?1:1.1);for(const u of [-1,0,1])add('F',9,q,an+t*Math.PI/2.4+u*Math.PI/2.6,.8)}}
+ return out}
 // the sum of the charges written in a SMILES ([N+], [B-], [Fe+2])
 function netCharge(smi){let c=0;for(const m of smi.matchAll(/\[[^\]]*?([+-])(\d*)\]/g))c+=(m[1]==='+'?1:-1)*(+m[2]||1);return c}
 function splitSalt(smi){
  const parts=smi.split('.');
  if(parts.length===1)return {main:smi,hcl:0};
- const isHCl=s=>/^(?:Cl|\[ClH\]|\[H\]Cl|Cl\[H\])$/.test(s),ions=parts.filter(s=>SALT_IONS.test(s));
+ const isHCl=s=>/^(?:Cl|\[ClH\]|\[H\]Cl|Cl\[H\])$/.test(s),isIon=s=>SALT_IONS.test(s)||!!polyIon(s),ions=parts.filter(isIon);
  const hcl=parts.filter(isHCl).length;
- const main=parts.filter(s=>!isHCl(s)&&!SALT_IONS.test(s));
+ const main=parts.filter(s=>!isHCl(s)&&!isIon(s));
  // counterions of a charged structure (the 2 Br⁻ of a dication): kept, written after it, when they balance its charge
  if(ions.length&&!hcl&&main.length===1&&main[0]&&netCharge(main[0])+netCharge(ions.join('.'))===0)return {main:main[0],hcl:ions.join('.')};
  if(hcl<1||hcl>2||ions.length||main.length!==1||!main[0])fail('複数成分のうち、中性の本体に HCl が 1～2 分子付いた表記と、電荷のつり合う対イオン（Br⁻ など）のみ対応しています。');
@@ -60,12 +69,12 @@ function ionXML(xml,ions,at=null,right=-Infinity){
  let a='';
  let dx=0;
  // (the label of a polyatomic ion is about 21 wide)
- ions.forEach((ion,i)=>{const P=POLY_IONS[ion],px=x+dx;dx+=P?36:30;
+ ions.forEach((ion,i)=>{const P=polyIon(ion),px=x+dx-(at&&P?.ink?P.ink-15.6:0);dx+=P?P.width||36:30;
   // a polyatomic ion: one label (PF6-) holding its atoms, as ChemDraw writes it; expanding the label gives the drawn-out ion
-  if(P){const j=5000+i*20,at=(u,v)=>u.toFixed(3)+' '+v.toFixed(3);
-   let f='<fragment id="'+(j+1)+'"><n id="'+(j+16)+'" p="'+at(px,y)+'" NodeType="Fragment" LabelDisplay="Left"><fragment id="'+(j+17)+'"><n id="'+(j+2)+'" p="'+at(px,y)+'" Element="'+P.z+'" NumHydrogens="0" Charge="-1"/>\n';
-   for(let k=0;k<P.n;k++){const an=(P.n===4?45:30)*Math.PI/180+k*2*Math.PI/P.n;f+='<n id="'+(j+3+k)+'" p="'+at(px+14.4*Math.cos(an),y+14.4*Math.sin(an))+'" Element="9" NumHydrogens="0"/>\n<b id="'+(j+3+P.n+k)+'" B="'+(j+2)+'" E="'+(j+3+k)+'"/>\n'}
-   a+=f+'</fragment><t Justification="Left" LabelJustification="Left"><s font="3" size="10" face="96">'+P.el+'F'+P.n+'-</s></t></n></fragment>\n';return}
+  if(P){const j=5000+i*200,A=ionAtoms(P),at=q=>(px+14.4*q[3]).toFixed(3)+' '+(y+14.4*q[4]).toFixed(3);
+   let f='<fragment id="'+(j+1)+'"><n id="'+(j+16)+'" p="'+px.toFixed(3)+' '+y.toFixed(3)+'" NodeType="Fragment" LabelDisplay="Left"><fragment id="'+(j+17)+'">';
+   A.forEach((q,k)=>{f+='<n id="'+(j+20+k)+'" p="'+at(q)+'"'+(q[1]===6?'':' Element="'+q[1]+'" NumHydrogens="0"')+(k?'':' Charge="-1"')+'/>\n'});A.forEach((q,k)=>{if(k)f+='<b id="'+(j+100+k)+'" B="'+(j+20+q[2])+'" E="'+(j+20+k)+'"/>\n'});
+   a+=f+'</fragment><t Justification="Left" LabelJustification="Left"><s font="3" size="10" face="96">'+(P.name||P.el+'F'+P.n)+'-</s></t></n></fragment>\n';return}
   const [,el,sg]=/^\[([A-Za-z]+)([+-])\]$/.exec(ion),j=4000+i*3;
   a+='<fragment id="'+(j+1)+'"><n id="'+(j+2)+'" p="'+px.toFixed(3)+' '+y.toFixed(3)+'" Element="'+Z[el]+'" NumHydrogens="0" Charge="'+(sg==='+'?1:-1)+'" LabelDisplay="Left"><t Justification="Left" LabelJustification="Left"><s font="3" size="10" face="96">'+el+sg+'</s></t></n></fragment>\n'});
  return xml.replace('</page>',a+'</page>');
@@ -75,9 +84,9 @@ function saltMOL(block,count){
  if(typeof count==='string'){const {points,l}=parseBlock(block),k=points.length,bb=box(points),ions=count.split('.'),f=x=>x.toFixed(4).padStart(10);
   // (a polyatomic ion: its central atom, charged, with its F atoms around it and bonded to it)
   const nb=+l[3].slice(3,6),atomL=[],bondL=[],chg=[];let dx=0;
-  ions.forEach((ion,i)=>{const P=POLY_IONS[ion],cx=bb.x+bb.w/2+4.3+dx,cy=-bb.y,c=k+atomL.length+1;dx+=P?3:1.5;chg.push('M  CHG  1'+String(c).padStart(4)+(ion.includes('+')?'   1':'  -1'));
-   const el=P?P.el:/^\[([A-Za-z]+)[+-]\]$/.exec(ion)[1];atomL.push(f(cx)+f(cy)+'    0.0000 '+el.padEnd(3)+' 0  0  0  0  0  0  0  0  0  0  0  0');
-   if(P)for(let m=0;m<P.n;m++){const an=m*2*Math.PI/P.n;atomL.push(f(cx+.8*Math.cos(an))+f(cy+.8*Math.sin(an))+'    0.0000 F   0  0  0  0  0  0  0  0  0  0  0  0');bondL.push(String(c).padStart(3)+String(c+1+m).padStart(3)+'  1  0  0  0  0')}});
+  ions.forEach((ion,i)=>{const P=polyIon(ion),cx=bb.x+bb.w/2+4.3+dx+(P?.name?4:0),cy=-bb.y,c=k+atomL.length+1;dx+=P?P.name?10:3:1.5;chg.push('M  CHG  1'+String(c).padStart(4)+(ion.includes('+')?'   1':'  -1'));
+   const A=P?ionAtoms(P):[[/^\[([A-Za-z]+)[+-]\]$/.exec(ion)[1],0,-1,0,0]],r=P?.name?1.5:.8;
+   A.forEach(([el,,p,x,y],m)=>{atomL.push(f(cx+r*x)+f(cy-r*y)+'    0.0000 '+el.padEnd(3)+' 0  0  0  0  0  0  0  0  0  0  0  0');if(m)bondL.push(String(c+p).padStart(3)+String(c+m).padStart(3)+'  1  0  0  0  0')})});
   l.splice(4+k+nb,0,...bondL);l.splice(4+k,0,...atomL);l[3]=String(k+atomL.length).padStart(3)+String(nb+bondL.length).padStart(3)+l[3].slice(6);
   const end=l.lastIndexOf('M  END');l.splice(end,0,...chg);return l.join('\n')}
  const {points,l}=parseBlock(block),k=points.length,bb=box(points);
@@ -97,24 +106,33 @@ function dativeMOL(rd,mb){
 }
 // A group at no fixed place of a ring (Md in the structure carried here): the coordinates of a block as points
 const blockPoints=(block,n)=>block.split('\n').slice(4,4+n).map(s=>[+s.slice(0,10),+s.slice(10,20)]);
-const hasOpen=info=>info.atoms.some(a=>a.z===101);
+const hasOpen=info=>info.atoms.some(a=>a.z===101||a.z===102);
 // written the way V3000 molfiles do: the bond runs from an any-atom to the group and lists the atoms it may stand on, and the
 // bond that ties it to the ring here is left out
+// (the open shell the toolkit counts at a calcium bonded to a ring is no radical)
 function openMOL(info,block,v3){
  if(!hasOpen(info))return v3;
- const pts=blockPoints(block,info.atoms.length),md=i=>info.atoms[i-1]?.z===101,num=new Map(),out=[];let inBonds=false,n=0,ties=0;
+ const pts=blockPoints(block,info.atoms.length),md=i=>[101,102].includes(info.atoms[i-1]?.z),num=new Map(),out=[];let inBonds=false,n=0,ties=0;
  for(const s of v3.split('\n')){
   if(/^M  V30 END BOND/.test(s))inBonds=false;
   const m=inBonds&&/^M  V30 (\d+) (\d+) (\d+) (\d+)(.*)$/.exec(s);
-  if(!m){out.push(/^M  V30 \d+ Md /.test(s)?s.replace(/ VAL=-?\d+/,'').replace(' Md ',' * '):s);if(/^M  V30 BEGIN BOND/.test(s))inBonds=true;continue}
+  if(!m){out.push(/^M  V30 \d+ (Md|No) /.test(s)?s.replace(/ VAL=-?\d+/,'').replace(/ (Md|No) /,' * '):/^M  V30 \d+ Ca /.test(s)?s.replace(/ RAD=\d/,''):s);if(/^M  V30 BEGIN BOND/.test(s))inBonds=true;continue}
   const [k,o,a,b]=m.slice(1,5).map(Number);
   if(o===9&&(md(a)||md(b))){ties++;continue}
   num.set(k,++n);let t='M  V30 '+n+' '+o+' '+a+' '+b+m[5];
-  if(md(a)||md(b)){const at=openAtoms(info,pts,(md(a)?a:b)-1);t+=' ENDPTS=('+at.length+' '+at.map(i=>i+1).join(' ')+') ATTACH=ANY'}
+  if(md(a)||md(b)){const c=(md(a)?a:b)-1,at=openAtoms(info,pts,c);t+=' ENDPTS=('+at.length+' '+at.map(i=>i+1).join(' ')+') ATTACH='+(info.atoms[c].z===102?'ALL':'ANY')}
   out.push(t)}
  return out.join('\n').replace(/^(M  V30 COUNTS \d+ )(\d+)/m,(_,a,b)=>a+(b-ties)).replace(/\b([XC]BONDS)=\((\d+)((?: \d+)+)\)/g,(_,w,c,l)=>w+'=('+c+l.replace(/\d+/g,k=>num.get(+k))+')')}
 // and in SMILES as a part of its own, "*R", with the atoms it may stand on in a note (m: the CXSMILES of a variable attachment)
+// (the middle of a double bond or ring: a coordinate bond from each of its atoms, as such complexes are written in SMILES)
 function openSMILES(rd,info,block,tail){
+ if(info.atoms.some(a=>a.z===102)){if(info.atoms.some(a=>a.z===101))fail('結合位置を書き出せませんでした。');
+  const n=info.atoms.length,l=block.split('\n'),pts=blockPoints(block,n),nb=+l[3].slice(3,6),mid=i=>info.atoms[i].z===102,to=new Map(),bonds=[],p=v=>String(v).padStart(3);let k=0;info.atoms.forEach((_,i)=>{if(!mid(i))to.set(i,++k)});
+  for(const s of l.slice(4+n,4+n+nb)){const [a,b]=[+s.slice(0,3)-1,+s.slice(3,6)-1];if(!mid(a)&&!mid(b)){bonds.push(p(to.get(a))+p(to.get(b))+s.slice(6));continue}
+   if(+s.slice(6,9)===9)continue;const c=mid(a)?a:b,m=mid(a)?b:a;for(const x of openAtoms(info,pts,c))bonds.push(p(to.get(x))+p(to.get(m))+p(9)+p(0))}
+  // (charges and the like name atoms by number)
+  const rest=l.slice(4+n+nb).map(s=>/^M  (CHG|RAD|ISO)/.test(s)?s.slice(0,9)+Array.from({length:+s.slice(6,9)},(_,q)=>' '+p(to.get(+s.slice(10+8*q,13+8*q)-1))+s.slice(13+8*q,17+8*q)).join(''):s);
+  let m;try{m=rd.get_mol([...l.slice(0,3),p(k)+p(bonds.length)+l[3].slice(6),...l.slice(4,4+n).filter((_,i)=>!mid(i)),...bonds,...rest].join('\n'));if(!m||!m.is_valid())fail('結合位置を書き出せませんでした。');return m.get_smiles()+tail}finally{m?.delete()}}
  const n=info.atoms.length,l=block.split('\n'),pts=blockPoints(block,n),gen=new Map(),nb=+l[3].slice(3,6);
  for(let i=0;i<n;i++){const row=l[4+i].padEnd(69),k=+row.slice(60,63);if(k)gen.set(i,k);l[4+i]=row.slice(0,60)+String(i+1).padStart(3)+row.slice(63)}
  const keep=l.slice(4+n,4+n+nb).filter(s=>!(+s.slice(6,9)===9&&[s.slice(0,3),s.slice(3,6)].some(x=>info.atoms[x-1].z===101)));
@@ -154,7 +172,7 @@ function outputs(rd,block,mol,core,count,style={}){
   finally{q?.delete();t?.delete()}
   if(list.length)smiles+=' |'+list.map((b,i)=>'Sg:n:'+to[i].join(',')+':'+b.label+':ht').join(',')+'|'}
  // (M, any metal, is carried through as Lr)
- smiles=smiles.replace(/\[(?:Lr|Rf)([+-]?\d*)\]/g,'[*$1]');const molOut=molExport.replace(/^(M  V30 \d+ )(?:Lr|Rf) /gm,'$1* ').replace(/^(.{31})(?:Lr|Rf)/gm,'$1* ');
+ smiles=smiles.replace(/\[(?:Lr|Rf|Db)([+-]?\d*)\]/g,'[*$1]').replace(/\[Ts\]/g,'[H]');const molOut=molExport.replace(/^(M  V30 \d+ )(?:Lr|Rf|Db) /gm,'$1* ').replace(/^(.{31})(?:Lr|Rf|Db)/gm,'$1* ').replace(/^(M  V30 \d+ )Ts /gm,'$1H ').replace(/^(.{31})Ts/gm,'$1H ');
  const svg=acsPreview(cdxml);
  return {cdxml,svg,smiles,molExport:molOut,core,hcl:count,style,hasMe:methyl,bridges:sites.length,added:draw.added,abbrs:(style.groups||[]).length};
 }

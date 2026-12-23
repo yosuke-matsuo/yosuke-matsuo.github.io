@@ -95,7 +95,7 @@ function drawnGroups(style,pose){
 }
 // Metal and other two-letter element symbols read in a drawn label (ONa, Me3Sn, Cr) that the candidate does not contain:
 // counterions as written in the note: "[Br-].[Br-]" → Br⁻ × 2, "F[P-](F)(F)(F)(F)F" → PF₆⁻
-const ionText=ions=>{const n=new Map();for(const x of ions.split('.')){const p=POLY_IONS[x],t=(p?p.el+'F'+'₀₁₂₃₄₅₆'[p.n]:x.slice(1,-2))+(x.includes('+')?'⁺':'⁻');n.set(t,(n.get(t)||0)+1)}
+const ionText=ions=>{const n=new Map();for(const x of ions.split('.')){const p=polyIon(x),t=(p?.name?p.name.replace(/\d/g,d=>'₀₁₂₃₄₅₆'[d]):p?p.el+'F'+'₀₁₂₃₄₅₆'[p.n]:x.slice(1,-2))+(x.includes('+')?'⁺':'⁻');n.set(t,(n.get(t)||0)+1)}
   return [...n].map(([t,k])=>k>1?t+' × '+k:t).join('、')};
 // the recognizer can leave out a counterion or a ligand, so the drawn label is named for checking
 const DRAWN_ELEMENTS=/(Li|Na|K|Mg|Ca|Cs|Rb|Sr|Ba|Zn|Cu|Ag|Au|Pd|Pt|Rh|Ru|Ir|Os|Sn|Cr|Fe|Ni|Mn|Al|Se|Te|Ge|Hg|Zr|Hf|Mo|Bi|Sb|Ga)(?![a-zH])/g;// (not before H: CsH is C6H read in small print)
