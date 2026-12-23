@@ -587,7 +587,9 @@ function toXML(block,info,methyl=false,groups=[],plain=[],bold=[],persp=[],labs=
       k.atoms.forEach((j,m)=>{const b=atoms[j];f+='<n id="'+(inner+1+m)+'" p="'+pos(b)+'"'+(b.z===6?'':' Element="'+b.z+'" NumHydrogens="'+b.h+'"')+(b.chg?' Charge="'+b.chg+'"':'')+'/>\n'});
       // (one connection point for each bond that leaves the group: the P of PPh2 may have two)
       const outs=bonds.filter(b=>k.atoms.includes(b.a-1)!==k.atoms.includes(b.b-1)),ecp=inner+1+k.atoms.length,local=j=>inner+1+k.atoms.indexOf(j);
-      outs.forEach((b,q)=>{const o=k.atoms.includes(b.a-1)?b.b-1:b.a-1;f+='<n id="'+(ecp+2*q)+'" p="'+pos(atoms[o])+'" NodeType="ExternalConnectionPoint"'+(outs.length>1?' ExternalConnectionNum="'+(q+1)+'"':'')+'/>\n<b id="'+(ecp+2*q+1)+'" B="'+(ecp+2*q)+'" E="'+local(k.atoms.includes(b.a-1)?b.a-1:b.b-1)+'"'+(b.o===9?' Order="dative"':'')+'/>\n'});
+      outs.forEach((b,q)=>{const o=k.atoms.includes(b.a-1)?b.b-1:b.a-1;f+='<n id="'+(ecp+2*q)+'" p="'+pos(atoms[o])+'" NodeType="ExternalConnectionPoint"'+(outs.length>1?' ExternalConnectionNum="'+(q+1)+'"':'')+'/>\n';
+        // (a dative bond keeps its direction, from the donor: B is the atom inside when that one gives the pair)
+        const P=local(k.atoms.includes(b.a-1)?b.a-1:b.b-1),give=b.o===9&&k.atoms.includes(b.a-1);f+='<b id="'+(ecp+2*q+1)+'" B="'+(give?P:ecp+2*q)+'" E="'+(give?ecp+2*q:P)+'"'+(b.o===9?' Order="dative"':'')+'/>\n'});
       bonds.forEach((b,m)=>{if(k.atoms.includes(b.a-1)&&k.atoms.includes(b.b-1))f+='<b id="'+(ecp+2*outs.length+m)+'" B="'+local(b.a-1)+'" E="'+local(b.b-1)+'" Order="'+(b.o===9?'dative':b.o)+'"/>\n'});
       // the label as written in the drawing (NC above a bond, CN below it): the attached atom's symbol starts or ends it
       const dt=drawnOf(a)?.t||(k.label===k.rev?k.label:null),same=!!dt&&[...dt].sort().join('')===[...k.label].sort().join('')&&(dt.startsWith(a.sym)||dt.endsWith(a.sym));
