@@ -163,8 +163,9 @@ function supMOL(block,groups){
  groups.forEach((k,j)=>{
    const id=j+1,atoms=k.atoms.map(a=>a+1);
    for(let s=0;s<atoms.length;s+=15){const part=atoms.slice(s,s+15);out.push('M  SAL '+p(id,3)+p(part.length,3)+part.map(a=>' '+p(a,3)).join(''))}
-   const cross=g.bonds.findIndex(([a,b])=>a===k.attach&&b===k.first||b===k.attach&&a===k.first)+1;
-   out.push('M  SBL '+p(id,3)+'  1 '+p(cross,3));
+   // (the P of PPh2 may be bonded to several atoms outside)
+   const cross=g.bonds.flatMap(([a,b],i)=>k.atoms.includes(a)!==k.atoms.includes(b)?[i+1]:[]);
+   out.push('M  SBL '+p(id,3)+p(cross.length,3)+cross.map(c=>' '+p(c,3)).join(''));
    out.push('M  SMT '+p(id,3)+' '+k.label);
  });
  l.splice(end<0?l.length:end,0,...out);

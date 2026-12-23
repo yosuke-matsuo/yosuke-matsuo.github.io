@@ -108,7 +108,7 @@ function editedRow(old,m,p){
    const same=k=>ix.has(k)&&!m.atoms[ix.get(k)].t,bond=(a,b)=>m.bonds.some(x=>x.k>=0&&!x.t&&(x.a===a&&x.b===b||x.a===b&&x.b===a));
    const pairs=l=>(l||[]).filter(([a,b])=>ix.has(a)&&ix.has(b)&&bond(ix.get(a),ix.get(b))).map(([a,b,...x])=>[ix.get(a),ix.get(b),...x]);
    const byAtom=o=>o&&Object.fromEntries(Object.entries(o).filter(([k])=>same(+k)).map(([k,v])=>[ix.get(+k),v]));
-   const dbl={};m.bonds.forEach((b,i)=>{if(b.k>=0&&!b.t&&b.o===2&&st.dbl?.[b.k])dbl[i]=st.dbl[b.k]});
+   const dbl={};m.bonds.forEach((b,i)=>{if(b.k>=0&&!b.t&&(b.o===2||/^(Ring|Dash)$/.test(st.dbl?.[b.k]))&&st.dbl?.[b.k])dbl[i]=st.dbl[b.k]});
    const index=new Map(m.atoms.map((a,i)=>[a,i])),kept=m.groups.map(G=>{const atoms=G.atoms.map(a=>index.get(a));
      return {...G.g,attach:adj[atoms[0]].find(j=>!atoms.includes(j)),first:atoms[0],atoms}});
    const used=new Set(kept.flatMap(k=>k.atoms)),groups=kept.concat(findGroups(rd,mol).filter(k=>!k.atoms.some(a=>used.has(a))));

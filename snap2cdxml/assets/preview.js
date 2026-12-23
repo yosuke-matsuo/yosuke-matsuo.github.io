@@ -29,7 +29,7 @@ function acsPreview(xml,highlight=[]){
   if(!a||!b)fail('結合の端点を確認できませんでした。');
   const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);
   if(len<.001)fail('原子が重なっています。');
-  const edge={a,b,len,u:dx/len,v:dy/len,order:e.getAttribute('Order')==='dative'?1:read(e,'Order',1),display:end?e.getAttribute('Display').replace('End','Begin'):e.getAttribute('Display'),pos:e.getAttribute('DoublePosition')};
+  const edge={a,b,len,u:dx/len,v:dy/len,order:/^(dative|1\.5)$/.test(e.getAttribute('Order'))?1:read(e,'Order',1),display:end?e.getAttribute('Display').replace('End','Begin'):e.getAttribute('Display'),pos:e.getAttribute('DoublePosition')};
   edges.push(edge);a.adj.push(b);b.adj.push(a);
  }
  const elements={1:'H',5:'B',6:'C',7:'N',8:'O',9:'F',14:'Si',15:'P',16:'S',17:'Cl',34:'Se',35:'Br',53:'I'};
@@ -38,10 +38,10 @@ function acsPreview(xml,highlight=[]){
  function bound(x,y,w,h){left=Math.min(left,x);right=Math.max(right,x+w);top=Math.min(top,y);bottom=Math.max(bottom,y+h)}
  function labelParts(a){
   // the character set on the atom: the first one, or the last one of a label written to the left (Me, H3C, fragments)
-  const key=a.frag||a.z===6&&a.s?(a.right?a.s.slice(-1):a.s[0]):elements[a.z]||a.s;
+  const key=a.frag||a.z===6&&a.s?(a.right?a.s.slice(-1):a.s[0]):elements[a.z]||a.s.replace(/\d+$/,'');
   const s=a.s,left=a.right;
   // a charge typed after the symbol (N+, C-) is set as a superscript
-  const tail=a.chg||a.frag&&/^[A-Z][A-Za-z0-9]*[+-]$/.test(s)?(/[+-]+$/.exec(s)?.[0]||''):'',body=tail?s.slice(0,-tail.length):s;
+  const tail=a.chg||a.frag&&/^(?:[A-Z][A-Za-z0-9]*|\[[^+-]*\])[+-]$/.test(s)?(/[+-]+$/.exec(s)?.[0]||''):'',body=tail?s.slice(0,-tail.length):s;
   // the t of t-Bu (and i-, s-, n-) is set in italics
   const chunks=[...body.matchAll(/(?<![A-Za-z])[tisn](?=-[A-Z])|[0-9]+|(?:(?!(?<![A-Za-z])[tisn]-[A-Z])[^0-9])+/g)].map(({0:t,index})=>{
    if(a.ups?.has(index)){const size=a.font*.72;return {t,sup:true,size,w:tw(t,size)}}
@@ -75,6 +75,9 @@ function acsPreview(xml,highlight=[]){
   }
   labels.push(row);
  }
+ // the circle in an aromatic ring
+ for(const e of root.querySelectorAll('page > graphic[GraphicType="Oval"]')){const g=n=>e.getAttribute(n).trim().split(/\s+/).map(Number),[x,y]=g('Center3D'),[a,b]=g('MajorAxisEnd3D'),[c,d]=g('MinorAxisEnd3D');
+   shapes.push('<ellipse cx="'+f(x)+'" cy="'+f(y)+'" rx="'+f(Math.hypot(a-x,b-y))+'" ry="'+f(Math.hypot(c-x,d-y))+'" transform="rotate('+f(Math.atan2(b-y,a-x)*180/Math.PI)+' '+f(x)+' '+f(y)+')" fill="none" stroke-width="'+width+'"/>')}
  // plain lines on the page (the bracket of a charged complex)
  for(const e of root.querySelectorAll('page > graphic[GraphicType="Line"]')){const [x1,y1,x2,y2]=e.getAttribute('BoundingBox').trim().split(/\s+/).map(Number);
    shapes.push('<path d="M'+f(x1)+','+f(y1)+' L'+f(x2)+','+f(y2)+'" stroke-width="'+width+'"/>');bound(Math.min(x1,x2),Math.min(y1,y2),Math.abs(x1-x2),Math.abs(y1-y2))}
@@ -147,6 +150,10 @@ function acsPreview(xml,highlight=[]){
     shapes.push('<path d="'+d+'" stroke-width="'+width+'"/>');
   }else if(display==='Bold'&&order===1){
     line(start,0,end,0,bold);
+  }else if(display==='Dash'&&order===1){
+    // dashes of even length, one at each end
+    const num=Math.max(2,Math.round((end-start+hash)/(2*hash))),l=(end-start)/(2*num-1);
+    for(let i=0;i<num;i++)line(start+2*i*l,0,start+(2*i+1)*l,0,width)
   }else if(display==='Hash'&&order===1){
     // dashes of even length across the bond
     const num=Math.max(3,Math.round((end-start)/hash)),r=bold*.5;
