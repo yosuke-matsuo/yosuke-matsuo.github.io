@@ -3676,7 +3676,7 @@ function buildStructures(ctx, runs) {
     // structure (the nuclear charge of GAMESS and the flags of MOPAC are columns of known formats), and so are rows of
     // atomic numbers whose values look like energies in hartree
     // (a unit may be stated for the whole document, so it does not show that the rows are atoms: a lower-case label with a number, "w0 0 39.7 37.6", and the rows of a table of angles or energies whose labels read as one element, "C2 133.3 6.3 19.9 ⏎ C3 123.2 -3.1 19.9")
-    const lone = declared === null && ((rows.length === 1 && ((rows[0].extraColumns && !rows[0].known) || (charge === null && !orca && (!stated || rows[0].coords.some(x => Math.abs(x) >= 10)) && /^\s*[a-z]{1,2}\d+\s/.test(rawLines[rows[0].line - 1])))) || (unit !== 'pm' && angles(rows)) || (unit !== 'nm' && tiny(rows, rawLines)) || (rows.length && rows.every(a => a.zOnly && hartrees(a.coords))));
+    const lone = declared === null && ((rows.length === 1 && ((rows[0].extraColumns && !rows[0].known) || (charge === null && !orca && (!stated || rows[0].coords.some(x => Math.abs(x) >= 10)) && /^\s*[a-z]{1,2}\d+\s/.test(rawLines[rows[0].line - 1])))) || (unit !== 'pm' && angles(rows, rawLines)) || (unit !== 'nm' && tiny(rows, rawLines)) || (rows.length && rows.every(a => a.zOnly && hartrees(a.coords))));
     if (lone) for (const a of rows) unread.push({ line: a.line, text: rawLines[a.line - 1].trim(), reason: 'unclear' });
     // (the parts of rows numbered from 1 again: the name of the first with a number)
     if (countLine >= 0 && rec[countLine].numberName) { name = String(rec[countLine].count); declared = null; }
@@ -3710,8 +3710,8 @@ function buildStructures(ctx, runs) {
   return structures;
 }
 
-// Rows of one element with at most two decimals, none within 3 angstrom of another, and values of 100 to 360: a table of angles.
-const angles = rows => rows.length >= 2 && rows.every(a => a.el.z === rows[0].el.z && a.coords.every(x => placesOf(x) <= 2)) && rows[0].el.z > 1 && rows.some(a => a.coords.some(x => Math.abs(x) >= 100)) && rows.every(a => a.coords.every(x => Math.abs(x) <= 360))
+// Three or more rows of one element with numbered labels and at most one decimal, none within 3 angstrom of another, and values of 100 to 360: a table of angles.
+const angles = (rows, rawLines) => rows.length >= 3 && rows.every(a => a.el.z === rows[0].el.z && a.coords.every(x => placesOf(x) <= 1) && /^\s*[A-Za-z]{1,2}\d+\s/.test(rawLines[a.line - 1])) && rows[0].el.z > 1 && rows.some(a => a.coords.some(x => Math.abs(x) >= 100)) && rows.every(a => a.coords.every(x => Math.abs(x) <= 360))
   && rows.every((a, i) => rows.every((b, j) => j <= i || Math.hypot(...a.coords.map((x, c) => x - b.coords[c])) > 3));
 
 // Rows with lower-case labels and more columns whose values are all below 0.1 (two atoms cannot be that close): a table of

@@ -3661,6 +3661,8 @@ test('names over energies, between rules and with a mark of a transition state; 
   for (const t of ['! HF def2-SVP\n* xyz 0 1\nhe 0.000 0.000 0.000\n*', 'he 0.000 0.000 0.000']) assert.equal(parseCoordinates(t).structures.length, 1, t);
   // the same tables in a document that states a unit elsewhere
   assert.equal(parseCoordinates('Cartesian coordinates are given in angstrom\nC─H…O\nb2 0.01 -0.008 0.007 -0.016 -2.5\nb3 0.009 -0.007 0.006 -0.014 -2.2').structures.length, 0);
+  // atoms of one element far from each other and from the origin are still read
+  assert.equal(parseCoordinates('Cartesian coordinates (angstrom)\nCs 100.00 0.00 0.00\nCs 104.65 0.00 0.00').structures[0]?.atoms.length, 2);
   // labels in small letters with one more column are still read, with and without a stated unit
   for (const head of ['Coordinates (angstrom)\n', '']) assert.equal(parseCoordinates(head + 'c1 -0.7560 0.0000 0.0000 0.5\nc2 0.7560 0.0000 0.0000 0.5').structures[0]?.atoms.length, 2, head);
   // angles of conformers, and properties of bond critical points
