@@ -383,7 +383,7 @@ async function handle(file,label){
       if(!b&&fadedLines(lastTrace))for(const zoom of [1.6,2.2]){const t=readTrace(zoom,true);if(!t)continue;const c=buildFromTrace(t,rd);if(c&&!doubt(c)&&!lostInk(lastTrace,t)&&!lettersMissed(c.smiles,rows)){lastTrace=t;b=c;break}}
       // (a very small picture, whose enlarged strokes run into each other: read once more with them drawn together)
       if(!b&&tiny)for(const zoom of [1,1.6]){const t=readTrace(zoom,false,true);if(!t)continue;const c=buildFromTrace(t,rd);if(c&&!doubt(c)&&!lostInk(lastTrace,t)&&!lettersMissed(c.smiles,rows)){lastTrace=t;b=c;break}}
-      if(b){lastTrace.built=b;built=convertBuilt(rd,b);built.from=b.block;built.wavy=b.wavy;built.openStereo=b.openStereo;built.noEZ=b.noEZ;built.unclear=b.unclear;built.radicals=b.radicals;built.cation=b.cation;raiseIndexes(built,lastTrace)}}catch{}
+      if(b){lastTrace.built=b;built=convertBuilt(rd,b);raiseIndexes(built,lastTrace)}}catch{}
     // (the structure built once more from the drawing at another size: the same down to its configuration)
     const twice=()=>{const b=lastTrace?.built;if(!b)return false;return [1,1.6,2.2].some(z=>{if(Math.abs((lastTrace.zoom||1)-z)<.05)return false;const t=readTrace(z);if(!t)return false;try{return buildFromTrace(t,built.rd)?.smiles===b.smiles}catch{return false}})};
     ISO_HINT=0;
@@ -689,7 +689,8 @@ function fewerDoubles(r,block,t){
     if(two&&!seen)return null}
   const single=[],l=A.l.slice();A.bonds.forEach((x,k)=>{if(to.has(x[0])&&to.has(x[1])&&order(x)!==2)single.push(k);if(to.has(x[0])&&to.has(x[1]))l[4+A.na+k]=l[4+A.na+k].slice(0,6)+String(order(x)).padStart(3)+l[4+A.na+k].slice(9)});
   let m;try{m=r.rd.get_mol(l.join('\n'));if(!m||!m.is_valid())return null;const s=heavySmiles(r.rd,m);return (s.match(/@+/g)||[]).length===(r.core.match(/@+/g)||[]).length?{core:s,block:l.join('\n'),single,lost}:null}catch{return null}finally{m?.delete()}}
-function convertBuilt(rd,b){const old=GENERIC;GENERIC=b.generic||new Map();try{return convert(rd,b.smiles)}finally{GENERIC=old}}
+function convertBuilt(rd,b){const old=GENERIC;GENERIC=b.generic||new Map();try{return Object.assign(convert(rd,b.smiles),{from:b.block},...['wavy','openStereo','noEZ','unclear','radicals','cation'].map(k=>({[k]:b[k]})))}finally{GENERIC=old}}
+// (with what the drawing leaves open, for every way a built structure becomes a candidate)
 // Candidates with generic groups are compared by the texts of the groups, not by the order they were numbered in:
 // the SMILES with each R atom marked by its text (as an isotope number, the same for the same text)
 const GENERIC_IDS=new Map(),GENERIC_KEYS=new Map();
