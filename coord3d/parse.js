@@ -8,10 +8,10 @@
 //   ignored = other lines that are not coordinates, each { line, text }
 //   notices = things to tell the user, each { kind, ... }
 // Line numbers are 1-based. Coordinates are returned in angstrom.
-import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261224-2';
-import { readFormat } from './formats.js?v=20261224-2';
-import { findBonds, IONIC } from './analyze.js?v=20261224-2';
-import { gaussianUnits } from './export.js?v=20261224-2';
+import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261224-3';
+import { readFormat } from './formats.js?v=20261224-3';
+import { findBonds, IONIC } from './analyze.js?v=20261224-3';
+import { gaussianUnits } from './export.js?v=20261224-3';
 
 const DUMMY = new Set(['X', 'Xx', 'Bq', 'Tv', 'Q', 'Du', 'Lp', 'Gh']);
 const MINUS_CLASS = '−–—‐‑‒﹣˗➖';
@@ -3705,6 +3705,11 @@ function buildStructures(ctx, runs) {
         // the atoms above and none lie on top of them)
         const inOrder = k => rec[k].page && k + 1 === next.from && g.length === 1 && pageOrder(k)
           && joins(members.flatMap(m => m.atoms), next.atoms) && !overlaps(members.flatMap(m => m.atoms), next.atoms);
+        // a few rows between the line of the publisher and the page number, bonded to none above ("Downloaded from ... C x y z H x y z
+        // S180 C ..."): the page goes on when they are bonded to the atoms above together with the rows after the page number
+        const joinsLater = () => { const after = runs[end + 2], h = after && gapOf(next.to, after.from);
+          return !!after && next.atoms.length <= 12 && g.every(k => rec[k].cls === 'blank' || rec[k].stamp) && h.some(pageLine) && h.every(k => rec[k].cls === 'blank' || (pageLine(k) && rec[k].kind === 'page'))
+            && joins(members.flatMap(m => m.atoms), [...next.atoms, ...after.atoms]); };
         const nextDeclared = g.some(k => rec[k].kind === 'count' && rec[k].count === next.atoms.length && !inOrder(k));
         // a page break: page numbers and running heads, with the empty lines a copy puts around them (a form feed
         // marks the break in text from some readers); at least one page number or form feed
@@ -3723,7 +3728,7 @@ function buildStructures(ctx, runs) {
           // to the atoms above it and none coincide
           // (the running title "Supporting Information" is never the name of a structure: the rows after it and a page number
           // go on also when they are other residues of a cluster, bonded to none above, unless an atom is on top of one)
-          && (!g.some(k => rec[k].pageHead) || joins(members.flatMap(m => m.atoms), next.atoms)
+          && (!g.some(k => rec[k].pageHead) || joins(members.flatMap(m => m.atoms), next.atoms) || joinsLater()
             || (g.some(pageLine) && g.every(k => pageLine(k) || reRunTitle.test(cleaned[k].text.trim())) && next.atoms.length >= 12 && members.flatMap(m => m.atoms).length >= 12 && !overlaps(members.flatMap(m => m.atoms), next.atoms)))
           // and over a number right above the rows after an empty line, when a number is right above the first rows too: the
           // numbers of two compounds ("11 ⏎ rows ⏎⏎ 12 ⏎ rows"), unless the rows are bonded

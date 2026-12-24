@@ -3777,3 +3777,15 @@ test('a P or Si atom with four bonds, held near a metal by a neighbor, is not bo
   // three bonds only (a phosphine with a lone pair), or a fourth atom still far away: drawn
   assert.ok(has(ring(2.76).slice(0, 5), 0, 3)); const forming = ring(2.76); forming[5].x += 0.5; assert.ok(distance(forming[3], forming[5]) > 2); assert.ok(has(forming, 3, 5) && has(forming, 0, 3));
 });
+
+test('a few rows between the publisher\'s line and the page number, bonded only through the rows of the next page', () => {
+  const A = alkane(10), stamp = 'Downloaded from example.org/article-supplement/1/ by guest on 24 December 2026', row = a => line6(a);
+  // rows 11-26 from the next page; the two rows set apart are the end of the chain, not bonded to the rows above
+  const top = A.slice(0, 11), far = A.slice(-2), rest = A.slice(11, -2), want = [...top, ...far, ...rest];
+  for (const text of [`Decane ${top.map(row).join(' ')} ${stamp}${far.map(row).join(' ')} S180 ${rest.map(row).join(' ')}`, ['Decane', ...top.map(row), stamp, ...far.map(row), 'S180', ...rest.map(row)].join('\n')]) {
+    const r = parseCoordinates(text); assert.deepEqual(sizes(r), [['Decane', 32]]); same(r.structures[0], want); assert.equal(r.unread.length, 0);
+  }
+  // another molecule after the line stays apart
+  const B = alkane(4, [0.2, 0.3, 0.1]), two = parseCoordinates([...A.map(row), stamp, ...B.slice(0, 3).map(row), 'S180', ...B.slice(3).map(row)].join('\n'));
+  assert.equal(two.structures[0].atoms.length, 32); assert.ok(two.structures.length >= 2);
+});
