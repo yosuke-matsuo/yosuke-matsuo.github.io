@@ -2393,7 +2393,7 @@ function convertPoscar(sign) {
     const counts = (at[p] || '').split(/\s+/); if (!counts.every(x => /^\d{1,4}$/.test(x))) continue;
     const els = symbols(at[++p]); if (!els || els.length !== counts.length) continue;
     const cell = []; p++;
-    for (; p < at.length && cell.length < 3; p++) { const v = nums(at[p]); if (v?.length === 3 && at[p].includes('.')) cell.unshift(v); else if (!rePageAlone.test(at[p])) break; }
+    for (; p < at.length && cell.length < 3; p++) { const v = nums(at[p]); if (v?.length === 3) cell.unshift(v); else if (!rePageAlone.test(at[p])) break; }
     if (cell.length < 3) continue;
     while (at[p] && /^S\d+$/.test(at[p])) p++;
     const scale = nums(at[p] || ''); if (scale?.length !== 1 || !scale[0]) continue;
@@ -2405,7 +2405,7 @@ function convertPoscar(sign) {
     for (; k < out.length && rows.length < list.length; k++) {
       const t = out[k].trim().split(/\s+/);
       if (!out[k].trim() || rePageAlone.test(out[k].trim())) continue;
-      if (t.length < 3 || !t.slice(0, 3).every(x => isNum(x) && x.includes('.')) || !(t.length === 3 || (t.length === 6 && t.slice(3).every(x => /^[TF]$/i.test(x))))) break;
+      if (t.length < 3 || !t.slice(0, 3).every(isNum) || !(t.length === 3 || (t.length === 6 && t.slice(3).every(x => /^[TF]$/i.test(x))))) break;
       const v = t.slice(0, 3).map(x => +x.replace(/[−–]/, '-'));
       rows.push([k, /^d/i.test(mode[1]) ? [0, 1, 2].map(c => f * (v[0] * cell[0][c] + v[1] * cell[1][c] + v[2] * cell[2][c])) : v.map(x => f * x)]);
     }

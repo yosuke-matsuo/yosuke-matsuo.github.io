@@ -3714,6 +3714,8 @@ test('POSCAR files of VASP in a text: Cartesian coordinates from the lattice, wi
   same(r, want, 1e-5); assert.equal(r.name, '1) CO on a cell'); assert.ok(kinds(r.result).includes('poscar')); assert.equal(r.result.unread.length, 0);
   same(one(file('Cartesian', want.map(a => ' ' + a.slice(1).map(v => v.toFixed(12)).join(' ') + ' T T T'))), want, 1e-5);
   for (const lang of ['ja', 'en']) assert.ok(JSON.stringify(strings[lang]).includes('POSCAR'));
+  // integers in the lattice, the scale and the rows
+  same(one('water\n1\n10 0 0\n0 10 0\n0 0 10\nO H\n1 2\nCartesian\n0 0 0.1173\n0 0.7572 -0.4692\n0 -0.7572 -0.4692'), WATER, 1e-5);
   // the converted rows are in angstrom, whatever unit the text states or is chosen on the page
   const text = file('Cartesian', want.map(a => ' ' + a.slice(1).map(v => v.toFixed(12)).join(' ') + ' T T T'));
   for (const s of [one(text, { unit: 'bohr' }), one('All coordinates are given in bohr.\n\n' + text)]) { same(s, want, 1e-5); assert.equal(s.unit, 'angstrom'); assert.equal(s.unitFixed, true); }
