@@ -1,6 +1,6 @@
 // Composition, molecular weight, bonds from distances, and checks of a structure read by parse.js.
-import { SYMBOLS, covalentRadius, BOND_TOLERANCE, BOHR } from './elements.js?v=20261224-1';
-import { ATOMIC_WEIGHTS } from './atomic-weights.js?v=20261224-1';
+import { SYMBOLS, covalentRadius, BOND_TOLERANCE, BOHR } from './elements.js?v=20261224-2';
+import { ATOMIC_WEIGHTS } from './atomic-weights.js?v=20261224-2';
 
 const ROUNDING = 1e-6; // angstrom: a distance at the limit is the same wherever the molecule is placed
 export const CLOSE_LIMIT = 0.5; // angstrom: two atoms closer than this are reported
@@ -144,7 +144,7 @@ export function findBonds(atoms) {
   const near = contacts.length ? withDonors(atoms, bonds, contacts) : contacts;
   const kept = near.length ? throughDonor(atoms, bonds, near, ringContacts(atoms, bonds, near)) : near;
   const order = (p, q) => p[0] - q[0] || p[1] - q[1];
-  return { bonds: withoutBridged(atoms, bonds).sort(order), contacts: kept.sort(order), close: close.sort(order) };
+  return { bonds: withoutSaturated(atoms, withoutBridged(atoms, bonds)).sort(order), contacts: kept.sort(order), close: close.sort(order) };
 }
 
 // Two metals held by a bridging atom with lone pairs (Mo-F-Mo, Pd-Cl-Pd, Cu-O-Cu) and farther apart than 1.1 x (sum of the
@@ -167,6 +167,25 @@ function withoutBridged(atoms, bonds) {
     for (const [i, j] of bonds) for (const [m, b] of [[i, j], [j, i]]) if (atoms[b].z === 13 || atoms[b].z === 31) { if (!metal.has(m)) metal.set(m, new Set()); metal.get(m).add(b); }
     for (const p of heavy) if ([...metal.get(p[0]) || []].some(b => metal.get(p[1])?.has(b))) drop.add(p);
   }
+  return drop.size ? bonds.filter(p => !drop.has(p)) : bonds;
+}
+
+// A P, As or Si atom with four bonds to nonmetals has no lone pair. When one of these neighbors (not H) is bound to a metal, the
+// P or Si itself lies near the metal (Rh...P 2.76 A across the ring Rh-N-P-C, Th...Si 3.56 A in Th-N(SiMe3)2) and is not drawn as
+// bonded to it when it is farther than 1.08 x (sum of the covalent radii). Nearer ones are drawn: a P-C bond being formed or
+// broken at the metal, bonds of up to 1.06 x the sum in transition states. (A bond being formed is not one of the four: Ru...Si
+// 2.84 A while the Si moves to an S at 2.46 A.)
+const SATURATED = new Set([14, 15, 33]), SATURATED_LIMIT = 1.08;
+function withoutSaturated(atoms, bonds) {
+  const ratio = (i, j) => distance(atoms[i], atoms[j]) / (covalentRadius(atoms[i].z) + covalentRadius(atoms[j].z)), metal = i => !NONMETALS.has(atoms[i].z);
+  const far = bonds.filter(([i, j]) => (metal(i) && SATURATED.has(atoms[j].z)) || (metal(j) && SATURATED.has(atoms[i].z))).filter(([i, j]) => ratio(i, j) > SATURATED_LIMIT);
+  if (!far.length) return bonds;
+  const near = atoms.map(() => []);
+  for (const [i, j] of bonds) { near[i].push(j); near[j].push(i); }
+  const drop = new Set(far.filter(([i, j]) => {
+    const [m, e] = metal(i) ? [i, j] : [j, i], around = near[e].filter(k => !metal(k) && ratio(k, e) <= SATURATED_LIMIT);
+    return around.length >= 4 && around.some(k => atoms[k].z !== 1 && near[k].includes(m) && ratio(k, m) <= SATURATED_LIMIT);
+  }));
   return drop.size ? bonds.filter(p => !drop.has(p)) : bonds;
 }
 

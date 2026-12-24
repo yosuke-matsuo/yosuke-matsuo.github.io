@@ -3764,3 +3764,16 @@ test('the rest of a page copied column by column in one line, with the name of t
   const year = parseCoordinates(`Octane ${head} Downloaded from example.org by A. B. on 21 December 2026${A.slice(k).map(a => a[0]).join(' ')} ${[1, 2, 3].flatMap(c => A.slice(k).map(a => v(a[c]))).join(' ')}`);
   assert.deepEqual(sizes(year), [['Octane', 26]]); same(year.structures[0], A, 1e-5);
 });
+
+test('a P or Si atom with four bonds, held near a metal by a neighbor, is not bonded to the metal', () => {
+  // a four-membered ring M-N-P-C: M at the origin, N and C bound to it, P with two more C behind (made up)
+  const ring = (dx, e = 'P', nc = 1.60) => { const h = Math.sqrt(nc ** 2 - 1.25 ** 2);
+    return [['Rh', 0, 0, 0], ['N', dx - h, 1.25, 0], ['C', dx - h, -1.25, 0], [e, dx, 0, 0], ['C', dx + 0.9, 0, 1.5], ['C', dx + 0.9, 0, -1.5]].map(([s, x, y, z]) => ({ sym: s, z: SYMBOLS.indexOf(s), x, y, zc: z })); };
+  const has = (a, i, j) => findBonds(a).bonds.some(([p, q]) => (p === i && q === j) || (p === j && q === i));
+  assert.ok(!has(ring(2.76), 0, 3)); assert.ok(has(ring(2.76), 0, 1)); assert.ok(has(ring(2.76), 0, 2)); assert.ok(has(ring(2.76), 1, 3));
+  assert.ok(!has(ring(2.80, 'Si', 1.75), 0, 3));
+  // at a bond length: drawn
+  assert.ok(has(ring(2.45), 0, 3));
+  // three bonds only (a phosphine with a lone pair), or a fourth atom still far away: drawn
+  assert.ok(has(ring(2.76).slice(0, 5), 0, 3)); const forming = ring(2.76); forming[5].x += 0.5; assert.ok(distance(forming[3], forming[5]) > 2); assert.ok(has(forming, 3, 5) && has(forming, 0, 3));
+});
