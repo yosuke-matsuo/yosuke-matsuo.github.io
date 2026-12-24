@@ -160,7 +160,7 @@ function applyPose(r,base,deg){
  }
  const block=l.join('\n'),m=r.rd.get_mol(block);
  try{
-   if(!m||heavySmiles(r.rd,m)!==r.core)throw Error('配置変更後の立体化学を確認できません。');
+   if(!m||heavySmiles(r.rd,m)!==r.core&&!(METAL.test(r.core)&&typeof sameMol==='function'&&sameMol(r.rd,block,r.core)))throw Error('配置変更後の立体化学を確認できません。');
    const out=outputs(r.rd,block,m,r.core,r.hcl,r.style);
    Object.assign(r,{...out,block,degree:deg,base});
  }finally{m?.delete()}

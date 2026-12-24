@@ -332,8 +332,8 @@ function drawnSigns(t){
 }
 // centres of complexes whose charge is written once for the whole ion
 // (calcium, or any alkaline earth metal: open shells counted there by the toolkit are no radicals)
-const isEarth=z=>z===20||z===105;
-const COMPLEX_Z=[14,32,50,12,13,22,24,25,26,27,28,29,30,31,40,44,45,46,47,48,76,77,78,79,80,104];
+const isEarth=z=>[3,4,11,12,13,19,20,37,38,49,55,56,81,82,83,105].includes(z);
+const COMPLEX_Z=[14,32,50,3,4,11,12,13,19,21,22,23,24,25,26,27,28,29,30,31,37,38,40,41,42,43,44,45,46,47,48,49,55,56,57,58,60,62,63,64,65,66,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,90,92,104];
 // A complex drawn without signs on its atoms: the net charge is written once outside a bracket (]+). The formal charges stay in
 // the data (Charge of each atom), the labels carry no sign, and the bracket, the net sign and a counterion are set where they are
 // drawn. Returns null, or {net, lines, sign, ion}: the last three in the coordinates of the traced picture, when found.
@@ -423,10 +423,15 @@ function labelRuns(text,size,raised){
   // (the small italic letter of tBu and iPr, raised where the drawing raises it)
   const g=raised&&/([tisn])(Bu|Pr)(?![a-z])/.exec(text);
   if(g&&raised.get(g[0]))return (g.index?labelRuns(text.slice(0,g.index),size):'')+'<s font="3" size="'+size+'" face="66">'+g[1]+'</s>'+labelRuns(text.slice(g.index+1),size);
+  // (the number of 2-Py, 1-Ad stands on the line)
+  const n=/^\d(?=-[A-Z])/.exec(text);if(n)return '<s font="3" size="'+size+'" face="0">'+n[0]+'</s>'+labelRuns(text.slice(1),size,raised);
   return text.split(/(?<![A-Za-z])([tisn])(?=-[A-Z])/).filter(x=>x).map((x,i,a)=>'<s font="3" size="'+size+'" face="'+(/^[tisn]$/.test(x)&&a[i+1]?.startsWith('-')?2:96)+'">'+x+'</s>').join('');
 }
 // metals bound in a complex (the bonds to them become coordination bonds where the donor has no free valence)
-const METAL=/\[(?:Li|Na|K|Be|Mg|Ca|Sr|Ba|Al|Ga|In|Tl|Sn|Pb|Bi|Sc|Ti|V|Cr|Mn|Fe|Co|Ni|Cu|Zn|Y|Zr|Nb|Mo|Ru|Rh|Pd|Ag|Cd|Hf|Ta|W|Re|Os|Ir|Pt|Au|Hg|La|Ce|Eu|Gd|Yb|Lu|Lr|Rf|Db)[+\-\d@H]*\]/;
+const METAL=/\[(?:Li|Na|K|Be|Mg|Ca|Sr|Ba|Al|Ga|In|Tl|Sn|Pb|Bi|Sc|Ti|V|Cr|Mn|Fe|Co|Ni|Cu|Zn|Y|Zr|Nb|Mo|Ru|Rh|Pd|Ag|Cd|Hf|Ta|W|Re|Os|Ir|Pt|Au|Hg|Rb|Cs|Tc|La|Ce|Nd|Sm|Eu|Gd|Tb|Dy|Er|Tm|Yb|Lu|Th|U|Lr|Rf|Db)[+\-\d@H]*\]/;
+// every double bond between atoms with further neighbours lies in a ring of up to seven atoms, bonds to metals counted
+function doublesInRings(info){const adj=info.atoms.map(()=>[]);for(const b of info.bonds){adj[b.atoms[0]].push(b.atoms[1]);adj[b.atoms[1]].push(b.atoms[0])}
+  return info.bonds.every(({atoms:[p,q],bo})=>{if(bo!==2||adj[p].length<2||adj[q].length<2)return true;const d=new Map([[p,0]]),st=[p];while(st.length){const k=st.shift();if(d.get(k)>5)break;for(const w of adj[k]){if(k===p&&w===q||d.has(w))continue;if(w===q)return true;d.set(w,d.get(k)+1);st.push(w)}}return false})}
 function convert(rd,smi,seen=[],rep=null){
   let {main,hcl}=splitSalt(smi);
   // a bond of unknown kind to a metal (read as ~): a single bond
@@ -455,10 +460,14 @@ function convert(rd,smi,seen=[],rep=null){
       // (when the whole drawing was read and shows no wedge there, it is left open as drawn: S⁺ or O⁺ in a small ring)
       const asRead=typeof lastTrace!=='undefined'&&lastTrace?.built?.smiles&&lastTrace.built.smiles===mol.get_smiles();
       if(!asRead&&tags.some(([i,l])=>l==='(?)'&&info.atoms[i].chg))fail('電荷をもつ原子の立体配置を確認できませんでした。')}}
-    const block=placeOpen(info,mol.get_molblock()), smiles=mol.get_smiles();
+    const block=placeOpen(info,mol.get_molblock());let smiles=mol.get_smiles();
     // an attachment point ends one single bond
     if(dummies){const d=degrees(info),rows=block.split('\n');if(info.atoms.some((a,i)=>a.z===0&&GENERIC.get(+rows[4+i].slice(34).trim().split(/\s+/)[9])===ATTACH&&(d[i]!==1||info.bonds.some(b=>b.atoms.includes(i)&&(b.bo??1)!==1))))fail('略号・可変基などの未対応の表記があります。構造式だけを切り抜いてください。')}
     const check=rd.get_mol(block);
+    // (the double bonds of a chelate ring: RDKit does not count a ring closed through a metal, and names from the 2D layout the geometry
+    // that the ring gives them; they are kept named)
+    {const x=check?.is_valid()?check.get_smiles():'';if(x&&x!==smiles&&METAL.test(smiles)&&!/[\/\\]/.test(smiles)&&/[\/\\]/.test(x)){const plain=z=>{let m;try{m=rd.get_mol(z.replace(/[\/\\]/g,''));return m&&m.is_valid()?m.get_smiles():z}catch{return z}finally{m?.delete()}};
+      if(plain(x)===smiles&&doublesInRings(info))smiles=x}}
     try{if(!check||check.get_smiles()!==smiles)fail('2D化で構造の一致を確認できませんでした。');}finally{check?.delete()}
     const groups=findGroups(rd,mol,seen),methyls=findMethyls(rd,mol,groups);
     const bracket=rep?bracketOf(info,rep):null;
@@ -727,11 +736,13 @@ function toXML(block,info,methyl=false,groups=[],plain=[],bold=[],persp=[],labs=
   const dashed=Object.values(dbl).includes('Dash'),layer=({a,b},i)=>!dashed?0:dbl[i]==='Dash'?.5:dbl[i]==='Ring'&&!inDepth(a,b)&&!bold.some(([p,q])=>p===a-1&&q===b-1||p===b-1&&q===a-1)?.9:0;
   // (a line of one width all along, bold or of dashes, is shown so also where the MOL file has a wedge)
   const even=(a,b)=>bold.some(([p,q,,e])=>e&&(p===a-1&&q===b-1||p===b-1&&q===a-1));
+  // (a dashed line along the inside of a delocalised bond)
+  const soft=i=>/^Dash(Left|Right)$/.test(dbl[i]||'');
   bonds.map((x,i)=>[x,i,isBehind(x)+layer(x,i)]).sort((p,q)=>q[2]-p[2]).forEach(([{a,b,o,d,tie},i])=>{
     if(tie||hidden.has(a-1)||hidden.has(b-1))return;
     // (at a label with several bonds, which of its connection points)
     const ext=v=>{const k=head.get(v-1);if(!k)return 0;const outs=bonds.filter(b=>k.atoms.includes(b.a-1)!==k.atoms.includes(b.b-1));return outs.length>1?outs.findIndex(x=>x.a===a&&x.b===b)+1:0},ea=ext(a),eb=ext(b);
-    xml+='<b id="'+(10+na+i)+'" B="'+(9+a)+'" E="'+(9+b)+(ea?'" BeginExternalNum="'+ea:'')+(eb?'" EndExternalNum="'+eb:'')+'" Order="'+(o===9?'dative':dbl[i]==='Ring'?'1.5':o)+'"'+(d&&o===1&&!plain.includes(a-1)&&!even(a,b)?' Display="'+(d===1?'WedgeBegin':'WedgedHashBegin')+'"':(o===1||o===9||dbl[i]==='Ring')&&inDepth(a,b)?' Display="'+inDepth(a,b)+'"':bold.some(([p,q])=>p===a-1&&q===b-1||p===b-1&&q===a-1)?' Display="'+(bold.find(([p,q])=>p===a-1&&q===b-1||p===b-1&&q===a-1)[2]==='hash'?'Hash':'Bold')+'"':o===1&&wavy.some(([p,q])=>p===a-1&&q===b-1||p===b-1&&q===a-1)?' Display="Wavy"':o!==2&&dbl[i]==='Dash'?' Display="Dash"':'')+(o===2&&dbl[i]!=='Ring'&&(dbl[i]||autoDbl({a,b}))?' DoublePosition="'+cdxSide(dbl[i]||autoDbl({a,b}))+'"':'')+'/>\n';
+    xml+='<b id="'+(10+na+i)+'" B="'+(9+a)+'" E="'+(9+b)+(ea?'" BeginExternalNum="'+ea:'')+(eb?'" EndExternalNum="'+eb:'')+'" Order="'+(o===9?'dative':dbl[i]==='Ring'||soft(i)?'1.5':o)+'"'+(soft(i)?' Display2="Dash" DoublePosition="'+cdxSide(dbl[i].slice(4))+'"':'')+(d&&o===1&&!plain.includes(a-1)&&!even(a,b)?' Display="'+(d===1?'WedgeBegin':'WedgedHashBegin')+'"':(o===1||o===9||dbl[i]==='Ring')&&inDepth(a,b)?' Display="'+inDepth(a,b)+'"':bold.some(([p,q])=>p===a-1&&q===b-1||p===b-1&&q===a-1)?' Display="'+(bold.find(([p,q])=>p===a-1&&q===b-1||p===b-1&&q===a-1)[2]==='hash'?'Hash':'Bold')+'"':o===1&&wavy.some(([p,q])=>p===a-1&&q===b-1||p===b-1&&q===a-1)?' Display="Wavy"':o!==2&&dbl[i]==='Dash'?' Display="Dash"':'')+(o===2&&dbl[i]!=='Ring'&&!soft(i)&&(dbl[i]||autoDbl({a,b}))?' DoublePosition="'+cdxSide(dbl[i]||autoDbl({a,b}))+'"':'')+'/>\n';
   });
   // the dot of a radical: on the side away from the bonds, clear of the label (a symbol tied to the atom, as ChemDraw writes it)
   // (dots read around the letters of the drawing keep their places there: lone pairs and the unpaired electron, each dot by itself;

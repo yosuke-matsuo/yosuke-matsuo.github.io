@@ -29,7 +29,7 @@ function acsPreview(xml,highlight=[]){
   if(!a||!b)fail('結合の端点を確認できませんでした。');
   const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);
   if(len<.001)fail('原子が重なっています。');
-  const edge={a,b,len,u:dx/len,v:dy/len,order:/^(dative|1\.5)$/.test(e.getAttribute('Order'))?1:read(e,'Order',1),display:end?e.getAttribute('Display').replace('End','Begin'):e.getAttribute('Display'),pos:e.getAttribute('DoublePosition')};
+  const edge={a,b,len,u:dx/len,v:dy/len,order:/^(dative|1\.5)$/.test(e.getAttribute('Order'))?1:read(e,'Order',1),display:end?e.getAttribute('Display').replace('End','Begin'):e.getAttribute('Display'),pos:e.getAttribute('DoublePosition'),soft:e.getAttribute('Display2')==='Dash'};
   edges.push(edge);a.adj.push(b);b.adj.push(a);
  }
  const elements={1:'H',5:'B',6:'C',7:'N',8:'O',9:'F',14:'Si',15:'P',16:'S',17:'Cl',34:'Se',35:'Br',53:'I'};
@@ -48,7 +48,7 @@ function acsPreview(xml,highlight=[]){
    const k=[...t].findIndex((_,i)=>a.ups?.has(index+i));return k<0||t.length===1?[{0:t,index}]:[{0:t.slice(0,k),index},{0:t[k],index:index+k},{0:t.slice(k+1),index:index+k+1}].filter(q=>q[0])});
   const chunks=pieces.map(({0:t,index})=>{
    if(a.ups?.has(index)){const size=a.font*.72;if(t==='-')t='\u2212';return {t,sup:true,it:a.ups.get(index),size,w:tw(t,size)}}
-   const sub=/^\d+$/.test(t),size=a.font*(sub?.72:1),it=/^[tisn]$/.test(t);
+   const sub=/^\d+$/.test(t)&&!(index===0&&/^\d-[A-Z]/.test(body)),size=a.font*(sub?.72:1),it=/^[tisn]$/.test(t);
    return {t,sub,it,size,w:tw(t,size)};
   });
   if(tail){const t=tail.replace(/-/g,'\u2212'),size=a.font*.72;chunks.push({t,sup:true,size,w:tw(t,size)})}
@@ -218,7 +218,10 @@ function acsPreview(xml,highlight=[]){
     }
   }else if(order===3){
     for(let o=-1;o<=1;o++)line(start,o*gap,end,o*gap);
-  }else line(start,0,end,0);
+  }else{line(start,0,end,0);
+    // the dashed line along the inside of a delocalised bond: short dashes beside the bond, clear of the next bonds
+    if(e.soft){const sd=e.pos==='Right'?-1:1,s0=start+(a.s?0:gap*.75),l0=end-(b.s?0:gap*.75)-s0,num=Math.max(2,Math.round((l0/1.7+1)/2)),l=l0/(2*num-1);
+      for(let i=0;i<num;i++)line(s0+2*i*l,sd*gap,s0+(2*i+1)*l,sd*gap)}}
  }
  // an attachment point: a wavy line across the end of its bond
  for(const a of atoms){if(!a.ecp||a.adj.length!==1)continue;const o=a.adj[0],l=Math.hypot(o.x-a.x,o.y-a.y),u=-(o.y-a.y)/l,v=(o.x-a.x)/l,n=8,r=length*.9/n/2,gx=(a.x-o.x)/l*(r+width+1.3),gy=(a.y-o.y)/l*(r+width+1.3);
