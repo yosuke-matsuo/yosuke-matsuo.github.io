@@ -5300,10 +5300,14 @@ function groupFrag(rd,raw){
   const name=[raw,labelFix(raw)].map(x=>REVERSED[x]||x).find(x=>EXPANSIONS[x]);if(!name)return null;
   if(GROUP_FRAGS.has(name))return GROUP_FRAGS.get(name);
   let fr=null,m;
-  try{m=rd.get_mol(EXPANSIONS[name]);if(m&&m.is_valid()){const l=m.get_molblock(JSON.stringify({kekulize:true})).split('\n'),na=+l[3].slice(0,3),nb=+l[3].slice(3,6);
+  const ez=/[\\/]/.test(EXPANSIONS[name]);
+  try{m=rd.get_mol(EXPANSIONS[name]);if(m&&m.is_valid()){if(ez)m.set_new_coords();const l=m.get_molblock(JSON.stringify({kekulize:true})).split('\n'),na=+l[3].slice(0,3),nb=+l[3].slice(3,6);
     const els=l.slice(4,4+na).map(x=>x.slice(31,34).trim()),bonds=l.slice(4+na,4+na+nb).map(x=>[+x.slice(0,3)-1,+x.slice(3,6)-1,+x.slice(6,9)]),ch={};
     for(const x of l)if(x.startsWith('M  CHG'))for(let k=0;k<+x.slice(6,9);k++)ch[+x.slice(10+8*k,13+8*k)-1]=+x.slice(14+8*k,17+8*k);
-    if(els.length>1&&bonds.every(b=>b[2]>=1&&b[2]<=3))fr=[els,bonds,ch]}}catch{fr=null}finally{m?.delete()}
+    if(els.length>1&&bonds.every(b=>b[2]>=1&&b[2]<=3)){fr=[els,bonds,ch];
+      // (a double bond with a configuration, Ang and Tig: the places of the atoms, one bond long and leading away from the first, keep it)
+      if(ez){const p=l.slice(4,4+na).map(x=>[+x.slice(0,10),-x.slice(10,20)]),q=p.map(([x,y])=>[x-p[0][0],y-p[0][1]]),cx=q.reduce((v,k)=>v+k[0],0),cy=q.reduce((v,k)=>v+k[1],0),u=Math.hypot(cx,cy),b=Math.hypot(...q[bonds.find(k=>k[0]===0||k[1]===0)?.[0]===0?bonds.find(k=>k[0]===0)[1]:1]);
+        if(!(u>0&&b>0))fr=null;else fr[4]=q.map(([x,y])=>[(x*cx+y*cy)/u/b,(y*cx-x*cy)/u/b])}}}}catch{fr=null}finally{m?.delete()}
   GROUP_FRAGS.set(name,fr);return fr}
 // A group written with a ring or chain nitrogen (NBoc, BnN, NBn2; Ac above N): {name, count}. Pr and Bu are left out: their
 // prefix (i-, t-) is often lost in reading.
@@ -5585,7 +5589,8 @@ function buildFromTrace(t,rd){
     if(G.adj[i].size!==1){if(buildStop('group',raw))return null}
     const [w]=[...G.adj[i]],c=N[i],dx=c.x-N[w].x,dy=c.y-N[w].y,dl=Math.hypot(dx,dy)||1,ids=[i];fragOf.set(i,fr);
     fr[0].slice(1).forEach((el,j)=>{const ang=(j%2?1:-1)*(.6+.5*(j>>1)),r=.5*L*(1+(j>>1)),cs=Math.cos(ang),sn=Math.sin(ang);
-      ids.push(addNode({x:c.x+r*(dx*cs-dy*sn)/dl,y:c.y+r*(dx*sn+dy*cs)/dl,kind:'frag',el,gen:fr[3]?.[j+1]}))});
+      const at=fr[4]?.[j+1];
+      ids.push(addNode({x:at?c.x+.6*L*(dx*at[0]-dy*at[1])/dl:c.x+r*(dx*cs-dy*sn)/dl,y:at?c.y+.6*L*(dy*at[0]+dx*at[1])/dl:c.y+r*(dx*sn+dy*cs)/dl,kind:'frag',el,gen:fr[3]?.[j+1]}))});
     for(const [p,q,o] of fr[1]){link(ids[p],ids[q]);fixed.set(Math.min(ids[p],ids[q])+','+Math.max(ids[p],ids[q]),o)}
     for(const k in fr[2]||{})charge.set(ids[k],fr[2][k]);
   }

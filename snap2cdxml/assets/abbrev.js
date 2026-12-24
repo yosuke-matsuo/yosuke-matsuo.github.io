@@ -60,6 +60,7 @@ function seenPatterns(seen){
  }
  return out;
 }
+const ezTags=mol=>{try{return JSON.parse(mol.get_stereo_tags()).CIP_bonds||[]}catch{return []}};
 // Returns terminal groups as {label,rev,attach,first,atoms}; atoms[0] is the first atom.
 // seen: labels read by the recognizer; their groups are marked seen when the count matches.
 function findGroups(rd,mol,seen=[]){
@@ -78,6 +79,8 @@ function findGroups(rd,mol,seen=[]){
        const [attach,...atoms]=m.atoms||[];
        if(attach===undefined||!atoms.length||claimed.has(attach)||atoms.some(a=>claimed.has(a)))continue;
        if(loose&&!terminal(attach,atoms))continue;
+       // (the double bond of an angelate is Z, that of a tiglate E; one without a configuration is neither)
+       if(/^O?(Ang|Tig)$/.test(label)&&!ezTags(mol).some(([a,b,c])=>atoms.includes(a)&&atoms.includes(b)&&c===(/Ang/.test(label)?'(Z)':'(E)')))continue;
        // At least two drawn atoms remain outside the label.
        if(n-atoms.length<2)continue;
        atoms.forEach(a=>claimed.add(a));
