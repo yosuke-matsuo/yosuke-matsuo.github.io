@@ -5,7 +5,7 @@
 //
 // Result: { format, structures: [{ name, rows: [{ z, sym, x, y, zc, label, line }], unit, charge, mult, from, to }],
 //           fixes, unread, notices }. Coordinates are in the unit of the file ('angstrom' or 'bohr').
-import { SYMBOLS, Z_OF } from './elements.js?v=20261223-5';
+import { SYMBOLS, Z_OF } from './elements.js?v=20261224-1';
 
 const DUMMY = new Set(['X', 'Xx', 'Du', 'Lp', 'Q', 'A', 'L', 'R', 'Bq', 'Tv', 'Any', 'Het', 'Hev', 'Hal']);
 const cap = s => s[0].toUpperCase() + s.slice(1).toLowerCase();
@@ -293,12 +293,21 @@ function pdbNameEl(name4, het) {
 function readPdb(lines) {
   const B = builder(lines, 'PDB'), N = lines.length, dec = s => /^\s*-?\d*\.\d+\s*$/.test(s);
   // alternate locations: the first one seen in each residue is kept
+  // (copied: records inside a text, as an SI lists them, with a heading in place of the TITLE record)
+  let between = ''; const copied = lines.filter(L => /^HEADER\s*$/.test(L)).length > 1;
   let title = '', model = null, fresh = true, keepAlt = new Map(), ambiguous = new Set(), pdbCharge = null;
   // the total of the formal charges of the atoms read, when any is written
   const setCharge = () => { if (B.current && pdbCharge != null) B.current.charge = pdbCharge; pdbCharge = null; };
   const flushAmbiguous = () => { if (ambiguous.size) B.out.notices.push({ kind: 'pdbName', structure: B.out.structures.length - 1, names: [...ambiguous] }); ambiguous = new Set(); };
   for (let i = 0; i < N; i++) {
     const L = lines[i];
+    // (records copied from a PDF one structure after another, without END: a HEADER after atoms, or the serial number 1 again after
+    // a line that is no record, starts the next one)
+    if (/^HEADER\s*$/.test(L) && B.current && !fresh) { fresh = true; title = ''; }
+    const text = L.trim();
+    if (text && !/^(?:[A-Z]{3,6}\d?\b|TER\b)/.test(text) && (/[A-Za-z]{2}/.test(text) || /^[A-Z]\d*:$/.test(text)) && !/\d\.\d/.test(text)) between = text;
+    if (/^HETATM|^ATOM/.test(L) && between && B.current && !fresh && /^(?:HETATM|ATOM)\s+1\s/.test(L)) { fresh = true; title = ''; }
+    if (/^HETATM|^ATOM/.test(L)) { if (fresh && !title && copied && /^.{2,80}$/.test(between) ) title = between.replace(/\s*:$/, ''); between = ''; }
     if (/^(?:COMPND|TITLE |HEADER)/.test(L) && !title) { const s = (/^HEADER/.test(L) ? L.slice(10, 50) : L.slice(10)).trim(); if (s && !/^UNNAMED$/i.test(s)) title = s; continue; }
     if (/^MODEL\b/.test(L)) { model = L.slice(5).trim(); fresh = true; continue; }
     if (/^(?:ENDMDL|END)\b/.test(L)) { fresh = true; continue; }

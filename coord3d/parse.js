@@ -8,10 +8,10 @@
 //   ignored = other lines that are not coordinates, each { line, text }
 //   notices = things to tell the user, each { kind, ... }
 // Line numbers are 1-based. Coordinates are returned in angstrom.
-import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261223-5';
-import { readFormat } from './formats.js?v=20261223-5';
-import { findBonds, IONIC } from './analyze.js?v=20261223-5';
-import { gaussianUnits } from './export.js?v=20261223-5';
+import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261224-1';
+import { readFormat } from './formats.js?v=20261224-1';
+import { findBonds, IONIC } from './analyze.js?v=20261224-1';
+import { gaussianUnits } from './export.js?v=20261224-1';
 
 const DUMMY = new Set(['X', 'Xx', 'Bq', 'Tv', 'Q', 'Du', 'Lp', 'Gh']);
 const MINUS_CLASS = '−–—‐‑‒﹣˗➖';
@@ -683,6 +683,9 @@ const hartrees = c => c.filter(x => /^[+\-−]?\d{3,}\.\d{6,}$/.test(x)).length 
 // coordinates times 10^4 of a crystal structure, "H 4520.27 5114.03 7794.27 20", are read)
 const placesOf = x => (String(x).split('.')[1] || '').length;
 const fewPlaces = v => { const p = v.slice(0, 3).map(placesOf), most = Math.max(...p); return (most <= 2 && new Set(p).size > 1 && v.slice(0, 3).some(big) && v.slice(3).some(x => x.includes('.'))) || (most <= 1 && v.length >= 5); };
+// a row of coordinates with the vibrational frequencies of the molecule in the columns after it ("H -1.803376000 0.153677000
+// 0.876198000 924.61 947.63 950.80"): x y z below 100 with the same number of decimals, five or more, and values with one or two
+const besideFreq = v => v.length >= 4 && v.slice(0, 3).every(x => !big(x) && placesOf(x) >= 5 && placesOf(x) === placesOf(v[0])) && v.slice(3).every(x => /^[+\-−]?\d+\.\d{1,2}$/.test(x));
 export function readAtom(t) {
   const a = readAtomRow(t);
   return a && a.coords && a.coords.some(hartree) ? null : a;
@@ -719,7 +722,7 @@ function readAtomRow(t) {
     // (a row of a table of wavenumbers and intensities, "O(6) 1138.90 0.01 1050.5 0.00", has values of 1000 or more and
     // below 1 side by side; coordinates times 10^4 of a crystal structure, "H 4520.27 5114.03 7794.27 20", are read)
     const v3 = t.slice(1, 4).map(x => Math.abs(+x));
-    if (n >= 5 && dots(1, 4) && nums(4, n) && !energies(t.slice(1)) && !fewPlaces(t.slice(1)) && !(v3.some(x => x >= 1000) && v3.some(x => x < 1))) return atom(e0, t.slice(1, 4), { extraColumns: true });
+    if (n >= 5 && dots(1, 4) && nums(4, n) && (besideFreq(t.slice(1)) || !energies(t.slice(1))) && !fewPlaces(t.slice(1)) && !(v3.some(x => x >= 1000) && v3.some(x => x < 1))) return atom(e0, t.slice(1, 4), { extraColumns: true });
     return null;
   }
   if (e1 && !isNum(t[1]) && isIndex(t[0])) {
@@ -733,7 +736,7 @@ function readAtomRow(t) {
     return null;
   }
   // x y z El ... (MOL block, Turbomole coord)
-  if (n >= 4 && dots(0, 3) && !isNum(t[3]) && elementOf(t[3]) && t.slice(4).every(x => isInt(x) || /^f$/i.test(x))) return atom(elementOf(t[3]), t.slice(0, 3));
+  if (n >= 4 && dots(0, 3) && !isNum(t[3]) && elementOf(t[3]) && !(n === 6 && t.slice(3).every(x => /^[TF]$/.test(x))) && t.slice(4).every(x => isInt(x) || /^f$/i.test(x))) return atom(elementOf(t[3]), t.slice(0, 3));
   if (!t.every(isNum)) return null;
   // Gaussian orientation table: center number, atomic number, atomic type, X, Y, Z
   if (n === 6 && isInt(t[0]) && isInt(t[1]) && isInt(t[2]) && dots(3, 6)) return byZ(t[1], t.slice(3, 6), { serial: parseInt(t[0], 10) });
@@ -775,6 +778,8 @@ const reColumnHead = /^(?:symbols?|atoms?|elements?|atom\s+(?:type|symbol)|cente
 // a running head or foot that ends with the page number ("Version December 7, 2019 submitted to Materials S7 of S31")
 const rePageTail = /(?:^|\s)(?:S\d{1,4}\s*(?:\/|of)\s*S\d{1,4}|page\s+S?\d{1,4}(?:\s*(?:\/|of)\s*S?\d{1,4})?)$/i;
 const reEnergyWord = /hartree|\ba\.u\.|kcal|kj\b|\bev\b|cm-1|cm−1|scf done|\bSCF\s*(?:\([^)]*\)\s*)?[=:]|energy|energies|enthalp(?:y|ies)|gibbs|imaginary|frequenc|nimag|zpe|zpve|\bE\s*[(=:]|\b(?:HF|MP2|CCSD\(T\))\s*=|\bG\s*[(=:]|\bH\s*[(=:]|エネルギー|振動数/i;
+// (the same as whole words, for a name before the symbol of its energy: "SE-ES, E = -929.99" names SE-ES)
+const reEnergyWordLead = /^[Δ∆]?(?:(?:E|G|H|U|S|HF|MP2|CCSD|ZPE|ZPVE|SCF)(?![\w-])|(?:energy|energies|electronic|gibbs|free|enthalpy|sum|total|thermal|zero|imaginary|lowest|freq\w*|nimag|number|charge|multiplicity)(?!\w)|エネルギー|電荷)/i;
 const reEnergyLead = /^[Δ∆]?(?:E|G|H|U|S|HF|MP2|CCSD|ZPE|ZPVE|SCF|energy|energies|electronic|gibbs|free|enthalpy|sum|total|thermal|zero|imaginary|lowest|freq|nimag|number|charge|multiplicity|エネルギー|電荷)/i;
 // a.u. is "a.u.", "au" or "AU"; "Au" is gold ("Cartesian coordinates of the Au complex")
 const reBohr = /\bbohrs?\b|ボーア/i, reAu = /(?<![\w])(?:a\.\s?u\.?|A\.\s?U\.?|au|AU)(?![\w])|[Aa][Tt][Oo][Mm][Ii][Cc]\s+[Uu][Nn][Ii][Tt][Ss]?|原子単位/, reCoordWord = /coordinat|cartesian|geometr|xyz|\bstructures?\b|\b(?:atomic\s+)?positions\b|\borientation\b|座標/i;
@@ -901,10 +906,15 @@ const reBasisSet = /\/\s*(?:6-31|6-311|3-21|def2-|ma-def2|(?:aug-|jun-|may-)?cc-
 // (a wavenumber may run on into its unit: "Lowest Frequency = 11.5986cm-1")
 const reEnergyNumber = new RegExp(`(?:^|[\\s=:：(,])[${MINUS_CLASS}+-]?\\d+(?:\\.\\d+)?(?:(?=cm(?:[${MINUS_CLASS}-]1|⁻¹)(?![\\w.]))|(?![\\w.]))`);
 // A name from a line of text: the text itself, or the part before the number of a line like "TS1: -1234.5 Hartree".
+const reCutSymbol = /^[a-z](?:\s+[-−]?\d+\.\d{3,}){3}$/;
 function nameOf(raw) {
   // (a rule of dashes or points before or after the name, in text copied without line breaks, is left out)
   const s = raw.replace(/[　 \t]/g, ' ').trim().replace(/^[-=_.]{8,}\s+(?=\S)(?!.*\d\.\d{3})/, '').replace(/(\S)\s+[-=_.]{8,}(?:\s.*)?$/, '$1').replace(/^(?:[•●■*\-–]|\.(?=\s+[A-Za-z]))\s+/, '').replace(/\(\s+(?=[+\-−]?\d)/g, '(');
   if (!s || /^[.,;:]+$/.test(s) || /^cont(?:inued)?\.?$/i.test(s)) return '';
+  // a row whose symbol lost its capital ("r 4.8561 -0.1814 -0.0098" of Br) is not a name
+  if (reCutSymbol.test(s)) return '';
+  // the caption of a spectrum above the rows is not the name of a structure
+  if (/^(?:figure|fig\.?)\s*S?\d+\w?[.:]?\s.{0,60}\bspectr(?:um|a)\b/i.test(s)) return '';
   // the heading of the table before the name on one line, "Cartesian coordinates (Å) Methanol"
   const head = /^(?:optimi[sz]ed\s+)?(?:cartesian\s+)?coordinates\s*(?:\((?:in\s+)?(?:Å|Å|angstroms?)\)|in\s+(?:Å|Å|angstroms?))\s*[:.]?\s+(?=[A-Za-z0-9[(])(?!(?:of|for|and|at|from|with|atom)\b)/i.exec(s);
   if (head) return nameOf(s.slice(head[0].length));
@@ -912,6 +922,12 @@ function nameOf(raw) {
   // atoms may stand before it in text without line breaks)
   const done = /^(?:\d{2,4}\s+(?=\S*[A-Za-z]))?(\S(?:.{0,80}?\S)?)\s+SCF\s+Done\s*[:=]/i.exec(s);
   if (done) return done[1].replace(/[,;:]$/, '');
+  // the output file before its energies ("3-dimer.log SCF (B3PW91) = -4125.29")
+  const file = /(?:^|\s)(\S+\.(?:log|out))\s+(?:SCF|HF|E)\b[^=]{0,30}=/i.exec(s);
+  if (file) return file[1];
+  // the name before the method and the energy ("cP5 S0 B3LYP/6-31G* E(au): -14593.4950447")
+  const au = /^(\S.{0,80}?)(?:\s+\S+\/\S+)?\s+E\s*\((?:au|a\.u\.|hartrees?|eh)\)\s*[:=]?\s*[-−]\s?\d/i.exec(s);
+  if (au && !/^\S*\/\S*$/.test(au[1])) return au[1].replace(/[,;:]$/, '');
   // the heading of Gaussian's input section, with or without the charge that followed it, is not a name
   if (/^symbolic\s+z-?matrix\s*:?$/i.test(s)) return '';
   // the unit of an energy carried over to a line of its own ("Gibbs free energy (G) = -1682.78 ⏎ Hartree")
@@ -943,7 +959,7 @@ function nameOf(raw) {
   // a line with an energy value; a title that only names the energy ("... and electronic energy (E, au)") is kept whole
   if (reEnergyWord.test(s) && (reEnergyNumber.test(s) || /[=:：]$/.test(s))) {
     // (the name goes up to the symbol of the energy: "TS1 (SMD, solvent = DCM) E = −1889.74 Hartree" is TS1 (SMD, …))
-    const label = /^(.*?\S)\s+[Δ∆]?(?:E|G|H|HF|SCF)\s*[=:：]\s*[-−+]?\d/.exec(s);
+    const label = /^(.*?\S)\s+[Δ∆]?(?:E|G|H|HF|SCF)\s*[=:：]\s*[-−+]?\s?\d/.exec(s);
     let lead = label ? label[1].replace(/[,;、，]+$/, '') : s.split(/[:=：]|\s[-−]?\d+\.\d/)[0].trim();
     // "Ion, energy = -75.0": the energy label after the name is dropped
     const tail = /^(.*?)\s*[,;、，(]\s*([^,;、，(]*)$/.exec(lead);
@@ -954,7 +970,7 @@ function nameOf(raw) {
     if (/(?:energy|energies|enthalpy|entropy|correction|frequenc(?:y|ies)|ZPE|ZPVE)\s*(?:\([^)]*\))?$/i.test(lead) && (lead.match(/\(/g) || []).length <= (lead.match(/\)/g) || []).length && /\S\/\S/.test(lead)) return '';
     // a name followed by its imaginary frequency in parentheses ("TS7b (-178.93 i cm-1)") is kept whole, as "TS7b (-178.93i cm-1)"
     if (lead === s && /^[^\s(]+\s*\([^()]*\)$/.test(s) && !reEnergyLead.test(s)) return s.slice(0, 120);
-    return lead.length >= 2 && lead.length < s.length && !reEnergyLead.test(lead) && /[A-Za-z぀-ヿ一-鿿]/.test(lead) ? lead : '';
+    return lead.length >= 2 && lead.length < s.length && !(label && /^[A-Z]{1,3}-[A-Z][A-Za-z\d]*$/.test(lead) ? reEnergyWordLead : reEnergyLead).test(lead) && /[A-Za-z぀-ヿ一-鿿]/.test(lead) ? lead : '';
   }
   return s.replace(/[:：]\s*$/, '').slice(0, 120);
 }
@@ -1118,7 +1134,8 @@ function pageOnSymbol(lines) {
         const text = before && isBreakText(before);
         if (!text && /^S\d$/.test(m[1])) labels = true;
         found.push(m); if (!text && m[1][0] === 'S') unsure.push({ line: i + 1, text: m[0], symbol: m[2] });
-      } else if (/\d/.test(t[k]) && !elementOf(t[k])?.mass) labels = true; else if (elementOf(t[k])) bare++;
+      // (the symbol joined to the last value of the row above, "12.171172H", is not a label)
+      } else if (/\d\.\d+[A-Z][a-z]?$/.test(t[k])) bare++; else if (/\d/.test(t[k]) && !elementOf(t[k])?.mass) labels = true; else if (elementOf(t[k])) bare++;
     }
     if (t.length) above = t.join(' ');
   });
@@ -1175,6 +1192,32 @@ function splitPageText(lines) {
   return cuts.length ? { out, origin, cuts, unsure } : { out: lines, origin: lines.map((_, i) => i), cuts, unsure: [] };
 }
 const decimalsOf = x => { const m = /\.(\d+)$/.exec(x); return m ? m[1].length : 0; };
+// The symbols from t[k] on with one or more names among them, and the values after them as all x, all y, all z (the end of the z may
+// be missing where the copy ends: those rows keep two values and are not read). Each part must be bonded together, the first also
+// to the atoms before it. Returns the rows of each part, or null.
+function columnsWithNames(t, k, seen, unit) {
+  const bare = x => /^[A-Z][a-z]?$/.test(x || ''), joined = bare(t[k + 1]) && bare(t[k + 2]) ? /^(S?\d{1,4})([A-Z][a-z]?)$/.exec(t[k]) : null, isSymbol = x => !/^[+\-\d.]/.test(x) && !!elementOf(x);
+  const page = joined && elementOf(joined[2]) ? joined[1] : '', first = page ? joined[2] : isSymbol(t[k]) ? t[k] : null;
+  if (!first || !isSymbol(t[k + 1] || '') || !isSymbol(t[k + 2] || '')) return null;
+  const parts = [{ name: '', symbols: [first] }]; let j = k + 1, name = [], n = 1;
+  for (; j < t.length && !reRunValue.test(t[j]); j++) {
+    if (isSymbol(t[j])) { if (name.length) { parts.push({ name: name.join(' '), symbols: [] }); name = []; } parts[parts.length - 1].symbols.push(t[j]); n++; }
+    else if (name.length < 4 && t[j].length <= 40) name.push(t[j]); else return null;
+  }
+  // (the year of the line of the publisher, "on 21 December 2026H H H", is no page number: read below)
+  if (page && /^(?:January|February|March|April|May|June|July|August|September|October|November|December)$/.test(t[k - 1] || '')) return null;
+  // (with no name and no page number the block is read below)
+  if (name.length || n < 8 || (parts.length === 1 && !page)) return null;
+  let v = 0; while (j + v < t.length && reRunValue.test(t[j + v])) v++;
+  if (v !== 3 * n && !(v > 2 * n && v < 3 * n && j + v === t.length)) return null;
+  let at = 0, atoms = 0;
+  const groups = parts.map(p => ({ name: p.name, rows: p.symbols.map(s => { const c = at++, r = [s, t[j + c], t[j + n + c]]; if (2 * n + c < v) { r.push(t[j + 2 * n + c]); atoms++; } return r; }) }));
+  for (const [s, g] of groups.entries()) {
+    const full = g.rows.filter(r => r.length === 4);
+    if (full.length && bondedCount(full, s ? [] : seen, unit) < 0.8 * full.length) return null;
+  }
+  return atoms >= 3 ? { number: page, groups, atoms, end: j + v } : null;
+}
 function splitRunOnLines(lines, options) {
   const out = [], origin = [], runs = [], orders = [];
   // a line of atoms only after a split line goes on in the text order too (the next page of the same copy)
@@ -1232,6 +1275,9 @@ function splitRunOnLines(lines, options) {
         const text = head.slice(c).join(' ');
         if (c >= 3 && /[A-Za-z]/.test(text) && isBreakText(text)) { pieces.push(head.slice(0, c).join(' '), text); head = []; return; }
       }
+      // the output file and its energies ("6) XYZ Coordinates 2.log SCF (B3PW91) = -3898.52 E(SCF)+ZPE(0 K)= ...")
+      const file = /^(?:(.*\S)\s+)?(\S+\.(?:log|out))\s+((?:SCF|HF|E)\b[^=]{0,30}=.*)$/i.exec(head.join(' '));
+      if (file) { if (file[1]) pieces.push(file[1]); pieces.push(file[2], file[3]); head = []; return; }
       const run = reRunTitleStart.exec(head.join(' '));
       if (run) { pieces.push(run[0]); head = head.join(' ').slice(run[0].length).split(' ').filter(Boolean); return flush(); }
       // a rule of dashes ("-----") ends a line of the text before it, and the text after it starts a new one
@@ -1274,6 +1320,17 @@ function splitRunOnLines(lines, options) {
           && (k + 6 >= t.length || (+t[k + 6] === last + 1 && isGroup(k + 7))) ? 1 : 0;
         pieces.push(t.slice(k, k + 5 + cut).join(' ')); seen.push(t.slice(k + 1, k + 5)); groups++; cells++; numbered++; k += 5 + cut; continue;
       }
+      // the rest of a page copied column by column, with the name of the next structure among the symbols ("5N P C C ... 3PN Fe C
+      // N ..., then all x, all y and all z"; the page number may be joined to the first symbol)
+      const page = columnsWithNames(t, k, seen, unit);
+      if (page) {
+        flush(); if (page.number) pieces.push(page.number);
+        for (const [s, g] of page.groups.entries()) {
+          if (s) { pieces.push(g.name); seen.length = 0; }
+          for (const r of g.rows) { pieces.push(r.join(' ')); if (r.length === 4) { seen.push(r); groups++; cells++; } }
+        }
+        orders.push({ line: i + 1, atoms: page.atoms, by: 'column' }); block = true; k = page.end; continue;
+      }
       // a table copied column by column into the line ("H H H x1 x2 x3 y1 y2 y3 z1 z2 z3", the rows of a page after the
       // line of the publisher, whose year may take the first symbol: "2026H"): a line of the symbols and one of each axis
       let n = 0; while (k + n < t.length && !/^[+\-\d.]/.test(t[k + n]) && elementOf(t[k + n])) n++;
@@ -1306,6 +1363,16 @@ function splitRunOnLines(lines, options) {
           for (let c = 0; c < 3; c++) pieces.push(t.slice(k + n + c * n, k + 2 * n + c * n).join(' '));
           seen.push(...byColumn);
           groups += n; cells += 4; block = true; k += 4 * n; continue;
+        }
+      }
+      // two rows set on each other in the copy, both symbols before both sets of x, y, z ("C C 0.3215 11.6222 15.5869 0.2950 14.4170
+      // 15.7058" among rows of one atom each): each atom with its x, y, z, when both are bonded to atoms around
+      if (n === 2 && groups >= 3 && !head.length && [0, 1, 2, 3, 4, 5].every(c => reRunValue.test(t[k + 2 + c] || '')) && !reRunValue.test(t[k + 8] || '')) {
+        const v = t.slice(k + 2, k + 8), next = []; for (let j = k + 8; next.length < 12 && isGroup(j); j += 4) next.push(t.slice(j, j + 4));
+        const near = [...seen, ...next], byRow = [[t[k], ...v.slice(0, 3)], [t[k + 1], ...v.slice(3)]];
+        if (bondedCount(byRow, near, unit) === 2) {
+          for (const r of byRow) { pieces.push(r.join(' ')); seen.push(r); }
+          orders.push({ line: i + 1, atoms: 2, by: 'row' }); groups += 2; cells += 2; k += 8; continue;
         }
       }
       if (isGroup(k)) { const n = width(k); flush(); pieces.push(t.slice(k, k + 1 + n).join(' ')); if (n === 3) seen.push(t.slice(k, k + 4)); groups++; cells++; if (n > 3) wide++; k += 1 + n; continue; }
@@ -2032,10 +2099,15 @@ function isXyzFile(lines) {
 // The first row of a structure joined to the end of its name ("1 R1 + ClC -0.752659 1.501763 -0.701129" for "1 R1 + Cl" and a
 // row of C), when the three rows after it are plain rows with as many decimals: the row on a line of its own.
 const reNameRow = new RegExp(`^\\s*(\\S.*?)((?:\\s+[+\\-${MINUS_CLASS}]?\\d+\\.\\d{3,}){3})\\s*$`), rePlainRow = new RegExp(`^\\s*([A-Z][a-z]?)((?:\\s+[+\\-${MINUS_CLASS}]?\\d+\\.\\d{3,}){3})\\s*$`);
+// The name, the first row, the energy, the zero-point energy and frequencies in one line ("TS1 C -1.309324000 0.385004000 0.416799000
+// -409.626350 0.100581 -210.89 41.51 69.12"), over rows with frequencies beside them.
+const reNameEnergyRow = new RegExp(`^\\s*(\\S+(?: \\S+)?)\\s+([A-Z][a-z]?)((?:\\s+[+\\-${MINUS_CLASS}]?\\d{1,2}\\.\\d{5,}){3})\\s+[-${MINUS_CLASS}]\\d+\\.\\d{4,}\\s+\\d\\.\\d{4,}((?:\\s+[+\\-${MINUS_CLASS}]?\\d+\\.\\d{1,2})*)\\s*$`);
 function splitNameRows(sign) {
   const out = [], origin = []; let n = 0;
   const places = x => [...new Set(x.trim().split(/\s+/).map(v => v.split('.')[1].length))].join();
   sign.out.forEach((l, i) => {
+    const e = l.length < 200 && reNameEnergyRow.exec(l);
+    if (e && elementOf(e[2]) && !isNum(e[1])) { out.push('', e[1], `${e[2]}${e[3]}`); origin.push(sign.origin[i], sign.origin[i], sign.origin[i]); n++; return; }
     const m = l.length < 200 && reNameRow.exec(l), w = m ? /^(.*[^\s(])([A-Z][a-z]?)$/.exec(m[1]) : null;
     if (w && elementOf(w[2]) && /[A-Za-z]/.test(w[1].split(/\s+/).pop()) && !elementOf(m[1].split(/\s+/).pop()) && !/[=:]/.test(m[1])
       && [1, 2, 3].every(k => { const p = rePlainRow.exec(sign.out[i + k] || ''); return p && elementOf(p[1]) && places(p[2]) === places(m[2]); })) {
@@ -2300,8 +2372,56 @@ function joinNumberedColumns(sign) {
   for (; pos < lines.length; pos++) put(lines[pos], pos);
   return { ...sign, out, origin, regrouped };
 }
+// The POSCAR / CONTCAR files of VASP in a text: a title, a scale, three lattice vectors, the symbols, the numbers of atoms of each,
+// "Selective dynamics" (or not), "Direct" or "Cartesian", then one line for each atom with T or F after x, y, z. The rows are
+// written as symbols with Cartesian coordinates in angstrom, and the lines above them are left out except the title. Page numbers
+// may stand between the lines. Files whose lines do not fit are left as they are.
+const rePageAlone = /^S?-?\d{1,4}$/;
+function convertPoscar(sign) {
+  if (!sign.out.some(l => /^\s*(?:direct|cartesian)\s*$/i.test(l))) return sign;
+  const out = [...sign.out], poscar = [];
+  const nums = l => { const t = l.trim().split(/\s+/); return t.every(isNum) ? t.map(x => +x.replace(/[−–]/, '-')) : null; };
+  for (let i = 0; i < out.length; i++) {
+    const mode = /^\s*(direct|cartesian)\s*$/i.exec(out[i]); if (!mode) continue;
+    // the lines above, from the last to the first, without empty lines
+    const up = []; for (let k = i - 1; k >= 0 && up.length < 14; k--) if (out[k].trim()) up.push(k);
+    const at = up.map(k => out[k].trim()); let p = 0;
+    if (/^s(?:elective)?(?:\s+dynamics)?$/i.test(at[p] || '')) p++;
+    // (counts of one element look like a page number: "S82" or a number that no symbol line stands above)
+    const symbols = s => { const t = (s || '').split(/\s+/); return t.every(x => /^[A-Z][a-z]?$/.test(x) && elementOf(x)) ? t : null; };
+    while (at[p] && /^S\d+$/.test(at[p])) p++;
+    const counts = (at[p] || '').split(/\s+/); if (!counts.every(x => /^\d{1,4}$/.test(x))) continue;
+    const els = symbols(at[++p]); if (!els || els.length !== counts.length) continue;
+    const cell = []; p++;
+    for (; p < at.length && cell.length < 3; p++) { const v = nums(at[p]); if (v?.length === 3) cell.unshift(v); else if (!rePageAlone.test(at[p])) break; }
+    if (cell.length < 3) continue;
+    while (at[p] && /^S\d+$/.test(at[p])) p++;
+    const scale = nums(at[p] || ''); if (scale?.length !== 1 || !scale[0]) continue;
+    const det = cell[0][0] * (cell[1][1] * cell[2][2] - cell[1][2] * cell[2][1]) - cell[0][1] * (cell[1][0] * cell[2][2] - cell[1][2] * cell[2][0]) + cell[0][2] * (cell[1][0] * cell[2][1] - cell[1][1] * cell[2][0]);
+    if (!det) continue;
+    const f = scale[0] > 0 ? scale[0] : Math.cbrt(-scale[0] / Math.abs(det));
+    const list = els.flatMap((e, k) => Array(+counts[k]).fill(e)), rows = [];
+    let k = i + 1;
+    for (; k < out.length && rows.length < list.length; k++) {
+      const t = out[k].trim().split(/\s+/);
+      if (!out[k].trim() || rePageAlone.test(out[k].trim())) continue;
+      if (t.length < 3 || !t.slice(0, 3).every(isNum) || !(t.length === 3 || (t.length === 6 && t.slice(3).every(x => /^[TF]$/i.test(x))))) break;
+      const v = t.slice(0, 3).map(x => +x.replace(/[−–]/, '-'));
+      rows.push([k, /^d/i.test(mode[1]) ? [0, 1, 2].map(c => f * (v[0] * cell[0][c] + v[1] * cell[1][c] + v[2] * cell[2][c])) : v.map(x => f * x)]);
+    }
+    if (!rows.length || rows.length !== list.length) continue;
+    rows.forEach(([line, v], j) => { out[line] = `${list[j]} ${v.map(x => x.toFixed(6)).join(' ')}`; });
+    // the title (the line above the scale); one that only repeats the symbols gives way to the line above it
+    const title = up[p + 1];
+    for (let q = 0; q <= p; q++) out[up[q]] = '';
+    out[i] = '';
+    if (title !== undefined && symbols(out[title].trim()) && up[p + 2] !== undefined && /[A-Za-z]/.test(at[p + 2]) && !elementOf(at[p + 2].split(/\s+/)[0])) out[title] = '';
+    poscar.push({ line: sign.origin[i], to: sign.origin[k - 1] }); i = k - 1;
+  }
+  return poscar.length ? { ...sign, out, poscar } : sign;
+}
 function parseRepaired(raw, options) {
-  const twice = undoubleLines(raw), sign = joinNumberedColumns(joinSideRows(splitNameRows(splitLetterNames(rebuildColumnBlocks(restoreMinusSigns(twice.out)))))), flow = rebuildAtomicNumberRows(sign.out);
+  const twice = undoubleLines(raw), sign = joinNumberedColumns(joinSideRows(splitNameRows(splitLetterNames(rebuildColumnBlocks(convertPoscar(restoreMinusSigns(twice.out))))))), flow = rebuildAtomicNumberRows(sign.out);
   const r = parseFlow(raw, options, twice, sign, flow);
   // rows of a symbol, x, y, z whose line breaks were lost or moved in the same way: put back where fewer than
   // half of the atoms were read on their lines, and kept when this gives more atoms in all
@@ -2325,7 +2445,7 @@ function parseFlow(raw, options, twice, sign, flow) {
   const second = splitStructureColumns(first.out), out = second.out, runs = first.runs, tables = second.tables;
   const f0 = n => at0(page.origin[first.origin[n]]), origin = second.origin.map(f0);
   // (source: the line of the text that each line comes from)
-  const r = parseLines(out, { ...options, source: origin });
+  const r = parseLines(out, { ...options, source: origin, angstromLines: (sign.poscar || []).map(g => [twice.origin[g.line], twice.origin[g.to]]) });
   if (second.labels.length) {
     const back = x => x.replace(new RegExp(`${NAME_MARK}(\\d+)`, 'g'), (_, n) => second.labels[n - 1]);
     for (const s of r.structures) s.name = back(s.name);
@@ -2348,6 +2468,7 @@ function parseFlow(raw, options, twice, sign, flow) {
     if (center.rows) r.fixes.push({ line: z0(two.origin[center.line - 1]) + 1, kind: 'centerRows', text: `${center.rows}` });
     for (const b of sign.blocks || []) r.fixes.push({ line: twice.origin[b.line] + 1, kind: 'symbolBlock', text: `${b.atoms}` });
     for (const g of sign.regrouped || []) r.fixes.push({ line: twice.origin[g.line] + 1, kind: 'columnCopy', text: `${twice.origin[g.line] + 1}–${twice.origin[g.to] + 1}` });
+    for (const g of sign.poscar || []) r.fixes.push({ line: twice.origin[g.line] + 1, kind: 'poscar', text: `${twice.origin[g.line] + 1}–${twice.origin[g.to] + 1}` });
     if (sign.joined) r.fixes.push({ line: twice.origin[sign.first] + 1, kind: 'minusLine', text: `${sign.joined}` });
     if (twice.n) r.fixes.push({ line: twice.origin[twice.out.findIndex((x, k) => twice.origin[k + 1] === twice.origin[k] + 2)] + 1, kind: 'doubled', text: `${twice.n}` });
     // (signs that were put back without being in the text: to be checked)
@@ -3407,6 +3528,31 @@ function buildStructures(ctx, runs) {
   const checkBohr = list => { notBohr = unitCur() === 'bohr' && !list.some(a => a.bohr) && !/^[#!$]|^units\s|^nr\s+atom\s+charge\s/i.test(cleaned[unitCurAt()].text) && onlyAngstrom(list); };
   const unitRead = () => unitCur() === 'conflict' || notBohr ? null : unitCur();
   const unitScale = u => u === 'bohr' ? BOHR : u === 'nm' ? 10 : u === 'pm' ? 0.01 : 1;
+  // A name whose first part is on the lines above, as sub- and superscripts are copied on lines of their own: a bracket closed that
+  // was opened above ("S0-Min [1 ⏎ --K2CO3(H+ ⏎ )] (DFT)"), or words that go on from the line above ("[1-CO2H] ⏎ 0 C-OH Bond
+  // Breakage with TFE as ⏎ proton donor", "Figure S58: ... with selected bond ⏎ angles").
+  const wholeName = (name, k, stop) => {
+    const text = i => rawLines[i].trim();
+    // the depth of the brackets still open at the end and the number closed without being opened
+    const open = s => { let d = 0, low = 0; for (const c of s) { if ('([{'.includes(c)) d++; else if (')]}'.includes(c)) low = Math.min(low, --d); } return low; };
+    const usable = i => i > stop && rec[i].cls === 'text' && !rec[i].pageHead && !rec[i].stamp && rec[i].kind !== 'page' && text(i).length <= 200 && !/\d\.\d{4,}/.test(text(i));
+    const take = (s, from, to) => { for (let i = to; i < from; i++) rec[i].usedAsName = true; return s.slice(0, 120); };
+    if (open(name) < 0) {
+      let s = name, i = k;
+      while (open(s) < 0 && usable(i - 1) && k - i < 5) { i--; s = `${text(i)}${/[.,;:]$/.test(text(i)) ? ' ' : ''}${s}`; }
+      if (open(s) < 0) return name;
+      s = s.replace(/\s+([)\]])/g, '$1');
+      // (the letter of the compound of a heading above, "8.6 Structures of 1 ⏎ --2 ⏎ a S0-Min (1 ⏎ --2 ⏎ a)")
+      if (usable(i - 1) && /\d$/.test(text(i - 1))) s = s.replace(/^[a-z]\s+(?=[A-Z])/, '');
+      // (a heading run into the name with no space, "... for Frequency calculationsS0-Min [1 ⏎ ...")
+      return take(s.replace(/^.*\s[A-Za-z]*[a-z]{5,}(?=(?:S\d|T\d|TS|IM|INT|MECP|CI)[-\d(])/, ''), k, i);
+    }
+    if (!usable(k - 1) || rec[k - 1].kind !== 'other') return name;
+    const above = text(k - 1), words = /^[a-z]+(?: [a-z]+){0,3}$/.test(name);
+    if (!words || !(/\s(?:as|with|of|for|the|and|in|at|by|from|to|an?)$/.test(above) || (/^(?:figure|fig\.|table|scheme)\s/i.test(above) && !/[.:;]$/.test(above)))) return name;
+    const joined = `${above} ${name}`, head = usable(k - 2) && rec[k - 2].kind === 'other' && /^\[[^\s[\]]+\]$/.test(text(k - 2)) && /^(?:0|\d?[+\-−])\s/.test(above);
+    return head ? take(`${text(k - 2)}${joined.replace(/^0\s/, ' ')}`.replace(/\s+/g, ' '), k, k - 2) : take(joined, k, k - 1);
+  };
   while (r < runs.length) {
     let first = runs[r], start = first.from;
     // lines before the run: number of atoms, charge and multiplicity, name
@@ -3469,10 +3615,11 @@ function buildStructures(ctx, runs) {
       if (cm && !chargeLine) { charge ??= cm.charge; mult ??= cm.mult; }
       // a charge sign carried to the next line ("... with cinnamylNH3 ⏎ + (Table S1, entry 1)"): the line above goes first
       // (also the mark of a transition state set as a superscript, "[2'-3'] ⏎ ‡", and with the number of charges, below a formula: "[Zn(H2O)6] ⏎ 2+ CPCM water")
-      const mark = /^[‡†]+$/.test(name), carried = mark || /^[+\-−](?:\s|$)/.test(name) || (/^[1-9][+\-−](?:\s|$)/.test(name) && k > 0 && /^\S*[A-Z]\S*$/.test(cleaned[k - 1].text.trim()));
+      const mark = /^[‡†]+$/.test(name), carried = mark || /^[+\-−](?:\s|$)/.test(name) || (/^[1-9][+\-−](?:\s|$)/.test(name) && k > 0 && /^(?:\S*[A-Z]\S*|\[[^\s[\]]+\])$/.test(cleaned[k - 1].text.trim()));
       if (carried && k > prevEnd + 1 && rec[k - 1].cls === 'text' && rec[k - 1].kind === 'other' && (mark || !rec[k - 1].pageHead)) {
         const above = nameOf(rawLines[k - 1]); if (above) { name = mark ? `${above}${name}` : `${above}${/^\d/.test(name) ? ' ' : ''}${name.replace(/^(\d?[+\-−])\s*/, '$1 ')}`.trim().slice(0, 120); rec[k - 1].usedAsName = true; }
       }
+      if (name && !carried) { const whole = wholeName(name, k, prevEnd); name = whole !== name && reEnergyWordLead.test(whole) ? '' : whole; }
       if (name) {
         q.usedAsName = true;
         // a charge or a multiplicity on a line of its own just above the name ("Charge = -1 ⏎ Multiplicity = 2 ⏎ Water anion")
@@ -3523,6 +3670,8 @@ function buildStructures(ctx, runs) {
     // is not a number of atoms either
     if (declared !== null && count >= 3 * declared) declared = null;
     // (nor is a number in the order of the page numbers before and after it)
+    // (nor the last of a list of numbers above a title, "1007 ⏎ 809 ⏎ 713 ⏎ Figure S17. IR spectrum")
+    if (declared !== null && count !== declared && countLine >= 2 && rec[countLine - 1].kind === 'count' && rec[countLine - 2].kind === 'count') declared = null;
     const byOrder = declared !== null && count !== declared && pageOrder(countLine);
     if (byOrder) declared = null;
     if (declared === null || count >= declared) {
@@ -3572,7 +3721,10 @@ function buildStructures(ctx, runs) {
           && (!byOrder || (joins(members.flatMap(m => m.atoms), next.atoms) && !overlaps(members.flatMap(m => m.atoms), next.atoms)))
           // over a running head (which may also be the name of a structure) only when the rows after it are bonded
           // to the atoms above it and none coincide
-          && (!g.some(k => rec[k].pageHead) || joins(members.flatMap(m => m.atoms), next.atoms))
+          // (the running title "Supporting Information" is never the name of a structure: the rows after it and a page number
+          // go on also when they are other residues of a cluster, bonded to none above, unless an atom is on top of one)
+          && (!g.some(k => rec[k].pageHead) || joins(members.flatMap(m => m.atoms), next.atoms)
+            || (g.some(pageLine) && g.every(k => pageLine(k) || reRunTitle.test(cleaned[k].text.trim())) && next.atoms.length >= 12 && members.flatMap(m => m.atoms).length >= 12 && !overlaps(members.flatMap(m => m.atoms), next.atoms)))
           // and over a number right above the rows after an empty line, when a number is right above the first rows too: the
           // numbers of two compounds ("11 ⏎ rows ⏎⏎ 12 ⏎ rows"), unless the rows are bonded
           && (!(countLine >= 0 && countLine === start - 1 && next.from - prev.to - 1 > g.length && g.some(k => rec[k].kind === 'count' && k + 1 === next.from)) || joins(members.flatMap(m => m.atoms), next.atoms));
@@ -3635,7 +3787,7 @@ function buildStructures(ctx, runs) {
         members.push(next); end++;
       }
     }
-    for (let k = 1; k < members.length; k++) for (const line of gapOf(members[k - 1].to, members[k].from)) { if (rec[line].bad) continue; rec[line].skipped = true; fixes.push({ line: line + 1, kind: 'skippedInside', text: rawLines[line].trim() }); }
+    for (let k = 1; k < members.length; k++) for (const line of gapOf(members[k - 1].to, members[k].from)) { if (rec[line].bad || reCutSymbol.test(cleaned[line].text.trim())) continue; rec[line].skipped = true; fixes.push({ line: line + 1, kind: 'skippedInside', text: rawLines[line].trim() }); }
     scanUnits(start); checkBohr(members.flatMap(m => m.atoms));
     const last = members[members.length - 1];
     let unit = unitRead(), stated = unit !== null, unitProblem = unitCur() === 'conflict' ? 'conflict' : null;
@@ -3643,7 +3795,10 @@ function buildStructures(ctx, runs) {
     const rows = members.flatMap(m => m.atoms);
     // (the unit of ORCA's table in atomic units, Turbomole's $coord and Molpro's table is fixed by the program: a unit chosen
     // on the page does not change it)
-    const fixedUnit = rows.some(a => a.bohr) || (problemAt >= 0 && unit && /^\$coord|^nr\s+atom\s+charge\s/i.test(cleaned[problemAt].text));
+    // (the rows of a POSCAR were converted to angstrom: no unit in the text or chosen on the page applies to them)
+    const converted = rows.length > 0 && !!options.angstromLines?.length && rows.every(a => options.angstromLines.some(([p, q]) => options.source[a.line - 1] >= p && options.source[a.line - 1] <= q));
+    if (converted) { unit = 'angstrom'; stated = true; unitProblem = null; }
+    const fixedUnit = converted || rows.some(a => a.bohr) || (problemAt >= 0 && unit && /^\$coord|^nr\s+atom\s+charge\s/i.test(cleaned[problemAt].text));
     if (rows.some(a => a.bohr)) { unit = 'bohr'; stated = true; unitProblem = null; }
     // a unit chosen on the page settles two units given for the coordinates
     if ((options.unit === 'angstrom' || options.unit === 'bohr') && !fixedUnit) { unit = options.unit; stated = true; unitProblem = null; }
@@ -3678,8 +3833,11 @@ function buildStructures(ctx, runs) {
     // another table ("N1 68.68 26.10 73.20 0.69" of an NBO analysis, "b 3.05 2.28 90.00 180.00 -90.00 -42.80"), not a
     // structure (the nuclear charge of GAMESS and the flags of MOPAC are columns of known formats), and so are rows of
     // atomic numbers whose values look like energies in hartree
+    // (a page number over the numbers of a figure or of a cell, "S18 ⏎ 0.000 ⏎ 0.025 ⏎ 0.050", is no sulfur atom)
     // (a unit may be stated for the whole document, so it does not show that the rows are atoms: a lower-case label with a number, "w0 0 39.7 37.6", and the rows of a table of angles or energies whose labels read as one element, "C2 133.3 6.3 19.9 ⏎ C3 123.2 -3.1 19.9")
-    const lone = declared === null && ((rows.length === 1 && ((rows[0].extraColumns && !rows[0].known) || (charge === null && !orca && (!stated || rows[0].coords.some(x => Math.abs(x) >= 10)) && /^\s*[a-z]{1,2}\d+\s/.test(rawLines[rows[0].line - 1])))) || (unit !== 'pm' && angles(rows, rawLines)) || (unit !== 'nm' && tiny(rows, rawLines)) || (rows.length && rows.every(a => a.zOnly && hartrees(a.coords))));
+    // (a density functional in a table of energies, "MN15 -5.4 -4.5 3.6" beside a row of M11 or MN12-SX, is no manganese)
+    const functional = i => /^\s*MN1[25](?:-\S+)?\s/.test(rawLines[i]) && [i - 1, i + 1].some(k => /^\s*(?:MN1[25]|M0[568]|M1[12]|(?:CAM-)?B3LYP|B3PW91|BP86|BLYP|B97|[ωw]B97|PBE|TPSS|r2SCAN|SCAN|HSE)/.test(rawLines[k] || ''));
+    const lone = declared === null && ((rows.length === 1 && ((rows[0].extraColumns && !rows[0].known) || (charge === null && !orca && (!stated || rows[0].coords.some(x => Math.abs(x) >= 10)) && /^\s*[a-z]{1,2}\d+\s/.test(rawLines[rows[0].line - 1])))) || (rows.length === 1 && (/^\s*S\d{1,4}\s*$/.test(rawLines[rows[0].line - 1]) || /goodness[- ]of[- ]fit/i.test(name) || functional(rows[0].line - 1))) || (unit !== 'pm' && angles(rows, rawLines)) || (unit !== 'nm' && tiny(rows, rawLines)) || (rows.length && rows.every(a => a.zOnly && hartrees(a.coords))));
     if (lone) for (const a of rows) unread.push({ line: a.line, text: rawLines[a.line - 1].trim(), reason: 'unclear' });
     // (the parts of rows numbered from 1 again: the name of the first with a number)
     if (countLine >= 0 && rec[countLine].numberName) { name = String(rec[countLine].count); declared = null; }
@@ -3734,6 +3892,7 @@ function listLeftovers(ctx, doubleSpaced) {
       let run = 1; for (let k = i - 1; k >= 0 && rec[k].near === q.near; k--) run++; for (let k = i + 1; k < N && rec[k].near === q.near; k++) run++;
       if (nearAtom(i) || run >= 3) reason = q.near;
     }
+    if (!reason && nearAtom(i) && reCutSymbol.test(text)) reason = 'unknownElement';
     if (reason && !q.skipped) unread.push({ line: i + 1, text, reason });
     else if (q.kind !== 'separator' && !q.skipped) ignored.push({ line: i + 1, text, name: !!q.usedAsName });
   }
