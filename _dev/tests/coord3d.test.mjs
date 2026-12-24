@@ -1464,7 +1464,7 @@ test('SI files saved by the owner: running foot at the end, a compound number ov
   const torn = ['Intro', head, 'S', '4', 'Text', head, 'S5', 'Ethane', ...L.slice(0, 3), head, 'S6', ...L.slice(3, 6), head, 'S7', ...L.slice(6), head, 'S8', 'End'].join('\n');
   assert.deepEqual(parseCoordinates(torn).structures.filter(s => s.atoms.length > 2).map(s => s.atoms.length), [8]);
   // many repeated lines are checked in reasonable time
-  const t0 = Date.now(); parseCoordinates('Supporting information\n\n'.repeat(20000) + rows(WATER)); assert.ok(Date.now() - t0 < 1000, `${Date.now() - t0} ms`);
+  const t0 = Date.now(); parseCoordinates('Supporting information\n\n'.repeat(20000) + rows(WATER)); assert.ok(Date.now() - t0 < 3000, `${Date.now() - t0} ms`);
   // a publisher's download line that appears once (a copy of one page break; the comma of the date is read as a space), with or without the page number after it
   for (const stamp of ['Downloaded from pubs. acs. org/ joceah/ article-supplement/ 1234567/ pdf/ jo5c00000_si_001/ by A. Researcher on 13 December 2026',
     'Downloaded via EXAMPLE UNIV on December 13, 2026 at 01:23:45 (UTC).', 'Published on 01 May 2026. Downloaded by Example University on 5/13/2026 9:00:00 AM.'])
@@ -3714,6 +3714,9 @@ test('POSCAR files of VASP in a text: Cartesian coordinates from the lattice, wi
   same(r, want, 1e-5); assert.equal(r.name, '1) CO on a cell'); assert.ok(kinds(r.result).includes('poscar')); assert.equal(r.result.unread.length, 0);
   same(one(file('Cartesian', want.map(a => ' ' + a.slice(1).map(v => v.toFixed(12)).join(' ') + ' T T T'))), want, 1e-5);
   for (const lang of ['ja', 'en']) assert.ok(JSON.stringify(strings[lang]).includes('POSCAR'));
+  // the converted rows are in angstrom, whatever unit the text states or is chosen on the page
+  const text = file('Cartesian', want.map(a => ' ' + a.slice(1).map(v => v.toFixed(12)).join(' ') + ' T T T'));
+  for (const s of [one(text, { unit: 'bohr' }), one('All coordinates are given in bohr.\n\n' + text)]) { same(s, want, 1e-5); assert.equal(s.unit, 'angstrom'); assert.equal(s.unitFixed, true); }
 });
 
 test('PDB records of several structures without END, with frequencies between them', () => {

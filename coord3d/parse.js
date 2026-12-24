@@ -2445,7 +2445,7 @@ function parseFlow(raw, options, twice, sign, flow) {
   const second = splitStructureColumns(first.out), out = second.out, runs = first.runs, tables = second.tables;
   const f0 = n => at0(page.origin[first.origin[n]]), origin = second.origin.map(f0);
   // (source: the line of the text that each line comes from)
-  const r = parseLines(out, { ...options, source: origin });
+  const r = parseLines(out, { ...options, source: origin, angstromLines: (sign.poscar || []).map(g => [twice.origin[g.line], twice.origin[g.to]]) });
   if (second.labels.length) {
     const back = x => x.replace(new RegExp(`${NAME_MARK}(\\d+)`, 'g'), (_, n) => second.labels[n - 1]);
     for (const s of r.structures) s.name = back(s.name);
@@ -3795,7 +3795,10 @@ function buildStructures(ctx, runs) {
     const rows = members.flatMap(m => m.atoms);
     // (the unit of ORCA's table in atomic units, Turbomole's $coord and Molpro's table is fixed by the program: a unit chosen
     // on the page does not change it)
-    const fixedUnit = rows.some(a => a.bohr) || (problemAt >= 0 && unit && /^\$coord|^nr\s+atom\s+charge\s/i.test(cleaned[problemAt].text));
+    // (the rows of a POSCAR were converted to angstrom: no unit in the text or chosen on the page applies to them)
+    const converted = rows.length > 0 && !!options.angstromLines?.length && rows.every(a => options.angstromLines.some(([p, q]) => options.source[a.line - 1] >= p && options.source[a.line - 1] <= q));
+    if (converted) { unit = 'angstrom'; stated = true; unitProblem = null; }
+    const fixedUnit = converted || rows.some(a => a.bohr) || (problemAt >= 0 && unit && /^\$coord|^nr\s+atom\s+charge\s/i.test(cleaned[problemAt].text));
     if (rows.some(a => a.bohr)) { unit = 'bohr'; stated = true; unitProblem = null; }
     // a unit chosen on the page settles two units given for the coordinates
     if ((options.unit === 'angstrom' || options.unit === 'bohr') && !fixedUnit) { unit = options.unit; stated = true; unitProblem = null; }
