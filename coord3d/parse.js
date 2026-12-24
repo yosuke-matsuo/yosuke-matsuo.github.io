@@ -3582,7 +3582,7 @@ function buildStructures(ctx, runs) {
       if (carried && k > prevEnd + 1 && rec[k - 1].cls === 'text' && rec[k - 1].kind === 'other' && (mark || !rec[k - 1].pageHead)) {
         const above = nameOf(rawLines[k - 1]); if (above) { name = mark ? `${above}${name}` : `${above}${/^\d/.test(name) ? ' ' : ''}${name.replace(/^(\d?[+\-−])\s*/, '$1 ')}`.trim().slice(0, 120); rec[k - 1].usedAsName = true; }
       }
-      if (name && !carried) name = wholeName(name, k, prevEnd);
+      if (name && !carried) { const whole = wholeName(name, k, prevEnd); name = whole !== name && reEnergyWordLead.test(whole) ? '' : whole; }
       if (name) {
         q.usedAsName = true;
         // a charge or a multiplicity on a line of its own just above the name ("Charge = -1 ⏎ Multiplicity = 2 ⏎ Water anion")
