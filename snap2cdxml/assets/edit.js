@@ -123,7 +123,7 @@ function editedRow(old,m,p){
    const bks=bracketList(st.bracket).map(stay).filter(Boolean),bracket=bks.length?{...bks[0],also:bks.slice(1)}:null;
    // (the charge written once for the whole ion stays when the charges are as before)
    const charges=x=>(x.match(/[+-]\d*\]/g)||[]).sort().join(),overall=st.overall&&charges(core)===charges(old.core)?{...st.overall,at:null}:null;
-   const style={...st,...pose,bracket,overall,behind:pairs(st.behind),groups,generic,labs:byAtom(st.labs),hdir:byAtom(st.hdir),dbl,
+   const style={...st,...pose,bracket,overall,behind:pairs(st.behind),arcs:pairs(st.arcs),groups,generic,labs:byAtom(st.labs),hdir:byAtom(st.hdir),dbl,
      abbr:added&&st.abbr==='full'?'':st.abbr,auto:kept.map((_,i)=>i).filter(i=>m.groups[i].shown)};
    const out=outputs(rd,block,mol,core,old.hcl,style);
    // (the counterions written after the structure carry their own charges)
