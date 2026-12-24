@@ -1192,6 +1192,30 @@ function splitPageText(lines) {
   return cuts.length ? { out, origin, cuts, unsure } : { out: lines, origin: lines.map((_, i) => i), cuts, unsure: [] };
 }
 const decimalsOf = x => { const m = /\.(\d+)$/.exec(x); return m ? m[1].length : 0; };
+// The symbols from t[k] on with one or more names among them, and the values after them as all x, all y, all z (the end of the z may
+// be missing where the copy ends: those rows keep two values and are not read). Each part must be bonded together, the first also
+// to the atoms before it. Returns the rows of each part, or null.
+function columnsWithNames(t, k, seen, unit) {
+  const bare = x => /^[A-Z][a-z]?$/.test(x || ''), joined = bare(t[k + 1]) && bare(t[k + 2]) ? /^(S?\d{1,4})([A-Z][a-z]?)$/.exec(t[k]) : null, isSymbol = x => !/^[+\-\d.]/.test(x) && !!elementOf(x);
+  const page = joined && elementOf(joined[2]) ? joined[1] : '', first = page ? joined[2] : isSymbol(t[k]) ? t[k] : null;
+  if (!first || !isSymbol(t[k + 1] || '') || !isSymbol(t[k + 2] || '')) return null;
+  const parts = [{ name: '', symbols: [first] }]; let j = k + 1, name = [], n = 1;
+  for (; j < t.length && !reRunValue.test(t[j]); j++) {
+    if (isSymbol(t[j])) { if (name.length) { parts.push({ name: name.join(' '), symbols: [] }); name = []; } parts[parts.length - 1].symbols.push(t[j]); n++; }
+    else if (name.length < 4 && t[j].length <= 40) name.push(t[j]); else return null;
+  }
+  // (with no name and no page number the block is read below)
+  if (name.length || n < 8 || (parts.length === 1 && !page)) return null;
+  let v = 0; while (j + v < t.length && reRunValue.test(t[j + v])) v++;
+  if (v !== 3 * n && !(v > 2 * n && v < 3 * n && j + v === t.length)) return null;
+  let at = 0, atoms = 0;
+  const groups = parts.map(p => ({ name: p.name, rows: p.symbols.map(s => { const c = at++, r = [s, t[j + c], t[j + n + c]]; if (2 * n + c < v) { r.push(t[j + 2 * n + c]); atoms++; } return r; }) }));
+  for (const [s, g] of groups.entries()) {
+    const full = g.rows.filter(r => r.length === 4);
+    if (full.length && bondedCount(full, s ? [] : seen, unit) < 0.8 * full.length) return null;
+  }
+  return atoms >= 3 ? { number: page, groups, atoms, end: j + v } : null;
+}
 function splitRunOnLines(lines, options) {
   const out = [], origin = [], runs = [], orders = [];
   // a line of atoms only after a split line goes on in the text order too (the next page of the same copy)
@@ -1293,6 +1317,17 @@ function splitRunOnLines(lines, options) {
         const cut = /^\d{1,7}$/.test(t[k + 5] || '') && decimalsOf(t[k + 2]) === decimalsOf(t[k + 3]) && decimalsOf(t[k + 4]) + t[k + 5].length === decimalsOf(t[k + 2])
           && (k + 6 >= t.length || (+t[k + 6] === last + 1 && isGroup(k + 7))) ? 1 : 0;
         pieces.push(t.slice(k, k + 5 + cut).join(' ')); seen.push(t.slice(k + 1, k + 5)); groups++; cells++; numbered++; k += 5 + cut; continue;
+      }
+      // the rest of a page copied column by column, with the name of the next structure among the symbols ("5N P C C ... 3PN Fe C
+      // N ..., then all x, all y and all z"; the page number may be joined to the first symbol)
+      const page = columnsWithNames(t, k, seen, unit);
+      if (page) {
+        flush(); if (page.number) pieces.push(page.number);
+        for (const [s, g] of page.groups.entries()) {
+          if (s) { pieces.push(g.name); seen.length = 0; }
+          for (const r of g.rows) { pieces.push(r.join(' ')); if (r.length === 4) { seen.push(r); groups++; cells++; } }
+        }
+        orders.push({ line: i + 1, atoms: page.atoms, by: 'column' }); block = true; k = page.end; continue;
       }
       // a table copied column by column into the line ("H H H x1 x2 x3 y1 y2 y3 z1 z2 z3", the rows of a page after the
       // line of the publisher, whose year may take the first symbol: "2026H"): a line of the symbols and one of each axis

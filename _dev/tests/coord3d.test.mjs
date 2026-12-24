@@ -3743,3 +3743,16 @@ test('a copy in one line: a page number joined to a symbol, and two rows set on 
   const text = ['2.log SCF (B3PW91) = -315.1', ...g.slice(0, c), pair(A[c], A[c + 1]), ...g.slice(c + 2, 16), 'S58' + g[16], ...g.slice(17, 21), g[21] + g[22], ...g.slice(23)].join(' ');
   const r = parseCoordinates(text); assert.deepEqual(sizes(r), [['2.log', 26]]); same(r.structures[0], A);
 });
+
+test('the rest of a page copied column by column in one line, with the name of the next structure among the symbols', () => {
+  const A = alkane(8), B = alkane(7, [0.3, -0.2, 0.1]), v = x => x.toFixed(5), glue = s => s.replace(/ -/g, '-'), k = 6;
+  const rest = [...A.slice(k), ...B], syms = [...A.slice(k).map(a => a[0]), '3PN', ...B.map(a => a[0])], vals = [1, 2, 3].flatMap(c => rest.map(a => v(a[c])));
+  const head = A.slice(0, k).map(a => `${a[0]} ${a.slice(1).map(v).join(' ')}`).join(' ');
+  for (const page of ['15', '5', 'S7', '']) {
+    const r = parseCoordinates(glue(`3P2 ${head} ${page}${syms.join(' ')} ${vals.join(' ')}`));
+    assert.deepEqual(sizes(r), [['3P2', 26], ['3PN', 23]], page); same(r.structures[0], A, 1e-5); same(r.structures[1], B, 1e-5); assert.equal(r.unread.length, 0);
+  }
+  // the copy ends within the z values: the first structure is complete, and the rows without z are reported
+  const cut = parseCoordinates(glue(`3P2 ${head} 5${syms.join(' ')} ${vals.slice(0, -B.length).join(' ')}`));
+  assert.deepEqual(sizes(cut), [['3P2', 26]]); same(cut.structures[0], A, 1e-5); assert.equal(cut.unread.length, B.length);
+});
