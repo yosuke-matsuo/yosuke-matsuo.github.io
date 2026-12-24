@@ -497,6 +497,8 @@ async function handle(file,label){
     if(builtNote&&rows.length>1)for(const r of rows)r.note=(rows[rows.length-1]===built?r.note||'':'')+builtNote;
     // (kept in the order that the letters follow: the ones on the drawing first)
     if(built)for(const r of rows)r.asBuilt=genericKey(r)===genericKey(built);
+    // (what the drawing leaves open goes with every row that has the built structure, also one kept from the recognition)
+    if(built)for(const r of rows)if(r.asBuilt&&r!==built)for(const k of ['openStereo','noEZ','unclear'])if(built[k])r[k]=built[k];
     if(fits(rows[0])){for(const r of rows)r.hide=!fits(r);rows.sort((a,b)=>!!a.hide-!!b.hide)}
     for(const r of rows)levelRow(r);
     show(0);
