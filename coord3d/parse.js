@@ -1204,6 +1204,8 @@ function columnsWithNames(t, k, seen, unit) {
     if (isSymbol(t[j])) { if (name.length) { parts.push({ name: name.join(' '), symbols: [] }); name = []; } parts[parts.length - 1].symbols.push(t[j]); n++; }
     else if (name.length < 4 && t[j].length <= 40) name.push(t[j]); else return null;
   }
+  // (the year of the line of the publisher, "on 21 December 2026H H H", is no page number: read below)
+  if (page && /^(?:January|February|March|April|May|June|July|August|September|October|November|December)$/.test(t[k - 1] || '')) return null;
   // (with no name and no page number the block is read below)
   if (name.length || n < 8 || (parts.length === 1 && !page)) return null;
   let v = 0; while (j + v < t.length && reRunValue.test(t[j + v])) v++;

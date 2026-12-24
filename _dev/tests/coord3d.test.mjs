@@ -3755,4 +3755,7 @@ test('the rest of a page copied column by column in one line, with the name of t
   // the copy ends within the z values: the first structure is complete, and the rows without z are reported
   const cut = parseCoordinates(glue(`3P2 ${head} 5${syms.join(' ')} ${vals.slice(0, -B.length).join(' ')}`));
   assert.deepEqual(sizes(cut), [['3P2', 26]]); same(cut.structures[0], A, 1e-5); assert.equal(cut.unread.length, B.length);
+  // the year of the publisher's line joined to the first symbol is no page number
+  const year = parseCoordinates(`Octane ${head} Downloaded from example.org by A. B. on 21 December 2026${A.slice(k).map(a => a[0]).join(' ')} ${[1, 2, 3].flatMap(c => A.slice(k).map(a => v(a[c]))).join(' ')}`);
+  assert.deepEqual(sizes(year), [['Octane', 26]]); same(year.structures[0], A, 1e-5);
 });
