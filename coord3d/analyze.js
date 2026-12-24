@@ -1,6 +1,6 @@
 // Composition, molecular weight, bonds from distances, and checks of a structure read by parse.js.
-import { SYMBOLS, covalentRadius, BOND_TOLERANCE, BOHR } from './elements.js?v=20261223-5';
-import { ATOMIC_WEIGHTS } from './atomic-weights.js?v=20261223-5';
+import { SYMBOLS, covalentRadius, BOND_TOLERANCE, BOHR } from './elements.js?v=20261224-1';
+import { ATOMIC_WEIGHTS } from './atomic-weights.js?v=20261224-1';
 
 const ROUNDING = 1e-6; // angstrom: a distance at the limit is the same wherever the molecule is placed
 export const CLOSE_LIMIT = 0.5; // angstrom: two atoms closer than this are reported
@@ -293,7 +293,7 @@ export const spinPossible = (electrons, charge, mult) => Number.isInteger(charge
 
 // Corrections grouped by kind: [{ kind, lines: [..], examples: [text, ...] }] in a fixed order.
 // (the order of the kinds in text.js)
-const ORDER = ['column', 'symbolBlock', 'sideBySide', 'joined', 'numberJoined', 'blankJoined', 'figureJoined', 'headingCut', 'runOn', 'atomicRows', 'tailCut', 'valueLines', 'columnCopy', 'structureColumns', 'gaussianRows', 'twoColumns', 'centerRows', 'pageSplit', 'pageGlued', 'skippedInside', 'doubled', 'minus', 'minusLine', 'minusLost', 'minusDoubled', 'signSpace', 'minusJoined', 'symbolJoined', 'downloadCut', 'headGlued', 'markCut', 'numbersJoined', 'spacedDigits', 'fullwidth', 'decimalComma', 'dExponent', 'extraColumns', 'comment', 'frozen', 'isotope', 'isotopeLabel', 'dummy', 'altLoc'];
+const ORDER = ['column', 'symbolBlock', 'sideBySide', 'joined', 'numberJoined', 'blankJoined', 'figureJoined', 'headingCut', 'runOn', 'atomicRows', 'tailCut', 'valueLines', 'columnCopy', 'poscar', 'structureColumns', 'gaussianRows', 'twoColumns', 'centerRows', 'pageSplit', 'pageGlued', 'skippedInside', 'doubled', 'minus', 'minusLine', 'minusLost', 'minusDoubled', 'signSpace', 'minusJoined', 'symbolJoined', 'downloadCut', 'headGlued', 'markCut', 'numbersJoined', 'spacedDigits', 'fullwidth', 'decimalComma', 'dExponent', 'extraColumns', 'comment', 'frozen', 'isotope', 'isotopeLabel', 'dummy', 'altLoc'];
 export const FIX_ORDER = ORDER;
 export function summarizeFixes(fixes) {
   const by = new Map();

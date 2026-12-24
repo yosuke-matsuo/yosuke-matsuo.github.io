@@ -3684,3 +3684,62 @@ test('the heading of the table before the name on one line is not part of the na
   const w = WATER.map(line6), name = head => parseCoordinates([head, ...w].join('\n')).structures.map(s => s.name);
   assert.deepEqual(name('Cartesian coordinates (Å) Water dimer'), ['Water dimer']); assert.deepEqual(name('Optimized Cartesian coordinates (in Angstrom): TS1'), ['TS1']);
 });
+
+test('names whose first part is on the lines above, and names before energies', () => {
+  const w = WATER.map(line6), name = (...head) => parseCoordinates([...head, ...w].join('\n')).structures.map(s => s.name);
+  assert.deepEqual(name('S0-Min [1', '--K2CO3(H+', ')] (DFT)'), ['S0-Min [1--K2CO3(H+)] (DFT)']);
+  assert.deepEqual(name('TS1-Min (2', 'a )'), ['TS1-Min (2a)']);
+  assert.deepEqual(name('CH2=CH2(Benchmark, Fig.', 'S13,S14)'), ['CH2=CH2(Benchmark, Fig. S13,S14)']);
+  assert.deepEqual(name('Proton transfer with water as', 'proton donor'), ['Proton transfer with water as proton donor']);
+  assert.deepEqual(name('SE-ES, E = -76.4257329'), ['SE-ES']); assert.deepEqual(name('SE-ES, E = - 76.4257329'), ['SE-ES']);
+  assert.deepEqual(name('cP5 S0 B3LYP/6-31G* E(au): -76.4257329'), ['cP5 S0']);
+  assert.deepEqual(name('5) XYZ Coordinates 3-dimer.log SCF (B3PW91) =  -76.4257329 H(298 K)=  -76.4'), ['3-dimer.log']);
+  // a row of atoms above is no part of a name
+  assert.deepEqual(parseCoordinates([...w, 'x)', ...w].join('\n')).structures.length, 2);
+});
+
+test('rows of tables and page numbers that look like one atom are not structures', () => {
+  assert.equal(parseCoordinates('M11 -4.6 -3.7 4.4\nMN12-SX -2.2 -1.4 6.8\nMN15 -5.4 -4.5 3.6').structures.length, 0);
+  assert.equal(parseCoordinates('0.0209 N + 0.0399 odd\n.\nS18\n0.000\n0.025\n0.050\n0.075').structures.length, 0);
+  assert.equal(parseCoordinates('Goodness-of-fit on\nF\n2\n1.058 1.074 1.085').structures.length, 0);
+  // a manganese atom labelled MN12 is still read
+  assert.equal(parseCoordinates('MN12 0.1000 0.2000 0.3000\nO1 1.9000 0.2000 0.3000').structures[0].atoms[0].sym, 'Mn');
+});
+
+test('POSCAR files of VASP in a text: Cartesian coordinates from the lattice, with page numbers between the lines', () => {
+  const file = (mode, rows, scale = '1.00000000000000') => ['1) CO on a cell', 'C O', scale, ' 10.0000000000000000 0.0000000000000000 0.0000000000000000', ' -5.0000000000000000 8.0000000000000000 0.0000000000000000', 'S82', ' 0.0000000000000000 0.0000000000000000 20.0000000000000000',
+    ' C O', ' 1 2', 'Selective dynamics', mode, rows[0], 'S83', ...rows.slice(1)].join('\n');
+  const want = [['C', 0, 4, 2], ['O', 1, 4, 2], ['O', 5, 0, 10]];
+  const r = one(file('Direct', [' 0.2500000000000000 0.5000000000000000 0.1000000000000000 F F F', ' 0.3500000000000000 0.5000000000000000 0.1000000000000000 T T T', ' 0.5000000000000000 0.0000000000000000 0.5000000000000000 T T T']));
+  same(r, want, 1e-5); assert.equal(r.name, '1) CO on a cell'); assert.ok(kinds(r.result).includes('poscar')); assert.equal(r.result.unread.length, 0);
+  same(one(file('Cartesian', want.map(a => ' ' + a.slice(1).map(v => v.toFixed(12)).join(' ') + ' T T T'))), want, 1e-5);
+  for (const lang of ['ja', 'en']) assert.ok(JSON.stringify(strings[lang]).includes('POSCAR'));
+});
+
+test('PDB records of several structures without END, with frequencies between them', () => {
+  const rec = (a, i) => `HETATM ${i + 1} ${a[0]} 2 2 ${a.slice(1).map(v => v.toFixed(3)).join(' ')}`, part = (name, list) => [name + ':', 'HEADER', ...list.map(rec), '63.85 138.21 256.26 3189.03'];
+  const r = parseCoordinates([...part('Ethane', ETHANE), ...part('Water', WATER), ...part('O3', [['O', 0, 0, 0], ['O', 1.27, 0, 0], ['O', -0.6, 1.1, 0]])].join('\n'));
+  assert.deepEqual(r.structures.map(s => s.atoms.length), [8, 3, 3]); assert.deepEqual(r.structures.map(s => s.name), ['Ethane', 'Water', 'O3']);
+});
+
+test('frequencies beside the rows, with the name and the energies on the first row', () => {
+  const f = v => v.toFixed(9), list = [ETHANE, ETHANE.map(([s, x, y, z]) => [s, x + 0.1, y, z])], text = list.flatMap((l, k) => l.map(([s, ...v], i) =>
+    `${i ? '' : `TS${k + 1} `}${s} ${v.map(f).join(' ')}${i ? '' : ' -79.830417 0.074500'} ${i ? '924.61 947.63 950.80' : '-210.89 41.51 69.12'}`)).join('\n');
+  const r = parseCoordinates(text); assert.deepEqual(sizes(r), [['TS1', 8], ['TS2', 8]]); same(r.structures[0], ETHANE); same(r.structures[1], list[1]);
+});
+
+test('a page break with the running title between parts that are not bonded; a row whose symbol lost its capital', () => {
+  const A = alkane(6), B = alkane(6, [0, 0, 9]), title = ['Supporting Information', 'S37'];
+  // (the title on every page)
+  const all = [...A, ...B], text = ['Cluster', ...all.slice(0, 10).map(line6), 'Supporting Information', 'S36', ...all.slice(10, 20).map(line6), ...title, ...all.slice(20).map(line6)].join('\n');
+  const r = parseCoordinates(text); assert.deepEqual(sizes(r), [['Cluster', 40]]); same(r.structures[0], all);
+  const cut = parseCoordinates(['Butane', ...A.map(line6).map((l, i) => i === 8 ? l.replace(/^\S/, 'r') : l)].join('\n'));
+  assert.deepEqual(sizes(cut), [['Butane', 19]]); assert.equal(cut.unread.length, 1);
+});
+
+test('a copy in one line: a page number joined to a symbol, and two rows set on each other', () => {
+  const A = alkane(8), g = A.map(line6), pair = (a, b) => `${a[0]} ${b[0]} ${a.slice(1).map(v => v.toFixed(6)).join(' ')} ${b.slice(1).map(v => v.toFixed(6)).join(' ')}`;
+  const c = A.findIndex((a, i) => i > 3 && i + 1 < A.length && a[0] === A[i + 1][0]);
+  const text = ['2.log SCF (B3PW91) = -315.1', ...g.slice(0, c), pair(A[c], A[c + 1]), ...g.slice(c + 2, 16), 'S58' + g[16], ...g.slice(17, 21), g[21] + g[22], ...g.slice(23)].join(' ');
+  const r = parseCoordinates(text); assert.deepEqual(sizes(r), [['2.log', 26]]); same(r.structures[0], A);
+});
