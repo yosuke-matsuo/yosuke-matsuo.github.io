@@ -65,8 +65,8 @@ const ezTags=mol=>{try{return JSON.parse(mol.get_stereo_tags()).CIP_bonds||[]}ca
 // seen: labels read by the recognizer; their groups are marked seen when the count matches.
 function findGroups(rd,mol,seen=[]){
  const n=mol.get_num_atoms(),claimed=new Set(),out=[];
- let nbr=null;
- try{const info=JSON.parse(mol.get_json()).molecules[0];nbr=info.atoms.map(()=>[]);for(const b of info.bonds){nbr[b.atoms[0]].push(b.atoms[1]);nbr[b.atoms[1]].push(b.atoms[0])}}catch{}
+ let nbr=null;const mass=new Set();
+ try{const info=JSON.parse(mol.get_json()).molecules[0];nbr=info.atoms.map(()=>[]);info.atoms.forEach((a,i)=>{if(a.isotope)mass.add(i)});for(const b of info.bonds){nbr[b.atoms[0]].push(b.atoms[1]);nbr[b.atoms[1]].push(b.atoms[0])}}catch{}
  const terminal=(attach,atoms)=>{if(!nbr)return false;const set=new Set(atoms);
    return atoms.every((a,i)=>nbr[a].every(b=>set.has(b)||i===0&&b===attach))&&nbr[attach].filter(b=>set.has(b)).length===1};
  // labels read in the drawing are matched first, so a longer drawn label (BnHN) is not split (Bn + NH)
@@ -77,7 +77,8 @@ function findGroups(rd,mol,seen=[]){
      const found=JSON.parse(mol.get_substruct_matches(q)||'[]');
      for(const m of Array.isArray(found)?found:[found]){
        const [attach,...atoms]=m.atoms||[];
-       if(attach===undefined||!atoms.length||claimed.has(attach)||atoms.some(a=>claimed.has(a)))continue;
+       // (an atom with a mass number is written out: the label would hide it)
+       if(attach===undefined||!atoms.length||claimed.has(attach)||atoms.some(a=>claimed.has(a)||mass.has(a)))continue;
        if(loose&&!terminal(attach,atoms))continue;
        // (the double bond of an angelate is Z, that of a tiglate E; one without a configuration is neither)
        if(/^O?(Ang|Tig)$/.test(label)&&!ezTags(mol).some(([a,b,c])=>atoms.includes(a)&&atoms.includes(b)&&c===(/Ang/.test(label)?'(Z)':'(E)')))continue;
