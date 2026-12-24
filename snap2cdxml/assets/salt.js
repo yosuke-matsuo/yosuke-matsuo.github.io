@@ -172,7 +172,10 @@ function outputs(rd,block,mol,core,count,style={}){
   finally{q?.delete();t?.delete()}
   if(list.length)smiles+=' |'+list.map((b,i)=>'Sg:n:'+to[i].join(',')+':'+b.label+':ht').join(',')+'|'}
  // (M, any metal, is carried through as Lr)
- smiles=smiles.replace(/\[(?:Lr|Rf|Db)([+-]?\d*)\]/g,'[*$1]').replace(/\[Ts\]/g,'[H]');const molOut=molExport.replace(/^(M  V30 \d+ )(?:Lr|Rf|Db) /gm,'$1* ').replace(/^(.{31})(?:Lr|Rf|Db)/gm,'$1* ').replace(/^(M  V30 \d+ )Ts /gm,'$1H ').replace(/^(.{31})Ts/gm,'$1H ');
+ smiles=smiles.replace(/\[(?:Lr|Rf|Db)([+-]?\d*)\]/g,'[*$1]').replace(/\[Ts\]/g,'[H]');
+ // (a carbon beside the stand-in atom is written [C], as beside a metal: written again with deuterium itself)
+ if(smiles.includes('[Mc]')){smiles=lightD(smiles);if(!smiles.includes(' ')){let m;try{m=rd.get_mol(smiles);if(m?.is_valid())smiles=m.get_smiles()}catch{}finally{m?.delete()}}}
+ const molOut=molExport.replace(/^(M  V30 \d+ )(?:Lr|Rf|Db) /gm,'$1* ').replace(/^(.{31})(?:Lr|Rf|Db)/gm,'$1* ').replace(/^(M  V30 \d+ )Ts /gm,'$1H ').replace(/^(.{31})Ts/gm,'$1H ').replace(/^(M  V30 \d+ )Mc (.*)$/gm,'$1H $2 MASS=2').replace(/^(.{31})Mc/gm,'$1D ');
  const svg=acsPreview(cdxml);
  return {cdxml,svg,smiles,molExport:molOut,core,hcl:count,style,hasMe:methyl,bridges:sites.length,added:draw.added,abbrs:(style.groups||[]).length};
 }
