@@ -3,7 +3,7 @@
 // one image point per atom; k is the index in the candidate's block (-1 for an added atom or bond) and t marks what
 // was changed, so that drawing details kept by index (labels as written, double-bond sides) follow the edit.
 const EDIT_ELEMENTS=['C','H','N','O','S','P','F','Cl','Br','I','Si','B'];
-const EDIT_SYMBOLS={1:'H',5:'B',6:'C',7:'N',8:'O',9:'F',14:'Si',15:'P',16:'S',17:'Cl',34:'Se',35:'Br',53:'I'};
+const EDIT_SYMBOLS={1:'H',5:'B',6:'C',7:'N',8:'O',9:'F',14:'Si',15:'P',16:'S',17:'Cl',34:'Se',35:'Br',53:'I',115:'Mc'};
 function editModel(r){
  const g=parseBlock(r.block),n=g.points.length,st=r.style||{},generic=st.generic||GENERIC,chg=new Map(),rad=new Set();
  for(const s of g.l)if(s.startsWith('M  CHG')){const f=s.slice(9).trim().split(/\s+/).map(Number);for(let k=0;k+1<f.length;k+=2)chg.set(f[k]-1,f[k+1])}

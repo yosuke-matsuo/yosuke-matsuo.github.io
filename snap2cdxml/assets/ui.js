@@ -119,6 +119,9 @@ function renderPreview(){
  if(r.unexpanded)check.push('展開した鎖の長さを原図と確認してください。');
  if(typeof r.hcl==='string')about.push('対イオン '+ionText(r.hcl)+' を含みます。');else if(r.hcl)about.push('HCl × '+r.hcl+' を含みます。');
  if(chair||r.mode===4&&r.style.perspWarn)about.push('この図の立体配置の一部は、ChemDraw では立体配置として読まれません。MOL には正しく含まれます。');
+ if(r.unclear)about.push('くさびと破線くさびが反対の立体配置を示す中心があり、SMILES と MOL ではその中心を指定していません。');
+ if(r.noEZ)about.push('原図から E/Z を読めない二重結合があり、その部分は指定していません。');
+ if(r.openStereo)about.push('立体的に描かれた骨格の立体配置は、SMILES と MOL では指定していません。');
  el('saltNote').textContent=tr(check.concat(about).join(''));el('info').hidden=!check.length&&!about.length;el('info').classList.toggle('warn',!!check.length);
  el('expandLabel').hidden=!(br?.numeric&&br.expanded||r.unexpanded);el('expand').checked=!!r.unexpanded;
  el('meLabel').hidden=!r.hasMe;el('abLabel').hidden=!r.abbrs;el('abbr').value=r.style.abbr||'';el('bridgeLabel').hidden=!r.bridges;
@@ -173,6 +176,73 @@ async function decolor(img){
   ctx.putImageData(d,0,0);
   const out=new Image();out.src=c.toDataURL('image/png');await out.decode();return out;
 }
+// A smaller pale patch over a label or a bond (a highlighter mark on an OH): a patch wider than any line, and the pieces of the
+// same colour that the letters cut from it. Its colour is taken out as a filter would be, so that the ink on it stays as it is.
+function washPale(a,W,H,patches){
+  const q=Math.max(Math.max(W,H)<250?4:6,Math.round(.022*Math.max(W,H))),tint=px=>{const c=[0,0,0];for(const i of px)for(let k=0;k<3;k++)c[k]+=a[i*4+k];return c.map(v=>v/px.length)},of=new Int32Array(W*H);patches.forEach((px,k)=>{for(const i of px)of[i]=k+1});
+  const wide=(px,k)=>{const I=new Set(px);return px.some(i=>{const x=i%W,y=(i-x)/W;if((x+y)%2||x+q>W||y+q>H||!I.has(i+q-1)||!I.has(i+(q-1)*W)||!I.has(i+(q-1)*(W+1)))return false;for(let v=0;v<q;v++)for(let u=0;u<q;u++)if(of[i+v*W+u]!==k+1)return false;return true})};
+  // (one even colour, no shading; and laid over black ink, not a coloured letter by itself)
+  const flat=px=>{const m=px.map(i=>Math.min(a[i*4],a[i*4+1],a[i*4+2])).sort((x,y)=>x-y),at=f=>m[Math.floor(f*(m.length-1))];return at(.6)-at(.35)<25};
+  const inked=(px,k)=>{let rim=0,ink=0;for(const i of px){const x=i%W,y=(i-x)/W;if(x<3||y<3||x>=W-3||y>=H-3)continue;if([1,-1,W,-W].every(o=>of[i+o]===k+1))continue;rim++;if([1,-1,W,-W].some(o=>[1,2,3].some(n=>{const j=i+o*n;return Math.max(a[j*4],a[j*4+1],a[j*4+2])<110})))ink++}return ink>.08*rim?ink/rim:0};
+  const hits=[];patches.forEach((px,k)=>{if(px.length<2*q*q||!flat(px))return;const r=inked(px,k);
+    // (or a bright line of the marker along black bonds, narrow on both sides of them: most of its edge lies on black)
+    if(r&&(wide(px,k)||r>.4&&tint(px).some(v=>v>215)&&px.length>=4*q*q))hits.push(tint(px))});if(!hits.length)return false;
+  const done=new Uint8Array(W*H),R=2;
+  for(const px of patches){const m=tint(px),c=hits.find(h=>h.reduce((t,v,k)=>t+Math.abs(v-m[k]),0)<70);if(!c)continue;
+    // (the middle colour of the patch, without its soft edges)
+    const f=[0,1,2].map(k=>{const v=px.map(i=>a[i*4+k]).sort((x,y)=>x-y);return v[v.length>>1]});
+    for(const i of px){const x=i%W,y=(i-x)/W;for(let v=-R;v<=R;v++)for(let u=-R;u<=R;u++){const X=x+u,Y=y+v,j=Y*W+X;if(X>=0&&Y>=0&&X<W&&Y<H&&!done[j])done[j]=1}}
+    for(let j=0;j<W*H;j++)if(done[j]===1){done[j]=2;for(let k=0;k<3;k++)a[j*4+k]=Math.min(255,Math.round(a[j*4+k]/f[k]*255));
+      // (what is left of the colour at the edges)
+      const hi=Math.max(a[j*4],a[j*4+1],a[j*4+2]);if(hi>200)a[j*4]=a[j*4+1]=a[j*4+2]=hi}}
+  return true}
+// White letters on a filled patch of strong or dark colour (Cl on a green disc): the patch becomes paper and the letters dark.
+function whiteLetters(a,W,H){
+  const big=Math.max(W,H),lab=new Int32Array(W*H),dist=(i,c)=>Math.max(...c.map((v,k)=>Math.abs(a[i*4+k]-v)));let n=0;const marks=[],found=[];
+  const sat=i=>Math.max(a[i*4],a[i*4+1],a[i*4+2])-Math.min(a[i*4],a[i*4+1],a[i*4+2]);
+  for(let s=0;s<W*H;s++){if(lab[s]||sat(s)<90)continue;const c=[a[s*4],a[s*4+1],a[s*4+2]];if(Math.min(...c)>110)continue;n++;const px=[s];lab[s]=n;let x0=W,x1=0,y0=H,y1=0;
+    for(const i of px){const x=i%W,y=(i-x)/W;x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);for(const [u,v] of [[1,0],[-1,0],[0,1],[0,-1]]){const X=x+u,Y=y+v,j=Y*W+X;if(X>=0&&Y>=0&&X<W&&Y<H&&!lab[j]&&dist(j,c)<40){lab[j]=n;px.push(j)}}}
+    const w=x1-x0+1,h=y1-y0+1;marks.push({c,h,w});if(h<9||w<9||w>.35*big||h>.25*big||px.length<.45*w*h)continue;
+    // (what the patch encloses, reached from its box edge or not)
+    const out=new Uint8Array(w*h),st=[];const put=(x,y)=>{if(x<0||y<0||x>=w||y>=h||out[y*w+x]||lab[(y+y0)*W+x+x0]===n)return;out[y*w+x]=1;st.push([x,y])};for(let x=0;x<w;x++){put(x,0);put(x,h-1)}for(let y=0;y<h;y++){put(0,y);put(w-1,y)}
+    while(st.length){const [x,y]=st.pop();put(x+1,y);put(x-1,y);put(x,y+1);put(x,y-1)}
+    let holes=0,white=0,solid=px.length;const k=c.indexOf(Math.min(...c));
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){const j=(y+y0)*W+x+x0;if(out[y*w+x]||lab[j]===n)continue;holes++;solid++;if(Math.min(a[j*4],a[j*4+1],a[j*4+2])>200)white++}
+    if(solid<.72*w*h||holes<.05*solid||holes>.45*solid||white<.25*holes)continue;
+    // (a bold letter in this colour encloses paper too: B, D, R, O, 8)
+    {const m=new Uint8Array(w*h);for(let y=0;y<h;y++)for(let x=0;x<w;x++)m[y*w+x]=lab[(y+y0)*W+x+x0]===n?1:0;if(Math.max(readLetter(m,w,h)[1],readDigit(m,w,h)[1])>.62)continue}
+    marks[marks.length-1].patch=true;found.push({n,c,k,x0,y0,x1,y1,w,h,out})}
+  // (the marks of a line of text in this colour, of about its height, are no patches: a caption)
+  const own=found.filter(({c,h})=>marks.filter(m=>!m.patch&&m.h>.6*h&&m.h<1.6*h&&Math.max(...m.c.map((v,q)=>Math.abs(v-c[q])))<60).length<3);
+  for(const {n,c,k,x0,y0,x1,y1,w,h,out} of own){    for(let y=0;y<h;y++)for(let x=0;x<w;x++){const j=(y+y0)*W+x+x0;if(out[y*w+x])continue;const v=Math.round(255*(1-Math.max(0,Math.min(1,(a[j*4+k]-c[k])/(255-c[k])))));a[j*4]=a[j*4+1]=a[j*4+2]=v}
+    // (its soft edge; black ink that touches it stays)
+    for(let y=Math.max(0,y0-2);y<Math.min(H,y1+3);y++)for(let x=Math.max(0,x0-2);x<Math.min(W,x1+3);x++){const j=y*W+x;if(sat(j)>25&&c.every((v,q)=>a[j*4+q]>=v-25))a[j*4]=a[j*4+1]=a[j*4+2]=255}}
+  return own.length>0}
+// The dotted grid of a drawing program behind the structure (single dark pixels in even steps along rows and columns): its
+// dots are set to the colour around them. A dot on a line of the drawing stays when the line goes on to both sides of it.
+function washGrid(a,W,H){
+  const lum=(x,y)=>{const i=(y*W+x)*4;return Math.min(a[i],a[i+1],a[i+2])*.5+Math.max(a[i],a[i+1],a[i+2])*.5},around=[[-1,-1],[0,-1],[1,-1],[1,0],[1,1],[0,1],[-1,1],[-1,0]];
+  const rows=new Map(),cols=new Map(),put=(m,k,v)=>{if(!m.has(k))m.set(k,[]);m.get(k).push(v)};
+  for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++)if(lum(x,y)<130&&around.every(([u,v])=>lum(x+u,y+v)>205)){put(rows,y,x);put(cols,x,y)}
+  // [the line, its first place, its step]: twelve dots or more, nearly all of them on one even step
+  const even=(m,flat)=>{const out=[];for(const [k,v] of m){if(v.length<12)continue;v.sort((x,y)=>x-y);const d=v.slice(1).map((x,i)=>x-v[i]).sort((x,y)=>x-y),s0=d[Math.floor(d.length*.3)];if(s0<3||s0>16)continue;
+      // the best run: numbered by the step, fitted to a line
+      let q=[[0,v[0]]],s=s0;for(let i=1;i<v.length;i++){const n=Math.round((v[i]-q[q.length-1][1])/s);if(n&&Math.abs(v[i]-q[q.length-1][1]-n*s)<=1+.08*n)q.push([q[q.length-1][0]+n,v[i]]);if(q.length>5)s=(q[q.length-1][1]-q[0][1])/(q[q.length-1][0]-q[0][0])}
+      if(q.length<12||q.length<.7*v.length)continue;const N=q.length,mx=q.reduce((t,[i])=>t+i,0)/N,my=q.reduce((t,[,y])=>t+y,0)/N,b=q.reduce((t,[i,y])=>t+(i-mx)*(y-my),0)/q.reduce((t,[i])=>t+(i-mx)**2,0);
+      if(q.filter(([i,y])=>Math.abs(my+b*(i-mx)-y)<1).length<.95*N)continue;out.push([k,my-b*mx,b,flat])}return out};
+  const lines=[...even(rows,true),...even(cols,false)];if(lines.length<3)return false;
+  // (their dots on the very edge of the picture)
+  for(const [k,p,b,flat] of lines)for(const e of flat?[0,W-1]:[0,H-1]){const [x,y]=flat?[e,k]:[k,e],n=(e-p)/b;if(Math.abs(n-Math.round(n))*b<=1&&lum(x,y)<130){const i=(y*W+x)*4,o=flat?i+(e?-4:4):i+(e?-4:4)*W;for(let q=0;q<3;q++)a[i+q]=a[o+q]}}
+  const dots=new Set();
+  for(const [k,p,b,flat] of lines){const end=flat?W:H;for(let n=Math.ceil(-p/b);p+n*b<end;n++){const c=Math.round(p+n*b);let best=null;
+      for(const e of [0,-1,1]){const x=flat?c+e:k,y=flat?k:c+e;if(x<1||y<1||x>=W-1||y>=H-1)continue;const v=lum(x,y);if(v<130&&(!best||v<best[2]-12))best=[x,y,v]}
+      if(best)dots.add(best[1]*W+best[0])}}
+  const next=[];
+  for(const i of dots){const x=i%W,y=(i-x)/W,v=around.map(([u,w])=>lum(x+u,y+w)),on=v.map(q=>q<150);
+    if([0,1,2,3].some(k=>(on[k]||on[(k+7)%8]&&on[(k+1)%8])&&(on[k+4]||on[(k+3)%8]&&on[(k+5)%8]))&&on.filter(Boolean).length>1)continue;
+    const o=around.map(([u,w])=>((y+w)*W+x+u)*4).sort((p,q)=>a[p]+a[p+1]+a[p+2]-a[q]-a[q+1]-a[q+2])[5];next.push([i*4,a[o],a[o+1],a[o+2]])}
+  for(const [i,...c] of next)for(let k=0;k<3;k++)a[i+k]=c[k];
+  return true}
 // A coloured outline drawn around part of a structure (an ellipse or a box marking a group) is no part of it: such a
 // stroke, large, thin and running along an ellipse or a rectangle, is removed before reading; coloured atoms, bonds and
 // arrows stay (all colour is removed only when the option is chosen)
@@ -180,16 +250,21 @@ async function dropOutlines(img){
   const W=img.naturalWidth,H=img.naturalHeight;if(!W||!H||W*H>4e6)return img;
   const c=document.createElement('canvas');c.width=W;c.height=H;const ctx=c.getContext('2d',{willReadFrequently:true});ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);ctx.drawImage(img,0,0);
   const d=ctx.getImageData(0,0,W,H),a=d.data,sat=i=>Math.max(a[i*4],a[i*4+1],a[i*4+2])-Math.min(a[i*4],a[i*4+1],a[i*4+2]);
+  // the edge of a window or table cell left along a side of the picture: up to a few rows or columns of one dark tone from end to
+  // end. They are turned white first, so that a letter touching them stays whole
+  let edged=false;for(const up of [true,false]){const n=up?W:H,len=up?H:W,q=Math.max(2,Math.min(8,Math.round(.02*n))),dark=k=>{let lo=255,hi=0,m=0;for(let j=0;j<len;j++){const i=4*(up?j*W+k:k*W+j),v=(a[i]+a[i+1]+a[i+2])/3;if(v<lo)lo=v;if(v>hi)hi=v;m+=v}return m/len<120&&hi-lo<70};
+    for(const dir of [1,-1]){const at=i=>dir>0?i:n-1-i;let k=0;while(k<=q&&dark(at(k)))k++;if(!k||k>q)continue;edged=true;for(let i=0;i<k;i++)for(let j=0;j<len;j++){const p=4*(up?j*W+at(i):at(i)*W+j);a[p]=a[p+1]=a[p+2]=255}}}
   // a pale filled patch behind the structure (a highlight): pale colour over a large area is turned white; strong colours
   // (atoms, bonds) are not pale
-  let paleHit=null;{const pale=i=>sat(i)>30&&Math.min(a[i*4],a[i*4+1],a[i*4+2])>110,lab=new Int32Array(W*H);let n=0;
+  const lettered=whiteLetters(a,W,H);let paleHit=washGrid(a,W,H)||lettered?[]:null;const wash=[];{const pale=i=>sat(i)>30&&Math.min(a[i*4],a[i*4+1],a[i*4+2])>110,lab=new Int32Array(W*H);let n=0;
     for(let s=0;s<W*H;s++){if(lab[s]||!pale(s))continue;n++;const st=[s],px=[];lab[s]=n;
       while(st.length){const i=st.pop();px.push(i);const x=i%W,y=(i-x)/W;for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const X=x+dx,Y=y+dy;if(X<0||Y<0||X>=W||Y>=H)continue;const j=Y*W+X;if(!lab[j]&&pale(j)){lab[j]=n;st.push(j)}}}
-      if(px.length>.05*W*H){let r=0,g=0,b=0;for(const i of px){r+=a[i*4];g+=a[i*4+1];b+=a[i*4+2]}paleHit=paleHit||[];paleHit.push([r/px.length,g/px.length,b/px.length]);for(const i of px)a[i*4]=a[i*4+1]=a[i*4+2]=255}}
+      if(px.length>.05*W*H){let r=0,g=0,b=0;for(const i of px){r+=a[i*4];g+=a[i*4+1];b+=a[i*4+2]}paleHit=paleHit||[];paleHit.push([r/px.length,g/px.length,b/px.length]);for(const i of px)a[i*4]=a[i*4+1]=a[i*4+2]=255}else if(px.length>=(Math.max(W,H)<250?12:36))wash.push(px)}
     // the same pale colour cut apart by the bonds (inside the rings)
-    if(paleHit)for(let i=0;i<W*H;i++)if(pale(i)&&paleHit.some(([r,g,b])=>Math.abs(a[i*4]-r)+Math.abs(a[i*4+1]-g)+Math.abs(a[i*4+2]-b)<60))a[i*4]=a[i*4+1]=a[i*4+2]=255}
+    if(paleHit?.length)for(let i=0;i<W*H;i++)if(pale(i)&&paleHit.some(([r,g,b])=>Math.abs(a[i*4]-r)+Math.abs(a[i*4+1]-g)+Math.abs(a[i*4+2]-b)<60))a[i*4]=a[i*4+1]=a[i*4+2]=255;
+    if(washPale(a,W,H,wash))paleHit=paleHit||[]}
   const col=new Uint8Array(W*H);let any=0;for(let i=0;i<W*H;i++)if(sat(i)>50){col[i]=1;any=1}
-  if(!any&&!paleHit)return img;
+  if(edged)paleHit=paleHit||[];if(!any&&!paleHit)return img;
   // pieces cut apart where black bonds cross the outline are joined (a few pixels)
   const r=Math.max(2,Math.round(Math.max(W,H)/150)),lab=new Int32Array(W*H),big=Math.max(W,H);let n=0,hit=0;
   for(let s=0;s<W*H;s++){if(!col[s]||lab[s])continue;n++;const st=[s],px=[];lab[s]=n;
@@ -211,6 +286,30 @@ async function dropOutlines(img){
     // the outline and its pale coloured edge
     hit++;for(const i of px){const x=i%W,y=(i-x)/W;for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){const X=x+dx,Y=y+dy;if(X<0||Y<0||X>=W||Y>=H)continue;const j=Y*W+X;
       if(sat(j)>15&&(col[j]||Math.hypot(dx,dy)<=r))a[j*4]=a[j*4+1]=a[j*4+2]=255}}}
+  // a thin ellipse of another colour than the coloured structure it runs across, or one cut off by the edge of the picture:
+  // looked for in each colour alone, as the ellipse through four of its points that most of the others lie on
+  if(any){const hue=i=>{const [r,g,b]=[a[i*4],a[i*4+1],a[i*4+2]],hi=Math.max(r,g,b),c=hi-Math.min(r,g,b);if(c<=50)return -1;return ((hi===r?(g-b)/c+6:hi===g?(b-r)/c+2:(r-g)/c+4)*60)%360},bins=new Array(24).fill(0),of=new Int16Array(W*H);
+    for(let i=0;i<W*H;i++){of[i]=hue(i);if(of[i]>=0)bins[Math.floor(of[i]/15)]++}
+    // x²+p·y²+q·x+r·y+s=0 through the points (least squares), in units of the picture
+    const fit=A=>{const M=Array.from({length:4},()=>new Array(5).fill(0));for(const i of A){const x=(i%W)/big,y=((i-i%W)/W)/big,v=[y*y,x,y,1,-x*x];for(let j=0;j<4;j++)for(let k=0;k<5;k++)M[j][k]+=v[j]*v[k]}
+      for(let j=0;j<4;j++){let m=j;for(let k=j+1;k<4;k++)if(Math.abs(M[k][j])>Math.abs(M[m][j]))m=k;if(Math.abs(M[m][j])<1e-12)return null;[M[j],M[m]]=[M[m],M[j]];for(let k=0;k<4;k++)if(k!==j){const f=M[k][j]/M[j][j];for(let l=j;l<5;l++)M[k][l]-=f*M[j][l]}}
+      const [p,q,r,z]=M.map((v,j)=>v[4]/v[j]);if(!(p>.2&&p<5))return null;const cx=-q/2,cy=-r/(2*p),k=cx*cx+p*cy*cy-z;if(!(k>0))return null;const e={cx:cx*big,cy:cy*big,A:Math.sqrt(k)*big,B:Math.sqrt(k/p)*big};return Math.min(e.A,e.B)>.12*big&&Math.max(e.A,e.B)<big?e:null};
+    const off=(e,x,y)=>{const u=(x-e.cx)/e.A,v=(y-e.cy)/e.B,h=Math.hypot(u,v);return Math.abs(h-1)*h/Math.max(1e-6,Math.hypot(u/e.A,v/e.B))},on=(e,A,tol)=>A.filter(i=>off(e,i%W,(i-i%W)/W)<tol);
+    for(let k=0;k<24;k++){if(bins[k]<big||bins[k]<bins[(k+1)%24]||bins[k]<bins[(k+23)%24])continue;const at=k*15+7.5,near=i=>of[i]>=0&&Math.abs((of[i]-at+540)%360-180)<=15,P=[];for(let i=0;i<W*H;i++)if(near(i))P.push(i);
+      const step=Math.max(1,Math.floor(P.length/400)),some=P.filter((_,q)=>q%step===0),n=P.length;let best=null,seed=1;const next=()=>(seed=seed*48271%2147483647)%n;
+      for(let q=0;q<400;q++){const e=fit([next(),next(),next(),next()].map(v=>P[v]));if(!e)continue;const m=on(e,some,1.5).length;if(!best||m>best[1])best=[e,m]}
+      if(!best||best[1]<.5*some.length)continue;let e=best[0];for(let q=0;q<2&&e;q++)e=fit(on(e,P,2));if(!e)continue;
+      // (nearly all of this colour, all the way round as far as the picture goes, and thin)
+      const own=on(e,P,2.5);if(own.length<.75*n||own.length>5*Math.PI*(e.A+e.B))continue;
+      const arc=new Set(own.map(i=>Math.floor((Math.atan2(((i-i%W)/W-e.cy)/e.B,(i%W-e.cx)/e.A)+Math.PI)/(2*Math.PI)*72)%72));let seen=0,all=0;
+      for(let j=0;j<72;j++){const t=(j+.5)/72*2*Math.PI-Math.PI,x=e.cx+e.A*Math.cos(t),y=e.cy+e.B*Math.sin(t);if(x<1||y<1||x>=W-1||y>=H-1)continue;all++;if(arc.has(j))seen++}
+      if(all<40||seen<.85*all)continue;
+      // (drawn around something: a ring in a colour of its own holds nothing)
+      {let c=0;for(let y=Math.max(0,Math.floor(e.cy-e.B));y<=Math.min(H-1,e.cy+e.B);y++)for(let x=Math.max(0,Math.floor(e.cx-e.A));x<=Math.min(W-1,e.cx+e.A);x++){if(Math.hypot((x-e.cx)/e.A,(y-e.cy)/e.B)>.85)continue;const j=y*W+x;if(!near(j)&&Math.min(a[j*4],a[j*4+1],a[j*4+2])<110)c++}if(c<.01*Math.PI*e.A*e.B)continue}
+      hit++;
+      for(let y=Math.max(0,Math.floor(e.cy-e.B-4));y<=Math.min(H-1,e.cy+e.B+4);y++)for(let x=Math.max(0,Math.floor(e.cx-e.A-4));x<=Math.min(W-1,e.cx+e.A+4);x++){if(off(e,x,y)>3.5)continue;const j=y*W+x,c=sat(j);
+        // (its own colour and its pale edge; the lines it crosses keep theirs)
+        if(near(j)||c>8&&c<=50&&Math.min(a[j*4],a[j*4+1],a[j*4+2])>120)a[j*4]=a[j*4+1]=a[j*4+2]=255}}}
   if(!hit&&!paleHit)return img;
   ctx.putImageData(d,0,0);const out=new Image();out.src=c.toDataURL('image/png');await out.decode();return out;
 }
@@ -235,7 +334,7 @@ async function handle(file,label){
     el('given').hidden=false;el('givenSmiles').value='';
     let misses=0,err;
     // the drawing is read first: NC and CN labels joined at N make the nitriles of the candidates isocyanides
-    const readTrace=(zoom,even)=>{try{return readBrackets(readLabels(traceImage(work,zoom,even)))}catch{return null}};
+    const readTrace=(zoom,even,sharp)=>{try{const t=readBrackets(readLabels(traceImage(work,zoom,even,sharp)));if(t)t.zoom=zoom||1;return t}catch{return null}};
     lastTrace=readTrace(1);
     try{const c=cyanoLabels(lastTrace);ISO_HINT=c.nitrile?0:c.iso}catch{ISO_HINT=0}
     const add=r=>{if(!rows.some(m=>m.smiles===r.smiles))rows.push(r)};
@@ -273,13 +372,20 @@ async function handle(file,label){
     // A second, independent reading: the structure built from the lines and letters of the drawing alone.
     // It exists only when every mark beside the structure is accounted for (buildFromTrace).
     let built=null;
+    const tiny=Math.max(work.naturalWidth||work.width,work.naturalHeight||work.height)<=480;
     if(BUILT_AUTO)try{const {rd}=await ready;let b=buildFromTrace(lastTrace,rd);
       if(b&&lettersSwapped(rd,b.smiles,rows))b=null;
+      const doubt=c=>tiny&&smallDoubt(rd,c.smiles,rows);
+      if(b&&doubt(b))b=null;
       // (nothing built: the drawing is looked at once more, larger, for letters too small to be read)
-      for(const zoom of b?[]:[1.6,2.2]){const t=readTrace(zoom);if(!t)continue;const c=buildFromTrace(t,rd);if(c&&!lostInk(lastTrace,t)&&!lettersMissed(c.smiles,rows)){lastTrace=t;b=c;break}}
+      for(const zoom of b?[]:[1.6,2.2]){const t=readTrace(zoom);if(!t)continue;const c=buildFromTrace(t,rd);if(c&&!doubt(c)&&!lostInk(lastTrace,t)&&!lettersMissed(c.smiles,rows)){lastTrace=t;b=c;break}}
       // (lines that fade with their depth: read once more with all of them equally dark)
-      if(!b&&fadedLines(lastTrace))for(const zoom of [1.6,2.2]){const t=readTrace(zoom,true);if(!t)continue;const c=buildFromTrace(t,rd);if(c&&!lostInk(lastTrace,t)&&!lettersMissed(c.smiles,rows)){lastTrace=t;b=c;break}}
-      if(b){lastTrace.built=b;built=convertBuilt(rd,b);built.from=b.block;built.wavy=b.wavy;built.radicals=b.radicals}}catch{}
+      if(!b&&fadedLines(lastTrace))for(const zoom of [1.6,2.2]){const t=readTrace(zoom,true);if(!t)continue;const c=buildFromTrace(t,rd);if(c&&!doubt(c)&&!lostInk(lastTrace,t)&&!lettersMissed(c.smiles,rows)){lastTrace=t;b=c;break}}
+      // (a very small picture, whose enlarged strokes run into each other: read once more with them drawn together)
+      if(!b&&tiny)for(const zoom of [1,1.6]){const t=readTrace(zoom,false,true);if(!t)continue;const c=buildFromTrace(t,rd);if(c&&!doubt(c)&&!lostInk(lastTrace,t)&&!lettersMissed(c.smiles,rows)){lastTrace=t;b=c;break}}
+      if(b){lastTrace.built=b;built=convertBuilt(rd,b);raiseIndexes(built,lastTrace)}}catch{}
+    // (the structure built once more from the drawing at another size: the same down to its configuration)
+    const twice=()=>{const b=lastTrace?.built;if(!b)return false;return [1,1.6,2.2].some(z=>{if(Math.abs((lastTrace.zoom||1)-z)<.05)return false;const t=readTrace(z);if(!t)return false;try{return buildFromTrace(t,built.rd)?.smiles===b.smiles}catch{return false}})};
     ISO_HINT=0;
     if(!rows.length&&!built)throw err;
     const same=built?rows.findIndex(r=>genericKey(r)===genericKey(built)):-1,alone=built&&!rows.length;
@@ -328,14 +434,19 @@ async function handle(file,label){
       const k=rows.findIndex((r,i)=>i>0&&r.poses[4]?.whole&&flat(genericKey(r))===flat(genericKey(built)));
       if(k>0){rows.unshift(...rows.splice(k,1));builtNote='原図の線と文字から組み立てた構造と一致した候補を A にしました。'}}
     // the dot of a radical is read from the drawing only: the structure that has it comes first
-    if(built?.radicals&&same<0){rows=[built,...rows.filter(r=>r!==built)].slice(0,3);place(work,lastTrace)}
+    if((built?.radicals||built?.cation)&&same<0){rows=[built,...rows.filter(r=>r!==built)].slice(0,3);place(work,lastTrace)}
     // the built structure may be the row that follows the drawn wedges (added in place)
     if(built&&same<0&&!alone&&!rows.some(r=>genericKey(r)===genericKey(built))){
       // The readings disagree. When no recognized candidate can be laid on the drawing, the built structure comes first;
       // otherwise it is offered as one more candidate.
       // A candidate with the same atoms and bonds but more stereocentres than the built structure keeps its place: a wedge may have been missed.
       // (not when the drawing leaves the centre open with a wavy bond)
-      const fewer=!built.wavy&&rows.some(r=>moreCentres(r,built));
+      // (nor when every bond of those centres is surely a plain line)
+      const bare=x=>{const rd=built.rd;let m,q;try{m=rd.get_mol(x.replace(/@+/g,'').replace(/[\/\\]/g,''));if(!m||!m.is_valid())return null;const l=m.get_molblock().split('\n'),n=+l[3].slice(0,3),k=+l[3].slice(3,6);
+        for(let i=4+n;i<4+n+k;i++)l[i]=l[i].slice(0,6)+'  1'+l[i].slice(9);q=rd.get_mol(l.slice(0,4+n+k).concat('M  END').join('\n'));return q&&q.is_valid()?q.get_smiles():null}catch{return null}finally{m?.delete();q?.delete()}};
+      // (nor when that candidate goes against the wedges of the drawing and none lies on it)
+      const none=!rows.some(r=>r.poses[4]);
+      const fewer=!built.wavy&&rows.some(r=>r.traced!=='partial'&&moreCentres(r,built)&&!(none&&/^p[89]$/.test(r.traced||''))&&!((r.poses[4]?.undrawn?.length||0)>=centres(r.core)-centres(built.core)&&r===rows[0]));
       // (a candidate laid on the drawing with fewer atoms than the built structure leaves drawn atoms unexplained, while the
       // built structure accounts for every mark: it does not count as lying on the drawing)
       // (or one that differs from the built structure only by O, N or a halogen where that one has a bare end carbon: a letter that
@@ -347,18 +458,23 @@ async function handle(file,label){
         smi=x=>{let m;try{m=built.rd.get_mol(x);return m&&m.is_valid()?m.get_smiles():null}catch{return null}finally{m?.delete()}};
       const unread=r=>{const p=cut(genericKey(r)),q=cut(genericKey(built));if(!p||!q||p.n!==q.n||q.bare<=p.bare)return false;const a=smi(p.key);return !!a&&a===smi(q.key)};
       const atomsOf=x=>{const rd=built.rd;let m;try{m=rd.get_mol(x);return m&&m.is_valid()?parseInt(m.get_molblock().split('\n')[3].slice(0,3)):0}catch{return 0}finally{m?.delete()}};
-      const nb=atomsOf(genericKey(built)),onDrawing=r=>r.poses[4]&&(r.poses[4].whole||unread(r))&&!(nb&&atomsOf(genericKey(r))<nb);
+      const nb=atomsOf(genericKey(built)),onDrawing=r=>r.poses[4]&&(r.poses[4].whole||unread(r)&&r.traced!=='partial')&&!(nb&&atomsOf(genericKey(r))<nb);
       // A lies on the drawing with the same atoms and bonds but another configuration: the wedges read from the drawing decide
-      if(rows[0].poses[4]&&!fewer&&flat(genericKey(rows[0]))===flat(genericKey(built))){rows.unshift(built);rows.length=Math.min(rows.length,3);builtNote='原図のくさびから読み取った立体配置が認識モデルの候補と異なるため、原図の線と文字から組み立てた構造を候補 A にしました。'}
+      if(tiny&&!twice()&&rows[0].poses[4]&&flat(genericKey(rows[0]))===flat(genericKey(built))&&(/[\/\\]/.test(genericKey(rows[0]))||!/[\/\\]/.test(genericKey(built)))){/* (in a very small picture a wedge is not read surely enough to overrule A, unless a second look at another size reads the same) */}
+      else if(rows[0].poses[4]&&!fewer&&flat(genericKey(rows[0]))===flat(genericKey(built))){rows.unshift(built);rows.length=Math.min(rows.length,3);builtNote='原図のくさびから読み取った立体配置が認識モデルの候補と異なるため、原図の線と文字から組み立てた構造を候補 A にしました。'}
       else if(!fewer&&!rows.some(onDrawing)){rows.unshift(built);rows.length=Math.min(rows.length,3);builtNote='認識モデルの候補は原図の線に重ならないため、原図の線と文字から組み立てた構造を候補 A にしました。'}
       // A lies on the drawing on the same skeleton and formula, but with its double bonds or heteroatoms elsewhere (a ketone and a
       // C=C changing places): the double lines and letters read from the drawing decide
       else if(!fewer&&rows[0].poses[4]&&sameSkeleton(genericKey(rows[0]),genericKey(built))){rows.unshift(built);rows.length=Math.min(rows.length,3);builtNote='原図の二重結合と原子の位置が認識モデルの候補と異なるため、原図の線と文字から組み立てた構造を候補 A にしました。'}
       // A leaves out double bonds whose second lines are in the drawing
       else if(!fewer&&rows[0].poses[4]&&sameSkeleton(genericKey(rows[0]),genericKey(built),true)){rows.unshift(built);rows.length=Math.min(rows.length,3);builtNote='原図の二重結合と原子の位置が認識モデルの候補と異なるため、原図の線と文字から組み立てた構造を候補 A にしました。'}
+      // A has the same atoms and bonds, but three or more of its double bonds are not on the double lines of the drawing
+      else if(!fewer&&rows[0].poses[4]?.dblMiss>=3&&bare(genericKey(rows[0]))&&bare(genericKey(rows[0]))===bare(genericKey(built))){rows.unshift(built);rows.length=Math.min(rows.length,3);builtNote='原図の二重結合と原子の位置が認識モデルの候補と異なるため、原図の線と文字から組み立てた構造を候補 A にしました。'}
       // (not when candidate A already lies on every line of the drawing: the other reading adds only a doubtful choice)
       else if(rows.length<3&&!rows[0].poses[4]){rows.push(built);builtNote='原図の線と文字から組み立てた構造を候補 '+LETTERS[rows.length-1]+' に加えました。'}
       if(rows.includes(built))place(work,lastTrace,[built]);
+      // (built from a very small picture and not to be laid on it either: the recognized candidates stay as they were)
+      if(tiny&&rows[0]===built&&rows.length>1&&!built.poses[4]){rows.shift();rows.push(built);rows.length=Math.min(rows.length,3);builtNote=''}
     }
     // a ring drawn with one double bond fewer than candidate A has there (a cyclohexadiene, recognized as a benzene ring):
     // the structure as drawn comes first, with the configuration of A
@@ -375,11 +491,14 @@ async function handle(file,label){
         applyPose(r,f.block,0);r.mode=4;r.offset=0;
         const old=rows.findIndex(x=>genericKey(x)===genericKey(r));if(old>0)rows.splice(old,1);
         rows.unshift(r);rows.length=Math.min(rows.length,3);builtNote='原図の環の二重結合が認識モデルの候補と異なるため、原図どおりの構造を候補 A にしました。'}}catch{}
+    if(!builtNote&&rows[0]?.drawnStereo&&rows.includes(rows[0].alt)&&built&&flat(genericKey(rows[0]))===flat(genericKey(built)))builtNote='原図のくさびから読み取った立体配置が認識モデルの候補と異なるため、原図のとおりの立体配置を候補 A にしました。';
     builtInfo={built:built?built.smiles:null,same,note:builtNote};
     // a note that names a candidate by letter is dropped when the letters have moved
     if(builtNote&&rows.length>1)for(const r of rows)r.note=(rows[rows.length-1]===built?r.note||'':'')+builtNote;
     // (kept in the order that the letters follow: the ones on the drawing first)
     if(built)for(const r of rows)r.asBuilt=genericKey(r)===genericKey(built);
+    // (what the drawing leaves open goes with every row that has the built structure, also one kept from the recognition)
+    if(built)for(const r of rows)if(r.asBuilt&&r!==built)for(const k of ['openStereo','noEZ','unclear'])if(built[k])r[k]=built[k];
     if(fits(rows[0])){for(const r of rows)r.hide=!fits(r);rows.sort((a,b)=>!!a.hide-!!b.hide)}
     for(const r of rows)levelRow(r);
     show(0);
@@ -392,6 +511,22 @@ async function handle(file,label){
     if(!rows.length&&ready)ready.catch(()=>ready=undefined);
   }finally{ISO_HINT=0;lock(false)}
 }
+// The number of R1 and the small t of tBu, raised or lowered as in the drawing
+function raiseIndexes(r,t){
+  if(!t||!r?.style||r.style.raised||!/R[1-9]|[tisn](Bu|Pr)/.test(r.cdxml.replace(/<[^>]*>/g,''))&&!(t.labels||[]).some(l=>/[tisn](Bu|Pr)/.test(l.text||'')))return;const style=r.style;let m=null;
+  try{r.style={...style,raised:indexHeights(t)};m=r.rd.get_mol(r.block);Object.assign(r,outputs(r.rd,r.block,m,r.core,r.hcl,r.style))}catch{r.style=style}finally{m?.delete()}}
+// The structure built from a very small picture is not to be trusted where the double lines have run together: a recognized candidate
+// has the same atoms and bonds with three double bonds more (a ring without its own), or none has its cumulated ones; nor where the noise of the picture was read as
+// lines, many more atoms than any candidate has
+function smallDoubt(rd,x,rows){
+  const of=x=>{let m,q;try{m=rd.get_mol(x.replace(/@+/g,'').replace(/[\/\\]/g,''));if(!m||!m.is_valid())return null;const l=m.get_molblock().split('\n'),n=+l[3].slice(0,3),k=+l[3].slice(3,6),deg=Array(n).fill(0);let pi=0;
+      for(let i=4+n;i<4+n+k;i++){const v=+l[i].slice(6,9)-1;if(v>0){pi+=v;for(const c of [0,3])deg[+l[i].slice(c,c+3)-1]+=v===1?1:0}l[i]=l[i].slice(0,6)+'  1'+l[i].slice(9)}
+      q=rd.get_mol(l.slice(0,4+n+k).concat('M  END').join('\n'));const el=l.slice(4,4+n).map(r=>r.slice(31,34).trim());let w,anon=null;try{w=rd.get_mol(l.slice(0,4+n+k).map((r,i)=>i>3&&i<4+n?r.slice(0,31)+'C   0  0  0  0  0  0  0  0  0  0  0  0':r).concat('M  END').join('\n'));anon=w&&w.is_valid()?w.get_smiles():null}catch{}finally{w?.delete()}
+      return {n,pi,anon,het:el.filter(e=>/^(N|O|S|F|Cl|Br|I|P)$/.test(e)).length,cum:deg.filter((d,i)=>d>1&&l[4+i].slice(31,34).trim()==='C').length,bare:q&&q.is_valid()?q.get_smiles():null}}catch{return null}finally{m?.delete();q?.delete()}};
+  const b=of(x),R=rows.map(r=>of(genericKey(r))).filter(Boolean);if(!b||!R.length)return false;
+  // (nor where a letter ran into its lines: the same skeleton, with a carbon or an open end where a candidate has N, O, S or F)
+  if(R.some(r=>r.n===b.n&&r.anon&&r.anon===b.anon&&r.het>b.het)||/\[N\+\]/.test(genericKey(rows[0]))&&!/\[N\+\]/.test(x)&&R[0].het>b.het&&b.n>R[0].n&&b.n<R[0].n+3)return true;
+  return R.some(r=>r.bare&&r.bare===b.bare&&r.pi>b.pi+2)||R.every(r=>r.cum<b.cum)||R.every(r=>b.n>3*r.n)}
 // How far, in degrees, the bonds outside the group labels are turned against each other between the regular layout and the drawn one.
 function bondTurn(a,b,groups){
   try{const A=alignBlock(a,b).split('\n'),B=b.split('\n'),na=+B[3].slice(0,3),nb=+B[3].slice(3,6),xy=(l,i)=>[+l[3+i].slice(0,10),+l[3+i].slice(10,20)],inner=new Set((groups||[]).flatMap(k=>k.atoms.slice(1).map(i=>i+1)));let lo=1e9,hi=-1e9;
@@ -443,12 +578,13 @@ function place(work,traced,only,given){
     // the brackets of the drawing, on the atoms where they stand (they replace the one named by the recognizer);
     // a structure that cannot carry them is not the drawing
     if(traced?.brk&&pose){const b=drawnBrackets(r,pose,traced);if(b)r.style={...r.style,bracket:b};else{pose=null;poseWhy='bracket'}}
+    // (the + of a carbocation is drawn, and the structure has no charge)
+    if(pose&&traced&&!/[+]/.test((r.smi||'')+genericKey(r))&&carbonSign(traced)){pose=null;poseWhy='sign'}
     // R1, R2 and R3 in each other's places (two of them on one carbon, or read in another order): numbered as in the drawing
     if(pose?.named?.size>1&&r.style.generic){const G=r.style.generic,ks=[...pose.named.keys()].filter(k=>G.has(k)),bag=f=>ks.map(f).sort().join();
       if(ks.some(k=>G.get(k)!==pose.named.get(k))&&bag(k=>G.get(k))===bag(k=>pose.named.get(k)))r.style={...r.style,generic:new Map([...G].map(([k,v])=>[k,ks.includes(k)?pose.named.get(k):v]))}}
     // the number of R1 raised or lowered as in the drawing
-    if(!given&&traced&&!r.style.raised&&/R[1-9]/.test(r.cdxml.replace(/<[^>]*>/g,''))){const style=r.style;let m=null;
-      try{r.style={...style,raised:indexHeights(traced)};m=r.rd.get_mol(r.block);Object.assign(r,outputs(r.rd,r.block,m,r.core,r.hcl,r.style))}catch{r.style=style}finally{m?.delete()}}
+    if(!given)raiseIndexes(r,traced);
     // how the drawing was followed (for checking): the pose, or why none was found
     r.traced=pose?(poseGhosts?'partial':'pose'):(typeof poseWhy==='string'?poseWhy:'');
     // Wedges drawn against the candidate at one or two centres: the structure as drawn is put before the candidate
@@ -553,7 +689,8 @@ function fewerDoubles(r,block,t){
     if(two&&!seen)return null}
   const single=[],l=A.l.slice();A.bonds.forEach((x,k)=>{if(to.has(x[0])&&to.has(x[1])&&order(x)!==2)single.push(k);if(to.has(x[0])&&to.has(x[1]))l[4+A.na+k]=l[4+A.na+k].slice(0,6)+String(order(x)).padStart(3)+l[4+A.na+k].slice(9)});
   let m;try{m=r.rd.get_mol(l.join('\n'));if(!m||!m.is_valid())return null;const s=heavySmiles(r.rd,m);return (s.match(/@+/g)||[]).length===(r.core.match(/@+/g)||[]).length?{core:s,block:l.join('\n'),single,lost}:null}catch{return null}finally{m?.delete()}}
-function convertBuilt(rd,b){const old=GENERIC;GENERIC=b.generic||new Map();try{return convert(rd,b.smiles)}finally{GENERIC=old}}
+function convertBuilt(rd,b){const old=GENERIC;GENERIC=b.generic||new Map();try{return Object.assign(convert(rd,b.smiles),{from:b.block},...['wavy','openStereo','noEZ','unclear','radicals','cation'].map(k=>({[k]:b[k]})))}finally{GENERIC=old}}
+// (with what the drawing leaves open, for every way a built structure becomes a candidate)
 // Candidates with generic groups are compared by the texts of the groups, not by the order they were numbered in:
 // the SMILES with each R atom marked by its text (as an isotope number, the same for the same text)
 const GENERIC_IDS=new Map(),GENERIC_KEYS=new Map();
@@ -569,7 +706,7 @@ function coreKey(r){
 // A structure given as SMILES replaces the recognized candidates and is posed on the same image.
 // (built: the structure built from the drawing, which may carry generic groups)
 async function fromSmiles(built=null){
-  const smi=built?built.smiles:el('givenSmiles').value.trim();
+  const smi=built?built.smiles:heavyD(el('givenSmiles').value.trim());
   if(busy||panel.open||!lastWork)return;
   if(!smi||/[\s<>|{}]/.test(smi)||!built&&smi.includes('*')||smi.length>2000){status('SMILES を1つだけ入力してください。',true);return}
   lock(true);status('入力した SMILES を原図に揃えています。');
@@ -594,7 +731,7 @@ el('traceBuild').onclick=async()=>{
   const {rd}=await (ready??=start());
   let b=null;try{b=buildFromTrace(lastTrace,rd)}catch{}
   if(!b){status('原図の線と文字から構造を組み立てられませんでした。',true);return}
-  el('givenSmiles').value=b.smiles;
+  el('givenSmiles').value=lightD(b.smiles);
   if(await fromSmiles(b))status('原図の線と文字から組み立てた構造を表示しています（試作）。');
 };
 // The field starts from the candidate on display so that a misread part can be corrected.
