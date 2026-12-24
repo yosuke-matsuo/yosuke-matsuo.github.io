@@ -4,7 +4,8 @@ usage: python3 _dev/snap2cdxml_publish.py <staged snap2cdxml dir> <version, e.g.
 
 The model file is split into two scripts (each under 50 MB): the first keeps the tokens and the
 encoder graph ("read"), the second adds the decoder graph ("write"). engine.js checks the SHA-256
-of both decoded graphs before use. Script URLs get ?v=<version>.
+of both decoded graphs before use. Script URLs get ?v=<version>; the large files get a hash of their
+content instead, so that a new version does not download them again when they have not changed.
 """
 import base64
 import hashlib
@@ -49,6 +50,10 @@ if old not in n:
 notice.write_text(n.replace(old, 'embedded in assets/molparser-mobile-v2.js and\nassets/molparser-mobile-v2-write.js are'),
                   encoding='utf8')
 
+# the files that rarely change are named by their content
+LARGE = ('data.js', 'molparser-mobile-v2.js', 'molparser-mobile-v2-write.js', 'rdkit.js', 'samples.js')
+tags = {n: 'c' + hashlib.sha256((out / 'assets' / n).read_bytes()).hexdigest()[:10] for n in LARGE}
+
 # the Japanese page and the English page use the same assets
 for name, up in (('index.html', ''), ('en/index.html', '../')):
     page = out / name
@@ -57,7 +62,7 @@ for name, up in (('index.html', ''), ('en/index.html', '../')):
     if h.count(tag) != 1:
         raise SystemExit('model script tag not found: ' + name)
     h = h.replace(tag, tag + f'<script defer src="{up}assets/molparser-mobile-v2-write.js"></script>')
-    h = re.sub(rf'src="{re.escape(up)}assets/([a-z0-9-]+\.js)"', lambda m: f'src="{up}assets/{m.group(1)}?v={version}"', h)
+    h = re.sub(rf'src="{re.escape(up)}assets/([a-z0-9-]+\.js)"', lambda m: f'src="{up}assets/{m.group(1)}?v={tags.get(m.group(1), version)}"', h)
     h = re.sub(r'\?v=\d{8}-\d+', '?v=' + version, h)
     page.write_text(h, encoding='utf8')
 

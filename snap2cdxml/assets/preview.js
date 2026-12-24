@@ -29,7 +29,7 @@ function acsPreview(xml,highlight=[]){
   if(!a||!b)fail('結合の端点を確認できませんでした。');
   const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);
   if(len<.001)fail('原子が重なっています。');
-  const edge={a,b,len,u:dx/len,v:dy/len,order:/^(dative|1\.5)$/.test(e.getAttribute('Order'))?1:read(e,'Order',1),display:end?e.getAttribute('Display').replace('End','Begin'):e.getAttribute('Display'),pos:e.getAttribute('DoublePosition')};
+  const edge={a,b,len,u:dx/len,v:dy/len,order:/^(dative|1\.5)$/.test(e.getAttribute('Order'))?1:read(e,'Order',1),display:end?e.getAttribute('Display').replace('End','Begin'):e.getAttribute('Display'),pos:e.getAttribute('DoublePosition'),soft:e.getAttribute('Display2')==='Dash'};
   edges.push(edge);a.adj.push(b);b.adj.push(a);
  }
  const elements={1:'H',5:'B',6:'C',7:'N',8:'O',9:'F',14:'Si',15:'P',16:'S',17:'Cl',34:'Se',35:'Br',53:'I'};
@@ -48,7 +48,7 @@ function acsPreview(xml,highlight=[]){
    const k=[...t].findIndex((_,i)=>a.ups?.has(index+i));return k<0||t.length===1?[{0:t,index}]:[{0:t.slice(0,k),index},{0:t[k],index:index+k},{0:t.slice(k+1),index:index+k+1}].filter(q=>q[0])});
   const chunks=pieces.map(({0:t,index})=>{
    if(a.ups?.has(index)){const size=a.font*.72;if(t==='-')t='\u2212';return {t,sup:true,it:a.ups.get(index),size,w:tw(t,size)}}
-   const sub=/^\d+$/.test(t),size=a.font*(sub?.72:1),it=/^[tisn]$/.test(t);
+   const sub=/^\d+$/.test(t)&&!(index===0&&/^\d-[A-Z]/.test(body)),size=a.font*(sub?.72:1),it=/^[tisn]$/.test(t);
    return {t,sub,it,size,w:tw(t,size)};
   });
   if(tail){const t=tail.replace(/-/g,'\u2212'),size=a.font*.72;chunks.push({t,sup:true,size,w:tw(t,size)})}
@@ -81,6 +81,10 @@ function acsPreview(xml,highlight=[]){
  // the circle in an aromatic ring
  for(const e of root.querySelectorAll('page > graphic[GraphicType="Oval"]')){const g=n=>e.getAttribute(n).trim().split(/\s+/).map(Number),[x,y]=g('Center3D'),[a,b]=g('MajorAxisEnd3D'),[c,d]=g('MinorAxisEnd3D');
    shapes.push('<ellipse cx="'+f(x)+'" cy="'+f(y)+'" rx="'+f(Math.hypot(a-x,b-y))+'" ry="'+f(Math.hypot(c-x,d-y))+'" transform="rotate('+f(Math.atan2(b-y,a-x)*180/Math.PI)+' '+f(x)+' '+f(y)+')" fill="none" stroke-width="'+width+'"/>')}
+ // the arcs between two atoms
+ for(const e of root.querySelectorAll('page > curve')){const v=e.getAttribute('CurvePoints').trim().split(/\s+/).map(Number);if(v.length<12||v.length%6)continue;let d='M'+f(v[2])+','+f(v[3]);
+   for(let i=6;i<v.length;i+=6)d+=' C'+[v[i-2],v[i-1],v[i],v[i+1],v[i+2],v[i+3]].map(f).join(',');shapes.push('<path d="'+d+'" fill="none" stroke-width="'+width+'"/>');
+   for(let i=2;i<v.length;i+=6)bound(v[i],v[i+1],0,0)}
  // plain lines on the page (the bracket of a charged complex)
  for(const e of root.querySelectorAll('page > graphic[GraphicType="Line"]')){const [x1,y1,x2,y2]=e.getAttribute('BoundingBox').trim().split(/\s+/).map(Number);
    shapes.push('<path d="M'+f(x1)+','+f(y1)+' L'+f(x2)+','+f(y2)+'" stroke-width="'+width+'"/>');bound(Math.min(x1,x2),Math.min(y1,y2),Math.abs(x1-x2),Math.abs(y1-y2))}
@@ -218,7 +222,10 @@ function acsPreview(xml,highlight=[]){
     }
   }else if(order===3){
     for(let o=-1;o<=1;o++)line(start,o*gap,end,o*gap);
-  }else line(start,0,end,0);
+  }else{line(start,0,end,0);
+    // the dashed line along the inside of a delocalised bond: short dashes beside the bond, clear of the next bonds
+    if(e.soft){const sd=e.pos==='Right'?-1:1,s0=start+(a.s?0:gap*.75),l0=end-(b.s?0:gap*.75)-s0,num=Math.max(2,Math.round((l0/1.7+1)/2)),l=l0/(2*num-1);
+      for(let i=0;i<num;i++)line(s0+2*i*l,sd*gap,s0+(2*i+1)*l,sd*gap)}}
  }
  // an attachment point: a wavy line across the end of its bond
  for(const a of atoms){if(!a.ecp||a.adj.length!==1)continue;const o=a.adj[0],l=Math.hypot(o.x-a.x,o.y-a.y),u=-(o.y-a.y)/l,v=(o.x-a.x)/l,n=8,r=length*.9/n/2,gx=(a.x-o.x)/l*(r+width+1.3),gy=(a.y-o.y)/l*(r+width+1.3);
@@ -232,6 +239,9 @@ function acsPreview(xml,highlight=[]){
      else shapes.push('<path d="M'+f(x1)+','+f(y1)+' Q'+f(cx)+','+f(cy)+' '+f(x2)+','+f(y2)+'" stroke-width="'+width+'"/>');bound(Math.min(x1,x2,cx),Math.min(y1,y2,cy),Math.abs(x1-x2)+5,Math.abs(y1-y2)+5);
      if(!last||mx>last.mx)last={mx,x:y1>y2?x1:x2,y:Math.max(y1,y2)}}
    const text=g.getAttribute('RepeatCount')||g.getAttribute('SRULabel')||'';
+   // (a bond that runs down past the foot of the bracket: the label goes below it)
+   if(last&&text){const w=tw(text,7.5),hit=y=>atoms.some(p=>p.adj.some(q=>{for(let k=0;k<=24;k++){const u=p.x+(q.x-p.x)*k/24,v=p.y+(q.y-p.y)*k/24;if(u>last.x+1.5&&u<last.x+3.5+w&&v>y-6.6&&v<y+1)return true}return false}));
+     for(let k=0;k<18&&hit(last.y+3.5);k++)last.y+=.5}
    if(last&&text){labels.push('<text x="'+f(last.x+2.5)+'" y="'+f(last.y+3.5)+'" font-size="7.5">'+esc(text)+'</text>');bound(last.x+2.5,last.y-4,tw(text,7.5),8)}}
  for(const i of highlight){
    const a=atoms[i];if(!a)continue;

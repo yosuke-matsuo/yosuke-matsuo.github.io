@@ -5,10 +5,11 @@
 const EDIT_ELEMENTS=['C','H','N','O','S','P','F','Cl','Br','I','Si','B'];
 const EDIT_SYMBOLS={1:'H',5:'B',6:'C',7:'N',8:'O',9:'F',14:'Si',15:'P',16:'S',17:'Cl',34:'Se',35:'Br',53:'I',115:'Mc'};
 function editModel(r){
- const g=parseBlock(r.block),n=g.points.length,st=r.style||{},generic=st.generic||GENERIC,chg=new Map(),rad=new Set();
+ const g=parseBlock(r.block),n=g.points.length,st=r.style||{},generic=st.generic||GENERIC,chg=new Map(),rad=new Set(),iso=new Map();
  for(const s of g.l)if(s.startsWith('M  CHG')){const f=s.slice(9).trim().split(/\s+/).map(Number);for(let k=0;k+1<f.length;k+=2)chg.set(f[k]-1,f[k+1])}
  for(const s of g.l)if(s.startsWith('M  RAD')){const f=s.slice(9).trim().split(/\s+/).map(Number);for(let k=0;k+1<f.length;k+=2)if(f[k+1]===2)rad.add(f[k]-1)}
- const atoms=g.types.map((s,k)=>({s,c:chg.get(k)||0,gen:s==='R'?generic.get(+g.l[4+k].slice(34).trim().split(/\s+/)[9])||'R':null,k,...(rad.has(k)?{r:1}:{})}));
+ for(const s of g.l)if(s.startsWith('M  ISO')){const f=s.slice(9).trim().split(/\s+/).map(Number);for(let k=0;k+1<f.length;k+=2)iso.set(f[k]-1,f[k+1])}
+ const atoms=g.types.map((s,k)=>({s,c:chg.get(k)||0,gen:s==='R'?generic.get(+g.l[4+k].slice(34).trim().split(/\s+/)[9])||'R':null,k,...(rad.has(k)?{r:1}:{}),...(iso.has(k)?{iso:iso.get(k)}:{})}));
  const wavy=(a,b)=>(st.wavy||[]).some(([p,q])=>p===a&&q===b||p===b&&q===a);
  const bonds=g.bonds.map(([a,b],k)=>{const d=+g.l[4+n+k].slice(9,12),o=g.order[k];return {a,b,o,st:d===1||d===6?d:0,w:o===1&&wavy(a,b),k}});
  const shown=labelGroups(st),groups=(st.groups||[]).map(x=>{const G={g:x,atoms:x.atoms.map(i=>atoms[i]),shown:shown.includes(x)};G.atoms.forEach(a=>a.grp=G);return G});
@@ -20,8 +21,8 @@ const editKey=m=>JSON.stringify([m.atoms.map(a=>[a.s,a.c,a.gen,a.r?1:0]),m.bonds
 function editTouch(m,i,element=false){
  const a=m.atoms[i],drop=G=>{if(!G)return;G.atoms.forEach(x=>delete x.grp);m.groups.splice(m.groups.indexOf(G),1)};
  a.t=true;drop(a.grp);
- // (another element or label: the dot of a radical goes with the old one)
- if(element)delete a.r;
+ // (another element or label: the dot of a radical and the mass number go with the old one)
+ if(element){delete a.r;delete a.iso}
  if(element)for(const b of m.bonds)if(b.a===i||b.b===i){const G=m.atoms[b.a===i?b.b:b.a].grp;if(G)drop(G)}
 }
 // A label typed for an atom: an element, a generic group (R1, X) or an abbreviation the app can expand (OMe, Ph).
@@ -42,7 +43,7 @@ function editGroup(rd,m,p,i,{name,rev,frag}){
  try{
    t=rd.get_mol('*'+frag);if(!t||!t.is_valid())fail('この略号には対応していません。');
    const info=JSON.parse(t.get_json()).molecules[0],T=parseBlock(t.get_molblock()).points,at=nb[0].a===i?nb[0].b:nb[0].a;
-   const set=(a,x)=>{a.s=EDIT_SYMBOLS[x.z??6];a.c=x.chg||0;a.gen=null;delete a.r};
+   const set=(a,x)=>{a.s=EDIT_SYMBOLS[x.z??6];a.c=x.chg||0;a.gen=null;delete a.r;delete a.iso};
    if(!EDIT_SYMBOLS[info.atoms[1].z??6])fail('この略号には対応していません。');
    editTouch(m,i);set(m.atoms[i],info.atoms[1]);
    if(info.atoms.length===2)return;
@@ -73,6 +74,7 @@ function editBlock(m,p){
  for(let k=0;k<charged.length;k+=8){const part=charged.slice(k,k+8);chg.push('M  CHG'+f3(part.length)+part.map(([i,c])=>' '+f3(i)+' '+f3(c)).join(''))}
  // (an atom that a new bond has filled is no radical any more)
  for(const i of editRadicals(m))chg.push('M  RAD  1 '+f3(i+1)+'   2');
+ m.atoms.forEach((a,i)=>{if(a.iso&&!a.gen)chg.push('M  ISO  1 '+f3(i+1)+' '+f3(a.iso))});
  return {block:['','  Snap2CDXML','',f3(atoms.length)+f3(bonds.length)+'  0  0  0  0  0  0  0  0999 V2000',...atoms,...bonds,...chg,'M  END',''].join('\n'),generic};
 }
 // The first atom with more bonds than its element takes (to point at it; RDKit decides whether the structure is valid)
@@ -123,7 +125,7 @@ function editedRow(old,m,p){
    const bks=bracketList(st.bracket).map(stay).filter(Boolean),bracket=bks.length?{...bks[0],also:bks.slice(1)}:null;
    // (the charge written once for the whole ion stays when the charges are as before)
    const charges=x=>(x.match(/[+-]\d*\]/g)||[]).sort().join(),overall=st.overall&&charges(core)===charges(old.core)?{...st.overall,at:null}:null;
-   const style={...st,...pose,bracket,overall,behind:pairs(st.behind),groups,generic,labs:byAtom(st.labs),hdir:byAtom(st.hdir),dbl,
+   const style={...st,...pose,bracket,overall,behind:pairs(st.behind),arcs:(st.arcs||[]).filter(([a,b])=>ix.has(a)&&ix.has(b)).map(([a,b,...x])=>[ix.get(a),ix.get(b),...x]),groups,generic,labs:byAtom(st.labs),hdir:byAtom(st.hdir),dbl,
      abbr:added&&st.abbr==='full'?'':st.abbr,auto:kept.map((_,i)=>i).filter(i=>m.groups[i].shown)};
    const out=outputs(rd,block,mol,core,old.hcl,style);
    // (the counterions written after the structure carry their own charges)
