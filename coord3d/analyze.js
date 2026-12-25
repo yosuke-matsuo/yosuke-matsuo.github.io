@@ -1,6 +1,6 @@
 // Composition, molecular weight, bonds from distances, and checks of a structure read by parse.js.
-import { SYMBOLS, covalentRadius, BOND_TOLERANCE, BOHR } from './elements.js?v=20261225-2';
-import { ATOMIC_WEIGHTS } from './atomic-weights.js?v=20261225-2';
+import { SYMBOLS, covalentRadius, BOND_TOLERANCE, BOHR } from './elements.js?v=20261225-3';
+import { ATOMIC_WEIGHTS } from './atomic-weights.js?v=20261225-3';
 
 const ROUNDING = 1e-6; // angstrom: a distance at the limit is the same wherever the molecule is placed
 export const CLOSE_LIMIT = 0.5; // angstrom: two atoms closer than this are reported
@@ -105,11 +105,19 @@ export function molecularWeight(atoms) {
 
 export const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.zc - b.zc);
 
+// Bonds between two light atoms that are longer than 1.2 x (sum of the covalent radii), with the longest one in angstrom.
+// H-H: the radius of H (0.31 A) puts the limit at 0.744 A, hardly above H2 (0.741 A); H2 from most calculations (0.745 to
+// 0.77 A) and an H2 ligand on a metal (0.8 to 1.0 A) are longer, the H atoms of a dihydride are 1.5 A or more apart.
+// F-F: 1.41 A in F2 (1.24 x). F-H: 1.14 A in the hydrogen difluoride ion F-H-F- (1.30 x), 1.5 A or more in a hydrogen bond.
+// Only when neither atom is bonded to a nonmetal other than these two elements: an H on C and an F on C as near as this are two
+// parts of a structure that was read or built wrongly.
+const LONG_PAIRS = new Map([['1-1', 1.0], ['1-9', 1.2], ['9-9', 1.5]]);
+
 // Pairs of atoms [i, j] (i < j) drawn as bonds: distance <= 1.2 x (sum of the covalent radii). Such pairs with a metal
 // of IONIC or RARE_EARTHS are contacts (with the atoms of DONORS only), returned separately, as are pairs closer than CLOSE_LIMIT. Uses a grid, so large structures
 // stay fast.
 export function findBonds(atoms) {
-  const bonds = [], contacts = [], others = [], close = [], cell = 2 * 2.6 * BOND_TOLERANCE, grid = new Map();
+  const bonds = [], contacts = [], others = [], close = [], long = [], cell = 2 * 2.6 * BOND_TOLERANCE, grid = new Map();
   const key = (x, y, z) => `${x},${y},${z}`, at = v => Math.floor(v / cell);
   atoms.forEach((a, i) => { const k = key(at(a.x), at(a.y), at(a.zc)); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(i); });
   atoms.forEach((a, i) => {
@@ -126,67 +134,138 @@ export function findBonds(atoms) {
           if (!ionic) bonds.push([i, j]);
           else if (DONORS.has(isCation(a.z) ? atoms[j].z : a.z)) contacts.push([i, j]);
           else others.push([i, j]);
-        }
+        } else if (d <= 1.5 && d <= (LONG_PAIRS.get(a.z < atoms[j].z ? `${a.z}-${atoms[j].z}` : `${atoms[j].z}-${a.z}`) ?? 0) + ROUNDING) long.push([i, j]);
       }
     }
   });
+  if (long.length) {
+    // (the nonmetals each atom is bonded to)
+    const on = new Map();
+    for (const [i, j] of bonds) for (const [p, q] of [[i, j], [j, i]]) if (NONMETALS.has(atoms[q].z)) on.set(p, [...on.get(p) || [], atoms[q].z]);
+    bonds.push(...long.filter(([i, j]) => ![...on.get(i) || [], ...on.get(j) || []].some(z => z !== atoms[i].z && z !== atoms[j].z)));
+  }
   if (others.some(([i, j]) => HEAVY_DONORS.has(atoms[i].z) || HEAVY_DONORS.has(atoms[j].z))) {
     const n = atoms.map(() => 0);
     for (const [i, j] of bonds) { if (NONMETALS.has(atoms[j].z)) n[i]++; if (NONMETALS.has(atoms[i].z)) n[j]++; }
     for (let k = others.length - 1; k >= 0; k--) { const [i, j] = others[k], x = isCation(atoms[i].z) ? j : i; if (HEAVY_DONORS.has(atoms[x].z) && n[x] <= 3) contacts.push(...others.splice(k, 1)); }
   }
-  // (a cation with no such atom near it is bound to what there is: Lu-Re, La-B or Yb-Si without other ligands)
+  // (a cation with no such atom near it is bound to what there is: Lu-Re, La-B or Yb-Si without other ligands. With other ligands,
+  // it is bound to an atom at most DIRECT_LIMIT away with at most three bonds to nonmetals that no third atom holds near it: Li-B of
+  // a boryllithium, Mg-Mg)
   if (others.length) {
-    const has = new Set(contacts.flat());
-    contacts.push(...others.filter(([i, j]) => !(isCation(atoms[i].z) && isCation(atoms[j].z)) && !has.has(isCation(atoms[i].z) ? i : j)));
+    const has = new Set(contacts.flat()), at = new Map(); for (const [i, j] of [...bonds, ...contacts]) for (const [p, q] of [[i, j], [j, i]]) { if (!at.has(p)) at.set(p, new Set()); at.get(p).add(q); }
+    const around = i => [...at.get(i) || []], full = i => around(i).filter(k => NONMETALS.has(atoms[k].z) && !(atoms[k].z === 5 && atoms[i].z === 5)).length > 3;
+    const direct = (i, j) => { const r = ratioOf(atoms, i, j); return r <= DIRECT_LIMIT && r >= DIRECT_LEAST && !full(i) && !full(j) && !around(i).some(k => at.get(j)?.has(k)); };
+    contacts.push(...others.filter(([i, j]) => (!(isCation(atoms[i].z) && isCation(atoms[j].z)) && !has.has(isCation(atoms[i].z) ? i : j)) || direct(i, j)));
   }
   // rings first, from all contacts (the N of an azine ring is nearer than its C), then the contacts through donors
   const near = contacts.length ? withDonors(atoms, bonds, contacts) : contacts;
   const kept = near.length ? throughDonor(atoms, bonds, near, ringContacts(atoms, bonds, near)) : near;
   const order = (p, q) => p[0] - q[0] || p[1] - q[1];
-  return { bonds: withoutSaturated(atoms, withoutBridged(atoms, bonds)).sort(order), contacts: kept.sort(order), close: close.sort(order) };
+  const lines = atMetals(atoms, bonds);
+  return { bonds: lines.bonds.sort(order), contacts: [...kept, ...lines.weak].sort(order), close: close.sort(order) };
+}
+const DIRECT_LIMIT = 1.1, DIRECT_LEAST = 0.8; // (nearer ones overlap: a structure read wrongly)
+const ratioOf = (atoms, i, j) => distance(atoms[i], atoms[j]) / (covalentRadius(atoms[i].z) + covalentRadius(atoms[j].z));
+
+// The lines at the metals (and at Ge, As, B, ...) among the pairs within BOND_TOLERANCE: { bonds, weak }. The pairs that are only held
+// near each other by the atoms between them are left out (the four functions below), and weak, drawn dashed like the contacts of
+// a cation, are
+// - two transition metals farther apart than WEAK_METALS x (sum of the covalent radii): Au...Au 3.05 A, Pd...Pd 3.1 A between two
+//   flat complexes, also the long and weak Cr-Cr bond of Cp2Cr2(CO)6, 3.28 A; the distance alone does not tell a bond from a
+//   contact there (In, Tl, Sn, ... are drawn bonded: the edges of a cluster such as Sn9 4- are as long),
+// - a metal and an H that keeps its bond to C, Si, N, ... (at most NORMAL x the sum) and is farther than the sum: an agostic C-H
+//   (Ir...H 1.8 to 2.0 A, C-H 1.12 A). The H of a hydride or of B-H-M is bonded, and so is an H on its way between two atoms.
+const WEAK_METALS = 1.1, NORMAL = 1.08;
+function atMetals(atoms, bonds) {
+  const metal = i => !NONMETALS.has(atoms[i].z);
+  if (!atoms.some((a, i) => metal(i) || RING_METALS.has(a.z)) && !bonds.some(([i, j]) => P_BLOCK.has(atoms[i].z) && P_BLOCK.has(atoms[j].z))) return { bonds, weak: [] };
+  const near = atoms.map(() => new Set()), ratio = (i, j) => ratioOf(atoms, i, j);
+  for (const [i, j] of bonds) { near[i].add(j); near[j].add(i); }
+  const at = { atoms, bonds, near, ratio, metal }, drop = new Set([...bridgedPairs(at), ...saturatedAtoms(at), ...behindDonors(at)]), weak = ringsUnder(at);
+  const kept = bonds.filter(p => {
+    if (drop.has(p)) return false;
+    const [i, j] = p, m = metal(i) ? i : metal(j) ? j : -1, x = m === i ? j : i;
+    if (m < 0 || (metal(x) ? P_BLOCK.has(atoms[i].z) || P_BLOCK.has(atoms[j].z) || ratio(i, j) <= WEAK_METALS + ROUNDING : atoms[x].z !== 1 || ratio(i, j) <= 1 || ![...near[x]].some(k => !metal(k) && atoms[k].z !== 1 && atoms[k].z !== 5 && ratio(k, x) <= NORMAL))) return true;
+    weak.push(p); return false;
+  });
+  return { bonds: kept, weak };
 }
 
-// Two metals held by a bridging atom with lone pairs (Mo-F-Mo, Pd-Cl-Pd, Cu-O-Cu) and farther apart than 1.1 x (sum of the
-// covalent radii) are not drawn as bonded (Mo...Mo 3.53 A in a Mo2(mu-F)2 ring): the bridge explains the distance. Metals
-// without such a bridge are drawn up to BOND_TOLERANCE (the long Cr-Cr bond of Cp2Cr2(CO)6, 3.28 A).
-const BRIDGED_HEAVY = new Set([32, 50, 51, 82, 83]);
+// Two metals held by a bridging atom with lone pairs (Mo-F-Mo, Pd-Cl-Pd, Cu-O-Cu) and farther apart than BRIDGE_LIMIT x (sum of
+// the covalent radii) are not drawn as bonded (Mo...Mo 3.53 A in a Mo2(mu-F)2 ring): the bridge explains the distance.
+const BRIDGED_HEAVY = new Set([32, 50, 51, 82, 83]), P_BLOCK = new Set([5, 13, 14, 15, 16, 31, 32, 33, 34, 49, 50, 51, 52, 81, 82, 83]), GROUP_13 = new Set([4, 5, 13, 31, 49]);
 const BRIDGE_LIMIT = 1.1, BRIDGES = new Set([7, 8, 9, 15, 16, 17, 33, 34, 35, 52, 53]);
-function withoutBridged(atoms, bonds) {
-  const isMetal = i => !NONMETALS.has(atoms[i].z);
-  const long = bonds.filter(([i, j]) => distance(atoms[i], atoms[j]) > BRIDGE_LIMIT * (covalentRadius(atoms[i].z) + covalentRadius(atoms[j].z)) + ROUNDING);
-  const far = long.filter(([i, j]) => isMetal(i) && isMetal(j)), heavy = long.filter(([i, j]) => BRIDGED_HEAVY.has(atoms[i].z) && BRIDGED_HEAVY.has(atoms[j].z));
-  if (!far.length && !heavy.length) return bonds;
-  const bridges = new Map();
-  for (const [i, j] of bonds) for (const [m, b] of [[i, j], [j, i]]) if (isMetal(m) && BRIDGES.has(atoms[b].z)) { if (!bridges.has(m)) bridges.set(m, new Set()); bridges.get(m).add(b); }
-  const drop = new Set(far.filter(([i, j]) => [...bridges.get(i) || []].some(b => bridges.get(j)?.has(b))));
-  // two Ge, Sn, Pb, Sb or Bi atoms as far apart that share an Al or Ga atom: the edge of the cluster is a three-center bond
-  // through that atom (Sn-Al-Sn in Sn4{Al(NR2)2}2 4-, Sn...Sn 3.28 A), not a bond between the two
-  if (heavy.length) {
-    const metal = new Map();
-    for (const [i, j] of bonds) for (const [m, b] of [[i, j], [j, i]]) if (atoms[b].z === 13 || atoms[b].z === 31) { if (!metal.has(m)) metal.set(m, new Set()); metal.get(m).add(b); }
-    for (const p of heavy) if ([...metal.get(p[0]) || []].some(b => metal.get(p[1])?.has(b))) drop.add(p);
-  }
-  return drop.size ? bonds.filter(p => !drop.has(p)) : bonds;
+function bridgedPairs({ atoms, bonds, near, ratio, metal }) {
+  const common = (i, j, ok) => { let n = 0; for (const k of near[i]) if (near[j].has(k) && ok(atoms[k].z)) n++; return n; }, both = (set, i, j) => set.has(atoms[i].z) && set.has(atoms[j].z);
+  return bonds.filter(([i, j]) => {
+    // two atoms of the p block across a four-membered ring with two such bridges of another element (Si2O2, Si2N2, S2N2; not P4), however
+    // near (Si...Si 2.31 A in Si2O2), and two atoms of B, Al, ... held by two three-center bonds: B-H-B in B2H6, Al-C-Al in Al2Me6
+    if (both(P_BLOCK, i, j) && common(i, j, z => BRIDGES.has(z) && z !== atoms[i].z && z !== atoms[j].z) >= 2) return true;
+    if (both(GROUP_13, i, j) && common(i, j, z => z === 1 || (z === 6 && (metal(i) || metal(j)))) >= 2) return true;
+    if (ratio(i, j) <= BRIDGE_LIMIT + ROUNDING) return false;
+    // two Ge, Sn, Pb, Sb or Bi atoms as far apart that share an Al or Ga atom: the edge of the cluster is a three-center bond
+    // through that atom (Sn-Al-Sn in Sn4{Al(NR2)2}2 4-, Sn...Sn 3.28 A), not a bond between the two
+    return (metal(i) && metal(j) && common(i, j, z => BRIDGES.has(z)) > 0) || (both(BRIDGED_HEAVY, i, j) && common(i, j, z => z === 13 || z === 31) > 0);
+  });
 }
 
-// A P, As or Si atom with four bonds to nonmetals has no lone pair. When one of these neighbors (not H) is bound to a metal, the
-// P or Si itself lies near the metal (Rh...P 2.76 A across the ring Rh-N-P-C, Th...Si 3.56 A in Th-N(SiMe3)2) and is not drawn as
-// bonded to it when it is farther than 1.08 x (sum of the covalent radii). Nearer ones are drawn: a P-C bond being formed or
-// broken at the metal, bonds of up to 1.06 x the sum in transition states. (A bond being formed is not one of the four: Ru...Si
-// 2.84 A while the Si moves to an S at 2.46 A.)
-const SATURATED = new Set([14, 15, 33]), SATURATED_LIMIT = 1.08;
-function withoutSaturated(atoms, bonds) {
-  const ratio = (i, j) => distance(atoms[i], atoms[j]) / (covalentRadius(atoms[i].z) + covalentRadius(atoms[j].z)), metal = i => !NONMETALS.has(atoms[i].z);
-  const far = bonds.filter(([i, j]) => (metal(i) && SATURATED.has(atoms[j].z)) || (metal(j) && SATURATED.has(atoms[i].z))).filter(([i, j]) => ratio(i, j) > SATURATED_LIMIT);
-  if (!far.length) return bonds;
-  const near = atoms.map(() => []);
-  for (const [i, j] of bonds) { near[i].push(j); near[j].push(i); }
-  const drop = new Set(far.filter(([i, j]) => {
-    const [m, e] = metal(i) ? [i, j] : [j, i], around = near[e].filter(k => !metal(k) && ratio(k, e) <= SATURATED_LIMIT);
-    return around.length >= 4 && around.some(k => atoms[k].z !== 1 && near[k].includes(m) && ratio(k, m) <= SATURATED_LIMIT);
-  }));
-  return drop.size ? bonds.filter(p => !drop.has(p)) : bonds;
+// An atom with four bonds to nonmetals and no lone pair (C of an alkyl group, P, As or S(VI), Si, a borate) is not drawn as bonded
+// to a metal farther than SATURATED_LIMIT x (sum of the covalent radii): it is held there by a neighbor bound to the metal (Rh...P
+// 2.76 A across the ring Rh-N-P-C, Th...Si 3.56 A in Th-N(SiMe3)2, Ir...C 2.45 A with an agostic H). Nearer ones are drawn: a P-C
+// bond being formed or broken at the metal, bonds of up to 1.06 x the sum in transition states. (A bond being formed is not one of
+// the four: Ru...Si 2.84 A while the Si moves to an S at 2.46 A.) A C needs no such neighbor. An atom farther than the sum behind a
+// neighbor that is much nearer is not drawn either (Th...Si 3.35 A, 1.06 x, with Th-N 2.35 A, 0.85 x), nor is a B with two of its H on the
+// metal (M(mu-H)2BH2), at any distance.
+const SATURATED = new Set([5, 6, 7, 14, 15, 16, 17, 32, 33, 34]), SATURATED_LIMIT = 1.08;
+function saturatedAtoms({ atoms, bonds, near, ratio, metal }) {
+  return bonds.filter(([i, j]) => {
+    if (metal(i) === metal(j)) return false;
+    const [m, e] = metal(i) ? [i, j] : [j, i], z = atoms[e].z; if (!SATURATED.has(z)) return false;
+    const around = [...near[e]].filter(k => !metal(k) && !(z === 5 && atoms[k].z === 5) && ratio(k, e) <= SATURATED_LIMIT); if (around.length < 4) return false;
+    if (z === 5 && around.filter(k => atoms[k].z === 1 && near[k].has(m)).length >= 2) return true;
+    const r = ratio(m, e), via = z === 6 ? 0 : Math.min(...around.filter(k => atoms[k].z !== 1 && near[k].has(m)).map(k => ratio(k, m)));
+    return r > SATURATED_LIMIT ? via <= SATURATED_LIMIT : r > 1 && z !== 6 && via < r - BEHIND_MARGIN;
+  });
+}
+
+// The atom between two N, O, S or Se atoms that are both bound to the same metal (the C of a chelating carboxylate or amidinate, the N
+// of a nitrate, the S of a sulfonate) lies near the metal across the four-membered ring (Pd...C 2.40 A with Pd-O 2.07 A) and is not
+// drawn as bonded to it when both of these neighbors are nearer to the metal in units of the sum of the covalent radii, and it is
+// farther than SATURATED_LIMIT or, for a large metal (Zr...C 2.61 A, 1.04 x), farther than the sum with both neighbors nearer by more
+// than CHELATE_MARGIN. The atoms of a ring over a metal, as in an eta5 ring with N atoms, are as near as their neighbors and stay.
+// The same holds for a C or B behind one such atom that is much nearer (Ac...C 3.41 A, 1.17 x, with Ac-O 0.87 x), and for the H on it
+// (Th...H of Th-O-H).
+const CHELATING = new Set([7, 8, 16, 34]), CHELATE_MARGIN = 0.05, BEHIND_MARGIN = 0.2;
+function behindDonors({ atoms, bonds, near, ratio, metal }) {
+  return bonds.filter(([i, j]) => {
+    if (metal(i) === metal(j)) return false;
+    const [m, e] = metal(i) ? [i, j] : [j, i], r = ratio(m, e), z = atoms[e].z; if (r <= 1) return false;
+    const via = [...near[e]].filter(k => near[k].has(m) && (z === 1 ? BRIDGES : CHELATING).has(atoms[k].z)).map(k => ratio(k, m));
+    if (z === 1) return via.length > 0;
+    return via.filter(x => x < r - (r > SATURATED_LIMIT ? 0 : CHELATE_MARGIN)).length >= 2 || ((z === 6 || z === 5) && r > SATURATED_LIMIT && via.some(x => x < r - BEHIND_MARGIN));
+  });
+}
+
+// Ge, In, Sn, Tl, Pb or Bi over a cyclopentadienyl ring (Cp2Sn, CpTl): the five C atoms are 1.2 to 1.35 x the sum of the radii away, too
+// far for bonds by the limit. All five are given when all are at most RING_LIMIT x the sum away and the metal is bonded to none of them.
+const RING_METALS = new Set([32, 49, 50, 81, 82, 83]), RING_LIMIT = 1.4, RING_CELL = 4; // (angstrom; more than RING_LIMIT x the largest sum, Bi and C)
+function ringsUnder({ atoms, near, ratio }) {
+  const found = [], cells = new Map(), at = v => Math.floor(v / RING_CELL), key = (x, y, z) => `${x},${y},${z}`;
+  if (!atoms.some(a => RING_METALS.has(a.z))) return found;
+  // (the C atoms by cells, so that not all of them are compared with each of many metal atoms)
+  atoms.forEach((a, k) => { if (a.z === 6) { const c = key(at(a.x), at(a.y), at(a.zc)); if (!cells.has(c)) cells.set(c, []); cells.get(c).push(k); } });
+  if (!cells.size) return found;
+  atoms.forEach((a, m) => {
+    if (!RING_METALS.has(a.z)) return;
+    const around = [];
+    for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) for (let z = -1; z <= 1; z++) for (const k of cells.get(key(at(a.x) + x, at(a.y) + y, at(a.zc) + z)) || []) if (ratio(m, k) <= RING_LIMIT) around.push(k);
+    const under = new Set(around.sort((p, q) => p - q)); if (under.size < 5 || under.size > 40) return;
+    const inRing = new Set(), next = k => [...near[k]].filter(q => under.has(q));
+    for (const p of under) for (const q of next(p)) for (const r of next(q)) if (r !== p) for (const s of next(r)) if (s !== p && s !== q) for (const u of next(s)) if (u !== q && u !== r && near[u].has(p) && u !== p) for (const k of [p, q, r, s, u]) inRing.add(k);
+    if (![...inRing].some(k => near[m].has(k))) for (const k of inRing) found.push(m < k ? [m, k] : [k, m]);
+  });
+  return found;
 }
 
 // A cation is in contact with a C only when the C has at most three bonds to nonmetals (a pi system, also one bound to a
@@ -199,8 +278,9 @@ function withDonors(atoms, bonds, contacts) {
   for (const [i, j] of bonds) {
     if (NONMETALS.has(atoms[j].z)) n[i]++;
     if (NONMETALS.has(atoms[i].z)) n[j]++;
-    if (atoms[i].z === 1 && DONORS.has(atoms[j].z)) covalentH.add(i);
-    if (atoms[j].z === 1 && DONORS.has(atoms[i].z)) covalentH.add(j);
+    // (not the H of H2: a cation is in contact with both atoms of an H2 molecule beside it)
+    if (atoms[i].z === 1 && atoms[j].z !== 1 && DONORS.has(atoms[j].z)) covalentH.add(i);
+    if (atoms[j].z === 1 && atoms[i].z !== 1 && DONORS.has(atoms[i].z)) covalentH.add(j);
   }
   return contacts.filter(([i, j]) => {
     const a = isCation(atoms[i].z) ? j : i;
@@ -213,6 +293,9 @@ function withDonors(atoms, bonds, contacts) {
 // between them (nor the N of a nitrate, the S of a sulfonate, the P of a phosphine oxide, or the H of a water molecule).
 // the elements with lone pairs, with the most bonds such an atom has while it still has a lone pair (N of an amine or a
 // pyridine, not of an ammonium; P of a phosphine, not of a phosphate; S of a sulfide or a sulfoxide, not of a sulfonate)
+// (an atom that has a lone pair itself and is less than SIDE_ON_MARGIN farther than its neighbor is side-on to the cation with it, not
+// behind it: the two O of a peroxide, the two N of a pyrazolate. Both are drawn, whichever is a little nearer)
+const SIDE_ON_MARGIN = 0.3; // angstrom
 const LONE_PAIRS = new Map([[7, 3], [8, 2], [9, 1], [15, 3], [16, 3], [17, 1], [33, 3], [34, 3], [35, 1], [52, 3], [53, 1]]);
 function throughDonor(atoms, bonds, contacts, rings) {
   const adj = atoms.map(() => []);
@@ -225,7 +308,7 @@ function throughDonor(atoms, bonds, contacts, rings) {
   }
   return contacts.filter(([i, j]) => {
     if (rings.has(i + ',' + j)) return true;
-    const [c, a] = isCation(atoms[i].z) ? [i, j] : [j, i], d = distance(atoms[c], atoms[a]);
+    const [c, a] = isCation(atoms[i].z) ? [i, j] : [j, i], d = distance(atoms[c], atoms[a]) - (adj[a].length <= (LONE_PAIRS.get(atoms[a].z) ?? -1) ? SIDE_ON_MARGIN : 0);
     return !adj[a].some(b => near.get(c).has(b) && adj[b].length <= (LONE_PAIRS.get(atoms[b].z) ?? -1) && distance(atoms[c], atoms[b]) < d);
   });
 }
@@ -280,11 +363,32 @@ function ringContacts(atoms, bonds, contacts) {
   return rings;
 }
 
+// An atom with no line that is on its way between two others in a transition state is joined to the nearest ones, at most two, by
+// dashed lines when they are at most PARTIAL_LIMIT x (sum of the covalent radii) away: an H between two nonmetal atoms (O...H...O 1.17
+// and 1.24 A, C...H...O 1.32 and 1.20 A), an O, S, Se or halogen (C...Cl 2.34 A of an SN2 reaction, also the Cl- of a hydrogen
+// bond, H...Cl 1.65 A). An H near one atom only, and a C, N or P without a bond, are signs of missing atoms and stay alone, as does
+// every atom where many are alone (coordinates in another unit) or where two atoms are on top of each other. Returns pairs [i, j].
+const PARTIAL = new Set([1, 8, 9, 16, 17, 34, 35, 53]), PARTIAL_LIMIT = 1.5, PARTIAL_MOST = 10;
+function partialBonds(atoms, bonds, alone) {
+  if (alone.length > PARTIAL_MOST) return [];
+  const found = [], lone = new Set(alone), bonded = new Set(bonds.map(p => p.join()));
+  for (const i of alone) {
+    const h = atoms[i].z === 1; if (!PARTIAL.has(atoms[i].z)) continue;
+    let near = atoms.map((b, j) => [lone.has(j) || (h && !NONMETALS.has(b.z)) ? Infinity : ratioOf(atoms, i, j), j]).filter(([r]) => r <= PARTIAL_LIMIT).sort((p, q) => p[0] - q[0] || p[1] - q[1]).map(([, j]) => j);
+    // (not to the atom behind the H of a hydrogen bond: Cl...H-S)
+    near = near.filter(j => atoms[j].z === 1 || !near.some(k => atoms[k].z === 1 && bonded.has(Math.min(j, k) + ',' + Math.max(j, k)))).slice(0, 2);
+    if (near.length > (h ? 1 : 0)) found.push(...near.map(j => (i < j ? [i, j] : [j, i])));
+  }
+  return found;
+}
+
 // Checks of one structure: { formula, weight, bonds, contacts, close, isolated, countMismatch, electrons }
 export function analyze(structure) {
   const { atoms } = structure, { bonds, contacts, close } = findBonds(atoms);
-  const bonded = new Set(); for (const [i, j] of [...bonds, ...contacts, ...close]) { bonded.add(i); bonded.add(j); }
-  const isolated = atoms.length > 1 ? atoms.map((a, i) => i).filter(i => !bonded.has(i)) : [];
+  const bonded = new Set(), join = list => { for (const [i, j] of list) { bonded.add(i); bonded.add(j); } }, alone = () => atoms.map((a, i) => i).filter(i => !bonded.has(i));
+  join([...bonds, ...contacts, ...close]);
+  if (atoms.length > 2 && !close.length && bonded.size < atoms.length) { const partial = partialBonds(atoms, bonds, alone()); join(partial); contacts.push(...partial); contacts.sort((p, q) => p[0] - q[0] || p[1] - q[1]); }
+  const isolated = atoms.length > 1 ? alone() : [];
   return {
     composition: composition(atoms), formula: formulaText(atoms), weight: molecularWeight(atoms), bonds, contacts, close, isolated,
     countMismatch: structure.declared != null && structure.declared !== atoms.length,

@@ -44,24 +44,24 @@
  }
 }
 </script>
-<link rel="icon" href="icon.svg?v=20261225-2" type="image/svg+xml">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=20261225-2">
-<link rel="stylesheet" href="style.css?v=20261225-2">
-<link rel="modulepreload" href="app.js?v=20261225-2">
-<link rel="modulepreload" href="text.js?v=20261225-2">
-<link rel="modulepreload" href="parse.js?v=20261225-2">
-<link rel="modulepreload" href="formats.js?v=20261225-2">
-<link rel="modulepreload" href="analyze.js?v=20261225-2">
-<link rel="modulepreload" href="export.js?v=20261225-2">
-<link rel="modulepreload" href="bondorder.js?v=20261225-2">
-<link rel="modulepreload" href="elements.js?v=20261225-2">
-<link rel="modulepreload" href="figure.js?v=20261225-2">
-<link rel="modulepreload" href="atomic-weights.js?v=20261225-2">
+<link rel="icon" href="icon.svg?v=20261225-3" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=20261225-3">
+<link rel="stylesheet" href="style.css?v=20261225-3">
+<link rel="modulepreload" href="app.js?v=20261225-3">
+<link rel="modulepreload" href="text.js?v=20261225-3">
+<link rel="modulepreload" href="parse.js?v=20261225-3">
+<link rel="modulepreload" href="formats.js?v=20261225-3">
+<link rel="modulepreload" href="analyze.js?v=20261225-3">
+<link rel="modulepreload" href="export.js?v=20261225-3">
+<link rel="modulepreload" href="bondorder.js?v=20261225-3">
+<link rel="modulepreload" href="elements.js?v=20261225-3">
+<link rel="modulepreload" href="figure.js?v=20261225-3">
+<link rel="modulepreload" href="atomic-weights.js?v=20261225-3">
 </head>
 <body>
 <a class="skip-link" href="#main" data-t="skip">本文へ移動</a>
 <header class="site-header">
-<h1 class="brand"><img class="brand-icon" src="icon.svg?v=20261225-2" alt="" width="26" height="26">Coord3D<span class="brand-sub" data-t="brandSub">（分子座標の3D表示・変換ツール）</span></h1>
+<h1 class="brand"><img class="brand-icon" src="icon.svg?v=20261225-3" alt="" width="26" height="26">Coord3D<span class="brand-sub" data-t="brandSub">（分子座標の3D表示・変換ツール）</span></h1>
 <a class="home-link" href="../tools.html" data-home="tools">← <span data-t="toolsPage">ツール</span></a>
 <div class="language-switch" role="group" aria-label="言語" data-t-label="languageLabel"><button type="button" id="langJa" lang="ja" aria-pressed="true">日本語</button><button type="button" id="langEn" lang="en" aria-pressed="false">English</button></div>
 </header>
@@ -168,7 +168,7 @@
 <h3 data-t="readHead">読み取り</h3>
 <ul><li data-t="read1">元素記号（または原子番号）と X・Y・Z の行を読みます。XYZ、Gaussian・ORCA などの入力、Gaussian の出力の表（Standard orientation）、2〜3列に並んだ表も読みます。構造の名前と電荷・多重度は、座標の直前の行から読みます。</li><li data-t="read2">MOL・SDF・MOL2・PDB・CIF・CML・cube・Molden・Chemical JSON は、形式を判別して読みます。CIF は非対称単位だけを読み、対称操作は展開しません。</li><li data-t="read3">PDF のコピーで崩れた記号・改行は直し、混ざったページ番号などは飛ばします。直した箇所と読めなかった行は一覧にします。符号や列の並びを推定したときは知らせるので、元の表で確かめてください。</li><li data-t="read4">座標に Bohr（a.u.）・nm・pm の記載があれば Å に換算します。記載がなければ Å とします。</li><li data-t="read5">内部座標（結合距離・結合角・二面角で書いた Z-matrix）は読めません。Gaussian の出力の「Symbolic Z-matrix」の下に元素記号と X・Y・Z が並ぶものは直交座標なので読めます。</li></ul>
 <h3 data-t="checkHead">確認</h3>
-<ul><li data-t="check1">結合は、2原子の距離が共有結合半径の和の 1.2 倍以下のときに引きます。F・Cl・O・N などで橋かけされた金属どうしと、Al・Ga で橋かけされた Ge・Sn・Pb・Sb・Bi どうしは、1.1 倍以下のときだけ引きます。0.5 Å 未満の原子の組は結合とせず、近すぎる組として知らせます。Li・Na・K・Rb・Cs・Mg・Ca・Sr・Ba と Sc・Y・ランタノイド（La〜Lu）は、配位している原子との間だけを、イオン性の強い配位として破線で描きます。どの原子とも結合しない原子も知らせます。線は距離から引いたもので、金属間結合や配位の有無を示すものではありません。</li><li data-t="check2">組成式と分子量は座標にある原子から求め、分子量には CIAAW の標準原子量（簡略値）を使います。</li><li data-t="check3">結合次数と形式電荷は、xyz2mol（Kim・Kim 2015）と同じ考え方で電荷・多重度から推定し、3D表示と MOL・SDF・MOL2 の保存に使います。推定できない構造は理由を表示し、これらの形式では保存しません。</li></ul>
+<ul><li data-t="check1">結合（実線）は、2原子の距離が共有結合半径の和の 1.2 倍以下のときに引きます（H–H は 1.0 Å、F–F は 1.5 Å、FHF⁻ の F–H は 1.2 Å まで）。ただし、F・Cl・O・N などで橋かけされた金属どうしと、Al・Ga で橋かけされた Ge・Sn・Pb・Sb・Bi どうしは 1.1 倍以下のときだけ引き、2つの橋かけ原子をはさんで向かい合う原子どうし（Si₂O₂ 環の Si など）や、配位した原子の隣にあるために金属に近いだけの原子（酢酸イオンの C など）には引きません。0.5 Å 未満の原子の組は結合とせず、近すぎる組として知らせます。どの原子とも結合しない原子も知らせます。線は距離から引いたもので、金属間結合や配位の有無を示すものではありません。</li><li data-t="checkDashed">破線は、イオン性の強い配位や、距離だけでは結合といえない近い原子の組です。Li・Na・K・Rb・Cs・Mg・Ca・Sr・Ba・Sc・Y・ランタノイド（La〜Lu）とそれに配位した原子、和の 1.1 倍より離れた遷移金属どうし、C–H などの結合を保ったまま金属に近づいた H と金属、Ge・In・Sn・Tl・Pb・Bi とシクロペンタジエニル環の C、遷移状態で2原子の間にある H や脱離するハロゲンなど、ほかに結合のない原子とそれに最も近い原子（1.5 倍以下）の間に引きます。</li><li data-t="check2">組成式と分子量は座標にある原子から求め、分子量には CIAAW の標準原子量（簡略値）を使います。</li><li data-t="check3">結合次数と形式電荷は、xyz2mol（Kim・Kim 2015）と同じ考え方で電荷・多重度から推定し、3D表示と MOL・SDF・MOL2 の保存に使います。推定できない構造は理由を表示し、これらの形式では保存しません。</li></ul>
 <h3 data-t="compareHead">2つの構造を比べる</h3>
 <ul><li data-t="compare1">構造が2つ以上あるとき、3D 表示の下端の「比べる」で相手の構造を選ぶと、2画面に並べるか重ねて表示します。別の座標やファイルは「構造を追加」で加えられます。元素の種類と並び順が同じ構造は、重ね合わせて向きをそろえ、RMSD を表示します。それ以外は中心だけをそろえます。</li></ul>
 </section>
@@ -187,7 +187,7 @@
 <footer><p>© 2026 <a href="../index.html" data-home="index">Yosuke Matsuo</a> · <a href="../tools.html" data-home="tools" data-t="toolsPage">ツール</a></p><p><a href="https://github.com/yosuke-matsuo/yosuke-matsuo.github.io/tree/main/coord3d" data-t="sourceCode" target="_blank" rel="noopener noreferrer">ソースコード</a> · DOI: <a href="https://doi.org/10.5281/zenodo.25546290" target="_blank" rel="noopener noreferrer">10.5281/zenodo.25546290</a> · <span data-t="codeLicense">Coord3D のプログラム：</span><a href="LICENSE.txt">MIT License</a></p></footer>
 </main>
 <dialog id="addDialog" class="add-dialog" aria-labelledby="addTitle"><h2 id="addTitle" data-t="addTitle">構造を追加</h2><p class="hint" id="addHint" data-t="addHint">座標を貼り付けるか、ファイルを選ぶかここにドロップしてください。入力の末尾に加え、今の構造と2画面に並べて表示します。</p><textarea id="addPaste" rows="10" spellcheck="false" autocomplete="off" autocapitalize="off" aria-labelledby="addTitle" aria-describedby="addHint"></textarea><div class="controls"><button type="button" id="addDo" data-t="addDo">追加</button><button type="button" id="addOpenFile" data-t="addFile">ファイルを選ぶ</button><button type="button" id="addClose" data-t="addClose">閉じる</button><input type="file" id="addFile" multiple hidden></div><p id="addStatus" class="hint" role="status"></p></dialog>
-<script src="vendor/3Dmol-min.js?v=20261225-2"></script>
-<script type="module" src="app.js?v=20261225-2"></script>
+<script src="vendor/3Dmol-min.js?v=20261225-3"></script>
+<script type="module" src="app.js?v=20261225-3"></script>
 </body>
 </html>

@@ -26,11 +26,11 @@ section{padding:2rem 0;border-top:1px solid var(--line);scroll-margin-top:1rem}
 .notice{max-width:45em;margin:0 0 1rem;padding:.7rem .95rem;border:1px solid #cdd9cf;border-radius:.3rem;background:#eef3ec;font-size:.93rem}
 input,select,button,textarea{font:inherit}
 input,select,button{border:1px solid #b6c0c9;border-radius:.2rem;padding:.4rem .6rem}
-input,select{min-width:0;color:var(--text);background:#fff}
+input,select{min-width:0;border-color:#7f8a93;color:var(--text);background:#fff}
 button{cursor:pointer;background:var(--surface);color:var(--text)}button:hover{border-color:var(--blue)}button:disabled{opacity:.5;cursor:default}
 button.primary{background:var(--blue);border-color:var(--blue);color:#fff;padding:.4rem 1.3rem}button.primary:hover{background:var(--blue-dark)}
 textarea,pre{font:.86rem/1.55 ui-monospace,Consolas,"Courier New",monospace}
-textarea{display:block;width:100%;padding:.5rem .65rem;border:1px solid #b6c0c9;border-radius:.2rem;color:var(--text);background:#fff;resize:vertical;white-space:pre;overflow:auto;tab-size:8}
+textarea{display:block;width:100%;padding:.5rem .65rem;border:1px solid #7f8a93;border-radius:.2rem;color:var(--text);background:#fff;resize:vertical;white-space:pre;overflow:auto;tab-size:8}
 textarea::placeholder{color:#6f7780;opacity:1}
 
 /* paste on the left, 3D view on the right */
@@ -59,7 +59,9 @@ textarea::placeholder{color:#6f7780;opacity:1}
 .pane-tag{position:absolute;top:.5rem;left:.5rem;z-index:2;max-width:calc(50% - 4.5rem);overflow:hidden;padding:.1rem .45rem;border-radius:.2rem;background:rgba(255,255,255,.85);color:#1f2a24;font-size:.8rem;white-space:nowrap;text-overflow:ellipsis;pointer-events:none}.pane-tag[hidden]{display:none}
 .viewer-box.pair #tag2{left:calc(50% + .5rem)}.viewer-box:not(.pair) .pane-tag{max-width:calc(100% - 6rem)}.viewer-box:not(.pair) #tag2{top:2.1rem}
 .pane-tag.overlay::before{content:"";display:inline-block;width:.7em;height:.7em;margin-right:.35em;border-radius:2px;background:var(--swatch)}
-#viewer:focus-visible{outline-offset:-3px}
+/* the focus in the 3D view: a ring over the canvas in two colors, one for each background; not after a click with the mouse */
+#viewer:focus,#viewer2:focus{outline:none}:is(#viewer,#viewer2):focus-visible:not(.by-mouse)::after{content:"";position:absolute;inset:0;z-index:1;box-shadow:inset 0 0 0 3px #7a4b00,inset 0 0 0 5px #ffd27a;pointer-events:none}
+.viewer-box>button:focus-visible,.struct-nav button:focus-visible{outline-color:#ffd27a;box-shadow:0 0 0 7px #7a4b00}
 .viewer-empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;margin:0;padding:1rem;text-align:center;color:var(--muted);pointer-events:none}
 .controls{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem .9rem;margin-top:.7rem}
 .inline-field{display:flex;align-items:center;gap:.4rem;min-width:0;max-width:100%;font-size:.9rem}.inline-field span{font-weight:600;white-space:nowrap}.inline-field select{flex:1 1 auto;min-width:0;max-width:100%}
