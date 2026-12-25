@@ -110,25 +110,26 @@ function missingDrawn(r){
 function renderPreview(){
  const r=chosen,ids=differences();
  el('diff').hidden=!ids.length;
- const chair=!!r.style.plain?.length;
+ // (of several molecules in one picture: what is to be said of any of them)
+ const all=r.joint||[r],chair=all.some(q=>q.style.plain?.length);
  const br=r.style.bracket;
  const miss=r.edited||r.joint?[]:missingDrawn(r);
  // what to check comes first (in the warning colour), then what the CDXML cannot show
  const check=[],about=[],quote=a=>a.map(t=>'「'+t+'」').join('');
  if(miss.length)check.push('原図の'+quote(miss)+'が出力に含まれていません。');
  if(r.kept?.length)check.push(quote(r.kept)+'は文字のまま出力します。');
- if(br&&!br.checked)check.push('括弧の位置と'+(br.numeric?'数':'添字')+'を原図と確認してください。');
- if(r.unexpanded)check.push('展開した鎖の長さを原図と確認してください。');
- if(r.open?.guess&&!r.edited)check.push('原図のくさびを読み取れなかった立体中心があります。原図と確認してください。');
- else if(r.open?.undrawn&&!r.asBuilt&&!r.edited)check.push('原図にくさびのない立体中心に、立体配置が付いています。原図と確認してください。');
- if(r.open?.dbl&&!r.asBuilt&&!r.edited)check.push('二重結合の位置を原図と確認してください。');
- if(typeof r.hcl==='string')about.push('対イオン '+ionText(r.hcl)+' を含みます。');else if(r.hcl)about.push('HCl × '+r.hcl+' を含みます。');
+ for(const br of all.map(q=>q.style.bracket).filter(b=>b&&!b.checked).slice(0,1))check.push('括弧の位置と'+(br.numeric?'数':'添字')+'を原図と確認してください。');
+ if(all.some(q=>q.unexpanded))check.push('展開した鎖の長さを原図と確認してください。');
+ if(all.some(q=>q.open?.guess&&!q.edited))check.push('原図のくさびを読み取れなかった立体中心があります。原図と確認してください。');
+ else if(all.some(q=>q.open?.undrawn&&!q.asBuilt&&!q.edited))check.push('原図にくさびのない立体中心に、立体配置が付いています。原図と確認してください。');
+ if(all.some(q=>q.open?.dbl&&!q.asBuilt&&!q.edited))check.push('二重結合の位置を原図と確認してください。');
+ for(const q of all)if(typeof q.hcl==='string')about.push('対イオン '+ionText(q.hcl)+' を含みます。');else if(q.hcl)about.push('HCl × '+q.hcl+' を含みます。');
  // (a ring drawn as a circle with its letter, and the group on it: over the drawing, or missing where the structure is not laid on it)
- const ringArcs=r.style.arcs?.some(a=>a[2]!=='tail'&&a[3]);
+ const arcs=all.flatMap(q=>q.style.arcs||[]),ringArcs=arcs.some(a=>a[2]!=='tail'&&a[3]);
  if(!r.edited&&!r.joint&&!ringArcs&&lastTrace?.arcs?.some(a=>a.with))check.push('原図の円で描かれた環が出力に含まれていません。');
- if(r.style.arcs?.some(a=>a[2]!=='tail'))about.push('構造を省略した円弧は図形として重ねています。SMILES と MOL には含まれません。');
+ if(arcs.some(a=>a[2]!=='tail'))about.push('構造を省略した円弧は図形として重ねています。SMILES と MOL には含まれません。');
  if(ringArcs)about.push('円で描かれた環の文字と、その環の置換基も図形です。');
- if(chair||r.mode===4&&r.style.perspWarn)about.push('この図の立体配置の一部は、ChemDraw では立体配置として読まれません。MOL には候補の立体配置が入ります。');
+ if(chair||all.some(q=>q.mode===4&&q.style.perspWarn))about.push('この図の立体配置の一部は、ChemDraw では立体配置として読まれません。MOL には候補の立体配置が入ります。');
  if(r.unclear)about.push('くさびと破線くさびが反対の立体配置を示す中心があり、SMILES と MOL ではその中心を指定していません。');
  if(r.noEZ)about.push('原図から E/Z を読めない二重結合があり、その部分は指定していません。');
  if(r.plainN)check.push('原図で結合が4本ある N に＋が書かれていません。表示は原図のままで、SMILES と MOL では N⁺ です。');
@@ -448,8 +449,14 @@ function joinRows(got){
       if(more)for(const n of ids)if(e.hasAttribute(n))e.setAttribute(n,e.getAttribute(n).trim().split(/\s+/).map(t=>+t+more).join(' '))}
     if(i)for(const e of [...d.querySelector('page').childNodes])page.appendChild(doc[0].importNode(e,true))});
   const body=new XMLSerializer().serializeToString(doc[0].documentElement),head=got[0].r.cdxml.slice(0,got[0].r.cdxml.indexOf('<CDXML')),cdxml=head+body+'\n',svg=acsPreview(cdxml),R=got.map(g=>g.r);
-  return {cdxml,svg,smiles:R.map(r=>r.smiles.split(' ')[0]).join('.'),molExport:joinMol(R.map(r=>r.molExport),place),core:R.map(r=>r.core).join('.'),hcl:0,style:{perspWarn:R.some(r=>r.style?.plain?.length||r.mode===4&&r.style?.perspWarn)},poses:[],mode:4,offset:0,traced:R.every(r=>r.traced==='regular')?'regular':'pose',asBuilt:true,joint:R,kept:R.flatMap(r=>r.kept||[]),plainN:R.some(r=>r.plainN),unclear:R.some(r=>r.unclear),noEZ:R.some(r=>r.noEZ),openStereo:R.some(r=>r.openStereo),
+  return {cdxml,svg,smiles:joinSmiles(R.map(r=>r.smiles)),molExport:joinMol(R.map(r=>r.molExport),place),core:R.map(r=>r.core).join('.'),hcl:0,style:{},poses:[],mode:4,offset:0,traced:R.every(r=>r.traced==='regular')?'regular':'pose',asBuilt:true,joint:R,kept:R.flatMap(r=>r.kept||[]),plainN:R.some(r=>r.plainN),unclear:R.some(r=>r.unclear),noEZ:R.some(r=>r.noEZ),openStereo:R.some(r=>r.openStereo),
     open:{guess:R.reduce((n,r)=>n+(r.open?.guess||0),0),undrawn:0,dbl:0},rd:R[0].rd,block:'',note:''}}
+// The SMILES of several molecules as one, with what follows each (repeat brackets, bonds to any place) counted on from the atoms before
+function joinSmiles(list){
+  let n=0;const ext=[],bare=list.map(x=>{const at=x.indexOf(' |'),s=at<0?x.split(' ')[0]:x.slice(0,at);
+    if(at>=0)ext.push(x.slice(at+2,x.lastIndexOf('|')).replace(/(Sg:n:)([\d,]+)|(^|,)m:(\d+):([\d.]+)|,(\d+):([\d.]+)(?=,|$)/g,(all,sg,atoms,lead,a,to,a2,to2)=>{const up=t=>t.replace(/\d+/g,v=>+v+n);return sg?sg+up(atoms):a!==undefined?lead+'m:'+up(a)+':'+up(to):','+up(a2)+':'+up(to2)}));
+    n+=(s.match(/\[[^\]]*\]|Br|Cl|[BCNOPSFIbcnops*]/g)||[]).length;return s});
+  return bare.join('.')+(ext.length?' |'+ext.join(',')+'|':'')}
 // The MOL files of several molecules as one (V2000 with plain atom lists and charges only; null for others)
 function joinMol(list,place){
   const A=[],B=[],M=[];let n=0;
