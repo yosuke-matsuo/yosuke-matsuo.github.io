@@ -3732,8 +3732,10 @@ function labelRows({ N, tokens, rec }, i, j) {
   if (all.some(same) && around.some(k => bond(first(k)))) return all.filter(same);
   const states = all.map(k => /^([ST])_?(\d{1,2})$/.exec(first(k)));
   if (all.length >= 2 && states.every((m, n) => m && (!n || +m[2] === +states[n - 1][2] + 1 || (m[1] !== states[n - 1][1] && +m[2] <= 1)))) {
-    const p = all.map(k => coordsOf(rec[k]));
-    if (p.some((v, n) => v.some(x => Math.abs(x) >= 100) || (n && Math.hypot(...v.map((x, c) => x - p[n - 1][c])) < 0.9))) return all;
+    // (not under the number of these rows and a comment line, an XYZ block, nor when each is bonded to the next: S-S, or T-T of T2)
+    const p = all.map(k => coordsOf(rec[k])), apart = p.slice(1).map((v, n) => Math.hypot(...v.map((x, c) => x - p[n][c]))), t2 = all.length === 2 && states.every(m => m[1] === 'T');
+    const counted = i >= 2 && tokens[i - 2].length === 1 && tokens[i - 2][0] === String(all.length), bonded = apart.every(d => (t2 ? d >= 0.7 && d <= 0.8 : d >= 1.8 && d <= 2.4));
+    if (!counted && !bonded && (p.some(v => v.some(x => Math.abs(x) >= 100)) || apart.some(d => d < 0.9))) return all;
   }
   const roman = k => /^(?:II|III|IV|VI|VII|VIII|IX)$/.test(first(k));
   if (all.length === 1 && /^[IV]$/.test(first(i)) && (roman(i - 1) || roman(i + 1))) return all;

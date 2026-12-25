@@ -4312,3 +4312,12 @@ test('bonds: many Sn atoms among many C atoms are searched in a short time', () 
   for (let i = 0; i < 20; i++) for (let j = 0; j < 20; j++) for (let k = 0; k < 20; k++) atoms.push({ sym: 'Sn', z: 50, x: i * 4, y: j * 4, zc: k * 4 }, { sym: 'C', z: 6, x: i * 4 + 2, y: j * 4 + 2, zc: k * 4 + 2 });
   const t0 = cpuMs(); assert.equal(findBonds(atoms).bonds.length, 0); assert.ok(cpuMs() - t0 < 2500);
 });
+
+test('atoms labelled T1, T2 or S1, S2 are not taken for a table of excited states', () => {
+  const syms = x => parseCoordinates(x).structures.map(s => s.atoms.map(a => a.sym).join(''));
+  const t2 = 'T1 0.0000 0.0000 0.0000\nT2 0.7400 0.0000 0.0000\n', s3 = 'S1 100.0000 0.0000 0.0000\nS2 102.0500 0.0000 0.0000\nS3 103.1000 1.7600 0.0000\n';
+  for (const x of [`2\ntritium\n${t2}`, `=== t2.xyz ===\n2\ntritium\n${t2}`, `Tritium\n${t2}`]) assert.deepEqual(syms(x), ['HH'], x);
+  for (const x of [`3\nsulfur\n${s3}`, `Sulfur\n${s3}`]) assert.deepEqual(syms(x), ['SSS'], x);
+  assert.deepEqual(syms('State E(eV) wavelength f\nS1 3.1000 399.9500 0.0120\nS2 3.4500 359.3700 0.2310\nS3 3.8800 319.5500 0.0040\n'), []);
+  assert.deepEqual(syms('State E f x\nT1 2.5000 0.0000 0.1000\nT2 2.9000 0.0000 0.2000\n'), []);
+});
