@@ -4250,6 +4250,10 @@ test('file formats: an empty line or a page number among the atoms of a Molden, 
   for (const x of [cif.replace('fract_z\n', 'fract_z\n\n'), cif.replace('fract_z\n', 'fract_z\n\n\n').replace('\n\nH1', '\n\n\nH1')]) {
     for (const y of [x, `Crystal data of water\n${x}`]) assert.deepEqual(parseCoordinates(y).structures.map(s => s.atoms.map(a => +a.zc.toFixed(3))), [[1.117, 0.531, 0.531]], y);
   }
+  // (comments between the rows and under the tags, with empty lines around them)
+  for (const c of ['# oxygen\n', '# oxygen\n\n', '\n# oxygen\n', '\n# oxygen\n\n# hydrogen\n']) for (const x of [cif.replace('0.11173\n\n', `0.11173\n${c}`), cif.replace('fract_z\n', `fract_z\n${c}`)]) {
+    assert.deepEqual(parseCoordinates(x).structures.map(s => s.atoms.map(a => +a.zc.toFixed(3))), [[1.117, 0.531, 0.531]], x);
+  }
   // (four columns: the label and x, y, z; a plain table after them is read on its own)
   const four = cif.replace('_atom_site_type_symbol\n', '').replace(/^([OH])(\d) [OH] /gm, '$1$2 ');
   for (const x of [four, four.replace(/^([OH])\d (?=0)/gm, '$1 ')]) assert.equal(parseCoordinates(x).structures[0].atoms.length, 3, x);
