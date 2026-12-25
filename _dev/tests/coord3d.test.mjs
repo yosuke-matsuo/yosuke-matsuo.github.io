@@ -3837,6 +3837,16 @@ test('lines of results and methods over the rows are not names; the name or numb
   // the number of repeating units and a vibrational level are names, a method before the energy is not
   for (const n of ['n = 5', 'v = 1']) assert.deepEqual(names([n, ...rows].join('\n')), [n]);
   assert.deepEqual(names(['TS2', 'B3LYP/6-31G(d) E(RB3LYP) = -40.5', ...rows].join('\n')), ['TS2']);
+  // XYZ blocks on pages S20, S21 ...: a number that does not agree with the rows is reported, and is no name (also a smaller one)
+  const block = (n, i) => [`S${20 + i}`, String(n), `SCF energy: -${100 + i}.123456`, ...rows];
+  for (const n of [17, 23]) assert.deepEqual(parseCoordinates([20, 20, n, 20].flatMap(block).join('\n')).structures.map(s => [s.name, s.declared]), [['', 20], ['', 20], ['', n], ['', 20]]);
+  // "TS2/3" is the name of a transition state, "M06/def2-TZVP/SMD" a method
+  assert.deepEqual(names(['TS2/3', ...rows, 'Table 1', 'M06/def2-TZVP/SMD', ...rows].join('\n')), ['TS2/3', 'Table 1']);
+  // a long path over the rows is read at once
+  const start = performance.now(); parseCoordinates([`${'calculation/'.repeat(12)}ts1.log`, ...rows].join('\n')); assert.ok(performance.now() - start < 2000);
+  // energies with an index; a charge, a number or a note in parentheses under the name
+  assert.deepEqual(names(['Water', 'E0 = -188.514763', 'H (298 K) = -188.511201', ...rows, '[2]2–', '(including dummy atoms)', 'ESCF = –748.1310879 Ha', 'νmin = 36.45 cm–1', ...rows].join('\n')), ['Water', '[2]2– (including dummy atoms)']);
+  assert.deepEqual(names(["[3'-Cr2]", '2–', 'ESCF = –3516.3577171 Ha', ...rows, 'Indol-11-one', '(2)', 'E0 = -722.494471', ...rows].join('\n')), ["[3'-Cr2] 2–", 'Indol-11-one (2)']);
   // letters of the Symbol font, with the formula above
   assert.deepEqual(names(['Ac(L)+', ' \uF044(\uF064\uF06C\uF064)(\uF064\uF06C\uF064)', ...rows].join('\n')), ['Ac(L)+ Δ(δλδ)(δλδ)']);
   assert.deepEqual(names(['Compound I3', '-', 'in dichloromethane solution', 'Cartesian Coordinates', ...rows].join('\n')), ['Compound I3- in dichloromethane solution']);

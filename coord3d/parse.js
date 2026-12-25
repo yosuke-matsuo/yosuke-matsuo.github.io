@@ -917,12 +917,17 @@ const reCutSymbol = /^[a-z](?:\s+[-−]?\d+\.\d{3,}){3}$/;
 const SYMBOL_FONT = 'abgdezhqiklmnxoprstufjcywABGDEZHQIKLMNXOPRSTUFCYW()+,-./:;<=>[]{|}0123456789\xA2\xB2\xB0\xB1\xB4\xB7', SYMBOL_TEXT = 'αβγδεζηθικλμνξοπρστυφφχψωΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡΣΤΥΦΧΨΩ()+,−./:;<=>[]{|}0123456789′″°±×•';
 const fromSymbolFont = s => /[\uF020-\uF0FF]/.test(s) ? s.replace(/[\uF020-\uF0FF]/g, c => SYMBOL_TEXT[SYMBOL_FONT.indexOf(String.fromCharCode(c.charCodeAt(0) - 0xF000))] ?? c) : s;
 // lines that hold a result or a method and no name: the number of imaginary frequencies ("no imaginary frequency", "νi = -123 cm-1",
-// "ni = 0"), the parts of an energy ("Nuclear repulsion energy = 868.2"), a row of a table of charges, a method in parentheses,
+// "ni = 0"), an energy with its index or a part of it ("ESCF = -232.0171 Ha", "Nuclear repulsion energy = 868.2"), a row of a table of charges, a method in parentheses,
 // a reference, the line of Olex2 and headings of columns
 const reReference = /^\d{1,3}\s+[A-Z]\.\s.*,\s(?:19|20)\d\d,\s\d+,\s\S+$/;
 const reNoName = new RegExp([String.raw`^no\s+imaginary\s+frequenc(?:y|ies)\.?$`, String.raw`^num(?:ber)?\.?\s+(?:of\s+)?imaginary\s+freq`, String.raw`^[νvn]i\s*[=:]\s*[-${MINUS_CLASS}]?\d+(?:\.\d+)?\s*(?:i\s*)?(?:cm.*)?$`, String.raw`^(?:[νv]|ν(?:min|max|imag))\s*[=:]\s*[-${MINUS_CLASS}]?\d+(?:\.\d+)?\s*(?:i\s*)?cm`,
+  String.raw`^[Δ∆]?[EGH](?:SCF|SFC|el|elec|tot|total|ZPE|ZPVE|HF|DFT|rel|corr|solv?|gas|0|298(?:\.15)?|(?:298|0)\s?K)\s*[=:]\s*[-${MINUS_CLASS}]?\s?\d+(?:\.\d+)?\s*(?:Ha|Eh|hartrees?|a\.?\s?u\.?|kcal\b.*|kJ\b.*|eV)?\.?$`,
   String.raw`^(?:nuclear\s+repulsion|(?:one|two)[- ]electron|coulomb|exchange\S*|kinetic|potential|total\s+dft|dispersion|solvation)\s+energy\s*[=:]`, String.raw`^\S+(?:\s+[+-]?\d\.\d{2}){3,}$`, String.raw`^\((?=.*(?:B3|PBE|BP86|TPSS|SCAN|M0[56]|MN1[25]|B97|LYP|LANL|SDD|def2|6-31|cc-p|TZ|SVP|MP2|CCSD|HF))(?:[\wω+*,()-]+\/)+[\wω+*,()-]+\)\.?$`,
   reReference.source, String.raw`^\d{1,3}\s+cartesians$`, String.raw`^exported\s+from\s+olex2?$`, String.raw`^energies\s+\(hartrees?\)\s+cartesian\s+coordinates\b[^:]*$`, String.raw`^no\.?\s+cartesian\s+coordinates,\s+energies$`].join('|'), 'i');
+// a line of methods and basis sets only ("B3LYP/6-311++G(d,p) MP2/aug-cc-pVTZ"), or of a unit ("(Hartree/Particle)"); "TS2/3" and
+// "2a/2b" are names
+const reFunctionalOrBasis = /B3|LYP|PBE|BP86|B97|TPSS|SCAN|M0[5-8]|M11|MN1[25]|PW[69]|B2|BH|HSE|X3|HF|DFT|MP[2-4]|CC|CAS|NEVPT|DLPNO|MRCI|QCI|xTB|GFN|AM1|PM[367]|DFTB|G[34]|CBS|APF|OPBE|SOGGA|N12|SMD|PCM|COSMO|LAN|SDD|def-?2|[36]-[23]\d|STO|DZ|TZ|QZ|SV|aug|ma-|gen|(?<!M)ECP|BS|ANO|SARC|ZORA|DKH|x2c|pob|basis/i;
+const isMethod = s => /^(?:[\w()+*,'ω-]+(?:\/{1,2}[\w()+*,'ω-]+)+(?:\s+|$))+$/.test(s) && (reFunctionalOrBasis.test(s) || !/^[A-Za-z]{0,5}-?\d{1,3}[a-z]?['′]?\/[A-Za-z]{0,5}-?\d{1,3}[a-z]?['′]?$/.test(s));
 const isResult = raw => reNoName.test(fromSymbolFont(raw).trim());
 // the name of a structure in a line over its rows; a line of a result is none, but it is a heading (the rows under it are
 // those of a new structure)
@@ -949,10 +954,10 @@ function titleOf(raw) {
   if (file) return file[1];
   // the name before the method and the energy ("cP5 S0 B3LYP/6-31G* E(au): -14593.4950447")
   const au = /^(\S.{0,80}?)(?:\s+\S+\/\S+)?\s+E\s*\((?:au|a\.u\.|hartrees?|eh)\)\s*[:=]?\s*[-−]\s?\d/i.exec(s);
-  if (au && !/^\S*\/\S*$/.test(au[1])) return au[1].replace(/[,;:]$/, '');
+  if (au && !isMethod(au[1])) return au[1].replace(/[,;:]$/, '');
   // the name before the energy of Gaussian with its method ("Scheme 3 Structure C E(RB3LYP) = -1858.44645747 Is +20.5 kcal/mol")
   const method = /^(\S.{0,80}?)\s+E\((?:R|U|RO)[A-Za-zωw][\w+-]*\)\s*=\s*[-−]?\s?\d/.exec(s);
-  if (method && /[A-Za-z]/.test(method[1]) && !reEnergyWordLead.test(method[1]) && !/^\S*\/\S*$/.test(method[1])) return method[1].replace(/[,;:]$/, '');
+  if (method && /[A-Za-z]/.test(method[1]) && !reEnergyWordLead.test(method[1]) && !isMethod(method[1])) return method[1].replace(/[,;:]$/, '');
   // the heading of Gaussian's input section, with or without the charge that followed it, is not a name
   if (/^symbolic\s+z-?matrix\s*:?$/i.test(s)) return '';
   // the unit of an energy carried over to a line of its own ("Gibbs free energy (G) = -1682.78 ⏎ Hartree")
@@ -973,8 +978,8 @@ function titleOf(raw) {
   }
   // the label of a value on the next line ("G(H ⏎ 2O)= ⏎ -2328.75") is not a name
   if (/[=＝]$/.test(s)) return '';
-  // a line of methods and basis sets only ("B3LYP/6-311++G(d,p) MP2/aug-cc-pVTZ") is not a name
-  if (/^(?:[\w()+*,'-]+\/[\w()+*,'-]+(?:\/\/[\w()+*,'-]+\/[\w()+*,'-]+)?\s*)+$/.test(s)) return '';
+  // a line of methods and basis sets only is not a name
+  if (isMethod(s)) return '';
   // the label of an energy whose value is on the next line, led by the method ("ωB97X-D free energy in solution ⏎ (au) -6209.47")
   if (reEnergyWord.test(s) && /^(?:[ωw]B97\S*|B3LYP\S*|CAM-B3LYP\S*|M0[56]\S*|MN15\S*|PBE\S*|TPSS\S*|BP86\S*|r2SCAN\S*|MP2\S*|CCSD\S*|DLPNO\S*)\s/i.test(s)) return '';
   // a correction to an energy ("G correction = 0.384430", "D3(0) correction= -0.00406571") is not a name
@@ -3603,7 +3608,14 @@ function buildStructures(ctx, runs) {
   const lone = []; for (let k = 0; k < N; k++) if (rec[k].kind === 'count' && rec[k].page) lone.push(k);
   const pageOrder = k => { const i = lone.indexOf(k); return i > 0 && i + 1 < lone.length && rec[lone[i - 1]].count === rec[k].count - 1 && rec[lone[i + 1]].count === rec[k].count + 1; };
   // (pages numbered "S20": a number alone is then no page number)
-  let sPages = 0; for (let k = 0; k < N; k++) if (rec[k].cls === 'text' && /^S-?\d{1,4}$/i.test(cleaned[k].text.trim())) sPages++;
+  const sPage = k => rec[k].cls === 'text' && /^S-?\d{1,4}$/i.test(cleaned[k].text.trim());
+  let sPages = 0; for (let k = 0; k < N; k++) if (sPage(k)) sPages++;
+  // whether a number above run r is that of its rows, those over page breaks included ('count'), or below it ('label')
+  const numberOf = (r, count) => { for (let e = r, n = runs[r].atoms.length; ; n += runs[++e].atoms.length) { if (count === n) return 'count'; if (e + 1 >= runs.length || !gapOf(runs[e].to, runs[e + 1].from).every(k => rec[k].kind === 'page' || rec[k].pageHead)) return count < n ? 'label' : 'more'; } };
+  // (in XYZ blocks most numbers in the two lines above the rows are those of the rows: one that is not is an error to report)
+  let counts = 0, labels = 0;
+  if (sPages >= 3) runs.forEach((x, i) => { const k = [x.from - 1, x.from - 2].find(j => j > (i ? runs[i - 1].to : -1) && rec[j].kind === 'count'); if (k !== undefined) numberOf(i, rec[k].count) === 'label' ? labels++ : counts++; });
+  const numbered = sPages >= 3 && counts <= labels;
   // A unit on a heading ("Cartesian coordinates (Bohr)", "All coordinates are in Bohr.") holds for the structures that
   // follow it. A unit in the title of one structure ("Water (Bohr)", the comment line of an XYZ block) holds for that
   // structure only.
@@ -3659,6 +3671,8 @@ function buildStructures(ctx, runs) {
     if (/^[ΔΛδλ() ]*[ΔΛδλ][ΔΛδλ() ]*$/.test(name) && k - 1 > stop && rec[k - 1].cls === 'text' && rec[k - 1].kind === 'other' && !rec[k - 1].stamp && /^\S*[A-Z]\S*$/.test(text(k - 1)) && text(k - 1).length <= 40) return take(`${text(k - 1)} ${name}`, k, k - 1);
     if (/^in\s\S/.test(name) && k - 2 > stop && /^\d?[+\-−–]$/.test(text(k - 1)) && usable(k - 2) && rec[k - 2].kind === 'other' && /[A-Z]/.test(text(k - 2))) return take(`${text(k - 2)}${text(k - 1).replace(/[−–]/, '-')} ${name}`, k, k - 2);
     if (!usable(k - 1) || rec[k - 1].kind !== 'other') return name;
+    // a note or a number in parentheses under the name ("[2]2– ⏎ (including NICS dummy atoms)", "... indol-11-one ⏎ (2)")
+    if (/^\([^()]+\)$/.test(name) && text(k - 1).length <= 80 && !/[.,;:]$/.test(text(k - 1)) && nameOf(text(k - 1)) && !reGeneralHead.test(text(k - 1)) && !reXYZHeads.test(text(k - 1)) && !headWordsOnly(text(k - 1)) && !reRunTitle.test(text(k - 1))) return take(`${text(k - 1)} ${name}`, k, k - 1);
     const above = text(k - 1), words = /^[a-z]+(?: [a-z]+){0,3}$/.test(name);
     if (!words || !(/\s(?:as|with|of|for|the|and|in|at|by|from|to|an?)$/.test(above) || (/^(?:figure|fig\.|table|scheme)\s/i.test(above) && !/[.:;]$/.test(above)))) return name;
     const joined = `${above} ${name}`, head = usable(k - 2) && rec[k - 2].kind === 'other' && /^\[[^\s[\]]+\]$/.test(text(k - 2)) && /^(?:0|\d?[+\-−])\s/.test(above);
@@ -3692,14 +3706,14 @@ function buildStructures(ctx, runs) {
     // the headings of the columns under it, is the name ("H x y z ⏎ 2 ⏎ SCF energy: -3141.27 ⏎ P x y z"), in a text whose pages
     // are numbered "S20" (a number not below that of the rows is their number, also when some of them are on the next page or
     // could not be read)
-    if (sPages >= 3) {
+    if (numbered) {
       const result = j => rec[j].cls === 'blank' || (rec[j].cls === 'text' && (rec[j].kind === 'header' || reXYZHeads.test(cleaned[j].text.trim()) || (reEnergyWord.test(cleaned[j].text) && nameOf(rawLines[j]) === '')));
       let k = start - 1; while (k > prevEnd && k > start - 16 && result(k)) k--;
-      if (k > prevEnd && k < start - 1 && rec[k].kind === 'count' && rec[k].count > 0 && rec[k].count < first.atoms.length && gapOf(k, start).length) {
+      if (k > prevEnd && k < start - 1 && rec[k].kind === 'count' && rec[k].count > 0 && numberOf(r, rec[k].count) === 'label' && gapOf(k, start).length) {
         const over = j => rec[j].cls === 'blank' || rec[j].kind === 'page' || rec[j].pageHead || isResult(rawLines[j]);
         let j = k - 1; while (j > prevEnd && over(j)) j--;
-        const between = gapOf(j, k), sPage = between.some(i => /^S-?\d{1,4}$/i.test(cleaned[i].text.trim()));
-        if (j === prevEnd ? prevEnd >= 0 && (sPage || !between.some(i => rec[i].pageHead)) : sPage) { name = cleaned[k].text.trim(); if (countLine === k) declared = null; rec[k].usedAsName = true; }
+        const between = gapOf(j, k);
+        if (between.some(sPage) || (j === prevEnd && !between.some(i => rec[i].pageHead))) { name = cleaned[k].text.trim(); if (countLine === k) declared = null; rec[k].usedAsName = true; }
       }
     }
     if (!name) for (let k = start - 1, seen = 0; k > prevEnd && seen < 8; k--) {
@@ -3750,9 +3764,9 @@ function buildStructures(ctx, runs) {
       if (cm && !chargeLine) { charge ??= cm.charge; mult ??= cm.mult; }
       // a charge sign carried to the next line ("... with cinnamylNH3 ⏎ + (Table S1, entry 1)"): the line above goes first
       // (also the mark of a transition state set as a superscript, "[2'-3'] ⏎ ‡", and with the number of charges, below a formula: "[Zn(H2O)6] ⏎ 2+ CPCM water")
-      const mark = /^[‡†]+$/.test(name), carried = mark || /^[+\-−](?:\s|$)/.test(name) || (/^[1-9][+\-−](?:\s|$)/.test(name) && k > 0 && /^(?:\S*[A-Z]\S*|\[[^\s[\]]+\])$/.test(cleaned[k - 1].text.trim()));
+      const mark = /^[‡†]+$/.test(name), carried = mark || /^[+\-−–](?:\s|$)/.test(name) || (/^[1-9][+\-−–](?:\s|$)/.test(name) && k > 0 && /^(?:\S*[A-Z]\S*|\[[^\s[\]]+\])$/.test(cleaned[k - 1].text.trim()));
       if (carried && k > prevEnd + 1 && rec[k - 1].cls === 'text' && rec[k - 1].kind === 'other' && (mark || !rec[k - 1].pageHead)) {
-        const above = nameOf(rawLines[k - 1]); if (above) { name = mark ? `${above}${name}` : `${above}${/^\d/.test(name) ? ' ' : ''}${name.replace(/^(\d?[+\-−])\s*/, '$1 ')}`.trim().slice(0, 120); rec[k - 1].usedAsName = true; }
+        const above = nameOf(rawLines[k - 1]); if (above) { name = mark ? `${above}${name}` : `${above}${/^\d/.test(name) ? ' ' : ''}${name.replace(/^(\d?[+\-−–])\s*/, '$1 ')}`.trim().slice(0, 120); rec[k - 1].usedAsName = true; }
       }
       if (name && !carried) { const whole = wholeName(name, k, prevEnd); name = whole !== name && reEnergyWordLead.test(whole) ? '' : whole; }
       if (name) {
