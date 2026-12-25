@@ -3829,8 +3829,8 @@ test('lines of results and methods over the rows are not names; the name or numb
   assert.deepEqual(names(['S20', 'Bu3P', ...energy, ...rows, 'S21', '1', ...energy, ...rows, 'S22', '2', ...energy, ...rows].join('\n')), ['Bu3P', '1', '2']);
   assert.deepEqual(names(['12', 'Bu3P', ...energy, ...rows, '13', ...energy, ...rows].join('\n')), ['Bu3P', '']);
   // the number of the atoms over the energies stays their number, and the name stands before the method
-  assert.deepEqual(names(['S20', 'S21', 'S22', '20', 'Structure C E(RB3LYP) = -1858.44645747 Is +20.5 kcal/mol above baseline', ...rows].join('\\n')), ['Structure C']);
-  assert.deepEqual(names(['TS1', 'E(scf) = -4088.17 a.u.', '\\uF06Emin = -179.98 cm-1', ...rows].join('\\n')), ['TS1']);
+  assert.deepEqual(names(['S20', 'S21', 'S22', '20', 'Structure C E(RB3LYP) = -1858.44645747 Is +20.5 kcal/mol above baseline', ...rows].join('\n')), ['Structure C']);
+  assert.deepEqual(names(['TS1', 'E(scf) = -4088.17 a.u.', '\uF06Emin = -179.98 cm-1', ...rows].join('\n')), ['TS1']);
   // letters of the Symbol font, with the formula above
   assert.deepEqual(names(['Ac(L)+', ' \uF044(\uF064\uF06C\uF064)(\uF064\uF06C\uF064)', ...rows].join('\n')), ['Ac(L)+ Δ(δλδ)(δλδ)']);
   assert.deepEqual(names(['Compound I3', '-', 'in dichloromethane solution', 'Cartesian Coordinates', ...rows].join('\n')), ['Compound I3- in dichloromethane solution']);
