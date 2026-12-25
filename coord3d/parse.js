@@ -2781,7 +2781,7 @@ function parseSegment(lines, options, file) {
     const order = r.structures.map((s, k) => k).sort((a, b) => r.structures[a].from - r.structures[b].from);
     r.structures = order.map(k => r.structures[k]);
     for (const x of r.notices) if (x.structure != null) x.structure = order.indexOf(x.structure);
-  } else { const rows = byProperties(lines); r = isXyzFile(rows) ? parseLines(rows, options) : parseRepaired(rows, options); }
+  } else { const rows = byProperties(lines), o = file && /\.xyz$/i.test(file) ? { ...options, xyzFile: true } : options; r = isXyzFile(rows) ? parseLines(rows, o) : parseRepaired(rows, o); }
   if (file) { const base = file.replace(/\.[A-Za-z0-9]{1,6}$/, ''); for (const s of r.structures) { if (!s.name) s.name = base; s.file = file; } }
   return r;
 }
@@ -3970,9 +3970,10 @@ function buildStructures(ctx, runs) {
     for (let k = start - 1, seen = 0; k > prevEnd && seen < 3; k--, seen++) { if (rec[k].kind === 'count' && rec[k].count >= 1) { declared = rec[k].count; countLine = k; break; } }
     // the comment line of an XYZ block can look like an atom line: right after the count line, with one atom more
     // than the count, it is the comment line
-    // (not when it is bonded to the rows below it and lies on top of none: the number is then of a compound or of a page)
+    // (not when it is bonded to the rows below it and lies on top of none: the number is then of a compound or of a page;
+    // in an opened .xyz file it always is the comment line)
     if (declared !== null && countLine === start - 1 && rec[start].cls === 'atom' && first.atoms.length === declared + 1
-      && !(joinsOn(first.atoms.slice(1), [first.atoms[0]]) && !overlaps(first.atoms.slice(1), [first.atoms[0]]))) {
+      && !(!options.xyzFile && joinsOn(first.atoms.slice(1), [first.atoms[0]]) && !overlaps(first.atoms.slice(1), [first.atoms[0]]))) {
       rec[start] = { cls: 'text', kind: 'xyzComment' };
       first = runs[r] = { ...first, from: start + 1, atoms: first.atoms.slice(1) };
       start = first.from;
