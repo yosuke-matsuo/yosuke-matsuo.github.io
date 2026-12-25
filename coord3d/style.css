@@ -128,7 +128,7 @@ footer{padding:1.6rem 0 2.2rem;border-top:1px solid var(--line);color:var(--mute
 @media(hover:none){.full-toggle,.struct-nav{opacity:1}}
 /* layout of 2026-12: task line, input on the left (about 40%), view on the right (about 60%), result under the view */
 .task-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:.3rem 1.5rem;margin:.6rem 0 0}
-.task-line{margin:0;color:#233f33;font-size:1.1rem;font-weight:600}
+.task-line{margin:0;color:#233f33;font-size:1rem;font-weight:600}
 .method-lead{max-width:45em}
 #sources{font-size:.85rem;color:var(--muted)}#sources h2{font-size:1rem}
 .workspace{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}
