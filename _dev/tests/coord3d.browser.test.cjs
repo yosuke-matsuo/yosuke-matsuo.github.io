@@ -211,6 +211,13 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
     await p.setInputFiles('#file', [{ name: 'a.chk', mimeType: 'application/octet-stream', buffer: Buffer.from([71, 0, 0, 1, 2, 0, 3]) }]);
     await p.waitForFunction(() => document.querySelector('#fileStatus').textContent.includes('a.chk'));
     ok((await p.textContent('#fileStatus')) === 'a.chk はテキストのファイルではありません。' && rows.length === (await p.$$('#structureTable tbody tr')).length, 'a binary file is refused and the page stays as it was');
+    // a PDF is refused with what to do instead: without a null character, without .pdf in its name, and over the size limit
+    const before = await p.inputValue('#paste'), pdf = '%PDF-1.7\n1 0 obj\n<< >>\nendobj\n';
+    for (const [name, body] of [['si.pdf', pdf], ['si-copy', pdf], ['big.pdf', pdf + ' '.repeat(11 * 1024 * 1024)]]) {
+      await p.setInputFiles('#file', [file(name, body)]);
+      await p.waitForFunction(n => document.querySelector('#fileStatus').textContent.startsWith(n + ' '), name);
+      ok((await p.textContent('#fileStatus')) === `${name} は PDF なので開けません。PDF の座標をコピーして貼り付けてください。` && (await p.inputValue('#paste')) === before, `a PDF is refused and the input stays as it was (${name})`);
+    }
     const dt = await p.evaluateHandle(() => { const d = new DataTransfer(); d.items.add(new File(['C 0 0 0\nO 0 0 1.13\n'], 'co.xyz', { type: 'text/plain' })); return d; });
     await p.dispatchEvent('#inputPane', 'drop', { dataTransfer: dt }); await p.waitForFunction(() => document.querySelector('#structureTable tbody tr td')?.textContent === 'co');
     ok((await p.textContent('#structureTable tbody tr td:nth-child(3)')) === 'CO', 'a dropped file is read');
