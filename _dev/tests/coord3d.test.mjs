@@ -4086,3 +4086,63 @@ test('a sulfoxonium ion has an S=O double bond', () => {
   const a = placed(rows), b = findBonds(a).bonds, r = perceiveBondOrders(a, b, 1, 1); assert.equal(r.ok, true);
   assert.deepEqual([r.orders[b.findIndex(([i, j]) => i === 0 && j === 1)], r.charges[0], r.charges[1]], [2, 1, 0]);
 });
+
+test('two tables side by side with the number of the row and the atomic number, each numbered from 1', () => {
+  // the hydrogens of both are in the same rows ("5 1 x y z 5 1 x y z"), which alone would be Gaussian rows of element 5
+  const a = alkane(4, [0, 0, 0], true), b = alkane(5, [0.2, 0.1, 0.3], true).slice(0, 14), Z = { C: 6, H: 1 };
+  const cell = (m, i) => (m[i] ? `${i + 1} ${Z[m[i][0]]} ${m[i].slice(1).map(x => x.toFixed(6)).join(' ')}` : '');
+  const table = (p, q) => p.map((_, i) => `${cell(p, i)}   ${cell(q, i)}`.trim());
+  const r = parseCoordinates(['TS1   INT2', ...table(a, b)].join('\n'));
+  assert.deepEqual(sizes(r), [['TS1', 14], ['INT2', 14]]); same(r.structures[0], a); same(r.structures[1], b);
+  assert.deepEqual(r.notices.map(n => n.kind), ['sideBySide']);
+  // over a page break, and with a shorter right column
+  const t = table(alkane(5, [0, 0, 0], true), a); t.splice(6, 0, 'S12');
+  assert.deepEqual(sizes(parseCoordinates(['TS1   INT2', ...t].join('\n'))), [['TS1', 17], ['INT2', 14]]);
+  // Gaussian rows of atomic number and atomic type 1, two on a line: in the order of the text
+  assert.equal(formulaText(one('7 1 0.000000 0.000000 0.000000 7 1 0.000000 0.000000 1.100000\n1 1 3.000000 0.000000 0.000000 1 1 3.000000 0.000000 0.740000').atoms), 'H2N2');
+});
+
+test('three tables side by side of which the one in the middle is the shortest', () => {
+  const a = alkane(5, [0, 0, 0], true), b = WATER, c = alkane(4, [0.3, 0.2, 0.1], true), cols = [a, b, c];
+  const text = ['1a   1b   1c', ...a.map((_, i) => cols.map(m => m[i] && line6(m[i])).filter(Boolean).join('   '))].join('\n');
+  const r = parseCoordinates(text); assert.deepEqual(sizes(r), [['1a', 17], ['1b', 3], ['1c', 14]]); [a, b, c].forEach((m, i) => same(r.structures[i], m));
+});
+
+test('two structures side by side whose rows were copied into one line, in turns', () => {
+  const turns = (p, q, head) => [head, ...Array.from({ length: Math.max(p.length, q.length) }, (_, i) => [p[i], q[i]].filter(Boolean).map(line6).join(' '))].join(' ');
+  const a = alkane(6, [0, 0, 0], true), b = alkane(4, [0.4, 0.3, 0.2], true);
+  for (const [p, q, head, names] of [[a, b, 'TS7 TS8', ['TS7', 'TS8']], [b, a, 'TS7 TS8', ['TS7', 'TS8']], [a, alkane(6, [0.5, -0.2, 0.3], true), 'IM3 IM4', ['IM3', 'IM4']], [a, b, 'Reactant Product', ['Reactant Product (1)', 'Reactant Product (2)']]]) {
+    const r = parseCoordinates(turns(p, q, head));
+    assert.deepEqual(sizes(r), [[names[0], p.length], [names[1], q.length]]); same(r.structures[0], p); same(r.structures[1], q);
+    // the division is a reading of the distances: it is said, to be checked against the table
+    assert.deepEqual(r.notices.map(n => [n.kind, n.line]), [['inTurns', 1]]); assert.deepEqual(kinds(r).filter(k => k === 'columnCopy'), []);
+  }
+  assert.ok(strings.ja.warnInTurns(3).startsWith('3 行目') && strings.en.warnInTurns(3).includes('line 3'));
+});
+
+test('a name before the number of the page in a copy without line breaks', () => {
+  const m = [alkane(4), alkane(5, [0.2, 0, 0]), alkane(3, [0, 0.3, 0])], flat = a => a.map(line6).join(' ');
+  for (const page of ['Page 13', 'Page S13', 'Page 13/52', 'Page 13 of 52', 'p. 13'])
+    assert.deepEqual(sizes(parseCoordinates(`1a ${flat(m[0])} 2a ${page} ${flat(m[1])} 3a ${page.replace('13', '14')} ${flat(m[2])}`)), [['1a', 14], ['2a', 17], ['3a', 11]], page);
+});
+
+test('a minus sign in place of the space after the number of the row, a numbered symbol or an atomic number', () => {
+  const m = alkane(4, [-2, 0, 0]), Z = { C: 6, H: 1 };
+  const forms = [(a, i) => a[0], (a, i) => `${i + 1} ${a[0]}`, (a, i) => `${a[0]}${i + 1}`, a => `${Z[a[0]]}`, (a, i) => `${i + 1} ${Z[a[0]]}`, (a, i) => `${i + 1} ${Z[a[0]]} 0`, a => `${Z[a[0]]} 0`];
+  for (const f of forms) {
+    const text = m.map((a, i) => `${f(a, i)} ${a.slice(1).map(x => x.toFixed(6)).join(' ')}`.replace(/ -/g, '-')).join('\n');
+    assert.ok(/^\S*(?: \S+){0,3}-/.test(text)); const s = one(`TS1\n${text}`); same(s, m); assert.equal(s.name, 'TS1'); assert.ok(kinds(s.result).includes('symbolJoined'));
+  }
+  // a range or a label in a text is not a row
+  assert.equal(cleanLine('Pages 3-0.5 of the text').text, 'Pages 3-0.5 of the text');
+});
+
+test('the first row joined to the name, with the number of the page in the first rows, or in a structure of three atoms', () => {
+  const m = alkane(4), l = m.map(line6);
+  for (const at of [1, 2, 3]) {
+    const r = parseCoordinates([`TS1${l[0]}`, ...l.slice(1, at), 'S12', ...l.slice(at)].join('\n')); assert.deepEqual(sizes(r), [['TS1', 14]]); same(r.structures[0], m);
+  }
+  for (const after of ['', '\n\nTS2\n' + l.join('\n')]) { const r = parseCoordinates(`TS1${WATER.map(line6).join('\n')}${after}`); assert.deepEqual(sizes(r)[0], ['TS1', 3]); same(r.structures[0], WATER); }
+  // orbital energies over the rows are not a first row
+  assert.deepEqual(parseCoordinates(`HOMO -0.234000 -0.123000 0.456000\n${l.join('\n')}`).structures.map(s => s.atoms.length), [14]);
+});

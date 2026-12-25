@@ -660,6 +660,7 @@ function renderReport() {
     else if (x.kind === 'columnSuspect') strong.push(t.warnColumnSuspect(x.from, x.to));
     else if (x.kind === 'columnTail') strong.push(t.warnColumnTail(x.from, x.to));
     else if (x.kind === 'columnRest') strong.push(t.warnColumnRest(x.from, x.to, x.first, x.last));
+    else if (x.kind === 'inTurns') strong.push(t.warnInTurns(x.line));
     else if (x.kind === 'zInteger') strong.push(t.warnZInteger(x.from, x.to, x.count));
     else if (x.kind === 'readError') strong.push(t.readError);
     else if (x.kind === 'pdbName') strong.push(t.warnPdbName(label(x.structure), x.names.join(', ')));

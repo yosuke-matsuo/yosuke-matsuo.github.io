@@ -160,6 +160,12 @@ export function cleanLine(raw) {
     if (!elementOf(e)) return m;
     fixes.add('symbolJoined'); return pre + e + ' -';
   });
+  // the same after a numbered symbol, a number of the row before the symbol, or an atomic number, with the number of
+  // the row and the atomic type of a Gaussian table ("1 C-2.519495 ...", "C1-2.519495 ...", "6-2.519495 ...", "1 6 0-2.519495 ...")
+  s = s.replace(/^(\s*(?:\d{1,4}\s+)?)([A-Z][a-z]?\d{0,3}|\d{1,3}(?:\s+-?[01])?)-(?=\d*\.\d+(?:\s+[+-]?\d*\.\d+){2}\s*$)/, (m, pre, e) => {
+    if (/^[A-Z]/.test(e) && !elementOf(e)) return m;
+    fixes.add('symbolJoined'); return pre + e + ' -';
+  });
   if (!/\d\.\d/.test(s) && (s.match(/\d,\d/g) || []).length >= 3) { fixes.add('decimalComma'); s = s.replace(/(\d),(?=\d)/g, '$1.'); }
   // (the commas inside the parentheses of a Gaussian atom, "H(Fragment=1,Iso=2)", are kept: as U+0001)
   s = s.replace(/^(\s*[A-Za-z]{1,3}\([A-Za-z]+=[^)]*\))/, m => m.replace(/,/g, '\u0001'));
@@ -386,7 +392,9 @@ function regroupColumnCopies(structures, notices, fixes, sidesOf = () => null, s
       const two = bestColumnCut(rows, 2, true), atomsOf = c => rows.filter((a, k) => two(k) === c).map(a => a.z).sort((x, y) => x - y).join();
       return two && atomsOf(0) === atomsOf(1) ? two : null;
     };
-    let cut = null, rows;
+    let cut = null, rows = at;
+    // (rows in turns that make two whole molecules go before any other cut)
+    if (turns?.whole) { cut = turns; segs.length = 1; }
     // a structure with a count of atoms keeps its rows together (overlapping or repeated atoms are reported, not split),
     // unless rows of the table go on after it (the count was a page number above the table)
     for (let m = segs.length; m >= (first.declared != null ? 2 : 1) && !cut; m--) {
@@ -414,7 +422,8 @@ function regroupColumnCopies(structures, notices, fixes, sidesOf = () => null, s
       made[0].to = made[1].to = to = s.to; rest.push(s);
     }
     segs.push(...rest);
-    fixes.push({ line: first.from, kind: 'columnCopy', text: `${first.from}–${made[0].to}` });
+    if (cut === turns) notices.push({ kind: 'inTurns', line: first.from });
+    else fixes.push({ line: first.from, kind: 'columnCopy', text: `${first.from}–${made[0].to}` });
     structures.splice(i, segs.length, ...made);
     for (const x of notices) if (x.structure != null && x.structure > i) x.structure = x.structure <= i + segs.length - 1 ? i : x.structure - segs.length + 2;
     i++;
@@ -447,13 +456,14 @@ function bondLists(rows) {
 }
 
 // Rows of two columns read in turns, left and right, up to the end of the shorter column; the rows after it belong to the
-// longer one. Which column a row belongs to, as a function of the row index, or null when no single division leaves both
-// columns without close atoms and without an H with two bonds, in the fewest pieces (at most two each).
+// longer one. Which column a row belongs to, as a function of the row index, or null when no division leaves both columns
+// without close atoms and without an H with two bonds. The division with the fewest pieces (at most two each) is taken, and of
+// two that are as good (an H that fits on both) the one whose bonds are nearer to the sums of the radii.
 function alternateCut(rows, least = Math.max(3, Math.ceil(rows.length / 5))) {
   const n = rows.length;
   if (n < 12 || n > 1200) return null;
   const { nb, cl } = bondLists(rows);
-  const half = n >> 1; let best = null, ties = 0;
+  const half = n >> 1; let best = null;
   // long: the column that goes on alone (its rows: every second one, and all after row 2m)
   for (const long of [1, 0]) {
     const S = growingSet(rows, nb, cl), L = growingSet(rows, nb, cl), short = [];
@@ -467,10 +477,19 @@ function alternateCut(rows, least = Math.max(3, Math.ceil(rows.length / 5))) {
       const a = short[m], b = state(L);
       if (!a || !b || (!long && 2 * m === n)) continue;
       const key = a.map((x, k) => x + b[k]), cmp = best ? key.findIndex((x, k) => x !== best.key[k]) : -2;
-      if (cmp === -2 || (cmp >= 0 && key[cmp] < best.key[cmp])) { best = { key, m, long }; ties = 0; } else if (cmp === -1) ties++;
+      if (cmp === -2 || (cmp >= 0 && key[cmp] < best.key[cmp])) best = { key, cuts: [{ m, long }] };
+      else if (cmp === -1) best.cuts.push({ m, long });
     }
   }
-  return best && !ties ? k => (k < 2 * best.m ? k % 2 : best.long) : null;
+  if (!best) return null;
+  const cutAt = ({ m, long }) => k => (k < 2 * m ? k % 2 : long);
+  const strain = cut => rows.reduce((sum, a, i) => sum + nb[i].reduce((t, [j]) => {
+    if (j < i || cut(i) !== cut(j)) return t;
+    const b = rows[j]; return t + Math.abs(Math.hypot(a.x - b.x, a.y - b.y, a.zc - b.zc) / (covalentRadius(a.z) + covalentRadius(b.z)) - 1);
+  }, 0), 0);
+  const cuts = best.cuts.map(cutAt), sums = cuts.length > 1 ? cuts.map(strain) : [0];
+  // (whole: one piece each, with no long bond and no narrow angle)
+  return Object.assign(cuts[sums.indexOf(Math.min(...sums))], { whole: best.key.join() === '2,0,0' });
 }
 
 // Where the rows of a further page are cut into the ends of two structures: no atoms on top of each other, no H with two
@@ -1339,6 +1358,11 @@ function splitRunOnLines(lines, options) {
       // the general heading, whole ("27 Final structure in terms of initial Cartesian coordinates:": the name is before it)
       const g = reGeneralHead.exec(head.join(' '));
       if (g) { head = g[1] ? g[1].split(' ') : []; if (head.length) flushOne(); pieces.push(g[2]); head = []; return; }
+      // a name of one word with a digit and the number of the page ("2a Page 13 C x y z": the name is the last line of its page):
+      // on lines of their own, as together they would be a running head
+      if (head.length >= 3 && head.length <= 5 && /[A-Za-z]/.test(head[0]) && reCellName.test(head[0]) && /^(?:page|p\.)\s+S?-?\d{1,4}(?:\s*(?:\/|of)\s*S?\d{1,4})?$/i.test(head.slice(1).join(' '))) {
+        pieces.push(head[0], head.slice(1).join(' ')); head = []; return;
+      }
       let c = head.length; while (c > 0 && reHeadWord.test(head[c - 1])) c--;
       // (column headings only: "No. Atom Cartesian coordinates 1 O x y z")
       if (!c && head.length >= 3) { pieces.push(head.join(' ')); head = []; return; }
@@ -2060,6 +2084,9 @@ function rebuildTwoColumnPages(lines) {
   // (the copy of a browser: many atoms on a line, Chrome; one value on each line, Acrobat)
   const copied = atoms.filter(c => perLine.get(lineOf(c)) > 2 || [1, 2, 3].every(d => tok[c.k + d].i === tok[c.k].i + d)).length;
   if (atoms.length < 20 || !cells.some(c => c.name) || copied < atoms.length * 0.8) return same;
+  // (two names before the first atom and no other, "TS7 TS8 C x1 y1 z1 C x2 y2 z2 ...": the heading of two structures side
+  // by side, which are told apart by their bonds, not a name in a cell)
+  if (cells[0].brk && cells[0].from === cells[0].to && isCellName(tok[cells[0].from].x) && cells[1].name && cells.filter(c => c.name).length === 1) return same;
   // (every structure of the copy is a molecule as it stands: symmetric atoms may be listed one after the other)
   const blocks = [[]]; for (const c of cells) { if (c.name) blocks.push([]); else if (c.atom) blocks[blocks.length - 1].push(c); }
   if (blocks.filter(b => b.length).every(b => b.length > 1 && looksMolecule(b.map(c => atom(elementOf(tok[c.k].x), [1, 2, 3].map(d => tok[c.k + d].x)))))) return same;
@@ -2161,8 +2188,18 @@ function splitNameRows(sign) {
     const e = l.length < 200 && reNameEnergyRow.exec(l);
     if (e && elementOf(e[2]) && !isNum(e[1])) { out.push('', e[1], `${e[2]}${e[3]}`); origin.push(sign.origin[i], sign.origin[i], sign.origin[i]); n++; return; }
     const m = l.length < 200 && reNameRow.exec(l), w = m ? /^(.*[^\s(])([A-Z][a-z]?)$/.exec(m[1]) : null;
-    if (w && elementOf(w[2]) && /[A-Za-z]/.test(w[1].split(/\s+/).pop()) && !elementOf(m[1].split(/\s+/).pop()) && !/[=:]/.test(m[1])
-      && [1, 2, 3].every(k => { const p = rePlainRow.exec(sign.out[i + k] || ''); return p && elementOf(p[1]) && places(p[2]) === places(m[2]); })) {
+    // (three plain rows below, a line with the number of the page between them or not, or two that end the structure, as of water)
+    const below = () => {
+      let c = 0, k = i + 1, page = false;
+      for (; k < sign.out.length && c < 3; k++) {
+        const p = rePlainRow.exec(sign.out[k]);
+        if (p && elementOf(p[1]) && places(p[2]) === places(m[2])) c++;
+        else if (!page && /^\s*(?:S-?\d{1,4}|page\s+S?-?\d{1,4}(?:\s*(?:\/|of)\s*S?\d{1,4})?)\s*$/i.test(sign.out[k])) page = true;
+        else break;
+      }
+      return c === 3 || (c === 2 && !/\d\.\d/.test(sign.out[k] || ''));
+    };
+    if (w && elementOf(w[2]) && /[A-Za-z]/.test(w[1].split(/\s+/).pop()) && !elementOf(m[1].split(/\s+/).pop()) && !/[=:]|(?:HO|LU|SO)MO$/.test(m[1]) && below()) {
       out.push(w[1], w[2] + m[2]); origin.push(sign.origin[i], sign.origin[i]); n++;
     } else { out.push(l); origin.push(sign.origin[i]); }
   });
@@ -3122,6 +3159,16 @@ function readSideBySide(ctx, cellNames) {
   // a column is "C x y z" or "6 x y z" (atomic number, then three decimals; all columns of a row alike); a row may
   // start with the atom number of the left column only ("1 C x y z C x y z")
   let allowZ = true, redo = -1;
+  // the rows "n Z x y z n Z x y z" whose columns all have the same number, going on from 1: structures side by side, each
+  // numbered from 1 ("7 1 x y z 7 1 x y z" alone is a Gaussian row of atomic number 7 and atomic type 1). A page break may lie between
+  const sameNumber = t => t.length >= 10 && t.length % 5 === 0 && t.every((x, c) => c % 5 === 0 ? /^\d{1,5}$/.test(x) && x === t[0] : c % 5 === 1 ? /^\d{1,3}$/.test(x) && +x >= 1 && +x <= 118 : hasDot(x)) ? +t[0] : 0;
+  const fromOne = new Set();
+  for (let k = 0, n = 0, one = -1, text = 0; k < N; k++) {
+    const m = sameNumber(tokens[k]);
+    if (m === 1) { n = 1; one = k; text = 0; }
+    else if (m && m === n + 1) { if (m === 2) fromOne.add(one); fromOne.add(k); n = m; text = 0; }
+    else if (m || (tokens[k].length && ++text > 6)) n = 0;
+  }
   const groupsOf = i => {
     let t = tokens[i];
     // every column with its atom number ("1 O x y z 46 C x y z"): the numbers give the order of the atoms. The element may
@@ -3138,7 +3185,7 @@ function readSideBySide(ctx, cellNames) {
         if (z) g.zForm = true;
       }
       // (hydrogen only and a number twice, "6 1 x y z 9 1 x y z 6 1 x y z": atomic number and atomic type 1)
-      if (g.zForm && g.every(a => a.el.z === 1) && new Set(g.map(a => a.index)).size < g.length) g.length = 0;
+      if (g.zForm && g.every(a => a.el.z === 1) && new Set(g.map(a => a.index)).size < g.length && !fromOne.has(i)) g.length = 0;
       if (g.length) { g.bySymbol = true; g.indexed = true; return g; }
     }
     // Gaussian rows run on in one line ("6 0 x y z 16 0 x y z", atomic number and atomic type), after a heading
@@ -3225,7 +3272,9 @@ function readSideBySide(ctx, cellNames) {
     // atom numbers 1 to n, each once, in every column: one list in the order of the numbers (the columns of a page are
     // its parts, "1–45 | 46–90", then the next page, "91–138 | 139–186"), unless a structure per column is asked for
     const numbered = grid.flat().sort((a, b) => a.index - b.index), inOrder = grid.every(g => g.indexed) && numbered.every((a, k) => a.index === k + 1);
-    if (allowZ && grid.some(g => g.zForm) && !inOrder) { allowZ = false; redo = i; i--; continue; }
+    // (or every column numbered from 1: a structure per column)
+    const eachFromOne = cols > 1 && grid.every((g, r) => g.indexed && g.every(a => a.index === r + 1));
+    if (allowZ && grid.some(g => g.zForm) && !inOrder && !eachFromOne) { allowZ = false; redo = i; i--; continue; }
     if (options.columns !== 'split' && inOrder) placed[0].push(...numbered);
     else if (grid.every(g => g.length === cols)) grid.forEach(g => g.forEach((a, c) => placed[c].push(a)));
     else {
@@ -3258,9 +3307,22 @@ function readSideBySide(ctx, cellNames) {
           even = over === fewest && !n && !most ? true : over < fewest || (over === fewest && n > most) ? false : even;
           if (over < fewest || (over === fewest && n > most)) { fewest = over; most = n; shift = o; }
         }
+        // (a column in the middle may end first, "left | right" under "left | middle | right": in a table of three to six columns,
+        // columns that are not next to each other are taken when fewer atoms lie on another there, or more have a bond)
+        let pick = Array.from({ length: w }, (_, c) => shift + c);
+        if (w < cols && w > 1 && cols <= 6) {
+          const score = to => { let on = 0, n = 0; for (const g of run) g.forEach((a, c) => { on += placed[to[c]].filter(b => onTop(a, b)).length; if (placed[to[c]].some(b => bonded(a, b) && spare(b, to[c]))) n++; }); return [on, n]; };
+          let [on, n] = score(pick);
+          const choose = (from, to) => {
+            if (to.length < w) { for (let c = from; c <= cols - w + to.length; c++) choose(c + 1, [...to, c]); return; }
+            if (to[w - 1] - to[0] === w - 1) return;
+            const [o, m] = score(to); if (o < on || (o === on && m > n)) { on = o; n = m; pick = to; even = false; }
+          };
+          choose(0, []);
+        }
         // (rows bonded to no column that lie on none, as of a solvent molecule: put in the left one, and reported)
         if (even && w < cols) tail ??= { from: rows[r] + 1, to: rows[e - 1] + 1 };
-        for (const g of run) g.forEach((a, c) => placed[shift + c].push(a));
+        for (const g of run) g.forEach((a, c) => placed[pick[c]].push(a));
         r = e;
       }
     }
