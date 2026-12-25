@@ -153,8 +153,8 @@ function addStructure(v, atoms, an, bo, color) {
     model.setStyle({}, { stick: { radius: 0.12, colorfunc }, sphere: { radius: 0.36, colorfunc } });
     model.setStyle({ elem: 'H' }, { stick: { radius: 0.12, colorfunc }, sphere: { radius: 0.25, colorfunc } });
   }
-  // contacts of a metal of groups 1 and 2, Sc, Y or a lanthanide (K+ with O, La3+ with O, a cation-pi contact) as thin
-  // dashed lines, not bonds
+  // contacts as thin dashed lines, not bonds: of a metal of groups 1 and 2, Sc, Y or a lanthanide (K+ with O, a cation-pi
+  // contact), two metals far apart, an agostic H, an atom between two others in a transition state (analyze.js)
   if (settings.style !== 'spacefill' || color) for (const [i, j] of an.contacts) {
     if (place.has(i) && place.has(j)) v.addCylinder({ start: { x: atoms[i].x, y: atoms[i].y, z: atoms[i].zc }, end: { x: atoms[j].x, y: atoms[j].y, z: atoms[j].zc }, radius: 0.04, color: color || '#8a8f98', dashed: true, dashLength: 0.18, gapLength: 0.14, fromCap: 1, toCap: 1 });
   }

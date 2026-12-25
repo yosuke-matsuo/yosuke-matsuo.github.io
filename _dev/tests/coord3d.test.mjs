@@ -19,7 +19,7 @@ const { analyze, formulaText, molecularWeight, findBonds, spinPossible, summariz
 const { toXyz, toXyzAll, toGjf, toOrca, toCsv, toPdb, toMol, toSdf, toMol2, fileName, gaussianUnits } = await load('coord3d/export.js');
 const { perceiveBondOrders, checkInputBonds } = await load('coord3d/bondorder.js');
 const { setPngDpi, crc32, paletteColor } = await load('coord3d/figure.js');
-const { BOHR, SYMBOLS, covalentRadius } = await load('coord3d/elements.js');
+const { BOHR, SYMBOLS, Z_OF, covalentRadius } = await load('coord3d/elements.js');
 const { ATOMIC_WEIGHTS } = await load('coord3d/atomic-weights.js');
 const { strings } = await load('coord3d/text.js');
 const { trimCif } = await load('coord3d/formats.js');
@@ -1904,7 +1904,7 @@ test('a cation over an aromatic ring is in contact with all atoms of the ring', 
   assert.equal(ringC(mk([['K', 0.4, 0, 2.9], ...chex])), 0);
 });
 
-test('two metals bridged by F and far apart are not bonded; a short bridged pair and a long pair without a bridge are', () => {
+test('two metals bridged by F and far apart are not bonded; a short bridged pair is, and a long pair without a bridge is drawn dashed', () => {
   const Z = { Mo: 42, Cr: 24, F: 9, Cl: 17 };
   const mk = list => list.map(([sym, x, y, zc], k) => ({ sym, z: Z[sym], x, y, zc, line: k + 1 }));
   const metals = atoms => findBonds(atoms).bonds.filter(([i, j]) => atoms[i].z > 20 && atoms[j].z > 20).length;
@@ -1914,8 +1914,9 @@ test('two metals bridged by F and far apart are not bonded; a short bridged pair
   assert.equal(findBonds(open).bonds.length, 4);
   // a Mo-Mo bond with bridging Cl (2.66 A)
   assert.equal(metals(ring(2.66, 'Cl', 2.5)), 1);
-  // the long Cr-Cr bond of Cp2Cr2(CO)6 (3.28 A), with no bridge
-  assert.equal(metals(mk([['Cr', 0, 0, 0], ['Cr', 3.28, 0, 0]])), 1);
+  // the long Cr-Cr bond of Cp2Cr2(CO)6 (3.28 A), with no bridge: a dashed line, as for Au...Au 3.05 A (a Cr-Cr bond of 2.9 A is solid)
+  const pair = d => { const b = findBonds(mk([['Cr', 0, 0, 0], ['Cr', d, 0, 0]])); return [b.bonds.length, b.contacts.length]; };
+  assert.deepEqual([pair(3.28), pair(2.9), pair(3.4)], [[0, 1], [1, 0], [0, 0]]);
 });
 
 test('a cation is not in contact with the C of an alkyl group or the H of a C-H bond, but is with a pi system and a hydride', () => {
@@ -3986,4 +3987,102 @@ test('file formats: elements, units and columns that were read wrongly (whole re
   for (const [head, row] of [['Properties=species:S:1:forces:R:3:pos:R:3 energy=-76.4', (e, p) => `${e} 0.01 0.02 0.03 ${p}`], ['Lattice="10 0 0 0 10 0 0 0 10" Properties=pos:R:3:species:S:1:forces:R:3', (e, p) => `${p} ${e} 0.01 0.02 0.03`], ['Properties=species:S:1:pos:R:3 pbc="F F F"', (e, p) => `${e} ${p}`]]) {
     const r = parseCoordinates(`3\n${head}\n${water.split('\n').map(l => row(l[0], l.slice(2))).join('\n')}\n`); assert.deepEqual(r.structures.map(s => [s.name, s.declared, s.atoms.map(a => a.zc).join()]), [['', 3, '0.117,-0.468,-0.468']], head);
   }
+});
+
+// atoms from [symbol, x, y, z] rows
+const placed = rows => rows.map(([sym, x, y, zc], k) => ({ sym, z: Z_OF[sym], x, y, zc, line: k + 1 }));
+// 'H1-H2' for each pair
+const tags = (atoms, list) => list.map(([i, j]) => `${atoms[i].sym}${i + 1}-${atoms[j].sym}${j + 1}`);
+const solid = rows => { const a = placed(rows); return tags(a, findBonds(a).bonds); };
+const dashed = rows => { const a = placed(rows); return tags(a, findBonds(a).contacts); };
+
+test('H2, F2 and the hydrogen difluoride ion are bonded although longer than 1.2 times the radii', () => {
+  for (const d of [0.741, 0.75, 0.77, 0.85, 1.0]) assert.deepEqual(solid([['H', 0, 0, 0], ['H', d, 0, 0]]), ['H1-H2'], String(d));
+  assert.deepEqual(solid([['H', 0, 0, 0], ['H', 1.1, 0, 0]]), []);
+  // an H2 ligand (0.85 A) and two hydrides (1.6 A apart) on W
+  assert.deepEqual(solid([['W', 0, 0, 0], ['H', 1.85, 0.425, 0], ['H', 1.85, -0.425, 0]]), ['W1-H2', 'W1-H3', 'H2-H3']);
+  assert.deepEqual(solid([['W', 0, 0, 0], ['H', 1.5, 0.8, 0], ['H', 1.5, -0.8, 0]]), ['W1-H2', 'W1-H3']);
+  assert.deepEqual(solid([['F', 0, 0, 0], ['F', 1.412, 0, 0]]), ['F1-F2']);
+  assert.deepEqual(solid([['F', -1.14, 0, 0], ['H', 0, 0, 0], ['F', 1.14, 0, 0]]), ['F1-H2', 'H2-F3']);
+  // H and F of two molecules on top of each other (a structure read wrongly) are not joined
+  assert.deepEqual(solid([['C', 0, 0, 0], ['H', 1.09, 0, 0], ['H', 1.95, 0, 0], ['C', 3.04, 0, 0]]), ['C1-H2', 'H3-C4']);
+  assert.deepEqual(solid([['C', 0, 0, 0], ['F', 1.35, 0, 0], ['F', 2.75, 0, 0], ['C', 4.1, 0, 0]]), ['C1-F2', 'F3-C4']);
+  // the bond orders of a molecule with H2 beside it, and the contacts of a cation with both H of an H2 molecule
+  const h2 = placed([['H', 0, 0, 0], ['H', 0.75, 0, 0]]); assert.equal(perceiveBondOrders(h2, findBonds(h2).bonds, 0, 1).ok, true);
+  assert.deepEqual(dashed([['Li', 0, 0, 0], ['H', 1.75, 0.38, 0], ['H', 1.75, -0.38, 0]]), ['Li1-H2', 'Li1-H3']);
+});
+
+test('an atom behind the donor atoms of a ligand is not bonded to the metal', () => {
+  // the C of a chelating acetate (Pd-O 2.07 A, Pd...C 2.41 A), the N of a nitrate on U, a large metal
+  const chelate = (metal, d, el, r = 1.27, angle = 119) => { const h = angle / 2 * Math.PI / 180, y = r * Math.sin(h), x = Math.sqrt(d * d - y * y); return [[metal, 0, 0, 0], ['O', x, y, 0], ['O', x, -y, 0], [el, x + r * Math.cos(h), 0, 0]]; };
+  for (const [m, d, el] of [['Pd', 2.07, 'C'], ['Pd', 2.2, 'C'], ['Co', 1.95, 'C'], ['Zr', 2.25, 'C'], ['U', 2.5, 'N'], ['Cu', 2.0, 'N']]) assert.deepEqual(solid(chelate(m, d, el)), [`${m}1-O2`, `${m}1-O3`, `O2-${el}4`, `O3-${el}4`], `${m} ${el}`);
+  // the C of an alkoxide or of an ether on Ac, and the H of a hydroxide on Th
+  assert.deepEqual(solid([['Ac', 0, 0, 0], ['O', 2.45, 0, 0], ['C', 3.2, 1.2, 0]]), ['Ac1-O2', 'O2-C3']);
+  assert.deepEqual(solid([['Th', 0, 0, 0], ['O', 2.2, 0, 0], ['H', 2.5, 0.91, 0]]), ['Th1-O2', 'O2-H3']);
+  // a ligand bound through C and O (a side-on C=O) and the atoms of a five-membered ring with N on a metal stay bonded
+  assert.deepEqual(solid([['Ni', 0, 0, 0], ['C', 1.95, 0, 0], ['O', 1.6, 1.25, 0]]), ['Ni1-C2', 'Ni1-O3', 'C2-O3']);
+  const ring = ['N', 'C', 'N', 'C', 'C'].map((el, k) => [el, 1.15 * Math.cos(k * 0.4 * Math.PI), 1.15 * Math.sin(k * 0.4 * Math.PI), 1.75]);
+  assert.equal(solid([['Fe', 0, 0, 0], ...ring]).filter(x => x.startsWith('Fe')).length, 5);
+});
+
+test('an agostic C-H: the H is joined to the metal by a dashed line, the C not at all; the H of a hydride is bonded', () => {
+  // Ir...H 1.90 A, C-H 1.12 A, Ir...C 2.45 A: the C has four other bonds
+  const agostic = [['Ir', 0, 0, 0], ['C', 2.45, 0, 0], ['H', 1.768, 0.888, 0], ['C', 3.1, -1.37, 0], ['C', 3.2, 0.7, 1.13], ['H', 2.8, 0.5, -0.9]];
+  assert.deepEqual(solid(agostic), ['C2-H3', 'C2-C4', 'C2-C5', 'C2-H6']); assert.deepEqual(dashed(agostic), ['Ir1-H3']);
+  // without one of its bonds (a carbon of a C-H activation product or of a carbene) the C is bonded to Ir
+  assert.ok(solid(agostic.slice(0, 5)).includes('Ir1-C2'));
+  // an H on its way from C to Ir (C-H 1.45 A) and a hydride
+  assert.ok(solid([['Ir', 0, 0, 0], ['H', 1.7, 0, 0], ['C', 1.5, 1.25, 0]]).includes('Ir1-H2'));
+  // a borohydride bound through two H: no line to the B, solid lines to the H
+  const bh4 = [['Ti', 0, 0, 0], ['B', 2.2, 0, 0], ['H', 1.55, 1.05, 0], ['H', 1.55, -1.05, 0], ['H', 2.85, 0, 1.0], ['H', 2.85, 0, -1.0]];
+  assert.deepEqual(solid(bh4).filter(x => x.startsWith('Ti')), ['Ti1-H3', 'Ti1-H4']);
+});
+
+test('atoms across a four-membered ring with two bridges are not bonded: Si2O2, S2N2, B2H6, Al2Me6', () => {
+  const ring = (el, x, d, r) => { const h = Math.sqrt(r * r - d * d / 4); return [[el, -d / 2, 0, 0], [el, d / 2, 0, 0], [x, 0, h, 0], [x, 0, -h, 0]]; };
+  for (const [el, x, d, r] of [['Si', 'O', 2.31, 1.66], ['Si', 'N', 2.5, 1.75], ['S', 'N', 2.33, 1.65], ['B', 'H', 1.77, 1.32], ['Al', 'C', 2.6, 2.14], ['Al', 'Cl', 3.21, 2.25]])
+    assert.deepEqual(solid(ring(el, x, d, r)), [`${el}1-${x}3`, `${el}1-${x}4`, `${el}2-${x}3`, `${el}2-${x}4`], el + x);
+  // P4 and a B-B bond with one bridging H (B4H10) are kept
+  const p4 = [[1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1]].map(v => ['P', ...v.map(c => c * 2.21 / Math.sqrt(8))]); assert.equal(solid(p4).length, 6);
+  assert.deepEqual(solid([['B', -0.9, 0, 0], ['B', 0.9, 0, 0], ['H', 0, 1.0, 0]]), ['B1-B2', 'B1-H3', 'B2-H3']);
+});
+
+test('dashed lines: Cp2Sn, side-on O2 and N2 on a cation, a boryllithium with other ligands, two Mg', () => {
+  const cp = s => Array.from({ length: 5 }, (_, k) => ['C', 1.208 * Math.cos(k * 0.4 * Math.PI), 1.208 * Math.sin(k * 0.4 * Math.PI), s * 2.415]);
+  const sn = [['Sn', 0, 0, 0], ...cp(1), ...cp(-1)]; assert.equal(dashed(sn).length, 10); assert.ok(!solid(sn).some(x => x.startsWith('Sn')));
+  // KO2 with one K-O a little longer than the other: both are drawn
+  assert.deepEqual(dashed([['O', 0, 0.665, 0], ['O', 0, -0.665, 0], ['K', 2.34, 0.01, 0]]), ['O1-K3', 'O2-K3']);
+  // the C of a K-O-C is still behind the O
+  assert.deepEqual(dashed([['K', 0, 0, 0], ['O', 2.65, 0, 0], ['C', 3.3, 1.22, 0]]), ['K1-O2']);
+  const li = [['Li', 0, 0, 0], ['B', 2.29, 0, 0], ['H', 2.9, 1.04, 0], ['H', 2.9, -1.04, 0], ['O', -1.95, 0, 0], ['H', -2.5, 0.77, 0], ['H', -2.5, -0.77, 0]];
+  assert.deepEqual(dashed(li), ['Li1-B2', 'Li1-O5']);
+  const mg = [['Mg', -1.425, 0, 0], ['Mg', 1.425, 0, 0], ['N', -3.4, 0, 0], ['N', 3.4, 0, 0]]; assert.deepEqual(dashed(mg), ['Mg1-Mg2', 'Mg1-N3', 'Mg2-N4']);
+  // two Li held by the C atoms between them (methyllithium) are not in contact with each other
+  assert.ok(!dashed([['Li', -1.2, 0, 0], ['Li', 1.2, 0, 0], ['C', 0, 1.9, 0], ['C', 0, -1.9, 0]]).includes('Li1-Li2'));
+});
+
+test('an atom on its way between two others in a transition state is joined to them by dashed lines', () => {
+  const read = rows => { const a = placed(rows), r = analyze({ atoms: a, unit: 'angstrom' }); return [tags(a, r.contacts), r.isolated.length]; };
+  // the proton of H5O2+, midway between the O atoms
+  assert.deepEqual(read([['O', -1.2, 0, 0], ['H', 0, 0, 0], ['O', 1.2, 0, 0], ['H', -1.7, 0.8, 0], ['H', -1.7, -0.8, 0], ['H', 1.7, 0.8, 0], ['H', 1.7, -0.8, 0]]), [['O1-H2', 'H2-O3'], 0]);
+  // SN2: Cl...CH3...Cl
+  const me = [['C', 0, 0, 0], ['H', 0, 1.07, 0], ['H', 0, -0.535, 0.927], ['H', 0, -0.535, -0.927]];
+  assert.deepEqual(read([...me, ['Cl', 2.32, 0, 0], ['Cl', -2.32, 0, 0]]), [['C1-Cl5', 'C1-Cl6'], 0]);
+  // Cl- in a hydrogen bond: to the H, not to the O behind it
+  assert.deepEqual(read([['O', 0, 0, 0], ['H', 0.6, 0.76, 0], ['H', 0.6, -0.76, 0], ['H', -1.03, 0, 0], ['Cl', -2.68, 0, 0]]), [['H4-Cl5'], 0]);
+  // an H near one atom only, a C without bonds and a Cl farther away are reported as before
+  assert.deepEqual(read([...me, ['H', 1.45, 0, 0]]), [[], 1]);
+  assert.deepEqual(read([...me, ['C', 2.1, 0, 0]]), [[], 1]);
+  assert.deepEqual(read([...me, ['Cl', 3.3, 0, 0]]), [[], 1]);
+});
+
+test('a sulfoxonium ion has an S=O double bond', () => {
+  // (CH3)3S+=O: S-C 1.75 A, S-O 1.44 A
+  const rows = [['S', 0, 0, 0], ['O', 0, 0, 1.44]], put = (c, d, n) => { const l = Math.hypot(...d); rows.push([n, ...c.map((x, k) => x + d[k] / l * (n === 'C' ? 1.75 : 1.09))]); };
+  for (let k = 0; k < 3; k++) {
+    const a = k * 2 * Math.PI / 3, d = [Math.cos(a) * 0.94, Math.sin(a) * 0.94, -0.34]; put([0, 0, 0], d, 'C'); const c = rows.at(-1).slice(1);
+    for (let m = 0; m < 3; m++) { const b = m * 2 * Math.PI / 3, u = [-Math.sin(a), Math.cos(a), 0], w = [d[1] * u[2] - d[2] * u[1], d[2] * u[0] - d[0] * u[2], d[0] * u[1] - d[1] * u[0]]; put(c, d.map((x, q) => x * 0.33 + 0.94 * (Math.cos(b) * u[q] + Math.sin(b) * w[q])), 'H'); }
+  }
+  const a = placed(rows), b = findBonds(a).bonds, r = perceiveBondOrders(a, b, 1, 1); assert.equal(r.ok, true);
+  assert.deepEqual([r.orders[b.findIndex(([i, j]) => i === 0 && j === 1)], r.charges[0], r.charges[1]], [2, 1, 0]);
 });
