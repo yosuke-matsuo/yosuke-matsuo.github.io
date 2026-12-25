@@ -4741,9 +4741,17 @@ function buLabels(t){
   if(!t?.labels||!t.blobs)return t;const cap=t.cap,gone=new Set();
   // (the small raised t before BuO, read as l or not at all)
   t={...t,labels:t.labels.map(l=>{const m=/^([lI1]?)Bu(?![a-z])/.exec(l.text||'');if(!m||l.boxes.length!==l.text.length)return l;const b=l.boxes[m[1].length],foot=b.y+b.h,up=q=>q&&q.h>.5*b.h&&q.h<1.05*b.h&&q.w>.12*b.h&&q.w<.55*q.h&&q.y<b.y+.1*b.h&&q.y+q.h<foot-.12*b.h&&b.x-q.x-q.w>-.2*b.h&&b.x-q.x-q.w<.3*b.h;
-    if(m[1])return up(l.boxes[0])?{...l,text:'t'+l.text.slice(1)}:l;// (or an italic t as tall as the B, set so close before it in small print that it is taken for a stroke)
+    // (a small n in low print comes apart into its two stems, close together and of one size)
+    const twin=q=>q&&t.blobs.find(o=>o.box&&o.box!==q&&!gone.has(o)&&q.x-o.box.x>.6*q.w&&q.x-o.box.x-o.box.w<.3*q.h&&q.x-o.box.x<.95*q.h&&Math.abs(o.box.h-q.h)<.25*q.h&&Math.abs(o.box.y-q.y)<.2*q.h&&o.box.w<.6*q.h);
+    // (or a whole raised n: two stems below, open between them, and joined above)
+    const arch=q=>{if(!q||q.h<.4*b.h||q.h>.8*b.h||q.w<.6*q.h||q.w>1.15*q.h||q.y>b.y+.15*b.h||q.y+q.h>foot-.3*b.h||b.x-q.x-q.w<-.1*b.h||b.x-q.x-q.w>.3*b.h)return false;let two=0,low=0,span=0;
+      for(let y=0;y<q.h;y++){let n=0,run=0,x0=-1,x1=0;for(let x=0;x<=q.w;x++){if(x<q.w&&t.weak[(q.y+y)*t.W+q.x+x]){if(!run++)n++;if(x0<0)x0=x;x1=x}else{if(y<.5*q.h)span=Math.max(span,run);run=0}}
+        if(y>.55*q.h&&y<.9*q.h){low++;if(n===2&&x1-x0>.5*q.w)two++}}
+      return two>=.85*low&&span>.5*q.w};
+    const both=(q,p)=>{gone.add(p);const x=p.box.x,y=Math.min(p.box.y,q.y);return {...q,x,y,w:q.x+q.w-x,h:Math.max(p.box.y+p.box.h,q.y+q.h)-y}};
+    if(m[1]){if(!up(l.boxes[0]))return l;const p=twin(l.boxes[0]);return {...l,text:(p?'n':'t')+l.text.slice(1),...(p?{boxes:[both(l.boxes[0],p),...l.boxes.slice(1)]}:{})}}// (or an italic t as tall as the B, set so close before it in small print that it is taken for a stroke)
     const tall=q=>q&&q.h>.8*b.h&&q.h<1.1*b.h&&q.w>.12*b.h&&q.w<.45*b.h&&Math.abs(q.y+q.h-foot)<.1*b.h&&b.x-q.x-q.w>-.1*b.h&&b.x-q.x-q.w<.15*b.h;
-    const q=t.blobs.find(o=>up(o.box)&&!gone.has(o))||t.blobs.find(o=>tall(o.box)&&!gone.has(o));if(!q)return l;gone.add(q);return {...l,text:'t'+l.text,boxes:[q.box,...l.boxes],chars:l.chars?['t',...l.chars]:l.chars}})};
+    const q=t.blobs.find(o=>up(o.box)&&!gone.has(o))||t.blobs.find(o=>(tall(o.box)||arch(o.box))&&!gone.has(o));if(!q)return l;gone.add(q);const p=twin(q.box),c=p||!tall(q.box)&&!up(q.box)?'n':'t';return {...l,text:c+l.text,boxes:[p?both(q.box,p):q.box,...l.boxes],chars:l.chars?[c,...l.chars]:l.chars}})};
   if(gone.size){t={...t,blobs:t.blobs.filter(b=>!gone.has(b))};gone.clear()}
   // (and the small raised i before Pr, with its dot, read as marks; its P may be read as an R)
   t={...t,labels:t.labels.map(l=>{if(!/^[PR]r(N|O|S|2|2N|3|3Si)?$/.test(l.text||'')||l.boxes.length!==l.text.length)return l;const b=l.boxes[0],foot=b.y+b.h;
@@ -7979,6 +7987,9 @@ function separateMolecules(q){
     if(d.filter(v=>v<.14*L).length>1)return null;
     // (one mark that touches two molecules)
     if(d.filter(v=>v<.06*L).length>1)return null}
+  // (an ion or a small molecule of its own, Cl or H2O, belongs to the structures: nothing would tell that it was left out)
+  const salt=/^\d?(Cl|Br|I|F|OH|HO|HCl|HBr|HI|HF|Na|K|Li|Cs|Rb|Ag|Mg|Ca|Zn|Cu|NH4|H4N|H3O|H2O|OH2|TFA|HOAc|AcOH|AcO|OAc|MeOH|EtOH|TfO|OTf|TsO|OTs|MsO|OMs|BF4|PF6|SbF6|AsF6|ClO4|NO3|SO4|HSO4|H2SO4|PO4|HPO4|H2PO4|H3PO4|CO3|HCO3|BPh4|N3|CN|SCN)\d?[+-]?$/;
+  for(const w of [...(q.words||[]),...q.parts.filter(p=>!big.includes(p)&&p.points.length===1).map(p=>p.points[0])])if(w.boxes?.length&&salt.test(w.text||'')&&w.boxes.every(b=>big.every(p=>away(p,b.x+b.w/2,b.y+b.h/2)>.6*L+Math.min(b.w,b.h)/2)))return null;
   // (what goes to none is small, or a level arrow: a further drawing is left to the reader)
   for(let k=1;k<C.stats.length;k++)if(of[k]<0&&C.stats[k]&&C.stats[k].h>1.6*q.cap)return null;
   return big.map((_,m)=>{let x0=W,y0=H,x1=0,y1=0;for(let k=1;k<C.stats.length;k++)if(of[k]===m){const s=C.stats[k];x0=Math.min(x0,s.x);y0=Math.min(y0,s.y);x1=Math.max(x1,s.x+s.w);y1=Math.max(y1,s.y+s.h)}
@@ -8251,7 +8262,7 @@ function buildFromTrace(t,rd){
     for(let k=0;k<comp.length;k++)for(const j of G.adj[comp[k]])if(G.alive[j]&&!seen.has(j)){seen.add(j);comp.push(j)}
     comps.push(comp);if(comp.length>part.length)part=comp}
   // (every connected part, for a picture that shows more than one molecule: see separateMolecules)
-  tracedParts={L,cap,W:t.W,H:t.H,mask:t.weak,parts:comps.map(c=>({points:c.map(v=>({x:N[v].x,y:N[v].y,label:N[v].kind==='label',text:N[v].kind==='label'?textOf.get(N[v].lab)||N[v].text||'':'',boxes:N[v].lab?boxesOf(N[v].lab):null})),
+  tracedParts={L,cap,W:t.W,H:t.H,mask:t.weak,words:(t.labels||[]).map(l=>({text:l.text||'',boxes:boxesOf(l)})),parts:comps.map(c=>({points:c.map(v=>({x:N[v].x,y:N[v].y,label:N[v].kind==='label',text:N[v].kind==='label'?textOf.get(N[v].lab)||N[v].text||'':'',boxes:N[v].lab?boxesOf(N[v].lab):null})),
     lines:c.flatMap(v=>[...G.adj[v]].filter(w=>w>v).map(w=>[N[v],N[w]])).map(([a,b])=>({x1:a.x,y1:a.y,x2:b.x,y2:b.y}))}))};
   // (a chain of three bonds or more that ends right at the structure without a bond to it is a side chain whose first bond was not read)
   for(const c of comps){if(c===part||c.length<4||c.some(v=>N[v].kind!=='pt'))continue;const long=c.flatMap(v=>[...G.adj[v]].filter(w=>w>v&&tdist(N[v],N[w])>.7*L&&tdist(N[v],N[w])<1.4*L)).length;
