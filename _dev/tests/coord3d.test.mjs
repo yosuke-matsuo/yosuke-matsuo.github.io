@@ -4249,3 +4249,14 @@ test('file formats: an empty line or a page number among the atoms of a Molden, 
   const mol2 = '@<TRIPOS>MOLECULE\nwater\n3 2\nSMALL\nNO_CHARGES\n\n@<TRIPOS>ATOM\n1 O1 0.0000 0.0000 0.1173 O.3\n\n2 H1 0.0000 0.7572 -0.4692 H\n3 H2 0.0000 -0.7572 -0.4692 H\n@<TRIPOS>BOND\n1 1 2 1\n2 1 3 1\n';
   assert.equal(parseCoordinates(mol2).structures[0].atoms.length, 3);
 });
+
+test('extended XYZ with the columns given: x near the atomic weight is a position; the title of a MOL header with a comment', () => {
+  const xyz = '2\nProperties=species:S:1:pos:R:3:charge:R:1\nC 12.0100 0.0000 0.0000 0.1000\nC 12.0100 1.3000 0.0000 -0.1000\n';
+  assert.deepEqual(parseCoordinates(xyz).structures[0].atoms.map(a => [a.x, a.y, a.zc]), [[12.01, 0, 0], [12.01, 1.3, 0]]);
+  // without the header the column is that of the mass
+  assert.deepEqual(parseCoordinates('C 12.0110 0.0000 0.0000 0.1000\nC 12.0110 1.3000 0.0000 -0.1000\n').structures[0].atoms.map(a => [a.x, a.y, a.zc]), [[0, 0, 0.1], [1.3, 0, -0.1]]);
+  const mol = head => `${head}\n  3  2  0  0  0  0  0  0  0  0999 V2000\n    0.0000    0.0000    0.1173 O   0  0\n    0.0000    0.7572   -0.4692 H   0  0\n    0.0000   -0.7572   -0.4692 H   0  0\n  1  2  1  0\n  1  3  1  0\nM  END\n`;
+  assert.equal(parseCoordinates(mol('Water\nGeneric program\nA nonempty comment')).structures[0].name, 'Water');
+  assert.equal(parseCoordinates(`=== a.mol ===\n${mol('Water\nXYZ 1.2\nA comment')}`).structures[0].name, 'Water');
+  assert.deepEqual(parseCoordinates(`${mol('Water\nGeneric program\nA comment')}$$$$\n${mol('Water 2\nGeneric program\nA comment')}$$$$\n`).structures.map(s => s.name), ['Water', 'Water 2']);
+});

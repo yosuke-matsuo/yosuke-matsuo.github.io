@@ -62,7 +62,7 @@ function builder(lines, format) {
 // a line of the page in a record copied from a PDF: words without a coordinate ("Supplementary Information (SI) for ..."), or the page number "S12"
 const rePageLine = /^(?!.*\d\.\d)(?!M {1,2}[A-Z]).*[A-Za-z]{4}|^\s*S\d{1,4}\s*$/;
 const CHARGE_CODE = { 1: 3, 2: 2, 3: 1, 5: -1, 6: -2, 7: -3 };
-function readMol(lines) {
+function readMol(lines, part) {
   const B = builder(lines, 'MOL/SDF'), N = lines.length;
   let start = 0;
   for (let i = 0; i < N; i++) {
@@ -70,7 +70,7 @@ function readMol(lines) {
     if (/^\$\$\$\$/.test(L)) { start = i + 1; continue; }
     const v3 = /\bV3000\s*$/.test(L), v2 = /\bV2000\s*$/.test(L);
     if (!v2 && !v3) continue;
-    const s = B.open(molName(lines, start, i), i + 1);
+    const s = B.open(molName(lines, start, i, part), i + 1);
     let charge = 0, chg = null, j = i + 1;
     // the bond table and formal charges as written, kept only to check the bond orders found later
     // (row: index in the file -> index of the atom read, or null for an atom left out)
@@ -185,9 +185,11 @@ function readMol(lines) {
 }
 // The name of a MOL record: the first of the three lines above its counts line (name, program, comment; i: the counts line, start: the line after the
 // record before). A copy from a PDF loses the empty lines of the header: the name is then the line just above.
-function molName(lines, start, i) {
+function molName(lines, start, i, part) {
   const head = lines.slice(Math.max(start, i - 3), i), k = head.findIndex(l => /[23]D\b/.test(l) && /\d{6}|rdkit|babel|mrv|chemdraw|maestro|schrodinger|coord3d/i.test(l));
   if (k >= 0) return head[k - 1] || '';
+  // (all three lines in a file, in a record of an SDF file, or with a line of a program; in other text the lines above may be headings)
+  if (i - start === 3 && head.every(l => l.trim()) && (!part || /^ {2}\S|\bprogram\b/i.test(head[1]) || (start > 0 && /^\$\$\$\$/.test(lines[start - 1])))) return head[0];
   // (the line of the program starts with two spaces for initials)
   if (head.length === 3 && /^\S.*[A-Za-z]/.test(head[1]) && !head[2].trim()) return head[1];
   return head.length === 3 && !head[2].trim() ? head[0] : head.filter(l => l.trim()).pop() || '';
@@ -744,7 +746,7 @@ export function readFormat(lines, part = false) {
   const kind = detectFormat(lines);
   if (!kind) return null;
   const used = part && kind !== 'pdb' ? formatLines(lines, kind) : null;
-  const out = READERS[kind](used ? lines.map((l, i) => (used[i] ? l : '')) : lines); out.kind = kind;
+  const out = READERS[kind](used ? lines.map((l, i) => (used[i] ? l : '')) : lines, part); out.kind = kind;
   // (an empty record is left out; the notices point to the structures that are kept)
   const at = new Map(); let n = 0;
   out.structures.forEach((s, i) => { if (s.rows.length) at.set(i, n++); });
