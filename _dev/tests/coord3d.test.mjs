@@ -3789,3 +3789,27 @@ test('a few rows between the publisher\'s line and the page number, bonded only 
   const B = alkane(4, [0.2, 0.3, 0.1]), two = parseCoordinates([...A.map(row), stamp, ...B.slice(0, 3).map(row), 'S180', ...B.slice(3).map(row)].join('\n'));
   assert.equal(two.structures[0].atoms.length, 32); assert.ok(two.structures.length >= 2);
 });
+
+test('two tables side by side under one line with both names and multiplicities, repeated on each page', () => {
+  const A = alkane(12), B = alkane(4, [0.3, 0.2, 0.4]), row = a => line6(a), head = '[(L)X]2 | multiplicity 3 (UKS) Bu-H | multiplicity 1 (RKS)';
+  // the rows of both, then the rest of the longer table; a new page after row 6 and after row 25
+  const table = (L, R) => Array.from({ length: Math.max(L.length, R.length) }, (_, k) => [L[k], R[k]].filter(Boolean).map(row).join(' '));
+  const pages = (rows, h) => [h, ...rows.slice(0, 6), '99', h, ...rows.slice(6, 25), '100', h, ...rows.slice(25)];
+  for (const [L, R] of [[A, B], [B, A]]) for (const lines of [pages(table(L, R), head), pages(table(L, R), head.replace('[(L)X]2', '(\nL)X')).join('\n').split('\n'), [pages(table(L, R), head).join(' ')]]) {
+    const r = parseCoordinates(lines.join('\n')), name = lines[0] === '(' ? '(L)X (UKS)' : '[(L)X]2 (UKS)';
+    assert.deepEqual(sizes(r), [[name, L.length], ['Bu-H (RKS)', R.length]]); same(r.structures[0], L); same(r.structures[1], R);
+    assert.deepEqual(r.structures.map(s => s.mult), [3, 1]); assert.equal(r.unread.length, 0); assert.ok(r.fixes.some(x => x.kind === 'pairedTables'));
+  }
+  // text before and after, and two such pairs one after the other, with and without line breaks
+  const all = ['Coordinates are given below.', ...pages(table(A, B), head), head.replace('(L)X', 'M'), ...table(B, A), '7 Crystal data', 'Ethane', ...alkane(2).map(row)];
+  for (const text of [all.join('\n'), all.slice(1, -10).join(' ')]) {
+    const r = parseCoordinates(text), n = sizes(r); assert.deepEqual(n.slice(0, 4), [['[(L)X]2 (UKS)', 38], ['Bu-H (RKS)', 14], ['[M]2 (UKS)', 14], ['Bu-H (RKS)', 38]]);
+    if (text.includes('Ethane')) { assert.deepEqual(n.slice(4), [['Ethane', 8]]); same(r.structures[4], alkane(2)); }
+    same(r.structures[2], B); same(r.structures[3], A); assert.equal(r.unread.length, 0);
+  }
+  // the same molecule in two spin states keeps both apart by name
+  const two = parseCoordinates([head.replace('Bu-H', '[(L)X]2').replace('(RKS)', '(UKS)'), ...table(A, A)].join('\n'));
+  assert.deepEqual(sizes(two), [['[(L)X]2 (UKS), multiplicity 3', 38], ['[(L)X]2 (UKS), multiplicity 1', 38]]);
+  // one table under a line with one state is read as before
+  const one = parseCoordinates(['TS1 | multiplicity 3 (UKS)', ...A.map(row)].join('\n')); assert.deepEqual(sizes(one), [['TS1 (UKS)', 38]]); assert.ok(!one.fixes.some(x => x.kind === 'pairedTables'));
+});
