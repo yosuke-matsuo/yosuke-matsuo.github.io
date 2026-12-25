@@ -4213,3 +4213,25 @@ test('units: the Bohr radius a0 after a coordinate word or an axis', () => {
   }
   assert.equal(plainTitle('Water, coordinates (a0)', 'angstrom'), 'Water, coordinates'); assert.equal(plainTitle('Water a0', 'angstrom'), 'Water a0');
 });
+
+test('names: over a sentence or a value without its label, and captions that go on over two or three lines', () => {
+  const rows = 'C 0.766950 0.669597 -0.010396\nC 0.766754 -0.669809 0.011509\nH 1.700000 1.200000 0.000000\nH 1.700000 -1.200000 0.000000\nH -0.170000 1.200000 0.000000\nH -0.170000 -1.200000 0.000000\n';
+  const nameOver = head => { const r = parseCoordinates(`${head}\n${rows}`); assert.equal(r.structures.length, 1, head); assert.equal(r.structures[0].atoms.length, 6, head); return r.structures[0]; };
+  for (const [head, name] of [
+    ['IM1\nSum of electronic and thermal Free Energies\n= -78.113251', 'IM1'],
+    ['1o\nAll frequencies are real.', '1o'],
+    ['1-TS\nThis structure has one imaginary frequency.', '1-TS'],
+    ['TS-2\nThe number of imaginary frequencies was 1.', 'TS-2'],
+    ['5a\nE = -78.603591 Hartree\nNegative eigenvalues = 0', '5a'],
+    ['5a\nZPVE = 0.0782853\nE(CCSD(T)/CBS) =\n–78.976767', '5a'],
+    ['Adduct\nEnergy\nStandard orientation', 'Adduct'],
+    ['Table S8. Coordinates for conformer C1 of ethene (Energy:\n-78.526514 Hartree, Solvent: CH3OH).', 'Table S8. Coordinates for conformer C1 of ethene'],
+    ['Table S7. Optimized geometries in Cartesian coordinates\nfor isomer 7 obtained at the B3LYP level of\ntheory.', 'Table S7. Optimized geometries in Cartesian coordinates for isomer 7 obtained at the B3LYP level of theory.'],
+    ['Table S4. Cartesian coordinates of 7 in\nthe S1 state (TD-DFT).', 'Table S4. Cartesian coordinates of 7 in the S1 state (TD-DFT).'],
+    ['Figure S9. Coordinates of 11 at the B3LYP/6-\n311++G** level of theory.', 'Figure S9. Coordinates of 11 at the B3LYP/6-311++G** level of theory.'],
+    ['The ligands were built by hand.\nthe cis isomer', 'the cis isomer'], ['E isomer', 'E isomer'],
+  ]) assert.equal(nameOver(head).name, name, head);
+  // a minus sign copied as three characters, and the charge above the method
+  const s = nameOver('C2H4_APFD\nMultiplicity: 1\nCharge: 0\nMethod: APFD/aug-cc-pVTZ\nE = -\u00AD\u201078.923372362');
+  assert.deepEqual([s.name, s.charge, s.mult], ['C2H4_APFD', 0, 1]);
+});
