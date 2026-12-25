@@ -525,7 +525,7 @@ async function handle(file,label,again,part){
       const doubt=c=>tiny&&smallDoubt(rd,c.smiles,rows);
       if(b&&doubt(b))b=null;
       // (a letter of a very small picture that no candidate has: only when the drawing gives it again at another size, and never a P of a ring)
-      const side=Math.max(work.naturalWidth||work.width,work.naturalHeight||work.height),noSi=c=>rows.length>0&&!/Si/.test(c.smiles)&&!c.generic?.size&&rows.every(r=>/\[Si/.test(r.smiles||'')),odd=c=>tiny&&(noSi(c)||smallDoubt(rd,c.smiles,rows,side<=130?'thumb':'small')),ringP=c=>/p/.test(c.smiles.split(' ')[0].replace(/\[(?!pH?\d?\])[^\]]*\]/g,''))&&!rows.some(r=>/p/i.test(genericKey(r).replace(/\[(Pd|Pt|Pb|Pr)[^\]]*\]/g,''))),seen=[];
+      const side=Math.max(work.naturalWidth||work.width,work.naturalHeight||work.height),noSi=c=>rows.length>0&&!/Si/.test(c.smiles)&&!c.generic?.size&&rows.every(r=>/\[Si/.test(r.smiles||'')),odd=c=>tiny&&(noSi(c)||ringP(c)||smallDoubt(rd,c.smiles,rows,side<=130?'thumb':'small')),ringP=c=>/p/.test(c.smiles.split(' ')[0].replace(/\[(?!pH?\d?\])[^\]]*\]/g,''))&&!rows.some(r=>/p/i.test(genericKey(r).replace(/\[(Pd|Pt|Pb|Pr)[^\]]*\]/g,''))),seen=[];
       // (never one with a charged N or without the silicon where every candidate reads otherwise, nor any from a picture of the size of a thumbnail)
       const letters=z=>(z.split(' ')[0].replace(/\[Si[^\]]*\]/g,'C').match(/Cl|Br|[NOSFPnos]/g)||[]).length,keys=rows.map(genericKey),never=c=>ringP(c)||side<=130&&!keys.some(k=>letters(c.smiles)>letters(k))||/\[N\+\]/.test(c.smiles)&&!keys.some(k=>/\+/.test(k))||noSi(c);
       const sure=c=>{if(!odd(c))return true;if(never(c))return false;if(seen.includes(c.smiles))return true;seen.push(c.smiles);return false};
@@ -720,9 +720,9 @@ function smallDoubt(rd,x,rows,letters){
       q=rd.get_mol(l.slice(0,4+n+k).concat('M  END').join('\n'));const el=l.slice(4,4+n).map(r=>r.slice(31,34).trim());let w,anon=null;try{w=rd.get_mol(l.slice(0,4+n+k).map((r,i)=>i>3&&i<4+n?r.slice(0,31)+'C   0  0  0  0  0  0  0  0  0  0  0  0':r).concat('M  END').join('\n'));anon=w&&w.is_valid()?w.get_smiles():null}catch{}finally{w?.delete()}
       return {n,pi,anon,els:[...el].sort().join(),het:el.filter(e=>/^(N|O|S|F|Cl|Br|I|P)$/.test(e)).length,cum:deg.filter((d,i)=>d>1&&l[4+i].slice(31,34).trim()==='C').length,bare:q&&q.is_valid()?q.get_smiles():null}}catch{return null}finally{m?.delete();q?.delete()}};
   const b=of(x),R=rows.map(r=>of(genericKey(r))).filter(Boolean);if(!b||!R.length)return false;
-  if(letters){const plus=/\[N\+\]/.test(x)&&!rows.some(r=>/\+/.test(genericKey(r)));
-    // (a letter changed or lost; an NH read as N with a line; atoms lost, or the lines of double bonds run together)
-    return R.every(r=>r.anon&&(r.anon===b.anon&&r.els!==b.els||r.n===b.n-1&&(r.het>b.het||plus)||letters==='thumb'&&r.n>b.n&&r.n<b.n+4||r.pi>b.pi+3&&Math.abs(r.n-b.n)<2))}
+  if(letters){const other=o=>o.els.split(',').filter(e=>e!=='C').length,open=o=>o.els.split(',').filter(e=>!/^[A-Z][a-z]?$/.test(e)||e==='R').length,plus=/\[N\+\]/.test(x)&&!rows.some(r=>/\+/.test(genericKey(r)));
+    // (a letter changed or lost, never one more: letters are not made of lines, and a candidate with an open place says nothing; an NH read as N with a line; atoms lost, or the lines of double bonds run together)
+    return R.every(r=>r.anon&&(r.anon===b.anon&&r.els!==b.els&&other(b)<=other(r)&&open(b)>=open(r)||r.n===b.n-1&&(r.het>b.het||plus)||letters==='thumb'&&r.n>b.n&&r.n<b.n+4||r.pi>b.pi+3&&Math.abs(r.n-b.n)<2))}
   // (nor where a letter ran into its lines: the same skeleton, with a carbon or an open end where a candidate has N, O, S or F)
   if(R.some(r=>r.n===b.n&&r.anon&&r.anon===b.anon&&r.het>b.het)||/\[N\+\]/.test(genericKey(rows[0]))&&!/\[N\+\]/.test(x)&&R[0].het>b.het&&b.n>R[0].n&&b.n<R[0].n+3)return true;
   return R.some(r=>r.bare&&r.bare===b.bare&&r.pi>b.pi+2)||R.every(r=>r.cum<b.cum)||R.every(r=>b.n>3*r.n)}
