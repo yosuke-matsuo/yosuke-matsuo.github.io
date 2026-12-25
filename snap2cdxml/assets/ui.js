@@ -91,7 +91,7 @@ function drawnGroups(style,pose){
  const relabel=[],groups=base.map((k,i)=>{const x=all.find(x=>same(x,k));if(!x)return k;relabel.push(i);return {...k,orig:{label:k.label,rev:k.rev},label:x.label,rev:x.rev}});
  const extra=all.filter(x=>!base.some(k=>same(x,k)));
  // (the bracket and the net charge of a complex are set from the atoms where they are in the drawing)
- return {arcs:pose.arcs||[],...(style.overall?{overall:{...style.overall,at:pose.drawnAt||null}}:{}),groups:groups.concat(extra),auto:[...new Set([...(pose.abbr||[]),...relabel])].concat(extra.map((_,i)=>base.length+i))};
+ return {arcs:pose.arcs||[],...(style.overall?{overall:{...style.overall,at:pose.drawnAt||null}}:{}),ionAt:pose.ionAt?{net:0,first:pose.ionAt,at:pose.drawnAt}:null,groups:groups.concat(extra),auto:[...new Set([...(pose.abbr||[]),...relabel])].concat(extra.map((_,i)=>base.length+i))};
 }
 // Metal and other two-letter element symbols read in a drawn label (ONa, Me3Sn, Cr) that the candidate does not contain:
 // counterions as written in the note: "[Br-].[Br-]" → Br⁻ × 2, "F[P-](F)(F)(F)(F)F" → PF₆⁻
@@ -116,23 +116,24 @@ function renderPreview(){
  const miss=r.edited||r.joint?[]:missingDrawn(r);
  // what to check comes first (in the warning colour), then what the CDXML cannot show
  const check=[],about=[],quote=a=>a.map(t=>'「'+t+'」').join('');
- if(miss.length)check.push('原図の'+quote(miss)+'が出力に含まれていません。');
+ if(miss.length)check.push('元の画像の'+quote(miss)+'が出力に含まれていません。');
  if(r.kept?.length)check.push(quote(r.kept)+'は文字のまま出力します。');
- for(const br of all.map(q=>q.style.bracket).filter(b=>b&&!b.checked).slice(0,1))check.push('括弧の位置と'+(br.numeric?'数':'添字')+'を原図と確認してください。');
- if(all.some(q=>q.unexpanded))check.push('展開した鎖の長さを原図と確認してください。');
- if(all.some(q=>q.open?.guess&&!q.edited))check.push('原図のくさびを読み取れなかった立体中心があります。原図と確認してください。');
- else if(all.some(q=>q.open?.undrawn&&!q.asBuilt&&!q.edited))check.push('原図にくさびのない立体中心に、立体配置が付いています。原図と確認してください。');
- if(all.some(q=>q.open?.dbl&&!q.asBuilt&&!q.edited))check.push('二重結合の位置を原図と確認してください。');
+ for(const br of all.map(q=>q.style.bracket).filter(b=>b&&!b.checked).slice(0,1))check.push('括弧の位置と'+(br.numeric?'数':'添字')+'を元の画像と確認してください。');
+ if(all.some(q=>q.unexpanded))check.push('展開した鎖の長さを元の画像と確認してください。');
+ if(all.some(q=>q.open?.guess&&!q.edited))check.push('元の画像のくさびを読み取れなかった立体中心があります。元の画像と確認してください。');
+ else if(all.some(q=>q.open?.undrawn&&!q.asBuilt&&!q.edited))check.push('元の画像にくさびのない立体中心に、立体配置が付いています。元の画像と確認してください。');
+ if(all.some(q=>q.open?.dbl&&!q.asBuilt&&!q.edited))check.push('二重結合の位置を元の画像と確認してください。');
  for(const q of all)if(typeof q.hcl==='string')about.push('対イオン '+ionText(q.hcl)+' を含みます。');else if(q.hcl)about.push('HCl × '+q.hcl+' を含みます。');
  // (a ring drawn as a circle with its letter, and the group on it: over the drawing, or missing where the structure is not laid on it)
- const arcs=all.flatMap(q=>q.style.arcs||[]),ringArcs=arcs.some(a=>a[2]!=='tail'&&a[3]);
- if(!r.edited&&!r.joint&&!ringArcs&&lastTrace?.arcs?.some(a=>a.with))check.push('原図の円で描かれた環が出力に含まれていません。');
- if(arcs.some(a=>a[2]!=='tail'))about.push('構造を省略した円弧は図形として重ねています。SMILES と MOL には含まれません。');
+ const arcs=all.flatMap(q=>q.style.arcs||[]),ringArcs=arcs.some(a=>a[2]!=='tail'&&a[2]!=='hbond'&&a[3]);
+ if(!r.edited&&!r.joint&&!ringArcs&&lastTrace?.arcs?.some(a=>a.with))check.push('元の画像の円で描かれた環が出力に含まれていません。');
+ if(arcs.some(a=>a[2]!=='tail'&&a[2]!=='hbond'))about.push('構造を省略した円弧は図形として重ねています。SMILES と MOL には含まれません。');
+ if(arcs.some(a=>a[2]==='hbond'))about.push('水素結合の点線は図形として重ねています。SMILES と MOL には含まれません。');
  if(ringArcs)about.push('円で描かれた環の文字と、その環の置換基も図形です。');
  if(chair||all.some(q=>q.mode===4&&q.style.perspWarn))about.push('この図の立体配置の一部は、ChemDraw では立体配置として読まれません。MOL には候補の立体配置が入ります。');
  if(r.unclear)about.push('くさびと破線くさびが反対の立体配置を示す中心があり、SMILES と MOL ではその中心を指定していません。');
- if(r.noEZ)about.push('原図から E/Z を読めない二重結合があり、その部分は指定していません。');
- if(r.plainN)check.push('原図で結合が4本ある N に＋が書かれていません。表示は原図のままで、SMILES と MOL では N⁺ です。');
+ if(r.noEZ)about.push('元の画像から E/Z を読めない二重結合があり、その部分は指定していません。');
+ if(r.plainN)check.push('元の画像で結合が4本ある N に＋が書かれていません。表示は元の画像のままで、SMILES と MOL では N⁺ です。');
  if(r.openStereo)about.push('立体的に描かれた骨格の立体配置は、SMILES と MOL では指定していません。');
  el('saltNote').textContent=tr(check.concat(about).join(''));el('info').hidden=!check.length&&!about.length;el('info').classList.toggle('warn',!!check.length);
  el('expandLabel').hidden=!(br?.numeric&&br.expanded||r.unexpanded);el('expand').checked=!!r.unexpanded;
@@ -153,7 +154,7 @@ function show(i){
   el('mode').options[4].hidden=!chosen.poses[3];
   el('mode').options[5].hidden=!chosen.poses[4];
   el('compare').disabled=!chosen.target;
-  el('mode').options[0].textContent=tr(chosen.poses[0]&&chosen.poses[0].score<.65?'元画像に合わせる（推定困難）':'元画像に合わせる');
+  el('mode').options[0].textContent=tr(chosen.poses[0]&&chosen.poses[0].score<.65?'元の画像に合わせる（推定困難）':'元の画像に合わせる');
   el('mode').value=String(chosen.mode);
   // The layout choice is shown only when matching the original is weak.
   el('modeBox').hidden=!!chosen.poses[0]&&chosen.poses[0].score>=.65&&chosen.mode!==-1&&!chosen.poses[3]&&!chosen.poses[4];
@@ -173,8 +174,8 @@ function show(i){
   // one short line, only when there is something to decide; why A is A stays in the tooltip
   if(rows.length>1){
     const names='候補 '+seen.map(r=>LETTERS[rows.indexOf(r)]).join('・');
-    status(!fits(rows[0])?'原図の線と照合できませんでした。候補を見比べ、どれも違うときは原図に重ねて修正するか、切り抜き直してください。':
-      seen.length>1?names+' を原図と比べて選んでください。':rows[0].asBuilt||rows[0].poses[4].whole?'':'原図に、結果に含まれない線や文字があります。見比べてください。',true);el('status').title=chosen.note||'';
+    status(!fits(rows[0])?'元の画像の線と照合できませんでした。候補を見比べ、どれも違うときは元の画像に重ねて修正するか、切り抜き直してください。':
+      seen.length>1?names+' を元の画像と比べて選んでください。':rows[0].asBuilt||rows[0].poses[4].whole?'':'元の画像に、結果に含まれない線や文字があります。見比べてください。',true);el('status').title=chosen.note||'';
   }
   // a structure corrected in the overlay (edit.js) says so whenever it is on display
   if(chosen.edited)status('画面で修正した構造を表示しています。');
@@ -526,7 +527,7 @@ async function handle(file,label,again,part){
     // a reading that names every atom comes before one with a label kept as text
     if(rows.some(r=>r.kept?.length)&&rows.some(r=>!r.kept?.length)){rows.sort((a,b)=>!!a.kept?.length-!!b.kept?.length);
       for(const r of rows)if(r.hitRow){const k=rows.indexOf(r.hitRow);r.note=k<0?'':r.note.replace(/候補 [A-C] と一致/,'候補 '+LETTERS[k]+' と一致')}}
-    el('message').textContent=tr('原図の原子の位置を読み取り中…');
+    el('message').textContent=tr('元の画像の原子の位置を読み取り中…');
     await new Promise(resolve=>setTimeout(resolve,16));
     // A second, independent reading: the structure built from the lines and letters of the drawing alone.
     // It exists only when every mark beside the structure is accounted for (buildFromTrace).
@@ -566,32 +567,32 @@ async function handle(file,label,again,part){
     const flat=x=>{const rd=built.rd;let m;try{m=rd.get_mol(x.replace(/@+/g,'').replace(/[\/\\]/g,''));return m&&m.is_valid()?m.get_smiles():x}catch{return x}finally{m?.delete()}},
       centres=x=>(x.match(/@+/g)||[]).length,moreCentres=(r,b)=>flat(genericKey(r))===flat(genericKey(b))&&centres(r.core)>centres(b.core);
     let builtNote='';
-    if(alone){rows=[built];builtNote='認識モデルでは読み取れなかったため、原図の線と文字から組み立てた構造を表示しています。'}
+    if(alone){rows=[built];builtNote='認識モデルでは読み取れなかったため、元の画像の線と文字から組み立てた構造を表示しています。'}
     // the candidate that both readings give comes first
     // unless a candidate before it has the same skeleton with more stereocentres (a wedge the drawing reading missed)
-    else if(same>0&&!rows.slice(0,same).some(r=>moreCentres(r,built))){rows.unshift(...rows.splice(same,1));builtNote='原図の線と文字から組み立てた構造と一致した候補を A にしました。'}
-    el('message').textContent=tr('原図と結合の位置を照合中…');
+    else if(same>0&&!rows.slice(0,same).some(r=>moreCentres(r,built))){rows.unshift(...rows.splice(same,1));builtNote='元の画像の線と文字から組み立てた構造と一致した候補を A にしました。'}
+    el('message').textContent=tr('元の画像と結合の位置を照合中…');
     await new Promise(resolve=>setTimeout(resolve,16));
     place(work,lastTrace);
     // the candidate kept ahead for its stereocentres must also agree with the wedges drawn; otherwise the matching one comes first
-    if(same>0&&!rows[0].poses[4]){const k=rows.findIndex(r=>genericKey(r)===genericKey(built));if(k>0&&rows[k].poses[4]){rows.unshift(...rows.splice(k,1));builtNote='原図の線と文字から組み立てた構造と一致した候補を A にしました。'}}
+    if(same>0&&!rows[0].poses[4]){const k=rows.findIndex(r=>genericKey(r)===genericKey(built));if(k>0&&rows[k].poses[4]){rows.unshift(...rows.splice(k,1));builtNote='元の画像の線と文字から組み立てた構造と一致した候補を A にしました。'}}
     // a candidate on the same skeleton whose configuration turns more bold lines of the drawing into wedges comes first
     if(rows.length>1&&rows[0].poses[4]){const rd=rows[0].rd,flat=x=>{let m;try{m=rd.get_mol(x.replace(/@+/g,''));return m&&m.is_valid()?m.get_smiles():x}catch{return x}finally{m?.delete()}};
       const w=r=>r.poses[4]?.wedged||0,c=x=>(x.match(/@+/g)||[]).length,f0=flat(genericKey(rows[0]));
       const k=rows.findIndex((r,i)=>i&&r.poses[4]&&w(r)>w(rows[0])&&c(r.core)>=c(rows[0].core)&&flat(genericKey(r))===f0);
       if(k>0)rows.unshift(...rows.splice(k,1))}
     // a candidate that became the built structure once laid on the drawing (its configuration set from the drawn wedges) comes first
-    if(built&&same<0){const k=rows.findIndex(r=>genericKey(r)===genericKey(built));if(k>0&&rows[k].poses[4]){rows.unshift(...rows.splice(k,1));builtNote='原図の線と文字から組み立てた構造と一致した候補を A にしました。'}}
+    if(built&&same<0){const k=rows.findIndex(r=>genericKey(r)===genericKey(built));if(k>0&&rows[k].poses[4]){rows.unshift(...rows.splice(k,1));builtNote='元の画像の線と文字から組み立てた構造と一致した候補を A にしました。'}}
     // when A cannot be laid on the lines of the drawing, a candidate that can, made of the same atoms (a part of the structure
     // also fits, and an atom placed on a line of another one can make a wrong structure fit), comes first
     if(rows.length>1&&!rows[0].poses[4]){const rd=rows[0].rd,heavy=x=>{let m;try{m=rd.get_mol(x);if(!m||!m.is_valid())return '';const l=m.get_molblock().split('\n'),n=parseInt(l[3].slice(0,3));
         return l.slice(4,4+n).map(r=>r.slice(31,34).trim()).sort().join()}catch{return ''}finally{m?.delete()}};
       const n0=heavy(genericKey(rows[0])),k=rows.findIndex((r,i)=>i&&r.poses[4]&&n0&&heavy(genericKey(r))===n0);
-      if(k>0){rows.unshift(...rows.splice(k,1));for(const r of rows)r.note=(r.note||'')+'原図の線に重なる候補を A にしました。'}}
+      if(k>0){rows.unshift(...rows.splice(k,1));for(const r of rows)r.note=(r.note||'')+'元の画像の線に重なる候補を A にしました。'}}
     // still not laid on the drawing: a candidate that covers every line of it, with no atom missing, comes first
     // (other atoms than A's: A has a group the drawing does not show; not one with a label kept as text)
     if(rows.length>1&&!rows[0].poses[4]){const k=rows.findIndex((r,i)=>i&&r.poses[4]?.whole&&!r.kept?.length);
-      if(k>0){rows.unshift(...rows.splice(k,1));for(const r of rows)r.note=(r.note||'')+'原図の線に重なる候補を A にしました。'}}
+      if(k>0){rows.unshift(...rows.splice(k,1));for(const r of rows)r.note=(r.note||'')+'元の画像の線に重なる候補を A にしました。'}}
     // two candidates laid on the whole drawing: one with two or more fewer bonds off the drawn lines comes first (an atom
     // put on the wrong corner of a small ring leaves its bonds across the white)
     if(rows.length>1&&rows[0].poses[4]?.whole){const off=r=>r.poses[4].offInk,k=rows.findIndex((r,i)=>i&&r.poses[4]?.whole&&!r.kept?.length&&off(r)<=off(rows[0])-2);
@@ -599,7 +600,7 @@ async function handle(file,label,again,part){
     // a later candidate lies wholly on the drawing and has the atoms and bonds built from it, while A leaves something out
     if(built&&!/@/.test(genericKey(built))&&rows.length>1&&rows[0].traced!=='pose'&&flat(genericKey(rows[0]))!==flat(genericKey(built))){
       const k=rows.findIndex((r,i)=>i>0&&r.poses[4]?.whole&&flat(genericKey(r))===flat(genericKey(built)));
-      if(k>0){rows.unshift(...rows.splice(k,1));builtNote='原図の線と文字から組み立てた構造と一致した候補を A にしました。'}}
+      if(k>0){rows.unshift(...rows.splice(k,1));builtNote='元の画像の線と文字から組み立てた構造と一致した候補を A にしました。'}}
     // the dot of a radical is read from the drawing only: the structure that has it comes first
     if((built?.radicals||built?.isotopes||built?.cation)&&same<0){rows=[built,...rows.filter(r=>r!==built)].slice(0,3);place(work,lastTrace)}
     // the built structure may be the row that follows the drawn wedges (added in place)
@@ -628,30 +629,30 @@ async function handle(file,label,again,part){
       const nb=atomsOf(genericKey(built)),onDrawing=r=>r.poses[4]&&(r.poses[4].whole||unread(r)&&r.traced!=='partial')&&!(nb&&atomsOf(genericKey(r))<nb);
       // A lies on the drawing with the same atoms and bonds but another configuration: the wedges read from the drawing decide
       if(tiny&&!twice()&&rows[0].poses[4]&&flat(genericKey(rows[0]))===flat(genericKey(built))&&(/[\/\\]/.test(genericKey(rows[0]))||!/[\/\\]/.test(genericKey(built)))){/* (in a very small picture a wedge is not read surely enough to overrule A, unless a second look at another size reads the same) */}
-      else if(rows[0].poses[4]&&!fewer&&flat(genericKey(rows[0]))===flat(genericKey(built))){rows.unshift(built);rows.length=Math.min(rows.length,3);builtNote='原図のくさびから読み取った立体配置が認識モデルの候補と異なるため、原図の線と文字から組み立てた構造を候補 A にしました。'}
-      else if(!fewer&&!rows.some(onDrawing)){rows.unshift(built);rows.length=Math.min(rows.length,3);builtNote='認識モデルの候補は原図の線に重ならないため、原図の線と文字から組み立てた構造を候補 A にしました。'}
+      else if(rows[0].poses[4]&&!fewer&&flat(genericKey(rows[0]))===flat(genericKey(built))){rows.unshift(built);rows.length=Math.min(rows.length,3);builtNote='元の画像のくさびから読み取った立体配置が認識モデルの候補と異なるため、元の画像の線と文字から組み立てた構造を候補 A にしました。'}
+      else if(!fewer&&!rows.some(onDrawing)){rows.unshift(built);rows.length=Math.min(rows.length,3);builtNote='認識モデルの候補は元の画像の線に重ならないため、元の画像の線と文字から組み立てた構造を候補 A にしました。'}
       // A lies on the drawing on the same skeleton and formula, but with its double bonds or heteroatoms elsewhere (a ketone and a
       // C=C changing places): the double lines and letters read from the drawing decide
-      else if(!fewer&&rows[0].poses[4]&&sameSkeleton(genericKey(rows[0]),genericKey(built))){rows.unshift(built);rows.length=Math.min(rows.length,3);builtNote='原図の二重結合と原子の位置が認識モデルの候補と異なるため、原図の線と文字から組み立てた構造を候補 A にしました。'}
+      else if(!fewer&&rows[0].poses[4]&&sameSkeleton(genericKey(rows[0]),genericKey(built))){rows.unshift(built);rows.length=Math.min(rows.length,3);builtNote='元の画像の二重結合と原子の位置が認識モデルの候補と異なるため、元の画像の線と文字から組み立てた構造を候補 A にしました。'}
       // A leaves out double bonds whose second lines are in the drawing
-      else if(!fewer&&rows[0].poses[4]&&sameSkeleton(genericKey(rows[0]),genericKey(built),true)){rows.unshift(built);rows.length=Math.min(rows.length,3);builtNote='原図の二重結合と原子の位置が認識モデルの候補と異なるため、原図の線と文字から組み立てた構造を候補 A にしました。'}
+      else if(!fewer&&rows[0].poses[4]&&sameSkeleton(genericKey(rows[0]),genericKey(built),true)){rows.unshift(built);rows.length=Math.min(rows.length,3);builtNote='元の画像の二重結合と原子の位置が認識モデルの候補と異なるため、元の画像の線と文字から組み立てた構造を候補 A にしました。'}
       // A has the same atoms and bonds, but double bonds that are not on the double lines of the drawing (three or more in a very small picture)
-      else if(!fewer&&rows[0].poses[4]?.dblMiss>=(tiny?3:1)&&bare(genericKey(rows[0]))&&bare(genericKey(rows[0]))===bare(genericKey(built))){rows.unshift(built);rows.length=Math.min(rows.length,3);builtNote='原図の二重結合と原子の位置が認識モデルの候補と異なるため、原図の線と文字から組み立てた構造を候補 A にしました。'}
+      else if(!fewer&&rows[0].poses[4]?.dblMiss>=(tiny?3:1)&&bare(genericKey(rows[0]))&&bare(genericKey(rows[0]))===bare(genericKey(built))){rows.unshift(built);rows.length=Math.min(rows.length,3);builtNote='元の画像の二重結合と原子の位置が認識モデルの候補と異なるため、元の画像の線と文字から組み立てた構造を候補 A にしました。'}
       // A is the same but for a metal whose symbol is not in the drawing, while the one read there is in the built structure (Pt for a drawn Hf)
-      else if(!fewer&&rows[0].poses[4]&&otherMetal(genericKey(rows[0]),genericKey(built),lastTrace.labels)){rows.unshift(built);rows.length=Math.min(rows.length,3);builtNote='原図の元素記号が認識モデルの候補と異なるため、原図の線と文字から組み立てた構造を候補 A にしました。'}
+      else if(!fewer&&rows[0].poses[4]&&otherMetal(genericKey(rows[0]),genericKey(built),lastTrace.labels)){rows.unshift(built);rows.length=Math.min(rows.length,3);builtNote='元の画像の元素記号が認識モデルの候補と異なるため、元の画像の線と文字から組み立てた構造を候補 A にしました。'}
       // A leaves the molecule cut off where the drawing has the plain end of a line: a methyl
-      else if(!fewer&&rows[0].poses[4]?.openCuts&&!lettersOf(built).includes(ATTACH)&&flat(rows[0].core.replace(/\[\*:(\d+)\]/g,(m,k)=>rows[0].style?.generic?.get(+k)===ATTACH?'C':m))===flat(built.core)){rows.unshift(built);rows.length=Math.min(rows.length,3);builtNote='原図の線の端が認識モデルの候補と異なるため、原図の線と文字から組み立てた構造を候補 A にしました。'}
+      else if(!fewer&&rows[0].poses[4]?.openCuts&&!lettersOf(built).includes(ATTACH)&&flat(rows[0].core.replace(/\[\*:(\d+)\]/g,(m,k)=>rows[0].style?.generic?.get(+k)===ATTACH?'C':m))===flat(built.core)){rows.unshift(built);rows.length=Math.min(rows.length,3);builtNote='元の画像の線の端が認識モデルの候補と異なるため、元の画像の線と文字から組み立てた構造を候補 A にしました。'}
       // A has an N, O or F where the drawing has an X, Y, Z or T, any atom or group, or a bare metal where it is written in square brackets, [Au]
-      else if(!fewer&&rows[0].poses[4]&&lettersOf(built).some(x=>/^([T-Z]|\[[A-Z][a-z]?\])$/.test(x)&&!lettersOf(rows[0]).includes(x)&&lastTrace.labels.some(l=>l.text===x))&&flatKey(rows[0])===flatKey(built)){rows.unshift(built);rows.length=Math.min(rows.length,3);builtNote='原図の元素記号が認識モデルの候補と異なるため、原図の線と文字から組み立てた構造を候補 A にしました。'}
+      else if(!fewer&&rows[0].poses[4]&&lettersOf(built).some(x=>/^([T-Z]|\[[A-Z][a-z]?\])$/.test(x)&&!lettersOf(rows[0]).includes(x)&&lastTrace.labels.some(l=>l.text===x))&&flatKey(rows[0])===flatKey(built)){rows.unshift(built);rows.length=Math.min(rows.length,3);builtNote='元の画像の元素記号が認識モデルの候補と異なるため、元の画像の線と文字から組み立てた構造を候補 A にしました。'}
       // A ends in an open valence where the drawing has a bare line end, without a wave, a star or a dash across it: a methyl as drawn
-      else if(!fewer&&rows[0].poses[4]&&openEnds(rows[0])>openEnds(built)&&flat(genericKey(closedEnds(rows[0])))===flat(genericKey(built))){rows.unshift(built);rows.length=Math.min(rows.length,3);builtNote='原図の線の端が認識モデルの候補と異なるため、原図の線と文字から組み立てた構造を候補 A にしました。'}
+      else if(!fewer&&rows[0].poses[4]&&openEnds(rows[0])>openEnds(built)&&flat(genericKey(closedEnds(rows[0])))===flat(genericKey(built))){rows.unshift(built);rows.length=Math.min(rows.length,3);builtNote='元の画像の線の端が認識モデルの候補と異なるため、元の画像の線と文字から組み立てた構造を候補 A にしました。'}
       // A does not lie on the drawing or leaves atoms of it out, and the candidate that does lie on it is the built structure but for the
       // name at an open end (C2 where the drawing has a raised 2 with a prime): the letters of the drawing decide
-      else if(!fewer&&!onDrawing(rows[0])&&rows.some(r=>r.poses[4]?.whole&&flat(unnamed(r))===flat(unnamed(built)))){rows.unshift(built);rows.length=Math.min(rows.length,3);builtNote='認識モデルの候補は原図の線に重ならないため、原図の線と文字から組み立てた構造を候補 A にしました。'}
+      else if(!fewer&&!onDrawing(rows[0])&&rows.some(r=>r.poses[4]?.whole&&flat(unnamed(r))===flat(unnamed(built)))){rows.unshift(built);rows.length=Math.min(rows.length,3);builtNote='認識モデルの候補は元の画像の線に重ならないため、元の画像の線と文字から組み立てた構造を候補 A にしました。'}
       // (not when candidate A already lies on every line of the drawing: the other reading adds only a doubtful choice)
-      else if(rows.length<3&&!rows[0].poses[4]){rows.push(built);builtNote='原図の線と文字から組み立てた構造を候補 '+LETTERS[rows.length-1]+' に加えました。'}
+      else if(rows.length<3&&!rows[0].poses[4]){rows.push(built);builtNote='元の画像の線と文字から組み立てた構造を候補 '+LETTERS[rows.length-1]+' に加えました。'}
       // A lies on the drawing, and yet every line and letter of it, read alone, gives other atoms or bonds: both are shown
-      else if(!fewer&&rows[0].poses[4]&&flat(genericKey(rows[0]))!==flat(genericKey(built))){rows.splice(1,0,built);rows.length=Math.min(rows.length,3);builtNote='原図の線と文字から組み立てた構造を候補 B に加えました。'}
+      else if(!fewer&&rows[0].poses[4]&&flat(genericKey(rows[0]))!==flat(genericKey(built))){rows.splice(1,0,built);rows.length=Math.min(rows.length,3);builtNote='元の画像の線と文字から組み立てた構造を候補 B に加えました。'}
       if(rows.includes(built))place(work,lastTrace,[built]);
       // (built from a very small picture and not to be laid on it either: the recognized candidates stay as they were)
       if(tiny&&rows[0]===built&&rows.length>1&&!built.poses[4]){rows.shift();rows.push(built);rows.length=Math.min(rows.length,3);builtNote=''}
@@ -670,8 +671,8 @@ async function handle(file,label,again,part){
         let m=null;try{m=A.rd.get_mol(O.join('\n'));r.original=m&&heavySmiles(A.rd,m)===f.core?O.join('\n'):f.block}catch{r.original=f.block}finally{m?.delete()}
         applyPose(r,f.block,0);r.mode=4;r.offset=0;
         const old=rows.findIndex(x=>genericKey(x)===genericKey(r));if(old>0)rows.splice(old,1);
-        rows.unshift(r);rows.length=Math.min(rows.length,3);builtNote='原図の環の二重結合が認識モデルの候補と異なるため、原図どおりの構造を候補 A にしました。'}}catch{}
-    if(!builtNote&&rows[0]?.drawnStereo&&rows.includes(rows[0].alt)&&built&&flat(genericKey(rows[0]))===flat(genericKey(built)))builtNote='原図のくさびから読み取った立体配置が認識モデルの候補と異なるため、原図のとおりの立体配置を候補 A にしました。';
+        rows.unshift(r);rows.length=Math.min(rows.length,3);builtNote='元の画像の環の二重結合が認識モデルの候補と異なるため、元の画像どおりの構造を候補 A にしました。'}}catch{}
+    if(!builtNote&&rows[0]?.drawnStereo&&rows.includes(rows[0].alt)&&built&&flat(genericKey(rows[0]))===flat(genericKey(built)))builtNote='元の画像のくさびから読み取った立体配置が認識モデルの候補と異なるため、元の画像のとおりの立体配置を候補 A にしました。';
     builtInfo={built:built?built.smiles:null,same,note:builtNote};
     // a note that names a candidate by letter is dropped when the letters have moved
     if(builtNote&&rows.length>1)for(const r of rows)r.note=(rows[rows.length-1]===built?r.note||'':'')+builtNote;
@@ -693,7 +694,7 @@ async function handle(file,label,again,part){
     for(const r of rows)levelRow(r);
     show(0);
     // a single candidate: a line only when the reading is in doubt and the drawing does not confirm it
-    if(rows.length===1){status(rows[0].traced==='partial'&&!rows[0].asBuilt?'原図に、結果に含まれない線や文字があります。見比べてください。':(alone?!rows[0].poses[4]:!fits(rows[0]))?alone||misses?'読み取りが不確かです。原図と見比べてください。':'原図の線と照合できませんでした。原図と見比べてください。':'',true);el('status').title=tr(builtNote);
+    if(rows.length===1){status(rows[0].traced==='partial'&&!rows[0].asBuilt?'元の画像に、結果に含まれない線や文字があります。見比べてください。':(alone?!rows[0].poses[4]:!fits(rows[0]))?alone||misses?'読み取りが不確かです。元の画像と見比べてください。':'元の画像の線と照合できませんでした。元の画像と見比べてください。':'',true);el('status').title=tr(builtNote);
     }
     if(again?.pic){const t=tr('色付きの矢印を除いて読み取りました。');el('status').textContent=el('status').textContent?el('status').textContent+' '+t:t}
   }catch(e){
@@ -1009,13 +1010,13 @@ async function fromSmiles(built=null){
   const smi=built?built.smiles:heavyD(el('givenSmiles').value.trim());
   if(busy||panel.open||!lastWork)return;
   if(!smi||/[\s<>|{}]/.test(smi)||!built&&smi.includes('*')||smi.length>2000){status('SMILES を1つだけ入力してください。',true);return}
-  lock(true);status('入力した SMILES を原図に揃えています。');
+  lock(true);status('入力した SMILES を元の画像に揃えています。');
   try{
     const {rd}=await (ready??=start());
     const r=built?convertBuilt(rd,built):convert(rd,smi);
     rows=[r];chosen=null;resetCopy();
     el('tabs').hidden=true;
-    el('message').textContent=tr('原図と結合の位置を照合中…');
+    el('message').textContent=tr('元の画像と結合の位置を照合中…');
     await new Promise(resolve=>setTimeout(resolve,16));
     place(lastWork,lastTrace,null,true);levelRow(rows[0]);show(0);
     status('入力した SMILES の構造を表示しています。');
@@ -1030,9 +1031,9 @@ el('traceBuild').onclick=async()=>{
   if(busy||panel.open||!lastWork)return;
   const {rd}=await (ready??=start());
   let b=null;try{b=buildFromTrace(lastTrace,rd)}catch{}
-  if(!b){status('原図の線と文字から構造を組み立てられませんでした。',true);return}
+  if(!b){status('元の画像の線と文字から構造を組み立てられませんでした。',true);return}
   el('givenSmiles').value=lightD(b.smiles);
-  if(await fromSmiles(b))status('原図の線と文字から組み立てた構造を表示しています（試作）。');
+  if(await fromSmiles(b))status('元の画像の線と文字から組み立てた構造を表示しています（試作）。');
 };
 // The field starts from the candidate on display so that a misread part can be corrected.
 el('given').ontoggle=()=>{if(el('given').open&&!el('givenSmiles').value&&chosen)el('givenSmiles').value=chosen.smiles.split(' ')[0]};

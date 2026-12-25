@@ -260,12 +260,13 @@ const EXPANSIONS=(()=>{
  // para-substituted aryl groups (p-Tol, p-Br-C6H4), without their hyphens as they are read from the letters
  t.pTol=t['p-Tol'];for(const [x,y] of [['Br','Br'],['Cl','Cl'],['F','F'],['I','I'],['Me','C'],['MeO','OC'],['OMe','OC'],['HO','O'],['O2N','[N+](=O)[O-]'],['NO2','[N+](=O)[O-]'],['CF3','C(F)(F)F'],['F3C','C(F)(F)F']])for(const h of ['','-'])t['p-'+x+h+'C6H4']=t['p'+x+h+'C6H4']='c%91ccc('+y+')cc%91';
  // groups written with a bracket and a count: B(OH)2 or (HO)2B, N(CH3)2, C(CH3)3, P(OEt)2, CH(OMe)2
- {const X={OH:['HO','O'],OMe:['MeO','OC'],OCH3:['CH3O','OC'],OEt:['EtO','OCC'],OiPr:['iPrO','OC(C)C'],OPh:['PhO','Oc%91ccccc%91'],OBn:['BnO','OCc%91ccccc%91'],Me:['Me','C'],CH3:['CH3','C'],Et:['Et','CC'],Ph:['Ph','c%91ccccc%91'],Bn:['Bn','Cc%91ccccc%91'],Bu:['Bu','CCCC'],iPr:['iPr','C(C)C'],Boc:['Boc','C(=O)OC(C)(C)C'],Ts:['Ts','S(=O)(=O)c%91ccc(C)cc%91']};
-  const O=['OH','OMe','OCH3','OEt','OiPr','OPh','OBn'],C=['Me','CH3','Et','Ph','Bn','Bu','iPr'];
-  const Y=[['B',2,'B',O,'B'],['N',2,'N',[...C,'Boc','Ts'],'N'],['ON',2,'ON',C,'NO'],['CON',2,'C(=O)N',C,'NCO'],['CH',2,'C',[...O.slice(1),...C],'CH'],['CH',2,'C',[...O.slice(1),...C],'HC'],['OCH',2,'OC',C,'CHO'],['OCH',2,'OC',C,'HCO'],['C',3,'C',[...O.slice(1),...C],'C'],['OC',3,'OC',C,'CO'],['CO2C',3,'C(=O)OC',['CH3','Me'],'CO2C'],
+ {const X={OH:['HO','O'],OMe:['MeO','OC'],OCH3:['CH3O','OC'],OEt:['EtO','OCC'],OiPr:['iPrO','OC(C)C'],OPh:['PhO','Oc%91ccccc%91'],OBn:['BnO','OCc%91ccccc%91'],Me:['Me','C'],CH3:['CH3','C'],Et:['Et','CC'],Ph:['Ph','c%91ccccc%91'],Bn:['Bn','Cc%91ccccc%91'],Bu:['Bu','CCCC'],iPr:['iPr','C(C)C'],Boc:['Boc','C(=O)OC(C)(C)C'],Ts:['Ts','S(=O)(=O)c%91ccc(C)cc%91'],
+   CF3:['F3C','C(F)(F)F'],CO2H:['HO2C','C(=O)O'],CO2Me:['MeO2C','C(=O)OC'],CO2Et:['EtO2C','C(=O)OCC'],CO2tBu:['tBuO2C','C(=O)OC(C)(C)C'],CN:['NC','C#N']};
+  const E=['CO2H','CO2Me','CO2Et','CO2tBu','CN'],O=['OH','OMe','OCH3','OEt','OiPr','OPh','OBn'],C=['Me','CH3','Et','Ph','Bn','Bu','iPr'];
+  const Y=[['B',2,'B',O,'B'],['N',2,'N',[...C,'Boc','Ts'],'N'],['ON',2,'ON',C,'NO'],['CON',2,'C(=O)N',C,'NCO'],['CH',2,'C',[...O.slice(1),...C,'CF3',...E],'CH'],['CH',2,'C',[...O.slice(1),...C,'CF3',...E],'HC'],['OCH',2,'OC',[...C,'CF3'],'CHO'],['OCH',2,'OC',[...C,'CF3'],'HCO'],['C',3,'C',[...O.slice(1),...C,'CF3'],'C'],['OC',3,'OC',[...C,'CF3'],'CO'],['CH2CH',2,'CC',['CF3'],'CHCH2'],['CO2C',3,'C(=O)OC',['CH3','Me'],'CO2C'],
     ['Si',3,'[Si]',[...O.slice(1),...C],'Si'],['OSi',3,'O[Si]',C,'SiO'],['Sn',3,'[Sn]',C,'Sn'],['P',2,'P',[...O,...C],'P'],['PO',2,'P(=O)',[...O,...C],'OP'],['P(O)',2,'P(=O)',[...O,...C],'P(O)'],['OPO',2,'OP(=O)',O,'OPO'],['OP(O)',2,'OP(=O)',O,'P(O)O'],['SCH',2,'SC',C,'CHS'],['CH2N',2,'CN',C,'NCH2'],['CH2CH',2,'CC',C,'CHCH2']];
   for(const [head,n,core,groups,back] of Y)for(const g of groups){const [rev,smi]=X[g],name=head+'('+g+')'+n;if(t[name]===undefined)t[name]=core+('('+smi+')').repeat(n-1)+smi;
-    for(const r of rev==='CH3'?['CH3','H3C']:[rev])REVERSED['('+r+')'+n+back]=name}}
+    for(const r of rev==='CH3'?['CH3','H3C']:rev==='F3C'?['CF3','F3C']:[rev])REVERSED['('+r+')'+n+back]=name}}
  // further common groups: protecting groups, alkyl and aryl groups, esters, amides, groups of S, P, Si, Se and B
  for(const [k,v] of Object.entries({Alloc:'C(=O)OCC=C', Troc:'C(=O)OCC(Cl)(Cl)Cl', Teoc:'C(=O)OCC[Si](C)(C)C', SEM:'COCC[Si](C)(C)C', MEM:'COCCOC', BOM:'COCc%91ccccc%91',
   MTM:'CSC', DMB:'Cc%91ccc(OC)cc%91OC', PNB:'Cc%91ccc([N+](=O)[O-])cc%91', TDS:'[Si](C)(C)C(C)(C)C(C)C',

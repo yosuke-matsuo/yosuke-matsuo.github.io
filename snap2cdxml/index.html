@@ -20,8 +20,8 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="icon.svg?v=20261225-1" type="image/svg+xml">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=20261225-1">
+<link rel="icon" href="icon.svg?v=20261226-1" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=20261226-1">
 <style>
 :root{--bg:#fbfaf5;--surface:#f0f3ec;--line:#d9dfd3;--edge:#b9c4ba;--text:#24302a;--muted:#5d6a62;--blue:#2c6a54;--blue-dark:#1f4c3c;--header:#2d5545;--header-text:#cfe0d6;--warn:#8a4b00;--max-width:1100px;font-family:"Segoe UI","Yu Gothic UI","Hiragino Kaku Gothic ProN",system-ui,sans-serif;color:var(--text);background:var(--bg)}
 *{box-sizing:border-box}[hidden]{display:none!important}
@@ -80,14 +80,14 @@ footer{margin-top:2rem;padding:1.6rem 0 2.2rem;border-top:1px solid var(--line);
 #givenSmiles{flex:1;min-width:0;border:1px solid var(--edge);border-radius:.2rem;padding:.3rem .5rem;background:#fff}
 @media(max-width:560px){.help dl,#how dl{grid-template-columns:1fr;gap:.1rem}.help dd{margin-bottom:.6rem}.actions .primary{flex:1 0 100%}.actions button{flex:1;padding:.45rem .3rem;font-size:.85rem;white-space:nowrap}.actions .primary{font-size:.95rem}.set>label{flex-basis:6.6em;white-space:nowrap}#degrees{width:84px}}
 </style>
-<script defer src="assets/text.js?v=20261225-1"></script><script defer src="assets/start.js?v=20261225-1"></script><script defer src="assets/data.js?v=c43b71a1766"></script><script defer src="assets/molparser-mobile-v2.js?v=ce62d687efe"></script><script defer src="assets/molparser-mobile-v2-write.js?v=c308fc17a2f"></script><script defer src="assets/rdkit.js?v=ce6ba26be4e"></script><script defer src="assets/abbrev.js?v=20261225-1"></script>
-<script defer src="assets/chair.js?v=20261225-1"></script>
-<script defer src="assets/trace.js?v=20261225-1"></script><script defer src="assets/labels.js?v=20261225-1"></script><script defer src="assets/salt.js?v=20261225-1"></script><script defer src="assets/preview.js?v=20261225-1"></script><script defer src="assets/engine.js?v=20261225-1"></script><script defer src="assets/samples.js?v=cab07efa42d"></script><script defer src="assets/layout.js?v=20261225-1"></script><script defer src="assets/ui.js?v=20261225-1"></script><script defer src="assets/edit.js?v=20261225-1"></script><script defer src="assets/overlay.js?v=20261225-1"></script>
+<script defer src="assets/text.js?v=20261226-1"></script><script defer src="assets/start.js?v=20261226-1"></script><script defer src="assets/data.js?v=c43b71a1766"></script><script defer src="assets/molparser-mobile-v2.js?v=ce62d687efe"></script><script defer src="assets/molparser-mobile-v2-write.js?v=c308fc17a2f"></script><script defer src="assets/rdkit.js?v=ce6ba26be4e"></script><script defer src="assets/abbrev.js?v=20261226-1"></script>
+<script defer src="assets/chair.js?v=20261226-1"></script>
+<script defer src="assets/trace.js?v=20261226-1"></script><script defer src="assets/labels.js?v=20261226-1"></script><script defer src="assets/salt.js?v=20261226-1"></script><script defer src="assets/preview.js?v=20261226-1"></script><script defer src="assets/engine.js?v=20261226-1"></script><script defer src="assets/samples.js?v=cab07efa42d"></script><script defer src="assets/layout.js?v=20261226-1"></script><script defer src="assets/ui.js?v=20261226-1"></script><script defer src="assets/edit.js?v=20261226-1"></script><script defer src="assets/overlay.js?v=20261226-1"></script>
 </head>
 <body class="loading">
 <a class="skip-link" href="#main">本文へ移動</a>
 <header class="site-header">
-<h1 class="brand"><img class="brand-icon" src="icon.svg?v=20261225-1" alt="" width="26" height="26">Snap2CDXML<span class="brand-sub">（構造式の画像を CDXML に変換）</span></h1>
+<h1 class="brand"><img class="brand-icon" src="icon.svg?v=20261226-1" alt="" width="26" height="26">Snap2CDXML<span class="brand-sub">（構造式の画像を CDXML に変換）</span></h1>
 <a class="home-link" href="../tools.html">← ツール</a>
 <nav class="language" aria-label="Language"><span lang="ja" aria-current="page">日本語</span> / <a href="en/" lang="en" hreflang="en">English</a></nav>
 </header>
@@ -109,43 +109,43 @@ footer{margin-top:2rem;padding:1.6rem 0 2.2rem;border-top:1px solid var(--line);
 <div class="actions"><button id="copy" class="primary" disabled>CDXML をコピー</button><button id="save" disabled>CDXML を保存</button><button id="mol" disabled>MOL を保存</button><button id="png" disabled>PNG を保存</button></div>
 <p id="copied" role="status"></p><textarea readonly hidden id="manual" aria-label="コピー用 CDXML"></textarea>
 <p id="info" hidden><span id="saltNote"></span></p>
-<p id="fixBox" hidden><button id="compare" class="link">原図に重ねて修正</button><button id="others" class="link" hidden>ほかの候補も表示</button></p>
+<p id="fixBox" hidden><button id="compare" class="link">元の画像に重ねて修正</button><button id="others" class="link" hidden>ほかの候補も表示</button></p>
 <div id="more" hidden><code id="smiles" aria-label="SMILES"></code></div>
 <details id="adjust" hidden><summary>配置と表記</summary><div id="angles">
-<div class="set" id="modeBox" hidden><label for="mode">配置</label><span><select id="mode" aria-label="配置"><option value="0">元画像に合わせる</option><option value="1">回転のみ</option><option value="-1">標準の再描画</option><option value="2" hidden>手動で修正</option><option value="3" hidden>糖をイス形で</option><option value="4" hidden>原図の原子位置</option></select></span></div>
+<div class="set" id="modeBox" hidden><label for="mode">配置</label><span><select id="mode" aria-label="配置"><option value="0">元の画像に合わせる</option><option value="1">回転のみ</option><option value="-1">標準の再描画</option><option value="2" hidden>手動で修正</option><option value="3" hidden>糖をイス形で</option><option value="4" hidden>元の画像の原子位置</option></select></span></div>
 <div class="set"><label for="degrees">回転</label><span><button id="ccw" aria-label="左に15度">−15°</button><input id="degrees" type="range" min="-180" max="180" value="0"><button id="cw" aria-label="右に15度">＋15°</button><output id="degree">0°</output><button id="zero" class="link">戻す</button></span></div>
-<div class="set" id="meLabel" hidden><label for="me">末端メチル</label><span><select id="me"><option value="drawn">原図どおり</option><option value="">線のみ</option><option value="CH3">CH₃</option><option value="Me">Me</option></select></span></div>
-<div class="set" id="abLabel" hidden><label for="abbr">略称</label><span><select id="abbr"><option value="">原図どおり</option><option value="full">すべて構造式</option><option value="all">すべて略称</option></select></span></div>
+<div class="set" id="meLabel" hidden><label for="me">末端メチル</label><span><select id="me"><option value="drawn">元の画像どおり</option><option value="">線のみ</option><option value="CH3">CH₃</option><option value="Me">Me</option></select></span></div>
+<div class="set" id="abLabel" hidden><label for="abbr">略称</label><span><select id="abbr"><option value="">元の画像どおり</option><option value="full">すべて構造式</option><option value="all">すべて略称</option></select></span></div>
 <div class="set" id="expandLabel" hidden><span class="wide"><label><input id="expand" type="checkbox"> 括弧の繰り返しを展開</label></span></div>
 <div class="set" id="bridgeLabel" hidden><span class="wide"><label><input id="bridge" type="checkbox"> 環の接合部の H を表示</label><span id="bridgeCount"></span></span></div>
 <div class="set" id="diff" hidden><span class="wide"><label><input type="checkbox" id="mark"> 候補の立体配置の違いを橙色で表示（画面のみ）</label></span></div>
 <div class="set"><label for="zoom">表示倍率</label><span><select id="zoom"><option value="0">枠に合わせる</option><option value="1">100%</option><option value="2">200%</option><option value="4">400%</option></select></span></div>
 <div class="set"><label for="dpi">PNG の解像度</label><span><select id="dpi"><option value="300">300 dpi</option><option value="600" selected>600 dpi</option><option value="1200">1200 dpi</option></select></span></div>
 </div></details>
-<details id="given" hidden><summary>SMILES から描く・線から組み立てる</summary><p>SMILES を入力すると、原図の向きに揃えて描きます。</p><div class="opt"><input id="givenSmiles" aria-label="SMILES" spellcheck="false" autocomplete="off"><button id="givenGo">表示</button></div><p>認識モデルを使わず、原図の線と文字だけから組み立てることもできます（試作）。</p><div class="opt"><button id="traceBuild">原図の線から組み立てる</button></div></details>
+<details id="given" hidden><summary>SMILES から描く・線から組み立てる</summary><p>SMILES を入力すると、元の画像の向きに揃えて描きます。</p><div class="opt"><input id="givenSmiles" aria-label="SMILES" spellcheck="false" autocomplete="off"><button id="givenGo">表示</button></div><p>認識モデルを使わず、元の画像の線と文字だけから組み立てることもできます（試作）。</p><div class="opt"><button id="traceBuild">元の画像の線から組み立てる</button></div></details>
 </div></div>
 
 <details class="help"><summary>使い方と対応範囲</summary><dl>
 <dt>画像</dt><dd>白地の鮮明な構造式を1つだけ切り抜いてください。PDF は拡大表示してから切り取ると読み取りやすくなります。初回は準備に数秒かかります。</dd>
-<dt>候補</dt><dd>読み取りを2～3回行い、原図の線と重なった構造を候補 A にします。原図と重ならない候補は、重なる候補があるときは表示しません（「ほかの候補も表示」で確認できます）。誤読はあり得るので、原図と見比べてから使ってください。</dd>
-<dt>修正</dt><dd>「原図に重ねて修正」で、原子の位置、元素、電荷、結合の種類を変更できます。原子と結合の追加と削除もできます。</dd>
+<dt>候補</dt><dd>読み取りを2～3回行い、元の画像の線と重なった構造を候補 A にします。元の画像と重ならない候補は、重なる候補があるときは表示しません（「ほかの候補も表示」で確認できます）。誤読はあり得るので、元の画像と見比べてから使ってください。</dd>
+<dt>修正</dt><dd>「元の画像に重ねて修正」で、原子の位置、元素、電荷、結合の種類を変更できます。原子と結合の追加と削除もできます。</dd>
 <dt>出力</dt><dd>ACS Document 1996 に合わせた設定の CDXML です。ChemDraw で開くと、文字組み、くさびの形、二重結合の位置などに画面との差が残ります。CDXML は、無料の MolDraw や ReShiki でも開けます。太線や略号などの表示は、ソフトによって変わることがあります。</dd>
 <dt>対応範囲</dt><dd>単一の分子のほか、塩酸塩と対イオン、R などの可変基、主な略号に対応しています。反応式には対応していません。</dd>
 </dl></details>
 <details class="help" id="how"><summary>しくみ</summary><p>化学構造の画像認識（OCSR）を、次の3段階で行います。</p><dl>
-<dt>1. 2通りに読む</dt><dd>画像認識モデル MolParser が構造を読み取ります。それとは別に、Snap2CDXML が原図の線・くさび・文字を直接読み、構造を組み立てます。</dd>
-<dt>2. 照合する</dt><dd>それぞれの結果を原図の線に重ね、結合の位置、二重結合、くさび、文字が合うかを確かめて、最も合うものを候補 A にします。読み取りが分かれたときは、ほかの候補も並べます。</dd>
-<dt>3. 原図の形で描く</dt><dd>原子の位置、向き、くさびの種類、略号をできるだけ原図に合わせ、ChemDraw で編集できる CDXML にします。</dd>
-</dl><p>読み取りは誤ることがあります。特に立体と電荷は、使う前に原図と見比べてください。</p></details>
-<footer><p>© 2026 <a href="../index.html">Yosuke Matsuo</a> · <a href="../tools.html">ツール</a> · <span id="updated">最終更新 2026年12月25日（版 20261225-1）</span></p>
+<dt>1. 2通りに読む</dt><dd>画像認識モデル MolParser が構造を読み取ります。それとは別に、Snap2CDXML が元の画像の線・くさび・文字を直接読み、構造を組み立てます。</dd>
+<dt>2. 照合する</dt><dd>それぞれの結果を元の画像の線に重ね、結合の位置、二重結合、くさび、文字が合うかを確かめて、最も合うものを候補 A にします。読み取りが分かれたときは、ほかの候補も並べます。</dd>
+<dt>3. 元の画像の形で描く</dt><dd>原子の位置、向き、くさびの種類、略号をできるだけ元の画像に合わせ、ChemDraw で編集できる CDXML にします。</dd>
+</dl><p>読み取りは誤ることがあります。特に立体と電荷は、使う前に元の画像と見比べてください。</p></details>
+<footer><p>© 2026 <a href="../index.html">Yosuke Matsuo</a> · <a href="../tools.html">ツール</a> · <span id="updated">最終更新 2026年12月26日（版 20261226-1）</span></p>
 <p>画像認識：<a href="https://huggingface.co/UniParser/MolParser-Mobile-V2" target="_blank" rel="noopener noreferrer">MolParser Mobile V2</a>（<a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-NC-SA 4.0</a>、<a href="assets/licenses/MolParser-Mobile-V2.txt" target="_blank" rel="noopener noreferrer">出典と変更内容</a>）· 構造処理：<a href="https://github.com/rdkit/rdkit-js" target="_blank" rel="noopener noreferrer">RDKit.js</a>（<a href="assets/licenses/RDKit.txt" target="_blank" rel="noopener noreferrer">BSD 3-Clause</a>）· 画像認識の実行：<a href="https://onnxruntime.ai/" target="_blank" rel="noopener noreferrer">ONNX Runtime Web</a>（<a href="assets/licenses/ONNXRuntime.txt" target="_blank" rel="noopener noreferrer">MIT</a>）</p>
 </footer>
 </main>
 <dialog id="overlay" aria-labelledby="editTitle">
-<div class="modalBar"><h2 id="editTitle">原図に重ねて修正</h2><button id="closeEdit" class="link">キャンセル</button></div>
+<div class="modalBar"><h2 id="editTitle">元の画像に重ねて修正</h2><button id="closeEdit" class="link">キャンセル</button></div>
 <p>緑の点をドラッグして原子を移動します。余白をドラッグすると骨格全体が移動します。</p>
 <div class="row" id="tool" role="group" aria-label="原子からのドラッグ">原子からのドラッグ<button id="toolMove" aria-pressed="true">原子を移動</button><button id="toolBond" aria-pressed="false">結合を描く</button></div>
-<canvas id="drawing" tabindex="0" aria-label="原画像と編集用骨格の重ね合わせ。矢印キーで原子・結合を選択、Delete で削除"></canvas>
+<canvas id="drawing" tabindex="0" aria-label="元の画像と編集用骨格の重ね合わせ。矢印キーで原子・結合を選択、Delete で削除"></canvas>
 <div id="selBox"><span id="selHint">原子か結合をクリックすると、元素・電荷・結合の種類を変更できます。</span>
 <div class="row" id="atomBox" role="group" aria-label="選択した原子" hidden><span class="els" id="els"></span><span class="pair"><input id="labelText" aria-label="略号・可変基" placeholder="OMe、R1 など" spellcheck="false" autocomplete="off" maxlength="12"><button id="labelSet">設定</button></span><span class="pair">電荷<span class="els" id="chg"><button data-chg="-1" aria-label="負電荷">−</button><button data-chg="0" aria-label="電荷なし">0</button><button data-chg="1" aria-label="正電荷">＋</button></span></span><button id="delAtom">原子を削除</button></div>
 <div class="row" id="bondBox" role="group" aria-label="選択した結合" hidden><span class="els" id="bts"><button data-bt="1">単結合</button><button data-bt="2">二重結合</button><button data-bt="3">三重結合</button><button data-bt="w">くさび</button><button data-bt="h">破線くさび</button><button data-bt="v">波線</button></span><button id="flip">くさびの向きを反転</button><button id="delBond">結合を削除</button></div></div>

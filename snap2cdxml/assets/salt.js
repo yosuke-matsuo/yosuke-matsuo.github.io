@@ -44,7 +44,7 @@ function overallXML(xml,o){
  if(sign){const n=Math.abs(o.net),text=(n>1?n:'')+(o.net>0?'+':'&#8722;');
   a+='<t id="7010" p="'+(sign[0]-2.9-(n>1?5.6:0)).toFixed(3)+' '+(sign[1]+3.4).toFixed(3)+'" Justification="Left"><s font="3" size="10">'+text+'</s></t>\n'}
  // (the counterion, its P or symbol before its sign; not over an atom)
- let ion=null;if(map&&o.ion){const [x,y]=map(o.ion);ion=[x-15.6,y];if(all.some(q=>q[0]>ion[0]-10&&q[0]<ion[0]+24&&Math.abs(q[1]-y)<9))ion=null}
+ let ion=null;if(map&&(o.ion||o.first)){const [x,y]=map(o.ion||o.first);ion=[o.ion?x-15.6:x,y];if(all.some(q=>q[0]>ion[0]-10&&q[0]<ion[0]+24&&Math.abs(q[1]-y)<9))ion=null}
  return {xml:xml.replace('</page>',a+'</page>'),ion,right:sign?sign[0]:-Infinity};
 }
 function saltXML(xml,count,overall=null){
@@ -154,7 +154,7 @@ function outputs(rd,block,mol,core,count,style={}){
  const sites=junctions(info,block);
  const draw=style.bridge&&sites.length?showJunctions(rd,block,core,info,sites,style.hdir):{block,added:0};
  const shown=labelGroups(style);
- const cdxml=saltXML(toXML(draw.block,info,style.me,shown,style.plain||[],style.bold||[],style.persp||[],style.me==='drawn'&&!draw.added?style.labs||{}:null,!draw.added?style.dbl||{}:{},!draw.added?style.wavy||[]:[],!draw.added?style.behind||[]:[],generic,style.bracket,style.overall,style.raised,style.labs,style.arcs||[]),count,style.overall),closed=dativeMOL(rd,saltMOL(genericMOL(sruMOL(supMOL(draw.block,shown),style.bracket),generic),count));
+ const cdxml=saltXML(toXML(draw.block,info,style.me,shown,style.plain||[],style.bold||[],style.persp||[],style.me==='drawn'&&!draw.added?style.labs||{}:null,!draw.added?style.dbl||{}:{},!draw.added?style.wavy||[]:[],!draw.added?style.behind||[]:[],generic,style.bracket,style.overall,style.raised,style.labs,style.arcs||[]),count,style.overall||(typeof count==='string'?style.ionAt:null)),closed=dativeMOL(rd,saltMOL(genericMOL(sruMOL(supMOL(draw.block,shown),style.bracket),generic),count));
  let smiles=core;
  if(count){
   let a,b;

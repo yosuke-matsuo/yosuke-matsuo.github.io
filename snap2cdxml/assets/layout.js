@@ -567,7 +567,7 @@ function matchDrawing(r,target){
   const g=parseBlock(c.block),start=turned&&c.turned?c.turned:project(g.points,c.fit);
   const local2=local&&c.fit.score>=.7&&c.fit.value<.956;
   let points=local2?refine(g,start,target):start;
-  if(!local2)points=level(g,points);
+  points=level(g,points);
   let block=unproject(g,points);
   const abbr=c.abbr?c.abbr.set.filter(k=>!k.me).map(k=>groups.indexOf(k)):[],me=!!c.abbr?.set.some(k=>k.me);
   if(c.abbr){
