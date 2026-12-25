@@ -2998,7 +2998,8 @@ function parseLines(rawLines, options) {
 // Before stage 0 of parseLines: columns of a table that would be taken for others. The masses between the symbols and x y z
 // ("O 15.9949 0.000 0.000 0.117", also after the number of the atom) are left out when every row of the table, two or more, has the mass of its element there
 // (the standard atomic weight or an isotope, which differ by up to 3%). The number of the atom after the atomic number ("8 1 x y z ⏎ 1 2 x y z ⏎ 1 3 x y z")
-// goes first, when it counts up by one and the first column does not.
+// goes first, when it counts up by one and the first column does not: seen in rows with nothing but empty lines between them, two or
+// more at different places (not the only atoms of two structures, "1 1 0 0 0" of H and "1 2 0 0 0" of He); the rows after a page break follow.
 function orderColumns(ctx) {
   const { N, cleaned, tokens, fixes, rawLines } = ctx;
   const set = (i, row, kind) => { tokens[i] = row; cleaned[i].text = row.join(' '); if (kind) fixes.push({ line: i + 1, kind, text: rawLines[i].trim() }); };
@@ -3009,6 +3010,9 @@ function orderColumns(ctx) {
     const e = elementOf(t[c - 1]), w = e && e.sym && +ATOMIC_WEIGHTS[e.sym];
     return w > 0 && Math.abs(+t[c] - w) <= 0.03 * w && /\.\d/.test(t[c]) ? c : 0;
   };
+  // (an atom written like a shell of a basis set, see basisShell, with no exponents, "0.1307093214D+03  0.1543289673D+00", in the lines next to it)
+  const exponents = i => i >= 0 && i < N && /^\s*(?:-?\d*\.\d+[DE][+-]\d+\s*)+$/i.test(rawLines[i]);
+  for (let i = 0; i < N; i++) if (basisShell(tokens[i]) && ![-2, -1, 1, 2].some(k => exponents(i + k))) set(i, tokens[i].map((x, k) => (k === 2 ? x + '0' : x)));
   const masses = []; let last = -9, given = -1;
   for (let i = 0; i < N; i++) {
     // (not in extended XYZ whose comment line gives the columns of the positions, see byProperties)
@@ -3026,7 +3030,9 @@ function orderColumns(ctx) {
   for (let a = 0; a < rows.length;) {
     let b = a; while (b + 1 < rows.length && +tokens[rows[b + 1]][1] === +tokens[rows[b]][1] + 1) b++;
     const list = rows.slice(a, b + 1), z = list.map(i => +tokens[i][0]);
-    if (list.length >= 2 && +tokens[list[0]][1] === 1 && z.every(x => x >= 1 && x <= 118) && z.some((x, k) => k && x !== z[k - 1] + 1)) for (const i of list) { const [e, n, ...xyz] = tokens[i]; set(i, [n, e, ...xyz]); }
+    let m = 1; while (m < list.length && tokens.slice(list[m - 1] + 1, list[m]).every(t => !t.length || (t.length === 1 && !t[0]))) m++;
+    const places = new Set(list.slice(0, m).map(i => tokens[i].slice(2).map(Number).join()));
+    if (m >= 2 && places.size === m && +tokens[list[0]][1] === 1 && z.every(x => x >= 1 && x <= 118) && z.slice(0, m).some((x, k) => k && x !== z[k - 1] + 1)) for (const i of list) { const [e, n, ...xyz] = tokens[i]; set(i, [n, e, ...xyz]); }
     a = b + 1;
   }
 }
