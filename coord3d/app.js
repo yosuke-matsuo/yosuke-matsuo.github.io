@@ -674,6 +674,7 @@ function renderReport() {
     else if (x.kind === 'valueOrder') strong.push(t.warnValueOrder(x.line, x.atoms, x.by));
     else if (x.kind === 'unitNotBohr') strong.push(t.warnUnitNotBohr(x.count, x.line, x.text));
     else if (x.kind === 'unitChosen') strong.push(t.warnUnitChosen(x.line, x.text, x.unit === 'bohr' ? 'Bohr' : 'Å', x.stated === 'bohr' ? 'Bohr' : x.stated === 'angstrom' ? 'Å' : x.stated));
+    else if (x.kind === 'noUnit') strong.push(t.warnNoUnit(label(x.structure), x.unit === 'bohr' ? 'Bohr' : 'Å'));
     else if (x.kind === 'unitProblem') strong.push(t.warnUnitProblem(label(x.structure), x.unit, x.line, x.text));
     else if (x.kind === 'doubleSpaced') plain.push(t.warnDoubleSpaced);
     else if (x.kind === 'flat') strong.push(t.warnFlat(label(x.structure)));

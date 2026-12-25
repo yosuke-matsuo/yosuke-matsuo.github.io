@@ -179,8 +179,8 @@ function sybylType(i, atoms, nb, charges) {
     case 'S': {
       const oxo = list.filter(x => x.order === 2 && atoms[x.j].sym === 'O' && nb[x.j].length === 1).length;
       const oMinus = list.filter(x => atoms[x.j].sym === 'O' && nb[x.j].length === 1 && charges[x.j] < 0).length;
-      if (oxo + oMinus >= 2 && oxo >= 1) return 'S.O2';
-      if (oxo === 1) return 'S.O';
+      if (oxo + oMinus >= 2 && oxo >= 1) return 'S.o2';
+      if (oxo === 1) return 'S.o';
       if (double) return 'S.2';
       return 'S.3';
     }

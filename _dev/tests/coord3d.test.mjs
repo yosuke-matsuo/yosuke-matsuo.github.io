@@ -3951,3 +3951,39 @@ test('a unit chosen on the page against the one given with the table is reported
   // one line that holds for two structures is reported once
   assert.equal(at(`Cartesian coordinates (Angstrom)\nwater\n${rows}\n\nwater 2\n${rows}`, 'bohr').length, 1);
 });
+
+// what is read, in short: "O:0/0/0.117 H:..."
+const read = (text, options) => parseCoordinates(text, options).structures.map(s => s.atoms.map(a => `${a.sym}:${[a.x, a.y, a.zc].map(v => +v.toFixed(3)).join('/')}`).join(' '));
+
+test('file formats: elements, units and columns that were read wrongly (whole review of December 2026)', () => {
+  const kinds = text => parseCoordinates(text).notices.filter(x => x.kind !== 'format').map(x => x.kind);
+  // Molden: the charge left after the core electrons in place of the atomic number; a ghost atom; no unit stated
+  assert.deepEqual(read('[Molden Format]\n[Atoms] AU\nAu 1 19 0.0 0.0 0.0\nCl 2 7 0.0 0.0 4.3\n[GTO]\n'), ['Au:0/0/0 Cl:0/0/2.275']);
+  assert.deepEqual(read('[Molden Format]\n[Atoms] AU\nC1 1 6 0.0 0.0 0.0\nO 2 8 0.0 0.0 2.13\n[GTO]\n'), ['C:0/0/0 O:0/0/1.127']);
+  const angs = '[Atoms]\nO 1 8 0.0 0.0 0.117790\nH 2 1 0.0 0.755453 -0.471161\nH 3 1 0.0 -0.755453 -0.471161\n', bohr = '[Atoms]\nO 1 8 0.0 0.0 0.2226\nH 2 1 0.0 1.4276 -0.8904\nH 3 1 0.0 -1.4276 -0.8904\nBq 4 0 0.0 0.0 3.0\nH 5 0 0.0 0.755453 3.6\n', W = 'O:0/0/0.118 H:0/0.755/-0.471 H:0/-0.755/-0.471';
+  assert.deepEqual(read(angs), [W]); assert.deepEqual(read(bohr), [W]); assert.deepEqual([kinds(angs), kinds(bohr)], [['noUnit'], ['noUnit']]);
+  assert.deepEqual(read(bohr, { unit: 'angstrom' }), ['O:0/0/0.223 H:0/1.428/-0.89 H:0/-1.428/-0.89']); assert.equal(parseCoordinates(bohr).fixes.filter(x => x.kind === 'dummy').length, 2);
+  // one row "atomic number x y z" with a whole number among the coordinates, beside rows that are read: reported
+  assert.deepEqual(kinds('6 0.0000 0.0000 0\n8 1.2000 0.0000 0.0000\n1 -0.5500 0.9400 0.0000\n1 -0.5500 -0.9400 0.0000'), ['zInteger']);
+  // the shells of a basis set (GFInput) and the ModRedundant lines of a Gaussian input are no atoms
+  const water = 'O 0.0 0.0 0.117\nH 0.0 0.757 -0.468\nH 0.0 -0.757 -0.468', one = ['O:0/0/0.117 H:0/0.757/-0.468 H:0/-0.757/-0.468'];
+  assert.deepEqual(read(`${water}\n\n S   3 1.00       0.000000000000\n      0.1873113696D+02  0.3349460434D-01\n      0.2825394365D+01  0.2347269535D+00\n      0.6401216923D+00  0.8137573262D+00\n P   1 1.00       0.000000000000\n      0.1612777588D+00  0.1000000000D+01\n ****`), one);
+  for (const last of ['B 1 3 F', 'B 1 3 1.20']) assert.deepEqual(read(`# opt=modredundant b3lyp/6-31g(d)\n\nwater\n\n0 1\n${water}\n\nB 1 2 1.10\n${last}\n\n`), one);
+  assert.deepEqual(read('B 1.0 2.0 1.10\nF 1.0 2.0 2.41\nF 2.13 2.0 0.45\nF -0.13 2.0 0.45').length, 1);
+  // PDB: ions whose name begins in column 14; alternate locations and a serial number of five digits in records that lost their columns
+  const ion = (m, i) => `HETATM${String(i + 1).padStart(5)}  ${m.padEnd(3)}${m.padStart(4)} A${String(i + 1).padStart(4)}    ${[4 * i, 0, 0].map(v => v.toFixed(3).padStart(8)).join('')}  1.00  0.00`;
+  const ions = ['NA', 'CA', 'FE', 'CU', 'HG', 'ZN', 'CL']; assert.deepEqual(parseCoordinates(ions.map(ion).join('\n')).structures[0].atoms.map(a => a.sym.toUpperCase()), ions);
+  const alt = parseCoordinates(['ATOM 1 N SER A 1 0.000 0.000 0.000 1.00 0.00 N', 'ATOM 2 CA SER A 1 1.450 0.000 0.000 1.00 0.00 C', 'ATOM 3 CB ASER A 1 2.000 1.400 0.000 0.60 0.00 C', 'ATOM 4 CB BSER A 1 2.000 1.100 0.900 0.40 0.00 C', 'ATOM 5 OG ASER A 1 3.400 1.400 0.000 0.60 0.00 O', 'ATOM 6 OG BSER A 1 3.400 1.100 0.900 0.40 0.00 O'].join('\n'));
+  assert.equal(alt.structures[0].atoms.map(a => a.sym).join(''), 'NCCO'); assert.equal(alt.fixes.filter(x => x.kind === 'altLoc').length, 2);
+  assert.deepEqual(read('HETATM 9999 C1 UNL A 1 0.000 0.000 0.000 1.00 0.00\nHETATM10000 C2 UNL A 1 1.500 0.000 0.000 1.00 0.00\nHETATM10001 O HOH A 1 5.000 0.000 0.000 1.00 0.00'), ['C:0/0/0 C:1.5/0/0 O:5/0/0']);
+  // DFTB+ gen: the second number is the place in the line of symbols; F: fractions of the lattice vectors
+  assert.deepEqual(read('4  C\nC      S      O      H\n     1 1     -1.343174     -0.203871      0.029824\n     2 2     -0.030002      0.889066     -0.565146\n     3 3      0.028409      2.068836      0.359407\n     4 4     -2.303593      0.297826     -0.110012\n'), ['C:-1.343/-0.204/0.03 S:-0.03/0.889/-0.565 O:0.028/2.069/0.359 H:-2.304/0.298/-0.11']);
+  const cell = '\n 0.0 0.0 0.0\n 4.0 0.0 0.0\n 0.0 4.0 0.0\n 0.0 0.0 4.0\n'; for (const [type, x] of [['F', '0.5'], ['S', '2.0']]) assert.deepEqual(read(`2  ${type}\nNa Cl\n 1 1 0.0 0.0 0.0\n 2 2 ${x} ${x} ${x}${cell}`), ['Na:0/0/0 Cl:2/2/2']);
+  // MOL with 1000 atoms or more in a wider field of the counts line
+  const mol = (head, n) => ['big', '', '', `${head}  0  0  0  0  0  0  0  0999 V2000`, ...Array.from({ length: n }, (_, k) => `${(k % 40 * 1.5).toFixed(4).padStart(10)}${(Math.floor(k / 40) * 1.5).toFixed(4).padStart(10)}${'0.5000'.padStart(10)} C   0  0`), '1 2 1', '2 3 1', 'M  END'].join('\n');
+  for (const [head, n] of [['1200  2', 1200], ['1200   2', 1200], ['1200 002', 1200], ['120  2', 120]]) assert.deepEqual(parseCoordinates(mol(head, n)).structures.map(s => [s.atoms.length, s.declared]), [[n, n]], head);
+  // extended XYZ: the columns in the order given in "Properties"; the comment line is no name
+  for (const [head, row] of [['Properties=species:S:1:forces:R:3:pos:R:3 energy=-76.4', (e, p) => `${e} 0.01 0.02 0.03 ${p}`], ['Lattice="10 0 0 0 10 0 0 0 10" Properties=pos:R:3:species:S:1:forces:R:3', (e, p) => `${p} ${e} 0.01 0.02 0.03`], ['Properties=species:S:1:pos:R:3 pbc="F F F"', (e, p) => `${e} ${p}`]]) {
+    const r = parseCoordinates(`3\n${head}\n${water.split('\n').map(l => row(l[0], l.slice(2))).join('\n')}\n`); assert.deepEqual(r.structures.map(s => [s.name, s.declared, s.atoms.map(a => a.zc).join()]), [['', 3, '0.117,-0.468,-0.468']], head);
+  }
+});

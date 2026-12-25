@@ -77,14 +77,18 @@ function readMol(lines) {
     const row = new Map(), atomCharge = [], inBonds = [];
     // unpaired electrons of radical atoms (M  RAD, RAD= of V3000, charge code 4 of the atom block): index -> count
     const unpaired = new Map(), RAD = { 1: 0, 2: 1, 3: 2 }; let radLines = false;
-    let unchecked = false, nb = 0, nbDeclared = null, bondLines = 0;
+    let unchecked = false, nb = 0, nbDeclared = null, bondLines = 0, wide = false;
     const bond = (a, b, type) => {
       const ia = row.get(a), ib = row.get(b);
       if (ia == null || ib == null || ![1, 2, 3, 4].includes(type)) { unchecked = true; return; }
       inBonds.push([ia, ib, type]);
     };
     if (v2) {
-      const t0 = L.trim().split(/\s+/), fixed = /^[ \d]{2}\d[ \d]{2}\d/.test(L) && L.length >= 33;
+      const t0 = L.trim().split(/\s+/), atomLine = A => /^\s*-?\d*\.\d+\s+-?\d*\.\d+\s+-?\d*\.\d+\s+[A-Za-z*]/.test(A || '');
+      // (a count of 1000 atoms or more in a wider field, "1200 123  0 ...", is not cut into 120 and 0: the line after the first
+      // 120 atoms is one more atom)
+      wide = /^\d{4,}$/.test(t0[0]) && /^\d+$/.test(t0[1] || '') && atomLine(lines[j + parseInt(t0[0].slice(0, 3), 10)]);
+      const fixed = !wide && /^[ \d]{2}\d[ \d]{2}\d/.test(L) && L.length >= 33;
       const n = fixed ? parseInt(L.slice(0, 3), 10) : parseInt(t0[0], 10);
       nb = (fixed ? parseInt(L.slice(3, 6), 10) : parseInt(t0[1], 10)) || 0;
       const fixesBefore = B.out.fixes.length;
@@ -116,7 +120,7 @@ function readMol(lines) {
         if (readBonds < nb && !/^M  /.test(A)) {
           if (rePageLine.test(A)) continue;
           readBonds++;
-          const fixedBond = /^(?:[ \d]{2}\d){3}/.test(A), t = A.trim().split(/\s+/);
+          const fixedBond = !wide && /^(?:[ \d]{2}\d){3}/.test(A), t = A.trim().split(/\s+/);
           const [a, b, type] = fixedBond ? [A.slice(0, 3), A.slice(3, 6), A.slice(6, 9)].map(v => parseInt(v, 10)) : t.slice(0, 3).map(v => parseInt(v, 10));
           bond(a, b, type);
           continue;
@@ -348,6 +352,8 @@ function readPdb(lines) {
       const sym = pqr && !fixedOk ? (/^[A-Za-z]{1,2}$/.test(lastItem) ? lastItem : '') : fixed;
       if (/^[A-Za-z]{1,2}$/.test(sym) && el(sym) && !el(sym).dummy) e = el(sym);
       else if (!het && BIO_RESIDUES.has(res)) e = res === 'MSE' && /^SE/i.test(label) ? el('Se') : labelEl(label.replace(/^\d+/, '')[0] || '');
+      // an ion whose atom name is its residue name, also when the name starts in column 14 (" NA   NA", " FE   FE")
+      else if (/^[A-Za-z]{2}$/.test(label) && label.toUpperCase() === res && Z_OF[cap(label)]) e = el(label);
       else {
         e = pdbNameEl(L.slice(12, 16), het);
         // a two-letter element read from the atom name without the element column: CA could be calcium or a carbon
@@ -356,10 +362,18 @@ function readPdb(lines) {
       }
     } else {
       // columns lost by copying: the first three numbers with a decimal point after the atom name
-      const t = L.trim().split(/\s+/); let c = -1;
+      // (a serial number of five digits stands right after HETATM: "HETATM10000 C2 UNL")
+      const t = L.trim().replace(/^(HETATM)(\d)/, '$1 $2').split(/\s+/); let c = -1;
       for (let k = 3; k + 2 < t.length; k++) if (dec(t[k]) && dec(t[k + 1]) && dec(t[k + 2])) { c = k; break; }
       if (c < 0) { B.out.unread.push({ line: i + 1, text: L.trim(), reason: 'unclear' }); continue; }
       [x, y, z] = t.slice(c, c + 3).map(num); label = t[2];
+      // an alternate location joined to the residue name ("CB ASER A 1 ... 0.60", "CB BSER A 1 ... 0.40"): the first one seen
+      // in the residue is kept, as in the fixed columns (only records with an occupancy below 1 are left out)
+      if (c > 4 && /^[A-Z][A-Z0-9]{3}$/.test(t[3]) && !BIO_RESIDUES.has(t[3])) {
+        const key = t[3].slice(1) + ' ' + t.slice(4, c).join(' '), occ = dec(t[c + 3] || '') ? num(t[c + 3]) : NaN;
+        if (!keepAlt.has(key)) keepAlt.set(key, t[3][0]);
+        if (t[3][0] !== keepAlt.get(key) && occ > 0 && occ < 1) { B.fix(i + 1, 'altLoc'); continue; }
+      }
       // the element is the last item, or the one before a formal charge ("S 1+"), or written with it ("S1+")
       let last = t[t.length - 1]; const res = (t[3] || '').toUpperCase();
       const q = /^([A-Za-z]{1,2})?([1-9])([+-])$/.exec(last);
@@ -584,17 +598,55 @@ function readCube(lines) {
 }
 
 // ---- Molden ----
+const ECP_CORES = new Set([2, 10, 18, 28, 36, 46, 54, 60, 68, 78]);
 function readMolden(lines) {
   const B = builder(lines, 'Molden'), N = lines.length;
   for (let i = 0; i < N; i++) {
     const m = /^\s*\[atoms\]\s*(.*)/i.exec(lines[i]); if (!m) continue;
-    B.open('', i + 1, /angs/i.test(m[1]) ? 'angstrom' : 'bohr');
+    // (the unit is "Angs" or "AU"; without it, bohr is assumed when the distances allow it, see parseSegment)
+    const unit = /angs/i.test(m[1]) ? 'angstrom' : /\bau\b|a\.u|bohr/i.test(m[1]) ? 'bohr' : null, s = B.open('', i + 1, unit ?? 'bohr'); if (!unit) s.noUnit = true;
     for (let j = i + 1; j < N && !/^\s*\[/.test(lines[j]); j++) {
       const t = lines[j].trim().split(/\s+/); if (t.length < 6) continue;
-      const z = parseInt(t[2], 10);
-      B.add((z >= 1 ? byZ(z) : null) || labelEl(t[0]), num(t[3]), num(t[4]), num(t[5]), j + 1, t[0]);
+      const z = parseInt(t[2], 10), named = labelEl(t[0]);
+      // with an effective core potential some programs (PySCF) write the charge left after the core electrons in place of
+      // the atomic number ("Au 1 19", "Cl 2 7"): the label is the element when it differs by the size of a core
+      const core = z >= 1 && named && !named.isotope && ECP_CORES.has(named.z - z);
+      // (atomic number 0: a ghost atom, whatever its label, "Bq 4 0" or "H 5 0"; left out as in a cube file)
+      B.add(core ? named : (/^0+$/.test(t[2]) ? byZ(0) : z >= 1 ? byZ(z) : null) || named, num(t[3]), num(t[4]), num(t[5]), j + 1, t[0]);
     }
   }
+  return B.out;
+}
+
+// ---- DFTB+ gen ----
+// "<n> C|S|F" (cluster, supercell, supercell in fractional coordinates), a line of the symbols of the species, and n rows
+// "serial, number of the species, x y z" in angstrom; after them, for S and F, the origin and three lattice vectors.
+// The second number of a row is the place in the line of symbols, not an atomic number.
+function genHeader(lines) {
+  let i = 0; while (i < lines.length && !lines[i].trim()) i++;
+  const m = /^\s*([1-9]\d{0,5})\s+([CSF])\s*$/i.exec(lines[i] || ''); if (!m) return null;
+  const species = (lines[i + 1] || '').trim().split(/\s+/), n = parseInt(m[1], 10);
+  if (!species[0] || !species.every(x => /^[A-Za-z]{1,2}$/.test(x) && Z_OF[cap(x)]) || i + 2 + n > lines.length) return null;
+  const row = L => { const t = L.trim().split(/\s+/); return t.length === 5 && /^\d+$/.test(t[0]) && /^[1-9]\d*$/.test(t[1]) && +t[1] <= species.length && t.slice(2).every(v => Number.isFinite(num(v))) ? t : null; };
+  for (let k = 0; k < n; k++) if (!row(lines[i + 2 + k])) return null;
+  return { at: i, n, type: m[2].toUpperCase(), species, row };
+}
+function readGen(lines) {
+  const h = genHeader(lines), B = builder(lines, 'DFTB+ gen'), first = h.at + 2;
+  let cell = null;
+  if (h.type === 'F') {
+    // fractional coordinates: the three lattice vectors are the lines after the origin
+    const v = [1, 2, 3].map(k => (lines[first + h.n + k] || '').trim().split(/\s+/).map(num));
+    if (v.every(a => a.length === 3 && a.every(Number.isFinite))) cell = v;
+    else { B.out.unread.push({ line: h.at + 1, text: lines[h.at].trim(), reason: 'unclear' }); return B.out; }
+  }
+  B.open('', h.at + 1);
+  for (let k = 0; k < h.n; k++) {
+    const t = h.row(lines[first + k]), f = t.slice(2).map(num);
+    const [x, y, z] = cell ? [0, 1, 2].map(c => f[0] * cell[0][c] + f[1] * cell[1][c] + f[2] * cell[2][c]) : f;
+    B.add(el(cap(h.species[+t[1] - 1])), x, y, z, first + k + 1);
+  }
+  B.current.declared = h.n;
   return B.out;
 }
 
@@ -631,6 +683,7 @@ export function detectFormat(lines) {
   // CML: attributes of an atom tag may be on lines of their own
   if (lines.some(L => /<(?:\w+:)?atom(?:Array)?\b/.test(L)) && /<(?:\w+:)?atom(?:Array)?\b(?:[^>"']|"[^"]*"|'[^']*')*?\belementType\s*=/.test(lines.join('\n'))) return 'cml';
   if (cubeHeader(lines)) return 'cube';
+  if (genHeader(lines)) return 'gen';
   return null;
 }
 
@@ -680,7 +733,7 @@ export function formatLines(lines, kind) {
   return used;
 }
 
-const READERS = { mol: readMol, mol2: readMol2, pdb: readPdb, cif: readCif, cml: readCml, cube: readCube, molden: readMolden, cjson: readCjson };
+const READERS = { mol: readMol, mol2: readMol2, pdb: readPdb, cif: readCif, cml: readCml, cube: readCube, molden: readMolden, cjson: readCjson, gen: readGen };
 
 // (part: the lines are those of a longer text; what stands around the records is not read as a part of them)
 export function readFormat(lines, part = false) {

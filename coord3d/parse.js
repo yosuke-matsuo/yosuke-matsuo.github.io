@@ -698,7 +698,11 @@ export function readAtom(t) {
   const a = readAtomRow(t);
   return a && a.coords && a.coords.some(hartree) ? null : a;
 }
+// A shell of a basis set in the log of Gaussian (GFInput, GFPrint), "S   3 1.00       0.000000000000": the type of the
+// shell, the number of primitives, the scale factor and twelve zeros, not an atom of S, P, D (H), F, H or I.
+const basisShell = t => t.length === 4 && /^(?:SP|[SPDFGHI])$/.test(t[0]) && /^[1-9]\d?$/.test(t[1]) && /^\d\.\d\d$/.test(t[2]) && /^0\.0{12}$/.test(t[3]);
 function readAtomRow(t) {
+  if (basisShell(t)) return null;
   const n = t.length, e0 = n ? elementOf(t[0]) : null, e1 = n > 1 ? elementOf(t[1]) : null;
   const nums = (a, b) => t.slice(a, b).every(isNum), dots = (a, b) => t.slice(a, b).every(hasDot);
   // (in a layout that names the element twice, a coordinate on an axis may be written "0": "O1 O 0 0 0.1173")
@@ -926,6 +930,8 @@ const reNoName = new RegExp([String.raw`^no\s+imaginary\s+frequenc(?:y|ies)\.?$`
   String.raw`^[Δ∆]?[EGH](?:SCF|SFC|el|elec|tot|total|ZPE|ZPVE|HF|DFT|rel|corr|solv?|gas|0|298(?:\.15)?|(?:298|0)\s?K)\s*[=:]\s*[-${MINUS_CLASS}]?\s?\d+(?:\.\d+)?\s*(?:Ha|Eh|hartrees?|a\.?\s?u\.?|kcal\b.*|kJ\b.*|eV)?\.?$`,
   String.raw`^(?:nuclear\s+repulsion|(?:one|two)[- ]electron|coulomb|exchange\S*|kinetic|potential|total\s+dft|dispersion|solvation)\s+energy\s*[=:]`, String.raw`^\S+(?:\s+[+-]?\d\.\d{2}){3,}$`, String.raw`^\((?=.*(?:B3|PBE|BP86|TPSS|SCAN|M0[56]|MN1[25]|B97|LYP|LANL|SDD|def2|6-31|cc-p|TZ|SVP|MP2|CCSD|HF))(?:[\wω+*,()-]+\/)+[\wω+*,()-]+\)\.?$`,
   reReference.source, String.raw`^\d{1,3}\s+cartesians$`, String.raw`^exported\s+from\s+olex2?$`, String.raw`^energies\s+\(hartrees?\)\s+cartesian\s+coordinates\b[^:]*$`, String.raw`^no\.?\s+cartesian\s+coordinates,\s+energies$`,
+  // (the comment line of extended XYZ: the cell and the columns of the rows)
+  String.raw`(?:^|\s)properties\s*=\s*"?\w+:[SRIL]:\d`, String.raw`^lattice\s*=\s*"`,
   // (headings of the tables of Molpro, NWChem, Psi4 and Q-Chem)
   String.raw`^atomic\s+coordinates$`, String.raw`^output\s+coordinates\s+in\s+\S+(?:\s+\([^)]*\))?$`, String.raw`^geometry\s+\(in\s+\w+\)[\s,:]*$`, String.raw`^(?:i|n|no\.?|#)\s+atoms?(?:\s+[xyz](?:\s*\([^)]*\))?){3}$`, String.raw`^standard\s+nuclear\s+orientation\b.*$`].join('|'), 'i');
 // a line of methods and basis sets only ("B3LYP/6-311++G(d,p) MP2/aug-cc-pVTZ"), or of a unit ("(Hartree/Particle)"); "TS2/3" and
@@ -2650,15 +2656,45 @@ function outsideFormat(lines, format, options) {
   return parts;
 }
 
+// Extended XYZ: the comment line names the columns of the rows ("Properties=species:S:1:forces:R:3:pos:R:3"). Where the
+// positions are not the three columns after the symbol, the columns of the rows are put in that order (symbol, positions,
+// the rest), so that another property (forces, velocities) is not read as x y z.
+function byProperties(lines) {
+  let out = lines;
+  for (let i = 0; i + 1 < lines.length;) {
+    const m = /^\s*([1-9]\d{0,5})\s*$/.exec(lines[i]); if (!m) { i++; continue; }
+    const n = +m[1], p = /(?:^|\s)Properties\s*=\s*"?([^\s"]+)/i.exec(lines[i + 1]), f = p ? p[1].split(':') : [];
+    let at = 0, sym = -1, pos = -1;
+    for (let k = 0; k + 2 < f.length && f.length % 3 === 0; k += 3) {
+      const width = parseInt(f[k + 2], 10); if (!(width >= 1)) { sym = pos = -1; break; }
+      if (/^(?:species|element)$/i.test(f[k]) && f[k + 1] === 'S' && width === 1 && sym < 0) sym = at;
+      if (/^pos(?:itions?)?$/i.test(f[k]) && f[k + 1] === 'R' && width === 3 && pos < 0) pos = at;
+      at += width;
+    }
+    if (sym >= 0 && pos >= 0 && !(sym === 0 && pos === 1)) {
+      if (out === lines) out = lines.slice();
+      for (let k = i + 2; k < i + 2 + n && k < lines.length; k++) {
+        const t = lines[k].trim().split(/\s+/); if (t.length !== at) continue;
+        const used = new Set([sym, pos, pos + 1, pos + 2]);
+        out[k] = [t[sym], t[pos], t[pos + 1], t[pos + 2], ...t.filter((x, c) => !used.has(c))].join(' ');
+      }
+    }
+    i += 2 + n;
+  }
+  return out;
+}
+
 function parseSegment(lines, options, file) {
   const whole = !!file && reFormatFile.test(file), f = readFormat(lines, !whole);
   let r;
   if (f) {
     r = { structures: [], fixes: f.fixes, unread: f.unread, ignored: [], notices: [{ kind: 'format', format: f.format }, ...f.notices], lines: lines.length };
     for (const s of f.structures) {
-      // (the unit of a file format is fixed: a unit chosen on the page does not change it)
-      const unit = s.unit, k = unit === 'bohr' ? BOHR : 1;
-      r.structures.push({ name: s.name, atoms: s.rows.map(a => ({ ...a, x: a.x * k, y: a.y * k, zc: a.zc * k })), unit, unitStated: true, unitFixed: true, declared: s.declared ?? null, input: s.input ?? null, charge: s.charge, mult: s.mult, from: s.from, to: s.to, format: f.format });
+      // (the unit of a file format is fixed: a unit chosen on the page does not change it, unless the file does not state it)
+      const chosen = options.unit === 'bohr' || options.unit === 'angstrom' ? options.unit : null;
+      const unit = !s.noUnit ? s.unit : chosen ?? (onlyAngstrom(s.rows.map(a => ({ el: { z: a.z }, coords: [a.x, a.y, a.zc] }))) ? 'angstrom' : s.unit), k = unit === 'bohr' ? BOHR : 1;
+      if (s.noUnit && !chosen) r.notices.push({ kind: 'noUnit', structure: r.structures.length, unit });
+      r.structures.push({ name: s.name, atoms: s.rows.map(a => ({ ...a, x: a.x * k, y: a.y * k, zc: a.zc * k })), unit, unitStated: true, unitFixed: !s.noUnit, declared: s.declared ?? null, input: s.input ?? null, charge: s.charge, mult: s.mult, from: s.from, to: s.to, format: f.format });
     }
     for (const x of whole ? [] : outsideFormat(lines, f.kind, options)) {
       moveLines(x.r, x.at, r.structures.length);
@@ -2668,7 +2704,7 @@ function parseSegment(lines, options, file) {
     const order = r.structures.map((s, k) => k).sort((a, b) => r.structures[a].from - r.structures[b].from);
     r.structures = order.map(k => r.structures[k]);
     for (const x of r.notices) if (x.structure != null) x.structure = order.indexOf(x.structure);
-  } else r = isXyzFile(lines) ? parseLines(lines, options) : parseRepaired(lines, options);
+  } else { const rows = byProperties(lines); r = isXyzFile(rows) ? parseLines(rows, options) : parseRepaired(rows, options); }
   if (file) { const base = file.replace(/\.[A-Za-z0-9]{1,6}$/, ''); for (const s of r.structures) { if (!s.name) s.name = base; s.file = file; } }
   return r;
 }
@@ -3468,7 +3504,7 @@ function classifyText(ctx) {
     let m = /^\*\s*xyz(?:file)?\s+([+-]?\d+)\s+(\d+)/i.exec(s) || /^[\s(]*charge\s*=\s*([+-]?\d+)\s+multiplicity\s*=\s*(\d+)/i.exec(s);
     if (m) { r.kind = 'chargeMult'; r.charge = parseInt(m[1], 10); r.mult = parseInt(m[2], 10); r.orca = /^\*/.test(s); }
     if (r.kind === 'count' && rePageJunk.test(s)) r.page = true;
-    if (r.suspect || r.matrix || r.kind !== 'other') continue;
+    if (r.suspect || r.matrix || r.kind !== 'other' || basisShell(t)) continue;
     // lines that look like coordinates but are not readable; those that start with an element (r.bad) do not end
     // the structure around them
     const e0 = elementOf(t[0]), numeric = t.filter(isNum).length, dotted = t.filter(hasDot).length;
@@ -4119,12 +4155,16 @@ function buildStructures(ctx, runs) {
     // (a density functional in a table of energies, "MN15 -5.4 -4.5 3.6" beside a row of M11 or MN12-SX, is no manganese)
     const functional = i => /^\s*MN1[25](?:-\S+)?\s/.test(rawLines[i]) && [i - 1, i + 1].some(k => /^\s*(?:MN1[25]|M0[568]|M1[12]|(?:CAM-)?B3LYP|B3PW91|BP86|BLYP|B97|[ωw]B97|PBE|TPSS|r2SCAN|SCAN|HSE)/.test(rawLines[k] || ''));
     const lone = declared === null && ((rows.length === 1 && ((rows[0].extraColumns && !rows[0].known) || (charge === null && !orca && (!stated || rows[0].coords.some(x => Math.abs(x) >= 10)) && /^\s*[a-z]{1,2}\d+\s/.test(rawLines[rows[0].line - 1])))) || (rows.length === 1 && (/^\s*S\d{1,4}\s*$/.test(rawLines[rows[0].line - 1]) || /goodness[- ]of[- ]fit/i.test(name) || functional(rows[0].line - 1))) || (unit !== 'pm' && angles(rows, rawLines)) || (unit !== 'nm' && tiny(rows, rawLines)) || (rows.length && rows.every(a => a.zOnly && hartrees(a.coords))));
-    if (lone) for (const a of rows) unread.push({ line: a.line, text: rawLines[a.line - 1].trim(), reason: 'unclear' });
+    // (ModRedundant lines after the atoms of a Gaussian input, "B 1 2 1.10": a bond between two atoms and its length, after
+    // a blank line under the rows of a structure, are no boron atoms)
+    const modRedundant = declared === null && charge === null && !name && rows.length >= 1 && rows.every(a => /^\s*B\s+([1-9]\d{0,3})\s+(?!\1\s)[1-9]\d{0,3}\s+[+-]?(?:\d+\.?\d*|\.\d+)\s*$/.test(rawLines[a.line - 1]))
+      && rows[0].line >= 3 && !rawLines[rows[0].line - 2].trim() && rec[rows[0].line - 3]?.cls === 'atom';
+    if (lone || modRedundant) for (const a of rows) unread.push({ line: a.line, text: rawLines[a.line - 1].trim(), reason: 'unclear' });
     // (the parts of rows numbered from 1 again: the name of the first with a number)
     if (countLine >= 0 && rec[countLine].numberName) { name = String(rec[countLine].count); declared = null; }
     const copy = rec[start].copy;
     if (copy === 1) { copyName = name; if (name) name = `${name} (1)`; } else if (copy && !name && copyName) name = `${copyName} (${copy})`;
-    if (atoms.length && !serialZ && !lone) {
+    if (atoms.length && !serialZ && !lone && !modRedundant) {
       const s = { name, atoms, unit, unitStated: stated, declared, charge, mult, from: start + 1, to: last.to + 1, ...(fixedUnit ? { unitFixed: true } : {}) };
       if (notBohr && options.unit !== 'angstrom' && options.unit !== 'bohr') {
         const same = notices.find(x => x.kind === 'unitNotBohr' && x.line === problemAt + 1);
@@ -4183,5 +4223,7 @@ function listLeftovers(ctx, doubleSpaced) {
   // two or more left-out lines that look like "atomic number x y z" with whole numbers among the coordinates
   // ("6 0 0 0"): not read as atoms (four integers are also page numbers, counts and table rows), but reported
   const zLines = ignored.filter(g => { const m = /^\s*(\d{1,3})(?:\s+-?\d+(?:\.\d+)?){3}\s*$/.exec(g.text); return m && +m[1] >= 1 && +m[1] <= 118; });
-  if (zLines.length >= 2) notices.push({ kind: 'zInteger', from: zLines[0].line, to: zLines[zLines.length - 1].line, count: zLines.length });
+  // (one such line is reported when it stands right above or below a row that was read: a row of the same table, "6 0.0000
+  // 0.0000 0" over "8 1.2000 0.0000 0.0000")
+  if (zLines.length >= 2 || (zLines.length === 1 && [zLines[0].line - 2, zLines[0].line].some(k => rec[k]?.cls === 'atom' && /^\s*\d/.test(rawLines[k])))) notices.push({ kind: 'zInteger', from: zLines[0].line, to: zLines[zLines.length - 1].line, count: zLines.length });
 }
