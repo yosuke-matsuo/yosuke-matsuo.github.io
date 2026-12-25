@@ -3615,7 +3615,7 @@ function buildStructures(ctx, runs) {
   // (in XYZ blocks most numbers in the two lines above the rows are those of the rows: one that is not is an error to report)
   let counts = 0, labels = 0;
   if (sPages >= 3) runs.forEach((x, i) => { const k = [x.from - 1, x.from - 2].find(j => j > (i ? runs[i - 1].to : -1) && rec[j].kind === 'count'); if (k !== undefined) numberOf(i, rec[k].count) === 'label' ? labels++ : counts++; });
-  const numbered = sPages >= 3 && counts <= labels;
+  const numbered = sPages >= 3 && (!counts || counts < labels);
   // A unit on a heading ("Cartesian coordinates (Bohr)", "All coordinates are in Bohr.") holds for the structures that
   // follow it. A unit in the title of one structure ("Water (Bohr)", the comment line of an XYZ block) holds for that
   // structure only.
