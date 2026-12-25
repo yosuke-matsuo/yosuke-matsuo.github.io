@@ -249,12 +249,18 @@ function behindDonors({ atoms, bonds, near, ratio, metal }) {
 
 // Ge, In, Sn, Tl, Pb or Bi over a cyclopentadienyl ring (Cp2Sn, CpTl): the five C atoms are 1.2 to 1.35 x the sum of the radii away, too
 // far for bonds by the limit. All five are given when all are at most RING_LIMIT x the sum away and the metal is bonded to none of them.
-const RING_METALS = new Set([32, 49, 50, 81, 82, 83]), RING_LIMIT = 1.4;
+const RING_METALS = new Set([32, 49, 50, 81, 82, 83]), RING_LIMIT = 1.4, RING_CELL = 4; // (angstrom; more than RING_LIMIT x the largest sum, Bi and C)
 function ringsUnder({ atoms, near, ratio }) {
-  const found = [];
+  const found = [], cells = new Map(), at = v => Math.floor(v / RING_CELL), key = (x, y, z) => `${x},${y},${z}`;
+  if (!atoms.some(a => RING_METALS.has(a.z))) return found;
+  // (the C atoms by cells, so that not all of them are compared with each of many metal atoms)
+  atoms.forEach((a, k) => { if (a.z === 6) { const c = key(at(a.x), at(a.y), at(a.zc)); if (!cells.has(c)) cells.set(c, []); cells.get(c).push(k); } });
+  if (!cells.size) return found;
   atoms.forEach((a, m) => {
     if (!RING_METALS.has(a.z)) return;
-    const under = new Set(atoms.map((b, k) => k).filter(k => atoms[k].z === 6 && ratio(m, k) <= RING_LIMIT)); if (under.size < 5 || under.size > 40) return;
+    const around = [];
+    for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) for (let z = -1; z <= 1; z++) for (const k of cells.get(key(at(a.x) + x, at(a.y) + y, at(a.zc) + z)) || []) if (ratio(m, k) <= RING_LIMIT) around.push(k);
+    const under = new Set(around.sort((p, q) => p - q)); if (under.size < 5 || under.size > 40) return;
     const inRing = new Set(), next = k => [...near[k]].filter(q => under.has(q));
     for (const p of under) for (const q of next(p)) for (const r of next(q)) if (r !== p) for (const s of next(r)) if (s !== p && s !== q) for (const u of next(s)) if (u !== q && u !== r && near[u].has(p) && u !== p) for (const k of [p, q, r, s, u]) inRing.add(k);
     if (![...inRing].some(k => near[m].has(k))) for (const k of inRing) found.push(m < k ? [m, k] : [k, m]);

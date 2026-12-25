@@ -4270,3 +4270,9 @@ test('XYZ file: a comment line that looks like an atom next to the molecule is s
   const s = parseCoordinates(`=== sample.xyz ===\n${xyz}`).structures;
   assert.equal(s.length, 1); assert.deepEqual([s[0].atoms.map(a => a.sym).join(''), s[0].declared], ['OHH', 3]);
 });
+
+test('bonds: many Sn atoms among many C atoms are searched in a short time', () => {
+  const atoms = [];
+  for (let i = 0; i < 20; i++) for (let j = 0; j < 20; j++) for (let k = 0; k < 20; k++) atoms.push({ sym: 'Sn', z: 50, x: i * 4, y: j * 4, zc: k * 4 }, { sym: 'C', z: 6, x: i * 4 + 2, y: j * 4 + 2, zc: k * 4 + 2 });
+  const t0 = cpuMs(); assert.equal(findBonds(atoms).bonds.length, 0); assert.ok(cpuMs() - t0 < 2500);
+});
