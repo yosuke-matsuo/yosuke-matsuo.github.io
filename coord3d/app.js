@@ -1,14 +1,14 @@
 // Coord3D: the page. Reading is in parse.js, checks in analyze.js, files in export.js; this file shows them.
 // Pasted text and opened files are processed in the browser and sent nowhere: the page loads only its own files from
 // the same site and nothing from other hosts (checked by the tests).
-import { strings } from './text.js?v=20261225-4';
-import { parseCoordinates, plainTitle } from './parse.js?v=20261225-4';
-import { trimCif } from './formats.js?v=20261225-4';
-import { analyze, spinPossible, summarizeFixes, lineRanges, distance, angle, dihedral, mirrorImage, superpose } from './analyze.js?v=20261225-4';
-import { toXyz, toXyzAll, toGjf, toOrca, toCsv, toPdb, toMol, toSdf, toMol2, fileName, defaultName, gaussianUnits, orcaUnits, gjfRoute } from './export.js?v=20261225-4';
-import { perceiveBondOrders, checkInputBonds } from './bondorder.js?v=20261225-4';
-import { Z_OF, vdwRadius } from './elements.js?v=20261225-4';
-import { paletteColor, setPngDpi } from './figure.js?v=20261225-4';
+import { strings } from './text.js?v=20261225-6';
+import { parseCoordinates, plainTitle } from './parse.js?v=20261225-6';
+import { trimCif } from './formats.js?v=20261225-6';
+import { analyze, spinPossible, summarizeFixes, lineRanges, distance, angle, dihedral, mirrorImage, superpose } from './analyze.js?v=20261225-6';
+import { toXyz, toXyzAll, toGjf, toOrca, toCsv, toPdb, toMol, toSdf, toMol2, fileName, defaultName, gaussianUnits, orcaUnits, gjfRoute } from './export.js?v=20261225-6';
+import { perceiveBondOrders, checkInputBonds } from './bondorder.js?v=20261225-6';
+import { Z_OF, vdwRadius } from './elements.js?v=20261225-6';
+import { paletteColor, setPngDpi } from './figure.js?v=20261225-6';
 
 const $ = id => document.getElementById(id);
 const lang = document.documentElement.lang === 'en' ? 'en' : 'ja';
@@ -794,6 +794,13 @@ async function readFiles(list, append, me) {
   const out = append && $('addDialog').open ? $('addStatus') : $('fileStatus'); out.classList.remove('error'); out.textContent = '';
   // a failed read leaves the input as it was; a stale one (something newer was chosen) is ignored
   const fail = text => { if (me !== loading) return; out.textContent = text; out.classList.add('error'); };
+  // a PDF is refused by its name or its first bytes: not every PDF has a null character near its start
+  for (const f of list) {
+    let pdf = /\.pdf$/i.test(f.name);
+    try { pdf = pdf || /^\s*%PDF-/.test(await f.slice(0, 1024).text()); } catch (e) { return fail(t.fileNotText(f.name)); }
+    if (me !== loading) return;
+    if (pdf) return fail(t.fileIsPdf(f.name));
+  }
   const big = [...list].sort((a, b) => b.size - a.size);
   if (list.reduce((n, f) => n + (isCif(f) ? 0 : f.size), 0) > MAX_BYTES) return fail(t.fileTooBig(big.find(f => !isCif(f)).name));
   const hugeCif = list.find(f => isCif(f) && f.size > MAX_CIF_BYTES); if (hugeCif) return fail(t.fileTooBig(hugeCif.name));
@@ -1103,14 +1110,14 @@ $('paste').addEventListener('input', () => { beforeExample = null; $('exampleUnd
 // Structures from the owner's published papers, opened by a link from the publications page (?s=name). Only the names
 // listed here are loaded, from files of this site. &compare=2 (&layout=overlay) compares the first structure with another.
 const SHARED = {
-  'epicatechin-trimer': { doi: '10.1002/ejoc.202001579', source: 'Eur. J. Org. Chem. 2021, 777–781', load: () => import('./structures/epicatechin-trimer.js?v=20261225-4') },
-  'vescalagin': { doi: '10.1021/ol503212v', source: 'Org. Lett. 2015, 17, 46–49', load: () => import('./structures/vescalagin.js?v=20261225-4') },
-  'castalagin': { doi: '10.1021/ol503212v', source: 'Org. Lett. 2015, 17, 46–49', load: () => import('./structures/castalagin.js?v=20261225-4') },
-  'theacitrins': { doi: '10.1021/acs.jnatprod.5b00832', source: 'J. Nat. Prod. 2016, 79, 189–195', load: () => import('./structures/theacitrins.js?v=20261225-4') },
-  'goupiolone-b': { doi: '10.1002/anie.201706532', source: 'Angew. Chem. Int. Ed. 2017, 56, 11855–11859', load: () => import('./structures/goupiolone-b.js?v=20261225-4') },
-  'davidiin': { doi: '10.1039/d5nj01278c', source: 'New J. Chem. 2025, 49, 11068–11079', load: () => import('./structures/davidiin.js?v=20261225-4') },
-  'punicafolin': { doi: '10.1039/d5nj01278c', source: 'New J. Chem. 2025, 49, 11068–11079', load: () => import('./structures/punicafolin.js?v=20261225-4') },
-  'mallotusinin': { doi: '10.1021/acs.jnatprod.5c01064', source: 'J. Nat. Prod. 2026, 89, 64–72', load: () => import('./structures/mallotusinin.js?v=20261225-4') },
+  'epicatechin-trimer': { doi: '10.1002/ejoc.202001579', source: 'Eur. J. Org. Chem. 2021, 777–781', load: () => import('./structures/epicatechin-trimer.js?v=20261225-6') },
+  'vescalagin': { doi: '10.1021/ol503212v', source: 'Org. Lett. 2015, 17, 46–49', load: () => import('./structures/vescalagin.js?v=20261225-6') },
+  'castalagin': { doi: '10.1021/ol503212v', source: 'Org. Lett. 2015, 17, 46–49', load: () => import('./structures/castalagin.js?v=20261225-6') },
+  'theacitrins': { doi: '10.1021/acs.jnatprod.5b00832', source: 'J. Nat. Prod. 2016, 79, 189–195', load: () => import('./structures/theacitrins.js?v=20261225-6') },
+  'goupiolone-b': { doi: '10.1002/anie.201706532', source: 'Angew. Chem. Int. Ed. 2017, 56, 11855–11859', load: () => import('./structures/goupiolone-b.js?v=20261225-6') },
+  'davidiin': { doi: '10.1039/d5nj01278c', source: 'New J. Chem. 2025, 49, 11068–11079', load: () => import('./structures/davidiin.js?v=20261225-6') },
+  'punicafolin': { doi: '10.1039/d5nj01278c', source: 'New J. Chem. 2025, 49, 11068–11079', load: () => import('./structures/punicafolin.js?v=20261225-6') },
+  'mallotusinin': { doi: '10.1021/acs.jnatprod.5c01064', source: 'J. Nat. Prod. 2026, 89, 64–72', load: () => import('./structures/mallotusinin.js?v=20261225-6') },
 };
 async function openShared() {
   const q = new URLSearchParams(location.search), key = q.get('s');
