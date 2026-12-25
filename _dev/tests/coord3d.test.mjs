@@ -3831,6 +3831,12 @@ test('lines of results and methods over the rows are not names; the name or numb
   // the number of the atoms over the energies stays their number, and the name stands before the method
   assert.deepEqual(names(['S20', 'S21', 'S22', '20', 'Structure C E(RB3LYP) = -1858.44645747 Is +20.5 kcal/mol above baseline', ...rows].join('\n')), ['Structure C']);
   assert.deepEqual(names(['TS1', 'E(scf) = -4088.17 a.u.', '\uF06Emin = -179.98 cm-1', ...rows].join('\n')), ['TS1']);
+  // (one of the 20 rows cannot be read: the number is not taken for a name, and the missing row is reported)
+  const lost = parseCoordinates(['S20', 'S21', 'S22', '20', 'SCF energy: -1858.446457 a.u.', ...rows.slice(0, 19), '?? 1.2'].join('\n'));
+  assert.deepEqual(lost.structures.map(s => [s.name, s.atoms.length, s.declared]), [['', 19, 20]]);
+  // the number of repeating units and a vibrational level are names, a method before the energy is not
+  for (const n of ['n = 5', 'v = 1']) assert.deepEqual(names([n, ...rows].join('\n')), [n]);
+  assert.deepEqual(names(['TS2', 'B3LYP/6-31G(d) E(RB3LYP) = -40.5', ...rows].join('\n')), ['TS2']);
   // letters of the Symbol font, with the formula above
   assert.deepEqual(names(['Ac(L)+', ' \uF044(\uF064\uF06C\uF064)(\uF064\uF06C\uF064)', ...rows].join('\n')), ['Ac(L)+ Δ(δλδ)(δλδ)']);
   assert.deepEqual(names(['Compound I3', '-', 'in dichloromethane solution', 'Cartesian Coordinates', ...rows].join('\n')), ['Compound I3- in dichloromethane solution']);

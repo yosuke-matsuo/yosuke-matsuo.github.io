@@ -8,10 +8,10 @@
 //   ignored = other lines that are not coordinates, each { line, text }
 //   notices = things to tell the user, each { kind, ... }
 // Line numbers are 1-based. Coordinates are returned in angstrom.
-import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261225-1';
-import { readFormat } from './formats.js?v=20261225-1';
-import { findBonds, IONIC } from './analyze.js?v=20261225-1';
-import { gaussianUnits } from './export.js?v=20261225-1';
+import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261225-2';
+import { readFormat } from './formats.js?v=20261225-2';
+import { findBonds, IONIC } from './analyze.js?v=20261225-2';
+import { gaussianUnits } from './export.js?v=20261225-2';
 
 const DUMMY = new Set(['X', 'Xx', 'Bq', 'Tv', 'Q', 'Du', 'Lp', 'Gh']);
 const MINUS_CLASS = '−–—‐‑‒﹣˗➖';
@@ -920,8 +920,8 @@ const fromSymbolFont = s => /[\uF020-\uF0FF]/.test(s) ? s.replace(/[\uF020-\uF0F
 // "ni = 0"), the parts of an energy ("Nuclear repulsion energy = 868.2"), a row of a table of charges, a method in parentheses,
 // a reference, the line of Olex2 and headings of columns
 const reReference = /^\d{1,3}\s+[A-Z]\.\s.*,\s(?:19|20)\d\d,\s\d+,\s\S+$/;
-const reNoName = new RegExp([String.raw`^no\s+imaginary\s+frequenc(?:y|ies)\.?$`, String.raw`^num(?:ber)?\.?\s+(?:of\s+)?imaginary\s+freq`, String.raw`^(?:(?:ν|v|n)i?|ν(?:min|max|imag))\s*[=:]\s*[-${MINUS_CLASS}]?\d+(?:\.\d+)?\s*(?:i\s*)?(?:cm.*)?$`,
-  String.raw`^(?:nuclear\s+repulsion|(?:one|two)[- ]electron|coulomb|exchange\S*|kinetic|potential|total\s+dft|dispersion|solvation)\s+energy\s*[=:]`, String.raw`^\S+(?:\s+[+-]?\d\.\d{2}){3,}$`, String.raw`^\((?=.*\d)(?:[\w+*,()-]+\/)+[\w+*,()-]+\)\.?$`,
+const reNoName = new RegExp([String.raw`^no\s+imaginary\s+frequenc(?:y|ies)\.?$`, String.raw`^num(?:ber)?\.?\s+(?:of\s+)?imaginary\s+freq`, String.raw`^[νvn]i\s*[=:]\s*[-${MINUS_CLASS}]?\d+(?:\.\d+)?\s*(?:i\s*)?(?:cm.*)?$`, String.raw`^(?:[νv]|ν(?:min|max|imag))\s*[=:]\s*[-${MINUS_CLASS}]?\d+(?:\.\d+)?\s*(?:i\s*)?cm`,
+  String.raw`^(?:nuclear\s+repulsion|(?:one|two)[- ]electron|coulomb|exchange\S*|kinetic|potential|total\s+dft|dispersion|solvation)\s+energy\s*[=:]`, String.raw`^\S+(?:\s+[+-]?\d\.\d{2}){3,}$`, String.raw`^\((?=.*(?:B3|PBE|BP86|TPSS|SCAN|M0[56]|MN1[25]|B97|LYP|LANL|SDD|def2|6-31|cc-p|TZ|SVP|MP2|CCSD|HF))(?:[\wω+*,()-]+\/)+[\wω+*,()-]+\)\.?$`,
   reReference.source, String.raw`^\d{1,3}\s+cartesians$`, String.raw`^exported\s+from\s+olex2?$`, String.raw`^energies\s+\(hartrees?\)\s+cartesian\s+coordinates\b[^:]*$`, String.raw`^no\.?\s+cartesian\s+coordinates,\s+energies$`].join('|'), 'i');
 const isResult = raw => reNoName.test(fromSymbolFont(raw).trim());
 // the name of a structure in a line over its rows; a line of a result is none, but it is a heading (the rows under it are
@@ -952,7 +952,7 @@ function titleOf(raw) {
   if (au && !/^\S*\/\S*$/.test(au[1])) return au[1].replace(/[,;:]$/, '');
   // the name before the energy of Gaussian with its method ("Scheme 3 Structure C E(RB3LYP) = -1858.44645747 Is +20.5 kcal/mol")
   const method = /^(\S.{0,80}?)\s+E\((?:R|U|RO)[A-Za-zωw][\w+-]*\)\s*=\s*[-−]?\s?\d/.exec(s);
-  if (method && /[A-Za-z]/.test(method[1]) && !reEnergyWordLead.test(method[1])) return method[1].replace(/[,;:]$/, '');
+  if (method && /[A-Za-z]/.test(method[1]) && !reEnergyWordLead.test(method[1]) && !/^\S*\/\S*$/.test(method[1])) return method[1].replace(/[,;:]$/, '');
   // the heading of Gaussian's input section, with or without the charge that followed it, is not a name
   if (/^symbolic\s+z-?matrix\s*:?$/i.test(s)) return '';
   // the unit of an energy carried over to a line of its own ("Gibbs free energy (G) = -1682.78 ⏎ Hartree")
@@ -3643,7 +3643,7 @@ function buildStructures(ctx, runs) {
     // the depth of the brackets still open at the end and the number closed without being opened
     const open = s => { let d = 0, low = 0; for (const c of s) { if ('([{'.includes(c)) d++; else if (')]}'.includes(c)) low = Math.min(low, --d); } return low; };
     const usable = i => i > stop && rec[i].cls === 'text' && !rec[i].pageHead && !rec[i].stamp && rec[i].kind !== 'page' && text(i).length <= 200 && !/\d\.\d{4,}/.test(text(i));
-    const take = (s, from, to) => { for (let i = to; i < from; i++) rec[i].usedAsName = true; return s.slice(0, 120); };
+    const take = (s, from, to) => { for (let i = to; i < from; i++) rec[i].usedAsName = true; return fromSymbolFont(s).slice(0, 120); };
     if (open(name) < 0) {
       let s = name, i = k;
       while (open(s) < 0 && usable(i - 1) && k - i < 5) { i--; s = `${text(i)}${/[.,;:]$/.test(text(i)) ? ' ' : ''}${s}`; }
@@ -3690,16 +3690,16 @@ function buildStructures(ctx, runs) {
     const rowNumber = first.atoms.length >= 2 && first.atoms[0].serial > 0 && !first.atoms[0].bohr && !first.atoms[0].extraColumns && /^\s*\d+\s+[A-Z]/.test(rawLines[start]) && underResult() && first.atoms.slice(1).every(a => a.serial === undefined && !a.extraColumns) ? String(first.atoms[0].serial) : '';
     // a number alone right under the rows of the structure before (or a page number and a running head), with only the energies or
     // the headings of the columns under it, is the name ("H x y z ⏎ 2 ⏎ SCF energy: -3141.27 ⏎ P x y z"), in a text whose pages
-    // are numbered "S20"
-    let bareNumber = false;
+    // are numbered "S20" (a number not below that of the rows is their number, also when some of them are on the next page or
+    // could not be read)
     if (sPages >= 3) {
       const result = j => rec[j].cls === 'blank' || (rec[j].cls === 'text' && (rec[j].kind === 'header' || reXYZHeads.test(cleaned[j].text.trim()) || (reEnergyWord.test(cleaned[j].text) && nameOf(rawLines[j]) === '')));
       let k = start - 1; while (k > prevEnd && k > start - 16 && result(k)) k--;
-      if (k > prevEnd && k < start - 1 && rec[k].kind === 'count' && rec[k].count > 0 && rec[k].count < 1000 && rec[k].count !== first.atoms.length && gapOf(k, start).length) {
+      if (k > prevEnd && k < start - 1 && rec[k].kind === 'count' && rec[k].count > 0 && rec[k].count < first.atoms.length && gapOf(k, start).length) {
         const over = j => rec[j].cls === 'blank' || rec[j].kind === 'page' || rec[j].pageHead || isResult(rawLines[j]);
         let j = k - 1; while (j > prevEnd && over(j)) j--;
         const between = gapOf(j, k), sPage = between.some(i => /^S-?\d{1,4}$/i.test(cleaned[i].text.trim()));
-        if (j === prevEnd ? prevEnd >= 0 && (sPage || !between.some(i => rec[i].pageHead)) : sPage) { name = cleaned[k].text.trim(); if (countLine === k) declared = null; rec[k].usedAsName = true; bareNumber = true; }
+        if (j === prevEnd ? prevEnd >= 0 && (sPage || !between.some(i => rec[i].pageHead)) : sPage) { name = cleaned[k].text.trim(); if (countLine === k) declared = null; rec[k].usedAsName = true; }
       }
     }
     if (!name) for (let k = start - 1, seen = 0; k > prevEnd && seen < 8; k--) {
@@ -3930,8 +3930,6 @@ function buildStructures(ctx, runs) {
     let unit = unitRead(), stated = unit !== null, unitProblem = unitCur() === 'conflict' ? 'conflict' : null;
     const problemAt = unitCurAt();
     const rows = members.flatMap(m => m.atoms);
-    // (a number over the energies that is the number of the atoms, those after a page break included)
-    if (bareNumber && name === String(rows.length)) { name = ''; declared = rows.length; }
     // (the unit of ORCA's table in atomic units, Turbomole's $coord and Molpro's table is fixed by the program: a unit chosen
     // on the page does not change it)
     // (the rows of a POSCAR were converted to angstrom: no unit in the text or chosen on the page applies to them)
