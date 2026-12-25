@@ -3813,3 +3813,34 @@ test('two tables side by side under one line with both names and multiplicities,
   // one table under a line with one state is read as before
   const one = parseCoordinates(['TS1 | multiplicity 3 (UKS)', ...A.map(row)].join('\n')); assert.deepEqual(sizes(one), [['TS1 (UKS)', 38]]); assert.ok(!one.fixes.some(x => x.kind === 'pairedTables'));
 });
+
+test('lines of results and methods over the rows are not names; the name or number above them is', () => {
+  const A = alkane(6), row = a => line6(a), rows = A.map(row), names = text => parseCoordinates(text).structures.map(s => s.name);
+  const SCF = ['SCF Done: E(RwB97XD) = -2040.60093966 A.U.', 'Sum of electronic and thermal Free Energies = -2039.896292 A.U.'];
+  // two structures one after the other stay two, each under its own name
+  assert.deepEqual(names(['INT1', ...SCF, 'no imaginary frequency', ...rows, 'TS1', ...SCF, 'νi = –123.18 cm-1', ...rows].join('\n')), ['INT1', 'TS1']);
+  assert.deepEqual(names(['Int 1', 'ni = 0', ...rows, 'TS2', 'ni = 1', ...rows].join('\n')), ['Int 1', 'TS2']);
+  assert.deepEqual(names(['Table S5. Coordinates of [15]+', '(LANL2DZ/CAM-B3LYP).', ...rows].join('\n')), ['Table S5. Coordinates of [15]+']);
+  // the number before the first symbol, under a heading of columns and after the parts of an energy
+  const num = n => [`${n} ${rows[0]}`, ...rows.slice(1), 'Coulomb energy = 1243.576182', 'Nuclear repulsion energy = 868.227414'];
+  assert.deepEqual(names(['No. Cartesian coordinates, energies', ...num(1), ...num(2)].join('\n')), ['1', '2']);
+  // a number alone over energies, in a text whose pages are S20, S21 ...
+  const energy = ['M06-2x/BSI SCF energy: -3022.135263a.u.', 'M06-2x/BSII free energy in solution: -3022.549138a.u.'];
+  assert.deepEqual(names(['S20', 'Bu3P', ...energy, ...rows, 'S21', '1', ...energy, ...rows, 'S22', '2', ...energy, ...rows].join('\n')), ['Bu3P', '1', '2']);
+  assert.deepEqual(names(['12', 'Bu3P', ...energy, ...rows, '13', ...energy, ...rows].join('\n')), ['Bu3P', '']);
+  // the number of the atoms over the energies stays their number, and the name stands before the method
+  assert.deepEqual(names(['S20', 'S21', 'S22', '20', 'Structure C E(RB3LYP) = -1858.44645747 Is +20.5 kcal/mol above baseline', ...rows].join('\\n')), ['Structure C']);
+  assert.deepEqual(names(['TS1', 'E(scf) = -4088.17 a.u.', '\\uF06Emin = -179.98 cm-1', ...rows].join('\\n')), ['TS1']);
+  // letters of the Symbol font, with the formula above
+  assert.deepEqual(names(['Ac(L)+', ' \uF044(\uF064\uF06C\uF064)(\uF064\uF06C\uF064)', ...rows].join('\n')), ['Ac(L)+ Δ(δλδ)(δλδ)']);
+  assert.deepEqual(names(['Compound I3', '-', 'in dichloromethane solution', 'Cartesian Coordinates', ...rows].join('\n')), ['Compound I3- in dichloromethane solution']);
+});
+
+test('a row of a table of charges and the rest of a reference are not atoms', () => {
+  const A = alkane(6), rows = A.map(a => line6(a));
+  for (const text of [['Atom 1a 1b 1c', 'OTHF -0.57 -0.58 -0.57', 'Cl -0.44 -0.43 -0.44'], ['Co(d) 0.25 0.32 0.33', 'Co(e) 0.40 0.56 0.56', 'As -0.13 -0.16 -0.15'], ['14. (a) A. D. Becke, J. Chem. Phys., 1993, 98, 5648; (b) C. Lee, Phys. Rev.', 'B, 1988, 37, 785.']]) {
+    const r = parseCoordinates([...text, '7', 'Hexane', ...rows].join('\n')); assert.deepEqual(sizes(r), [['Hexane', 20]]); same(r.structures[0], A);
+  }
+  // an ion with two decimals beside a formula is kept
+  assert.equal(parseCoordinates('Chloride\nCl 0.10 0.20 0.30').structures.length, 1);
+});
