@@ -20,8 +20,8 @@
 // Open-shell structures (multiplicity above 1, odd electron count) and elements other than H, B, C, N, O, F, Si, P, S,
 // Cl, Se, Br, I are refused.
 
-import { covalentRadius } from './elements.js?v=20261225-3';
-import { IONIC } from './analyze.js?v=20261225-3';
+import { covalentRadius } from './elements.js?v=20261225-4';
+import { IONIC } from './analyze.js?v=20261225-4';
 
 const HALOGEN = new Set([9, 17, 35, 53]);
 const SUPPORTED = new Set([1, 5, 6, 7, 8, 9, 14, 15, 16, 17, 34, 35, 53]);
