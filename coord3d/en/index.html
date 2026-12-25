@@ -45,30 +45,30 @@
  }
 }
 </script>
-<link rel="icon" href="../icon.svg?v=20261224-3" type="image/svg+xml">
-<link rel="apple-touch-icon" href="../apple-touch-icon.png?v=20261224-3">
-<link rel="stylesheet" href="../style.css?v=20261224-3">
-<link rel="modulepreload" href="../app.js?v=20261224-3">
-<link rel="modulepreload" href="../text.js?v=20261224-3">
-<link rel="modulepreload" href="../parse.js?v=20261224-3">
-<link rel="modulepreload" href="../formats.js?v=20261224-3">
-<link rel="modulepreload" href="../analyze.js?v=20261224-3">
-<link rel="modulepreload" href="../export.js?v=20261224-3">
-<link rel="modulepreload" href="../bondorder.js?v=20261224-3">
-<link rel="modulepreload" href="../elements.js?v=20261224-3">
-<link rel="modulepreload" href="../figure.js?v=20261224-3">
-<link rel="modulepreload" href="../atomic-weights.js?v=20261224-3">
+<link rel="icon" href="../icon.svg?v=20261225-4" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png?v=20261225-4">
+<link rel="stylesheet" href="../style.css?v=20261225-4">
+<link rel="modulepreload" href="../app.js?v=20261225-4">
+<link rel="modulepreload" href="../text.js?v=20261225-4">
+<link rel="modulepreload" href="../parse.js?v=20261225-4">
+<link rel="modulepreload" href="../formats.js?v=20261225-4">
+<link rel="modulepreload" href="../analyze.js?v=20261225-4">
+<link rel="modulepreload" href="../export.js?v=20261225-4">
+<link rel="modulepreload" href="../bondorder.js?v=20261225-4">
+<link rel="modulepreload" href="../elements.js?v=20261225-4">
+<link rel="modulepreload" href="../figure.js?v=20261225-4">
+<link rel="modulepreload" href="../atomic-weights.js?v=20261225-4">
 </head>
 <body>
 <a class="skip-link" href="#main" data-t="skip">Skip to content</a>
 <header class="site-header">
-<h1 class="brand"><img class="brand-icon" src="../icon.svg?v=20261224-3" alt="" width="26" height="26">Coord3D<span class="brand-sub" data-t="brandSub"> (3D Viewer and Converter for Molecular Coordinates)</span></h1>
+<h1 class="brand"><img class="brand-icon" src="../icon.svg?v=20261225-4" alt="" width="26" height="26">Coord3D<span class="brand-sub" data-t="brandSub"> (3D Viewer and Converter for Molecular Coordinates)</span></h1>
 <a class="home-link" href="../../en/tools.html" data-home="tools">← <span data-t="toolsPage">Tools</span></a>
 <div class="language-switch" role="group" aria-label="Language" data-t-label="languageLabel"><button type="button" id="langJa" lang="ja" aria-pressed="false">日本語</button><button type="button" id="langEn" lang="en" aria-pressed="true">English</button></div>
 </header>
 <main id="main">
 <div class="intro">
-<p class="lead" data-t="intro">Paste coordinates copied from a paper's supporting information (SI) to view and save structures in 3D. Broken lines and minus signs from PDF copies are repaired, and page numbers and side-by-side coordinate tables are handled.</p>
+<p class="lead" data-t="intro">Paste coordinates from a paper's supporting or supplementary information (SI) or supplementary material to view and save structures in 3D. Broken lines and minus signs from PDF copies are repaired, and page numbers and side-by-side coordinate tables are handled.</p>
 <noscript><p class="notice" data-t="noscript">This tool requires JavaScript.</p></noscript>
 <div class="task-head"><p class="task-line" data-t="taskLine">Paste coordinates or drop a file.</p><a href="#method" data-t="formatsLink">Formats and parsing</a></div>
 </div>
@@ -169,7 +169,7 @@
 <h3 data-t="readHead">Reading</h3>
 <ul><li data-t="read1">Lines with an element symbol (or atomic number) and X, Y, Z are read, including XYZ files, Gaussian, ORCA, and other input, Gaussian orientation tables (Standard orientation), and tables with atoms in two or three columns. The name, charge, and multiplicity of a structure are read from the line just before its coordinates.</li><li data-t="read2">MOL, SDF, MOL2, PDB, CIF, CML, cube, Molden, and Chemical JSON files are recognized and read as such. For CIF, only the asymmetric unit is read; symmetry operations are not applied.</li><li data-t="read3">Symbols and line breaks garbled by copying from a PDF are corrected, and page numbers and other lines mixed in are skipped. Corrections and unreadable lines are listed. When signs or the order of columns had to be guessed, a warning asks you to check them against the original table.</li><li data-t="read4">Coordinates stated to be in Bohr (a.u.), nm, or pm are converted to Å. Otherwise they are taken as Å.</li><li data-t="read5">Internal coordinates (a Z-matrix of bond lengths, angles, and dihedrals) cannot be read. A Gaussian "Symbolic Z-matrix" section that lists element symbols with X, Y, Z holds Cartesian coordinates and is read.</li></ul>
 <h3 data-t="checkHead">Checks</h3>
-<ul><li data-t="check1">Two atoms are bonded when their distance is at most 1.2 times the sum of their covalent radii (1.1 times for two metals bridged by an atom such as F, Cl, O, or N, and for two atoms of Ge, Sn, Pb, Sb, or Bi bridged by Al or Ga). Pairs of atoms closer than 0.5 Å are not bonded and are reported as too close. For Li, Na, K, Rb, Cs, Mg, Ca, Sr, Ba, Sc, Y and the lanthanides (La–Lu), only the contacts with the atoms coordinated to them are drawn, as dashed lines for largely ionic coordination. Atoms bonded to no other atom are also reported. Lines are drawn from distances only; they do not show whether a metal–metal bond or a coordination bond exists.</li><li data-t="check2">The formula and molecular weight are computed from the atoms in the coordinates; the molecular weight uses the CIAAW abridged standard atomic weights.</li><li data-t="check3">Bond orders and formal charges are assigned from the charge and multiplicity as in xyz2mol (Kim and Kim, 2015) and used in the 3D view and when saving as MOL, SDF, or MOL2. For structures that cannot be assigned, the reason is shown and these formats are not saved.</li></ul>
+<ul><li data-t="check1">Two atoms are bonded (solid line) when their distance is at most 1.2 times the sum of their covalent radii (up to 1.0 Å for H–H, 1.5 Å for F–F, and 1.2 Å for F–H in FHF⁻). The limit is 1.1 times for two metals bridged by an atom such as F, Cl, O, or N, and for two atoms of Ge, Sn, Pb, Sb, or Bi bridged by Al or Ga. No line is drawn between two atoms facing each other across two bridging atoms (the Si atoms of an Si₂O₂ ring) or between a metal and an atom that is near it only because its neighbor is coordinated (the C of an acetate). Pairs of atoms closer than 0.5 Å are not bonded and are reported as too close. Atoms bonded to no other atom are also reported. Lines are drawn from distances only; they do not show whether a metal–metal bond or a coordination bond exists.</li><li data-t="checkDashed">Dashed lines mark largely ionic coordination and pairs of close atoms that the distance alone does not show to be bonded: Li, Na, K, Rb, Cs, Mg, Ca, Sr, Ba, Sc, Y, or a lanthanide (La–Lu) and the atoms coordinated to it; two transition metals farther apart than 1.1 times the sum; a metal and an H that keeps its bond to C or another atom; Ge, In, Sn, Tl, Pb, or Bi and the C atoms of a cyclopentadienyl ring; and an atom with no other bond, such as an H between two atoms or a leaving halogen in a transition state, and the atoms nearest to it (within 1.5 times the sum).</li><li data-t="check2">The formula and molecular weight are computed from the atoms in the coordinates; the molecular weight uses the CIAAW abridged standard atomic weights.</li><li data-t="check3">Bond orders and formal charges are assigned from the charge and multiplicity as in xyz2mol (Kim and Kim, 2015) and used in the 3D view and when saving as MOL, SDF, or MOL2. For structures that cannot be assigned, the reason is shown and these formats are not saved.</li></ul>
 <h3 data-t="compareHead">Comparing two structures</h3>
 <ul><li data-t="compare1">With two or more structures, choose one under "Compare" at the bottom of the 3D view to show it side by side or overlaid. Other coordinates or files can be added with "Add structure". Structures with the same elements in the same order are superposed in the same orientation and the RMSD is shown; others are only centered.</li></ul>
 </section>
@@ -188,7 +188,7 @@
 <footer><p>© 2026 <a href="../../en/index.html" data-home="index">Yosuke Matsuo</a> · <a href="../../en/tools.html" data-home="tools" data-t="toolsPage">Tools</a></p><p><a href="https://github.com/yosuke-matsuo/yosuke-matsuo.github.io/tree/main/coord3d" data-t="sourceCode" target="_blank" rel="noopener noreferrer">Source code</a> · DOI: <a href="https://doi.org/10.5281/zenodo.25546290" target="_blank" rel="noopener noreferrer">10.5281/zenodo.25546290</a> · <span data-t="codeLicense">Coord3D program: </span><a href="../LICENSE.txt">MIT License</a></p></footer>
 </main>
 <dialog id="addDialog" class="add-dialog" aria-labelledby="addTitle"><h2 id="addTitle" data-t="addTitle">Add structure</h2><p class="hint" id="addHint" data-t="addHint">Paste coordinates, or choose or drop files here. They are added at the end of the input and shown side by side with the current structure.</p><textarea id="addPaste" rows="10" spellcheck="false" autocomplete="off" autocapitalize="off" aria-labelledby="addTitle" aria-describedby="addHint"></textarea><div class="controls"><button type="button" id="addDo" data-t="addDo">Add</button><button type="button" id="addOpenFile" data-t="addFile">Choose files</button><button type="button" id="addClose" data-t="addClose">Close</button><input type="file" id="addFile" multiple hidden></div><p id="addStatus" class="hint" role="status"></p></dialog>
-<script src="../vendor/3Dmol-min.js?v=20261224-3"></script>
-<script type="module" src="../app.js?v=20261224-3"></script>
+<script src="../vendor/3Dmol-min.js?v=20261225-4"></script>
+<script type="module" src="../app.js?v=20261225-4"></script>
 </body>
 </html>

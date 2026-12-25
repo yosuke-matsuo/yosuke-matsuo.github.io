@@ -1,5 +1,5 @@
 // Files written by Coord3D: XYZ, Gaussian input, ORCA input, CSV, PDB, MOL, SDF, MOL2. Coordinates are in angstrom.
-import { BOHR } from './elements.js?v=20261224-3';
+import { BOHR } from './elements.js?v=20261225-4';
 // (a value too long for its field is still set off by a space: "Cl -900000.00000000 -900000.00000000")
 const num = (v, d = 8, w = 16) => ' ' + (Object.is(Number(v.toFixed(d)), -0) ? 0 : v).toFixed(d).padStart(w - 1);
 const sym = a => a.sym.padEnd(2);
@@ -179,8 +179,8 @@ function sybylType(i, atoms, nb, charges) {
     case 'S': {
       const oxo = list.filter(x => x.order === 2 && atoms[x.j].sym === 'O' && nb[x.j].length === 1).length;
       const oMinus = list.filter(x => atoms[x.j].sym === 'O' && nb[x.j].length === 1 && charges[x.j] < 0).length;
-      if (oxo + oMinus >= 2 && oxo >= 1) return 'S.O2';
-      if (oxo === 1) return 'S.O';
+      if (oxo + oMinus >= 2 && oxo >= 1) return 'S.o2';
+      if (oxo === 1) return 'S.o';
       if (double) return 'S.2';
       return 'S.3';
     }

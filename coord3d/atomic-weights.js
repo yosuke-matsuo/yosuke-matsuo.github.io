@@ -1,6 +1,6 @@
 /* Standard atomic weights: CIAAW, "Abridged Standard Atomic Weights" (2024; based on Atomic Weights 2021,
    with the 2024 revisions of Gd, Lu and Zr), https://www.ciaaw.org/abridged-atomic-weights.htm ; retrieved 2026-11-27.
-   Values are the abridged standard atomic weights without their uncertainties. Same table as hrms-calc/atomic-weights.js (checked by the tests). Used only for the molecular weight. */
+   Values are the abridged standard atomic weights without their uncertainties. Same table as hrms-calc/atomic-weights.js (checked by the tests). Used for the molecular weight and to recognize a column of masses. */
 export const ATOMIC_WEIGHTS = {
  "H": "1.0080",
  "He": "4.0026",

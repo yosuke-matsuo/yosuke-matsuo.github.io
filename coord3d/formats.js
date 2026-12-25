@@ -5,7 +5,7 @@
 //
 // Result: { format, structures: [{ name, rows: [{ z, sym, x, y, zc, label, line }], unit, charge, mult, from, to }],
 //           fixes, unread, notices }. Coordinates are in the unit of the file ('angstrom' or 'bohr').
-import { SYMBOLS, Z_OF } from './elements.js?v=20261224-3';
+import { SYMBOLS, Z_OF } from './elements.js?v=20261225-4';
 
 const DUMMY = new Set(['X', 'Xx', 'Du', 'Lp', 'Q', 'A', 'L', 'R', 'Bq', 'Tv', 'Any', 'Het', 'Hev', 'Hal']);
 const cap = s => s[0].toUpperCase() + s.slice(1).toLowerCase();
@@ -59,8 +59,10 @@ function builder(lines, format) {
 }
 
 // ---- MOL / SDF ----
+// a line of the page in a record copied from a PDF: words without a coordinate ("Supplementary Information (SI) for ..."), or the page number "S12"
+const rePageLine = /^(?!.*\d\.\d)(?!M {1,2}[A-Z]).*[A-Za-z]{4}|^\s*S\d{1,4}\s*$/;
 const CHARGE_CODE = { 1: 3, 2: 2, 3: 1, 5: -1, 6: -2, 7: -3 };
-function readMol(lines) {
+function readMol(lines, part) {
   const B = builder(lines, 'MOL/SDF'), N = lines.length;
   let start = 0;
   for (let i = 0; i < N; i++) {
@@ -68,31 +70,36 @@ function readMol(lines) {
     if (/^\$\$\$\$/.test(L)) { start = i + 1; continue; }
     const v3 = /\bV3000\s*$/.test(L), v2 = /\bV2000\s*$/.test(L);
     if (!v2 && !v3) continue;
-    const s = B.open(i - 3 >= start ? lines[i - 3] : '', i + 1);
+    const s = B.open(molName(lines, start, i, part), i + 1);
     let charge = 0, chg = null, j = i + 1;
     // the bond table and formal charges as written, kept only to check the bond orders found later
     // (row: index in the file -> index of the atom read, or null for an atom left out)
     const row = new Map(), atomCharge = [], inBonds = [];
     // unpaired electrons of radical atoms (M  RAD, RAD= of V3000, charge code 4 of the atom block): index -> count
     const unpaired = new Map(), RAD = { 1: 0, 2: 1, 3: 2 }; let radLines = false;
-    let unchecked = false, nb = 0, nbDeclared = null, bondLines = 0;
+    let unchecked = false, nb = 0, nbDeclared = null, bondLines = 0, wide = false;
     const bond = (a, b, type) => {
       const ia = row.get(a), ib = row.get(b);
       if (ia == null || ib == null || ![1, 2, 3, 4].includes(type)) { unchecked = true; return; }
       inBonds.push([ia, ib, type]);
     };
     if (v2) {
-      const t0 = L.trim().split(/\s+/), fixed = /^[ \d]{3}[ \d]{3}/.test(L) && L.length >= 33;
+      const t0 = L.trim().split(/\s+/), atomLine = A => /^\s*-?\d*\.\d+\s+-?\d*\.\d+\s+-?\d*\.\d+\s+[A-Za-z*]/.test(A || '');
+      // (a count of 1000 atoms or more in a wider field, "1200 123  0 ...", is not cut into 120 and 0: the line after the first
+      // 120 atoms is one more atom)
+      wide = /^\d{4,}$/.test(t0[0]) && /^\d+$/.test(t0[1] || '') && atomLine(lines[j + parseInt(t0[0].slice(0, 3), 10)]);
+      const fixed = !wide && /^[ \d]{2}\d[ \d]{2}\d/.test(L) && L.length >= 33;
       const n = fixed ? parseInt(L.slice(0, 3), 10) : parseInt(t0[0], 10);
       nb = (fixed ? parseInt(L.slice(3, 6), 10) : parseInt(t0[1], 10)) || 0;
       const fixesBefore = B.out.fixes.length;
       for (let k = 0; k < n && j < N; k++, j++) {
         const A = lines[j], t = A.trim().split(/\s+/);
         if (/^M  |^\$\$\$\$/.test(A)) break;
+        if (!A.trim()) { k--; continue; }
+        if (rePageLine.test(A)) { k--; B.fix(j + 1, 'skippedInside'); continue; }
         let x, y, z, sym, code, dm;
         if (t.length >= 4 && [0, 1, 2].every(c => Number.isFinite(num(t[c]))) && !Number.isFinite(num(t[3]))) { [x, y, z] = t.slice(0, 3).map(num); sym = t[3]; dm = t[4]; code = t[5]; }
         else { x = num(A.slice(0, 10)); y = num(A.slice(10, 20)); z = num(A.slice(20, 30)); sym = A.slice(31, 34).trim(); dm = A.slice(34, 36).trim(); code = A.slice(36, 39).trim(); }
-        if (!A.trim()) continue;
         const before = s.rows.length;
         B.add(el(sym), x, y, z, j + 1);
         if (s.rows.length > before) { charge += CHARGE_CODE[code] || 0; row.set(k + 1, before); atomCharge[before] = CHARGE_CODE[code] || 0; if (code === '4') unpaired.set(before, 1); }
@@ -111,8 +118,9 @@ function readMol(lines) {
       if (v2) {
         // bond block: first atom, second atom, type (1-3, 4 aromatic; other types are not compared)
         if (readBonds < nb && !/^M  /.test(A)) {
+          if (rePageLine.test(A)) continue;
           readBonds++;
-          const fixedBond = /^[ \d]{3}[ \d]{3}[ \d]{3}/.test(A), t = A.trim().split(/\s+/);
+          const fixedBond = !wide && /^(?:[ \d]{2}\d){3}/.test(A), t = A.trim().split(/\s+/);
           const [a, b, type] = fixedBond ? [A.slice(0, 3), A.slice(3, 6), A.slice(6, 9)].map(v => parseInt(v, 10)) : t.slice(0, 3).map(v => parseInt(v, 10));
           bond(a, b, type);
           continue;
@@ -171,9 +179,20 @@ function readMol(lines) {
     s.input = { bonds: inBonds, charges: atomCharge.slice(0, s.rows.length), unchecked: unchecked || (s.declared != null && s.declared !== s.rows.length) };
     // radicals written in the file (also a singlet, RAD=1): the bond orders of a closed shell are not written for them
     if (unpaired.size) s.input.radicals = unpaired.size;
-    i = j - (j < N && /\bV[23]000\s*$/.test(lines[j]) ? 1 : 0);
+    i = j - (j < N && /\bV[23]000\s*$/.test(lines[j]) ? 1 : 0); start = i + 1;
   }
   return B.out;
+}
+// The name of a MOL record: the first of the three lines above its counts line (name, program, comment; i: the counts line, start: the line after the
+// record before). A copy from a PDF loses the empty lines of the header: the name is then the line just above.
+function molName(lines, start, i, part) {
+  const head = lines.slice(Math.max(start, i - 3), i), k = head.findIndex(l => /[23]D\b/.test(l) && /\d{6}|rdkit|babel|mrv|chemdraw|maestro|schrodinger|coord3d/i.test(l));
+  if (k >= 0) return head[k - 1] || '';
+  // (all three lines in a file, in a record of an SDF file, or with a line of a program; in other text the lines above may be headings)
+  if (i - start === 3 && head.every(l => l.trim()) && (!part || /^ {2}\S|\bprogram\b/i.test(head[1]) || (start > 0 && /^\$\$\$\$/.test(lines[start - 1])))) return head[0];
+  // (the line of the program starts with two spaces for initials)
+  if (head.length === 3 && /^\S.*[A-Za-z]/.test(head[1]) && !head[2].trim()) return head[1];
+  return head.length === 3 && !head[2].trim() ? head[0] : head.filter(l => l.trim()).pop() || '';
 }
 
 // ---- MOL2 (Tripos) ----
@@ -293,8 +312,8 @@ function pdbNameEl(name4, het) {
 function readPdb(lines) {
   const B = builder(lines, 'PDB'), N = lines.length, dec = s => /^\s*-?\d*\.\d+\s*$/.test(s);
   // alternate locations: the first one seen in each residue is kept
-  // (copied: records inside a text, as an SI lists them, with a heading in place of the TITLE record)
-  let between = ''; const copied = lines.filter(L => /^HEADER\s*$/.test(L)).length > 1;
+  // (between: a line that is no record, as the heading over the records in an SI; it takes the place of a missing TITLE record)
+  let between = '';
   let title = '', model = null, fresh = true, keepAlt = new Map(), ambiguous = new Set(), pdbCharge = null;
   // the total of the formal charges of the atoms read, when any is written
   const setCharge = () => { if (B.current && pdbCharge != null) B.current.charge = pdbCharge; pdbCharge = null; };
@@ -307,7 +326,7 @@ function readPdb(lines) {
     const text = L.trim();
     if (text && !/^(?:[A-Z]{3,6}\d?\b|TER\b)/.test(text) && (/[A-Za-z]{2}/.test(text) || /^[A-Z]\d*:$/.test(text)) && !/\d\.\d/.test(text)) between = text;
     if (/^HETATM|^ATOM/.test(L) && between && B.current && !fresh && /^(?:HETATM|ATOM)\s+1\s/.test(L)) { fresh = true; title = ''; }
-    if (/^HETATM|^ATOM/.test(L)) { if (fresh && !title && copied && /^.{2,80}$/.test(between) ) title = between.replace(/\s*:$/, ''); between = ''; }
+    if (/^HETATM|^ATOM/.test(L)) { if (fresh && !title && /^.{2,80}$/.test(between)) title = between.replace(/\s*:$/, ''); between = ''; }
     if (/^(?:COMPND|TITLE |HEADER)/.test(L) && !title) { const s = (/^HEADER/.test(L) ? L.slice(10, 50) : L.slice(10)).trim(); if (s && !/^UNNAMED$/i.test(s)) title = s; continue; }
     if (/^MODEL\b/.test(L)) { model = L.slice(5).trim(); fresh = true; continue; }
     if (/^(?:ENDMDL|END)\b/.test(L)) { fresh = true; continue; }
@@ -335,6 +354,8 @@ function readPdb(lines) {
       const sym = pqr && !fixedOk ? (/^[A-Za-z]{1,2}$/.test(lastItem) ? lastItem : '') : fixed;
       if (/^[A-Za-z]{1,2}$/.test(sym) && el(sym) && !el(sym).dummy) e = el(sym);
       else if (!het && BIO_RESIDUES.has(res)) e = res === 'MSE' && /^SE/i.test(label) ? el('Se') : labelEl(label.replace(/^\d+/, '')[0] || '');
+      // an ion whose atom name is its residue name, also when the name starts in column 14 (" NA   NA", " FE   FE")
+      else if (/^[A-Za-z]{2}$/.test(label) && label.toUpperCase() === res && Z_OF[cap(label)]) e = el(label);
       else {
         e = pdbNameEl(L.slice(12, 16), het);
         // a two-letter element read from the atom name without the element column: CA could be calcium or a carbon
@@ -343,10 +364,18 @@ function readPdb(lines) {
       }
     } else {
       // columns lost by copying: the first three numbers with a decimal point after the atom name
-      const t = L.trim().split(/\s+/); let c = -1;
+      // (a serial number of five digits stands right after HETATM: "HETATM10000 C2 UNL")
+      const t = L.trim().replace(/^(HETATM)(\d)/, '$1 $2').split(/\s+/); let c = -1;
       for (let k = 3; k + 2 < t.length; k++) if (dec(t[k]) && dec(t[k + 1]) && dec(t[k + 2])) { c = k; break; }
       if (c < 0) { B.out.unread.push({ line: i + 1, text: L.trim(), reason: 'unclear' }); continue; }
       [x, y, z] = t.slice(c, c + 3).map(num); label = t[2];
+      // an alternate location joined to the residue name ("CB ASER A 1 ... 0.60", "CB BSER A 1 ... 0.40"): the first one seen
+      // in the residue is kept, as in the fixed columns (only records with an occupancy below 1 are left out)
+      if (c > 4 && /^[A-Z][A-Z0-9]{3}$/.test(t[3]) && !BIO_RESIDUES.has(t[3])) {
+        const key = t[3].slice(1) + ' ' + t.slice(4, c).join(' '), occ = dec(t[c + 3] || '') ? num(t[c + 3]) : NaN;
+        if (!keepAlt.has(key)) keepAlt.set(key, t[3][0]);
+        if (t[3][0] !== keepAlt.get(key) && occ > 0 && occ < 1) { B.fix(i + 1, 'altLoc'); continue; }
+      }
       // the element is the last item, or the one before a formal charge ("S 1+"), or written with it ("S1+")
       let last = t[t.length - 1]; const res = (t[3] || '').toUpperCase();
       const q = /^([A-Za-z]{1,2})?([1-9])([+-])$/.exec(last);
@@ -571,17 +600,55 @@ function readCube(lines) {
 }
 
 // ---- Molden ----
+const ECP_CORES = new Set([2, 10, 18, 28, 36, 46, 54, 60, 68, 78]);
 function readMolden(lines) {
   const B = builder(lines, 'Molden'), N = lines.length;
   for (let i = 0; i < N; i++) {
     const m = /^\s*\[atoms\]\s*(.*)/i.exec(lines[i]); if (!m) continue;
-    B.open('', i + 1, /angs/i.test(m[1]) ? 'angstrom' : 'bohr');
+    // (the unit is "Angs" or "AU"; without it, bohr is assumed when the distances allow it, see parseSegment)
+    const unit = /angs/i.test(m[1]) ? 'angstrom' : /\bau\b|a\.u|bohr/i.test(m[1]) ? 'bohr' : null, s = B.open('', i + 1, unit ?? 'bohr'); if (!unit) s.noUnit = true;
     for (let j = i + 1; j < N && !/^\s*\[/.test(lines[j]); j++) {
       const t = lines[j].trim().split(/\s+/); if (t.length < 6) continue;
-      const z = parseInt(t[2], 10);
-      B.add((z >= 1 ? byZ(z) : null) || labelEl(t[0]), num(t[3]), num(t[4]), num(t[5]), j + 1, t[0]);
+      const z = parseInt(t[2], 10), named = labelEl(t[0]);
+      // with an effective core potential some programs (PySCF) write the charge left after the core electrons in place of
+      // the atomic number ("Au 1 19", "Cl 2 7"): the label is the element when it differs by the size of a core
+      const core = z >= 1 && named && !named.isotope && ECP_CORES.has(named.z - z);
+      // (atomic number 0: a ghost atom, whatever its label, "Bq 4 0" or "H 5 0"; left out as in a cube file)
+      B.add(core ? named : (/^0+$/.test(t[2]) ? byZ(0) : z >= 1 ? byZ(z) : null) || named, num(t[3]), num(t[4]), num(t[5]), j + 1, t[0]);
     }
   }
+  return B.out;
+}
+
+// ---- DFTB+ gen ----
+// "<n> C|S|F" (cluster, supercell, supercell in fractional coordinates), a line of the symbols of the species, and n rows
+// "serial, number of the species, x y z" in angstrom; after them, for S and F, the origin and three lattice vectors.
+// The second number of a row is the place in the line of symbols, not an atomic number.
+function genHeader(lines) {
+  let i = 0; while (i < lines.length && !lines[i].trim()) i++;
+  const m = /^\s*([1-9]\d{0,5})\s+([CSF])\s*$/i.exec(lines[i] || ''); if (!m) return null;
+  const species = (lines[i + 1] || '').trim().split(/\s+/), n = parseInt(m[1], 10);
+  if (!species[0] || !species.every(x => /^[A-Za-z]{1,2}$/.test(x) && Z_OF[cap(x)]) || i + 2 + n > lines.length) return null;
+  const row = L => { const t = L.trim().split(/\s+/); return t.length === 5 && /^\d+$/.test(t[0]) && /^[1-9]\d*$/.test(t[1]) && +t[1] <= species.length && t.slice(2).every(v => Number.isFinite(num(v))) ? t : null; };
+  for (let k = 0; k < n; k++) if (!row(lines[i + 2 + k])) return null;
+  return { at: i, n, type: m[2].toUpperCase(), species, row };
+}
+function readGen(lines) {
+  const h = genHeader(lines), B = builder(lines, 'DFTB+ gen'), first = h.at + 2;
+  let cell = null;
+  if (h.type === 'F') {
+    // fractional coordinates: the three lattice vectors are the lines after the origin
+    const v = [1, 2, 3].map(k => (lines[first + h.n + k] || '').trim().split(/\s+/).map(num));
+    if (v.every(a => a.length === 3 && a.every(Number.isFinite))) cell = v;
+    else { B.out.unread.push({ line: h.at + 1, text: lines[h.at].trim(), reason: 'unclear' }); return B.out; }
+  }
+  B.open('', h.at + 1);
+  for (let k = 0; k < h.n; k++) {
+    const t = h.row(lines[first + k]), f = t.slice(2).map(num);
+    const [x, y, z] = cell ? [0, 1, 2].map(c => f[0] * cell[0][c] + f[1] * cell[1][c] + f[2] * cell[2][c]) : f;
+    B.add(el(cap(h.species[+t[1] - 1])), x, y, z, first + k + 1);
+  }
+  B.current.declared = h.n;
   return B.out;
 }
 
@@ -618,15 +685,78 @@ export function detectFormat(lines) {
   // CML: attributes of an atom tag may be on lines of their own
   if (lines.some(L => /<(?:\w+:)?atom(?:Array)?\b/.test(L)) && /<(?:\w+:)?atom(?:Array)?\b(?:[^>"']|"[^"]*"|'[^']*')*?\belementType\s*=/.test(lines.join('\n'))) return 'cml';
   if (cubeHeader(lines)) return 'cube';
+  if (genHeader(lines)) return 'gen';
   return null;
 }
 
-const READERS = { mol: readMol, mol2: readMol2, pdb: readPdb, cif: readCif, cml: readCml, cube: readCube, molden: readMolden, cjson: readCjson };
+const reMoldenRow = /^\s*[A-Za-z]\S*\s+\d+\s+\d+(?:\s+\S*\d\S*){3}(?:\s|$)/;
+// Which lines of a text belong to the records of a format (one boolean for each line). A text that is one file, as a cube or
+// Chemical JSON, belongs to it as a whole.
+export function formatLines(lines, kind) {
+  // (a comment of a CIF, "# ...", counts as an empty line)
+  const N = lines.length, used = new Array(N).fill(false), blank = i => !lines[i].trim() || (kind === 'cif' && /^\s*#/.test(lines[i])), mark = (a, b) => { for (let i = Math.max(0, a); i <= Math.min(b, N - 1); i++) used[i] = true; };
+  // the lines from i on up to the next empty line (in a text with an empty line after each line: up to a line with another number of words)
+  const double = lines.filter(l => !l.trim()).length > 0.4 * N, words = i => lines[i].trim().split(/\s+/).length;
+  // (also after one to three empty lines when the row under it is of the same kind: as many words, as many decimals, the same kind of first word)
+  const kindOf = i => `${words(i)} ${(lines[i].match(/(?:^|\s)[-−–]?\d*\.\d/g) || []).length} ${/^\s*[A-Za-z]/.test(lines[i])}`;
+  // (four words, "O1 0.1 0.2 0.3", can also be a plain table under the block: then a label with a number, or one or two rows only, which
+  // would not be read as a table of their own)
+  const goesOn = i => { if (words(i) > 4 || /^\s*[A-Za-z]{1,2}\d/.test(lines[i])) return true; let k = i; while (k < N && !blank(k) && kindOf(k) === kindOf(i)) k++; return words(i) === 4 && k - i < 3; };
+  const after = i => { let m = i + 1; while (m < N && m - i <= (kind === 'cif' ? 6 : 3) && blank(m)) m++; return m < N && !blank(m) ? m : 0; };
+  const block = i => { for (; i + 1 < N; i++) { if (!blank(i + 1)) continue; const m = after(i); if (m && lines.slice(i + 1, m).every(l => l.trim())) { i = m - 1; continue; } if (m && !blank(i) && kindOf(i) === kindOf(m) && goesOn(m)) { i = m - 1; continue; } if (!double || i + 2 >= N || blank(i + 2) || (words(i + 2) !== words(i) && !/^\s*(?:[_@]|loop_)/i.test(lines[i]))) break; i++; } return i; };
+  if (kind === 'pdb') {
+    const re = /^(?:ATOM|HETATM|ANISOU|SIGATM|SIGUIJ|TER|CONECT|LINK|SSBOND|CISPEP|SITE|MODEL|ENDMDL|END|MASTER|HEADER|OBSLTE|TITLE|SPLIT|CAVEAT|COMPND|SOURCE|KEYWDS|EXPDTA|NUMMDL|MDLTYP|AUTHOR|REVDAT|SPRSDE|JRNL|REMARK|DBREF|SEQADV|SEQRES|MODRES|HET|HETNAM|HETSYN|FORMUL|HELIX|SHEET|CRYST1|ORIGX\d|SCALE\d|MTRIX\d)(?:\s|\d|$)/;
+    for (let i = 0; i < N; i++) if (re.test(lines[i])) used[i] = true;
+  } else if (kind === 'mol') {
+    for (let i = 0; i < N; i++) {
+      if (!/\bV[23]000\s*$/.test(lines[i])) continue;
+      // (the three lines above, name, program and comment; the data of an SDF record go on to "$$$$")
+      let j = i + 1; while (j < N && !/^M\s+END|^\$\$\$\$/.test(lines[j]) && !/\bV[23]000\s*$/.test(lines[j])) j++;
+      let k = j; while (k < N && !/^\$\$\$\$/.test(lines[k]) && !/\bV[23]000\s*$/.test(lines[k])) k++;
+      const end = k < N && /^\$\$\$\$/.test(lines[k]) ? k : j < N && /^M\s+END/.test(lines[j]) ? j : j - 1;
+      let a = i; while (a > i - 3 && a > 0 && !used[a - 1] && !/\d\.\d+\s+[-−–]?\d+\.\d+/.test(lines[a - 1])) a--;
+      mark(a, end); i = Math.max(i, end);
+    }
+  } else if (kind === 'mol2') {
+    let a = -1, z = -1; for (let i = 0; i < N; i++) if (/^@<TRIPOS>/i.test(lines[i])) { if (a < 0) a = i; let k = i + 1; while (k < N && blank(k)) k++; z = k < N && !/^@/.test(lines[k]) ? block(k) : i; }
+    mark(a, z);
+  } else if (kind === 'molden') {
+    // (sections other than the title and the atoms hold values to the end of the file)
+    for (let i = 0; i < N; i++) {
+      if (!/^\s*\[[A-Za-z]/.test(lines[i])) continue;
+      if (/^\s*\[(?:molden format|title)\]/i.test(lines[i])) { used[i] = true; if (/title/i.test(lines[i])) mark(i, block(i)); continue; }
+      if (!/^\s*\[atoms\]/i.test(lines[i])) { mark(i, N - 1); break; }
+      // (its rows "symbol, number, atomic number, x y z", also after an empty line or a page break between them)
+      let j = i; for (let k = i + 1; k < N && k - j <= 8 && !/^\s*\[/.test(lines[k]); k++) if (words(k) === 6 || reMoldenRow.test(lines[k])) { if (k - j > 1 && !reMoldenRow.test(lines[k])) break; j = k; }
+      mark(i, j); i = j;
+    }
+  } else if (kind === 'cif') {
+    // from the first tag to the end of the rows of the last one, with the text fields between semicolons
+    const tag = i => /^\s*(?:data_|loop_|save_|global_|_[A-Za-z]\S*[._]\S)/i.test(lines[i]); let a = -1, z = -1;
+    for (let i = 0; i < N; i++) {
+      if (tag(i)) { if (a < 0) a = i; z = i; continue; }
+      if (a >= 0 && lines[i][0] === ';') { let j = i + 1; while (j < N && lines[j][0] !== ';') j++; i = z = Math.min(j, N - 1); }
+    }
+    // (the rows of the last loop after an empty line under its tags: as many words as tags)
+    if (a >= 0 && z + 1 < N && blank(z + 1) && /^\s*_\S+\s*$/.test(lines[z])) {
+      let n = 0; for (let i = z; i >= a && (blank(i) || /^\s*_\S+\s*$/.test(lines[i])); i--) if (!blank(i)) n++;
+      const m = after(z); if (m && words(m) === n) z = m;
+    }
+    if (a >= 0) mark(a, block(z));
+  } else if (kind === 'cml') {
+    const tags = lines.map((l, i) => (/<[/?!]?[A-Za-z]|>/.test(l) ? i : -1)).filter(i => i >= 0); if (tags.length) mark(tags[0], tags[tags.length - 1]);
+  } else mark(0, N - 1);
+  return used;
+}
 
-export function readFormat(lines) {
+const READERS = { mol: readMol, mol2: readMol2, pdb: readPdb, cif: readCif, cml: readCml, cube: readCube, molden: readMolden, cjson: readCjson, gen: readGen };
+
+// (part: the lines are those of a longer text; what stands around the records is not read as a part of them)
+export function readFormat(lines, part = false) {
   const kind = detectFormat(lines);
   if (!kind) return null;
-  const out = READERS[kind](lines);
+  const used = part && kind !== 'pdb' ? formatLines(lines, kind) : null;
+  const out = READERS[kind](used ? lines.map((l, i) => (used[i] ? l : '')) : lines, part); out.kind = kind;
   // (an empty record is left out; the notices point to the structures that are kept)
   const at = new Map(); let n = 0;
   out.structures.forEach((s, i) => { if (s.rows.length) at.set(i, n++); });

@@ -530,6 +530,13 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
         ok((await p.textContent('#compareInfo')) === '元素の並びが同じでないため、重ね合わせはせず、中心だけをそろえています。', 'structures with other elements are only centered');
         await p.selectOption('#compareWith', '-1'); await p.waitForTimeout(300);
         ok(await p.isHidden('#tag1') && await p.isHidden('#compareInfo') && !(await p.evaluate(() => document.querySelector('.viewer-box').classList.contains('pair'))), 'no comparison: one view as before');
+        // the comparison goes on with the same two structures while the text is edited, and ends when one of them is not in the new text
+        const E = [['C', 0.76, 0, 0], ['C', -0.76, 0, 0], ['H', 1.16, 1.02, 0], ['H', 1.16, -0.51, 0.88], ['H', 1.16, -0.51, -0.88], ['H', -1.16, -1.02, 0], ['H', -1.16, 0.51, 0.88], ['H', -1.16, 0.51, -0.88]];
+        await p.fill('#paste', xyz('conf A', A) + xyz('conf B', B) + xyz('methanol', M)); await p.waitForTimeout(400); await p.selectOption('#structureSelect', '0'); await p.selectOption('#compareWith', '2'); await p.waitForTimeout(300);
+        await p.fill('#paste', xyz('ethane', E) + xyz('conf A', A) + xyz('methanol', M)); await p.waitForTimeout(500);
+        ok((await p.textContent('#tag1')) === '2: conf A' && (await p.textContent('#tag2')) === '3: methanol', `the same two structures are compared at their new places (${await p.textContent('#tag1')} | ${await p.textContent('#tag2')})`);
+        await p.fill('#paste', xyz('conf A', A) + xyz('ethane', E) + xyz('conf B', B)); await p.waitForTimeout(500);
+        ok(await p.isHidden('#tag1') && await p.isHidden('#viewer2') && (await p.inputValue('#compareWith')) === '-1' && (await p.inputValue('#structureSelect')) === '0', 'the comparison ends when the structure compared is not in the new text');
       }
       ok(!p.errors.length && !p.other.length, `${w}: no errors and no outside requests (${p.errors} ${p.other})`);
       await p.close();
@@ -577,6 +584,39 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
     await p.fill('#paste', ''); let got = false; p.once('download', () => { got = true; }); await p.click('#saveFile', { force: true }).catch(() => {}); await p.waitForTimeout(300);
     ok(!got, 'nothing is saved right after the box is cleared');
     ok(!p.errors.length && !p.other.length, `no errors and no outside requests (${p.errors} ${p.other})`); await p.close();
+  }
+  // a unit chosen for one input; the names of mirror images in files; the labels in the table; the focus of the view; the input
+  // when the language is changed; numbers on many atoms; a browser without WebGL (whole review of December 2026)
+  {
+    const water = name => `3\n${name}\nO 0 0 0.1173\nH 0 0.7572 -0.4692\nH 0 -0.7572 -0.4692\n`, stated = `Cartesian coordinates (Angstrom)\nwater\n${water('').split('\n').slice(2).join('\n')}`;
+    const p = await open(''), file = { name: 'w.xyz', mimeType: 'text/plain', buffer: Buffer.from(water('from a file')) };
+    await p.fill('#paste', 'H 0 0 0\nH 0 0 1.4'); await p.waitForTimeout(400); await p.selectOption('#unit', 'bohr'); await p.fill('#paste', stated); await p.waitForTimeout(400);
+    ok((await p.textContent('#warnings')).includes('1行目「Cartesian coordinates (Angstrom)」には座標の単位が Å とありますが、「単位」の指定に従って Bohr として読みました。'), 'a unit chosen against the one in the text is reported');
+    await p.click('#clear'); ok((await p.inputValue('#unit')) === 'auto', 'Clear: the unit chosen for the last input is not kept');
+    await p.fill('#paste', stated); await p.selectOption('#unit', 'bohr'); await p.setInputFiles('#file', file); await p.waitForTimeout(400); ok((await p.inputValue('#unit')) === 'auto', 'nor when a file replaces the input');
+    await p.click('#clear'); await p.selectOption('#unit', 'bohr'); await p.setInputFiles('#file', file); await p.waitForTimeout(400); ok((await p.inputValue('#unit')) === 'bohr', 'a unit chosen before a file is opened is used for the file');
+    await p.click('#clear'); await p.fill('#paste', water('water 1')); await p.waitForTimeout(400); await p.click('#mirror'); await p.waitForTimeout(300); await p.selectOption('#format', 'mol');
+    const m = await saved(p, () => p.click('#saveFile')); ok(m.text.startsWith('water 1 (mirror image)\n') && !m.name.includes('?'), `a mirror image is named as one in the file (${m.name}: ${m.text.split('\n')[0]})`); await p.selectOption('#format', 'xyz');
+    ok((await p.$$eval('#structureTable .select', b => b.map(x => x.getAttribute('aria-label')))).join('|') === 'water 1 を表示|water 1（鏡像） を表示', 'the buttons in the table are labeled with the names');
+    await p.fill('#name', 'renamed'); ok((await p.$eval('#structureTable tbody tr:nth-child(2) .select', b => b.getAttribute('aria-label'))) === 'renamed を表示', 'also after a new name');
+    // a click gives the view the focus (Esc then takes off the picked atoms), and its ring shows with the keyboard only
+    const ring = id => p.evaluate(id => getComputedStyle(document.getElementById(id), '::after').boxShadow !== 'none', id);
+    await p.focus('#paste'); await p.locator('#viewer').click({ position: { x: 8, y: 200 } }); await p.waitForTimeout(150); ok((await p.evaluate(() => document.activeElement.id)) === 'viewer' && !await ring('viewer'), 'a click gives the view the focus, without a ring');
+    await p.keyboard.press('ArrowLeft'); ok(await ring('viewer'), 'a key shows the ring of the focus'); await p.focus('#paste'); ok(!await ring('viewer'), 'no ring without the focus');
+    // the other language: the input goes along, and nothing of it stays in the storage of the browser
+    const kept = () => p.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }]));
+    await p.click('#langEn'); await p.waitForURL(/\/en\//); await p.waitForSelector('#structureTable tbody tr', { state: 'attached' });
+    ok((await p.inputValue('#paste')) === water('water 1') && (await p.textContent('#saveStatus')).startsWith('The input was read again') && !(await kept()).includes('0.7572'), 'the input is still there in the other language');
+    await p.click('#langJa'); await p.waitForURL(u => !u.pathname.includes('/en/')); await p.waitForSelector('#structureTable tbody tr', { state: 'attached' }); ok((await p.inputValue('#paste')) === water('water 1') && (await p.textContent('#saveStatus')) === '', 'and back');
+    // the numbers of 99 atoms in one drawing, not one drawing for each number
+    await p.click('#viewSettings summary'); const grid = Array.from({ length: 99 }, (_, k) => `He ${(k % 5) * 3}.0 ${Math.floor(k / 5) % 5 * 3}.0 ${Math.floor(k / 25) * 3}.0`).join('\n'); await p.fill('#paste', grid); await p.waitForTimeout(600);
+    const draws = await p.evaluate(() => { let n = 0; const G = WebGL2RenderingContext.prototype, clear = G.clear; G.clear = function (...a) { n++; return clear.apply(this, a); }; document.getElementById('showNumbers').click(); G.clear = clear; return n; });
+    ok(draws > 0 && draws < 20, `the numbers of 99 atoms are drawn at once (${draws} times cleared)`); await p.uncheck('#showNumbers');
+    ok(!p.errors.length && !p.other.length, `no errors and no outside requests (${p.errors} ${p.other})`); await p.close();
+    const ctx = await browser.newContext(), q = await ctx.newPage();
+    await q.addInitScript(() => { for (const C of [HTMLCanvasElement, OffscreenCanvas]) { const g = C.prototype.getContext; C.prototype.getContext = function (k, ...a) { return /webgl/.test(k) ? null : g.call(this, k, ...a); }; } });
+    await q.goto(`${BASE}/coord3d/`); await q.fill('#paste', water('w')); await q.waitForSelector('#structures', { state: 'visible' });
+    ok(await q.isDisabled('#savePng') && await q.isDisabled('#savePngLarge') && await q.isDisabled('#resetView') && await q.isEnabled('#saveFile') && (await q.textContent('#viewerEmpty')).includes('WebGL'), 'without WebGL the buttons of the view are off, and files can be saved'); await ctx.close();
   }
   // 9. a structure of a published paper opened by a link (?s=), also in English; an unknown name opens the empty page
   {

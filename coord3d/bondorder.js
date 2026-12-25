@@ -20,8 +20,8 @@
 // Open-shell structures (multiplicity above 1, odd electron count) and elements other than H, B, C, N, O, F, Si, P, S,
 // Cl, Se, Br, I are refused.
 
-import { covalentRadius } from './elements.js?v=20261224-3';
-import { IONIC } from './analyze.js?v=20261224-3';
+import { covalentRadius } from './elements.js?v=20261225-4';
+import { IONIC } from './analyze.js?v=20261225-4';
 
 const HALOGEN = new Set([9, 17, 35, 53]);
 const SUPPORTED = new Set([1, 5, 6, 7, 8, 9, 14, 15, 16, 17, 34, 35, 53]);
@@ -30,6 +30,7 @@ const NEUTRAL = { 1: 1, 5: 3, 6: 4, 7: 3, 8: 2, 9: 1, 14: 4, 15: 3, 16: 2, 17: 1
 // (a halogen with two neighbours and no heteroatom among them is a halonium ion: Ph2I+, a bromonium ion)
 const PLUS = { 6: 3, 7: 4, 8: 3, 15: 4, 16: 3, 34: 3, 17: 2, 35: 2, 53: 2 };
 const MINUS = { 5: 4, 6: 3, 7: 2, 8: 1, 16: 1, 34: 1 };
+const PLUS5 = new Set([16, 34]); // (with four neighbors: a sulfoxonium ion, R3S+=O)
 // higher valences of uncharged atoms (P=O, S=O, sulfoximine S=N, P=S, I(III)); tried lowest first. A halogen with one
 // neighbour keeps valence 1 (no N≡Cl, no Cl=O on a terminal Cl)
 const HIGHER = { 15: [5], 16: [4, 6], 34: [4, 6], 17: [3, 5, 7], 35: [3, 5, 7], 53: [3, 5, 7] };
@@ -341,7 +342,8 @@ function assign(atoms, bonds, charge, nb, degree, sulfur4, freeS = false) {
   const open = [];
   bonds.forEach(([i, j], k) => { if (!done[i] && !done[j]) open.push([i, j, k]); });
   const rest = atoms.map((a, i) => i).filter(i => !done[i]);
-  const valenceOf = (i, q) => (q === 0 ? NEUTRAL[atoms[i].z] : q > 0 ? PLUS[atoms[i].z] : MINUS[atoms[i].z]);
+  const plus = i => (PLUS5.has(atoms[i].z) && degree[i] === 4 ? 5 : PLUS[atoms[i].z]);
+  const valenceOf = (i, q) => (q === 0 ? NEUTRAL[atoms[i].z] : q > 0 ? plus(i) : MINUS[atoms[i].z]);
   // atoms that must be charged: more bonds than the neutral valence allows (ammonium N+, borate B-, oxonium O+)
   const forced = new Map();
   for (const i of rest) {
@@ -354,7 +356,7 @@ function assign(atoms, bonds, charge, nb, degree, sulfur4, freeS = false) {
   const left = charge - fixedCharge - [...forced.values()].reduce((s, q) => s + q, 0);
   // within an element: a negative charge on the atom with the fewest neighbours first (the end N of an azide),
   // a positive one on the atom with the most
-  const plusSites = PLUS_ORDER.flatMap(z => rest.filter(i => atoms[i].z === z && !forced.has(i) && (HALOGEN.has(z) ? degree[i] === 2 : degree[i] <= PLUS[z])).sort((p, q) => degree[q] - degree[p]));
+  const plusSites = PLUS_ORDER.flatMap(z => rest.filter(i => atoms[i].z === z && !forced.has(i) && (HALOGEN.has(z) ? degree[i] === 2 : degree[i] <= plus(i))).sort((p, q) => degree[q] - degree[p]));
   const minusSites = MINUS_ORDER.flatMap(z => rest.filter(i => atoms[i].z === z && !forced.has(i) && degree[i] <= MINUS[z]).sort((p, q) => degree[p] - degree[q]));
   const counter = { steps: 0, deadline };
   // uncharged atoms that may take a higher valence: every choice is tried, the lowest total first
