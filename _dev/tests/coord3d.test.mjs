@@ -3881,6 +3881,8 @@ test('a block of a file format in a pasted text does not hide the plain tables a
     assert.deepEqual(parseCoordinates(block.join('\n')).structures.map(s => s.atoms.map(a => a.sym).join('')), ['CO'], format);
   }
   assert.equal(parseCoordinates(['=== a.pdb ===', ...before, ...blocks.PDB, ...after].join('\n')).structures.length, 1);
+  // a PDB block is named by the heading over it
+  assert.deepEqual(parseCoordinates([...before, 'Docking pose', ...blocks.PDB, ...after].join('\n')).structures.map(s => s.name), ['Propane', 'Docking pose', 'Ethane']);
   // the notices of the block point to its structure
   const flat = parseCoordinates([...before, ...mol.slice(0, 3), '  3  2' + mol[3].slice(6), ...mol.slice(4, 6), '    2.2600    0.0000    0.0000 O   0  0', '  1  2  2  0', '  1  3  2  0', 'M  END', ...after].join('\n'));
   assert.deepEqual(flat.notices.filter(x => x.kind === 'flat').map(x => x.structure), [1]);

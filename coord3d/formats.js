@@ -306,8 +306,8 @@ function pdbNameEl(name4, het) {
 function readPdb(lines) {
   const B = builder(lines, 'PDB'), N = lines.length, dec = s => /^\s*-?\d*\.\d+\s*$/.test(s);
   // alternate locations: the first one seen in each residue is kept
-  // (copied: records inside a text, as an SI lists them, with a heading in place of the TITLE record)
-  let between = ''; const copied = lines.filter(L => /^HEADER\s*$/.test(L)).length > 1;
+  // (between: a line that is no record, as the heading over the records in an SI; it takes the place of a missing TITLE record)
+  let between = '';
   let title = '', model = null, fresh = true, keepAlt = new Map(), ambiguous = new Set(), pdbCharge = null;
   // the total of the formal charges of the atoms read, when any is written
   const setCharge = () => { if (B.current && pdbCharge != null) B.current.charge = pdbCharge; pdbCharge = null; };
@@ -320,7 +320,7 @@ function readPdb(lines) {
     const text = L.trim();
     if (text && !/^(?:[A-Z]{3,6}\d?\b|TER\b)/.test(text) && (/[A-Za-z]{2}/.test(text) || /^[A-Z]\d*:$/.test(text)) && !/\d\.\d/.test(text)) between = text;
     if (/^HETATM|^ATOM/.test(L) && between && B.current && !fresh && /^(?:HETATM|ATOM)\s+1\s/.test(L)) { fresh = true; title = ''; }
-    if (/^HETATM|^ATOM/.test(L)) { if (fresh && !title && copied && /^.{2,80}$/.test(between) ) title = between.replace(/\s*:$/, ''); between = ''; }
+    if (/^HETATM|^ATOM/.test(L)) { if (fresh && !title && /^.{2,80}$/.test(between)) title = between.replace(/\s*:$/, ''); between = ''; }
     if (/^(?:COMPND|TITLE |HEADER)/.test(L) && !title) { const s = (/^HEADER/.test(L) ? L.slice(10, 50) : L.slice(10)).trim(); if (s && !/^UNNAMED$/i.test(s)) title = s; continue; }
     if (/^MODEL\b/.test(L)) { model = L.slice(5).trim(); fresh = true; continue; }
     if (/^(?:ENDMDL|END)\b/.test(L)) { fresh = true; continue; }
