@@ -4017,6 +4017,8 @@ function buildStructures(ctx, runs) {
       if (q.kind === 'count' && [k - 1, k + 1].some(j => rec[j]?.kind === 'count' && Math.abs(rec[j].count - q.count) === 1)) { numbers = true; continue; }
       if (numbers && (q.pageHead || q.kind === 'page')) continue;
       if (q.kind !== 'other' || q.suspect || reOtherTable.test(cleaned[k].text)) { if (q.kind !== 'separator') seen++; continue; }
+      // nor the symmetry of the electronic state under its label ("Molecular term: 1 ⏎ A1")
+      if (k > prevEnd + 1 && /^molecular\s+term\s*[:=]/i.test(cleaned[k - 1].text.trim()) && /^\S{1,4}$/.test(cleaned[k].text.trim())) continue;
       // the heading of an energy whose value is on the next line ("Energy (Hartree) ⏎ -79.823456") is not the name
       if (reEnergyHead.test(cleaned[k].text.trim())) continue;
       // nor the line of the publisher printed on the page ("Downloaded from ... on 21 December 2026"), nor the running title
