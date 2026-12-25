@@ -2735,24 +2735,25 @@ function outsideFormat(lines, format, options) {
 
 // Extended XYZ: the comment line names the columns of the rows ("Properties=species:S:1:forces:R:3:pos:R:3"). Where the
 // positions are not the three columns after the symbol, the columns of the rows are put in that order (symbol, positions,
-// the rest), so that another property (forces, velocities) is not read as x y z.
+// the other numbers), so that another property (forces, velocities) is not read as x y z. Text (a second label, T or F) is left out.
 function byProperties(lines) {
   let out = lines;
   for (let i = 0; i + 1 < lines.length;) {
     const m = /^\s*([1-9]\d{0,5})\s*$/.exec(lines[i]); if (!m) { i++; continue; }
     const n = +m[1], p = /(?:^|\s)Properties\s*=\s*"?([^\s"]+)/i.exec(lines[i + 1]), f = p ? p[1].split(':') : [];
-    let at = 0, sym = -1, pos = -1;
+    let at = 0, sym = -1, pos = -1; const texts = new Set();
     for (let k = 0; k + 2 < f.length && f.length % 3 === 0; k += 3) {
       const width = parseInt(f[k + 2], 10); if (!(width >= 1)) { sym = pos = -1; break; }
       if (/^(?:species|element)$/i.test(f[k]) && f[k + 1] === 'S' && width === 1 && sym < 0) sym = at;
       if (/^pos(?:itions?)?$/i.test(f[k]) && f[k + 1] === 'R' && width === 3 && pos < 0) pos = at;
+      if (/^[SL]$/i.test(f[k + 1])) for (let c = at; c < at + width; c++) texts.add(c);
       at += width;
     }
-    if (sym >= 0 && pos >= 0 && !(sym === 0 && pos === 1)) {
+    if (sym >= 0 && pos >= 0 && (sym !== 0 || pos !== 1 || texts.size > 1)) {
       if (out === lines) out = lines.slice();
       for (let k = i + 2; k < i + 2 + n && k < lines.length; k++) {
         const t = lines[k].trim().split(/\s+/); if (t.length !== at) continue;
-        const used = new Set([sym, pos, pos + 1, pos + 2]);
+        const used = new Set([...texts, sym, pos, pos + 1, pos + 2]);
         out[k] = [t[sym], t[pos], t[pos + 1], t[pos + 2], ...t.filter((x, c) => !used.has(c))].join(' ');
       }
     }

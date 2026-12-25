@@ -4290,3 +4290,17 @@ test('atoms labelled T1, T2 or S1, S2 are not taken for a table of excited state
   assert.deepEqual(syms('State E(eV) wavelength f\nS1 3.1000 399.9500 0.0120\nS2 3.4500 359.3700 0.2310\nS3 3.8800 319.5500 0.0040\n'), []);
   assert.deepEqual(syms('State E f x\nT1 2.5000 0.0000 0.1000\nT2 2.9000 0.0000 0.2000\n'), []);
 });
+
+test('extended XYZ: columns of text (a second label, T or F) beside the symbol and the positions', () => {
+  const rows = [['O', 'O1', '0.0000 0.0000 0.1173'], ['H', 'H1', '0.0000 0.7572 -0.4692'], ['H', 'H2', '0.0000 -0.7572 -0.4692']];
+  for (const [head, row] of [
+    ['label:S:1:species:S:1:pos:R:3', (e, l, p) => `${l} ${e} ${p}`],
+    ['species:S:1:pos:R:3:label:S:1', (e, l, p) => `${e} ${p} ${l}`],
+    ['species:S:1:pos:R:3:move_mask:L:1:forces:R:3', (e, l, p) => `${e} ${p} T 0.1 0.2 0.3`],
+    ['id:I:1:label:S:1:species:S:1:pos:R:3:charge:R:1', (e, l, p) => `7 ${l} ${e} ${p} -0.8`],
+    ['species:S:1:pos:R:3:move_mask:L:3', (e, l, p) => `${e} ${p} F F T`],
+  ]) {
+    const r = parseCoordinates(`3\nProperties=${head}\n${rows.map(x => row(...x)).join('\n')}\n`);
+    assert.deepEqual([r.structures.map(s => s.atoms.map(a => `${a.sym} ${a.x} ${a.y} ${a.zc}`)), r.unread.length], [[['O 0 0 0.1173', 'H 0 0.7572 -0.4692', 'H 0 -0.7572 -0.4692']], 0], head);
+  }
+});
