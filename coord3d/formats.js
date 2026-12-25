@@ -687,13 +687,16 @@ export function detectFormat(lines) {
   return null;
 }
 
+const reMoldenRow = /^\s*[A-Za-z]\S*\s+\d+\s+\d+(?:\s+\S*\d\S*){3}(?:\s|$)/;
 // Which lines of a text belong to the records of a format (one boolean for each line). A text that is one file, as a cube or
 // Chemical JSON, belongs to it as a whole.
 export function formatLines(lines, kind) {
   const N = lines.length, used = new Array(N).fill(false), blank = i => !lines[i].trim(), mark = (a, b) => { for (let i = Math.max(0, a); i <= Math.min(b, N - 1); i++) used[i] = true; };
   // the lines from i on up to the next empty line (in a text with an empty line after each line: up to a line with another number of words)
   const double = lines.filter(l => !l.trim()).length > 0.4 * N, words = i => lines[i].trim().split(/\s+/).length;
-  const block = i => { for (; i + 1 < N; i++) { if (!blank(i + 1)) continue; if (!double || i + 2 >= N || blank(i + 2) || (words(i + 2) !== words(i) && !/^\s*(?:[_@]|loop_)/i.test(lines[i]))) break; i++; } return i; };
+  // (also after one empty line when the row under it is of the same kind: as many words, as many decimals, the same kind of first word)
+  const kindOf = i => `${words(i)} ${(lines[i].match(/(?:^|\s)[-−–]?\d*\.\d/g) || []).length} ${/^\s*[A-Za-z]/.test(lines[i])}`;
+  const block = i => { for (; i + 1 < N; i++) { if (!blank(i + 1)) continue; if (i + 2 < N && !blank(i) && !blank(i + 2) && kindOf(i) === kindOf(i + 2) && words(i) > 4) { i++; continue; } if (!double || i + 2 >= N || blank(i + 2) || (words(i + 2) !== words(i) && !/^\s*(?:[_@]|loop_)/i.test(lines[i]))) break; i++; } return i; };
   if (kind === 'pdb') {
     const re = /^(?:ATOM|HETATM|ANISOU|SIGATM|SIGUIJ|TER|CONECT|LINK|SSBOND|CISPEP|SITE|MODEL|ENDMDL|END|MASTER|HEADER|OBSLTE|TITLE|SPLIT|CAVEAT|COMPND|SOURCE|KEYWDS|EXPDTA|NUMMDL|MDLTYP|AUTHOR|REVDAT|SPRSDE|JRNL|REMARK|DBREF|SEQADV|SEQRES|MODRES|HET|HETNAM|HETSYN|FORMUL|HELIX|SHEET|CRYST1|ORIGX\d|SCALE\d|MTRIX\d)(?:\s|\d|$)/;
     for (let i = 0; i < N; i++) if (re.test(lines[i])) used[i] = true;
@@ -716,7 +719,8 @@ export function formatLines(lines, kind) {
       if (!/^\s*\[[A-Za-z]/.test(lines[i])) continue;
       if (/^\s*\[(?:molden format|title)\]/i.test(lines[i])) { used[i] = true; if (/title/i.test(lines[i])) mark(i, block(i)); continue; }
       if (!/^\s*\[atoms\]/i.test(lines[i])) { mark(i, N - 1); break; }
-      let j = i; while (j + 1 < N && (words(j + 1) === 6 || (double && blank(j + 1) && j + 2 < N && words(j + 2) === 6))) j++;
+      // (its rows "symbol, number, atomic number, x y z", also after an empty line or a page break between them)
+      let j = i; for (let k = i + 1; k < N && k - j <= 8 && !/^\s*\[/.test(lines[k]); k++) if (words(k) === 6 || reMoldenRow.test(lines[k])) { if (k - j > 1 && !reMoldenRow.test(lines[k])) break; j = k; }
       mark(i, j); i = j;
     }
   } else if (kind === 'cif') {
