@@ -4296,3 +4296,9 @@ test('extended XYZ with the columns given: x near the atomic weight is a positio
   assert.equal(parseCoordinates(`=== a.mol ===\n${mol('Water\nXYZ 1.2\nA comment')}`).structures[0].name, 'Water');
   assert.deepEqual(parseCoordinates(`${mol('Water\nGeneric program\nA comment')}$$$$\n${mol('Water 2\nGeneric program\nA comment')}$$$$\n`).structures.map(s => s.name), ['Water', 'Water 2']);
 });
+
+test('XYZ file: a comment line that looks like an atom next to the molecule is still the comment', () => {
+  const xyz = '3\nC 0.0000 0.0000 1.5000\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 -0.4692\nH 0.0000 -0.7572 -0.4692\n';
+  const s = parseCoordinates(`=== sample.xyz ===\n${xyz}`).structures;
+  assert.equal(s.length, 1); assert.deepEqual([s[0].atoms.map(a => a.sym).join(''), s[0].declared], ['OHH', 3]);
+});
