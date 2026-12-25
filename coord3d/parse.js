@@ -1077,8 +1077,8 @@ const reCutSymbol = /^[a-z](?:\s+[-−]?\d+\.\d{3,}){3}$/;
 const SYMBOL_FONT = 'abgdezhqiklmnxoprstufjcywABGDEZHQIKLMNXOPRSTUFCYW()+,-./:;<=>[]{|}0123456789\xA2\xB2\xB0\xB1\xB4\xB7', SYMBOL_TEXT = 'αβγδεζηθικλμνξοπρστυφφχψωΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡΣΤΥΦΧΨΩ()+,−./:;<=>[]{|}0123456789′″°±×•';
 const fromSymbolFont = s => /[\uF020-\uF0FF]/.test(s) ? s.replace(/[\uF020-\uF0FF]/g, c => SYMBOL_TEXT[SYMBOL_FONT.indexOf(String.fromCharCode(c.charCodeAt(0) - 0xF000))] ?? c) : s;
 // a line as it is read for a name: the characters of the Symbol font, and a minus sign that was copied as several hyphens with a
-// soft hyphen among them ("E = -\u00AD\u2010563.92") as one
-const reSoftMinus = new RegExp(`[-${MINUS_CLASS}]\\u00AD[-${MINUS_CLASS}]?(?=\\.?\\d)`, 'g');
+// soft hyphen among them ("B3LYP-\u00AD\u2010D3", "E = -\u00AD\u2010563.92") as one
+const reSoftMinus = new RegExp(`[-${MINUS_CLASS}]\\u00AD(?:[-${MINUS_CLASS}]|(?=\\.?\\d))`, 'g');
 const plainLine = raw => { const s = fromSymbolFont(raw); return s.includes('\u00AD') ? s.replace(reSoftMinus, '-') : s; };
 // lines that hold a result or a method and no name: the number of imaginary frequencies ("no imaginary frequency", "νi = -123 cm-1",
 // "ni = 0"), an energy with its index or a part of it ("ESCF = -232.0171 Ha", "Nuclear repulsion energy = 868.2"), a row of a table of charges, a method in parentheses,
