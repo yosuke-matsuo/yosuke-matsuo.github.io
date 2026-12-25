@@ -35,6 +35,8 @@ function same(structure, expected, eps = 1e-9) {
     assert.ok(close(a.x, x, eps) && close(a.y, y, eps) && close(a.zc, z, eps), `coordinates of atom ${i + 1}: ${a.x} ${a.y} ${a.zc}`);
   });
 }
+// the processor time of this process in ms, for the limits of time (other jobs on the machine do not count)
+const cpuMs = () => { const c = process.cpuUsage(); return Math.round((c.user + c.system) / 1000); };
 const one = (text, options) => { const r = parseCoordinates(text, options); assert.equal(r.structures.length, 1, 'one structure'); return Object.assign(r.structures[0], { result: r }); };
 const kinds = r => [...new Set(r.fixes.map(f => f.kind))].sort();
 
@@ -194,7 +196,7 @@ test('other forms: dummy atoms, D, extra columns, MOL atom lines, CRLF, large in
   same(one('    0.0000    0.0000    0.1173 O   0  0  0  0\r\n    0.0000    0.7572   -0.4692 H   0  0  0  0\r\n    0.0000   -0.7572   -0.4692 H   0  0  0  0\r\n'), WATER);
   same(one('0.1D+01 0 0 x'.replace('0.1D+01 0 0 x', 'H 0.1D+01 0.0 0.0\nH 0.0 0.0 0.0')), [['H', 1, 0, 0], ['H', 0, 0, 0]]);
   const big = Array.from({ length: 5000 }, (_, i) => `C ${(i * 1.5).toFixed(4)} 0.0000 0.0000`).join('\n');
-  const t0 = Date.now(), b = one(big); assert.equal(b.atoms.length, 5000); assert.equal(findBonds(b.atoms).bonds.length, 4999); assert.ok(Date.now() - t0 < 5000);
+  const t0 = cpuMs(), b = one(big); assert.equal(b.atoms.length, 5000); assert.equal(findBonds(b.atoms).bonds.length, 4999); assert.ok(cpuMs() - t0 < 5000);
   assert.deepEqual(cleanLine('H −1.0, 2.0;3.0').text, 'H -1.0  2.0 3.0'); assert.equal(readAtom(['H', '1', '1.09', '2', '109.5']).zmatrix, true);
 });
 
@@ -331,10 +333,10 @@ test('parse: many empty lines inside one structure are joined without rebuilding
   // a chain of 800 carbons with an empty line after every row but the first (each join used to rescan all atoms above)
   const lines = [];
   for (let i = 0; i < 800; i++) { lines.push(`C ${(1.5 * i).toFixed(4)} 0.0000 0.0000`); if (i > 0) lines.push(''); }
-  const t = Date.now(), r = parseCoordinates(lines.join('\n'));
+  const t = cpuMs(), r = parseCoordinates(lines.join('\n'));
   assert.equal(r.structures.length, 1);
   assert.equal(r.structures[0].atoms.length, 800);
-  assert.ok(Date.now() - t < 3000, `${Date.now() - t} ms`);
+  assert.ok(cpuMs() - t < 3000, `${cpuMs() - t} ms`);
 });
 
 test('bonds: contacts of group 1 and 2 metals are not bonds, and the metals are cations in the bond orders', () => {
@@ -1318,9 +1320,9 @@ test('PDF copies: digits spaced one by one, running heads at page breaks, contin
   assert.equal(titled.structures.length, 2);
   // a long chain cut by its name repeated at a page break is read without a long wait
   const chain = Array.from({ length: 6000 }, (_, i) => `C ${(i * 1.5).toFixed(4)} 0.0000 0.0000`);
-  let t1 = Date.now();
+  let t1 = cpuMs();
   const long = parseCoordinates(['Chain', ...chain.slice(0, 3000), 'S1', 'Chain', ...chain.slice(3000), 'S2'].join('\n'));
-  assert.deepEqual(long.structures.map(s => s.atoms.length), [6000]); assert.ok(Date.now() - t1 < 3000, `${Date.now() - t1} ms`);
+  assert.deepEqual(long.structures.map(s => s.atoms.length), [6000]); assert.ok(cpuMs() - t1 < 3000, `${cpuMs() - t1} ms`);
   // two structures of the same name with page numbers after each stay two structures
   const pages = parseCoordinates(['Water', ...rowsOf(WATER), 'S1', 'Water', ...rowsOf(WATER), 'S2'].join('\n'));
   assert.deepEqual(pages.structures.map(s => s.atoms.length), [3, 3]);
@@ -1407,11 +1409,11 @@ test('PDF copies: atomic numbers side by side, row numbers, right columns that g
   assert.deepEqual(apart.structures.map(s => s.atoms.length), [3, 3]);
   // a large side-by-side table is read without a long wait (all rows full, and with the left column ending first)
   const big = n => Array.from({ length: n }, (_, i) => `C ${f(i * 1.5)} 0.000000 0.000000 C ${f(i * 1.5)} 9.000000 0.000000`);
-  let t0 = Date.now(); assert.equal(parseCoordinates(big(6000).join('\n'), { columns: 'join' }).structures[0].atoms.length, 12000);
-  assert.ok(Date.now() - t0 < 5000, `${Date.now() - t0} ms`);
-  t0 = Date.now(); const tail = Array.from({ length: 3000 }, (_, i) => `C ${f(i * 1.5)} 20.000000 0.000000`);
+  let t0 = cpuMs(); assert.equal(parseCoordinates(big(6000).join('\n'), { columns: 'join' }).structures[0].atoms.length, 12000);
+  assert.ok(cpuMs() - t0 < 5000, `${cpuMs() - t0} ms`);
+  t0 = cpuMs(); const tail = Array.from({ length: 3000 }, (_, i) => `C ${f(i * 1.5)} 20.000000 0.000000`);
   assert.equal(parseCoordinates([...big(3000), ...tail].join('\n'), { columns: 'join' }).structures[0].atoms.length, 9000);
-  assert.ok(Date.now() - t0 < 10000, `${Date.now() - t0} ms`);
+  assert.ok(cpuMs() - t0 < 10000, `${cpuMs() - t0} ms`);
 });
 
 test('PDF copies (Chrome/PDFium): atomic number on its own line, rows split, the last digit 0 carried to the next line', () => {
@@ -1464,7 +1466,7 @@ test('SI files saved by the owner: running foot at the end, a compound number ov
   const torn = ['Intro', head, 'S', '4', 'Text', head, 'S5', 'Ethane', ...L.slice(0, 3), head, 'S6', ...L.slice(3, 6), head, 'S7', ...L.slice(6), head, 'S8', 'End'].join('\n');
   assert.deepEqual(parseCoordinates(torn).structures.filter(s => s.atoms.length > 2).map(s => s.atoms.length), [8]);
   // many repeated lines are checked in reasonable time
-  const t0 = Date.now(); parseCoordinates('Supporting information\n\n'.repeat(20000) + rows(WATER)); assert.ok(Date.now() - t0 < 3000, `${Date.now() - t0} ms`);
+  const t0 = cpuMs(); parseCoordinates('Supporting information\n\n'.repeat(20000) + rows(WATER)); assert.ok(cpuMs() - t0 < 3000, `${cpuMs() - t0} ms`);
   // a publisher's download line that appears once (a copy of one page break; the comma of the date is read as a space), with or without the page number after it
   for (const stamp of ['Downloaded from pubs. acs. org/ joceah/ article-supplement/ 1234567/ pdf/ jo5c00000_si_001/ by A. Researcher on 13 December 2026',
     'Downloaded via EXAMPLE UNIV on December 13, 2026 at 01:23:45 (UTC).', 'Published on 01 May 2026. Downloaded by Example University on 5/13/2026 9:00:00 AM.'])
@@ -1720,9 +1722,9 @@ test('a table copied one cell per line, row by row, with one or several structur
   // a long table of two structures without names is read in a short time (each cell is looked at a bounded number of times)
   const many = ['Row', 'Symbol', 'X', 'Y', 'Z', 'X', 'Y', 'Z'];
   for (let r = 0; r < 20000; r++) many.push(String(r + 1), 'C', ...[r * 1.5, 0, 0, r * 1.5, 0, 10].map(v => v.toFixed(4)));
-  const t0 = Date.now(), big = parseCoordinates(many.join('\n'));
+  const t0 = cpuMs(), big = parseCoordinates(many.join('\n'));
   assert.deepEqual(big.structures.map(s => s.atoms.length), [20000, 20000]);
-  assert.ok(Date.now() - t0 < 6000, `took ${Date.now() - t0} ms`);
+  assert.ok(cpuMs() - t0 < 6000, `took ${cpuMs() - t0} ms`);
   // row numbers that do not count up, or a coordinate missing in a row, are not read as such a table
   const bad = cells(2).split('\n'); bad[bad.indexOf('2')] = '3';
   assert.ok(!parseCoordinates(bad.join('\n')).fixes.some(x => x.kind === 'valueLines'));
@@ -2261,13 +2263,13 @@ test('review 1.0.0: bond orders', () => {
   // a large structure without hydrogens stops within the time limit
   const sheet = [];
   for (let i = 0; i < 8; i++) for (let j = 0; j < 6; j++) { const x = i * 1.42 * Math.sqrt(3) + (j % 2) * 1.42 * Math.sqrt(3) / 2, y = j * 1.5 * 1.42; sheet.push(['C', x, y, 0], ['C', x, y + 1.42, 0]); }
-  const t0 = Date.now(), big = bo(rows(sheet)).b;
-  assert.equal(big.reason, 'tooComplex'); assert.ok(Date.now() - t0 < 5000);
+  const t0 = cpuMs(), big = bo(rows(sheet)).b;
+  assert.equal(big.reason, 'tooComplex'); assert.ok(cpuMs() - t0 < 5000);
   // a neutral molecule beside another: the charged states of the large one are not tried (Codex review of PR 223)
   const D = fs.readFileSync(path.join(root, 'coord3d', 'structures', 'davidiin.js'), 'utf8').replace(/^[\s\S]*?`|`[\s\S]*$/g, '');
   const dav = parseCoordinates(D).structures[0].atoms.map(a => [a.sym, a.x, a.y, a.zc]);
-  const t1 = Date.now(), pair = bo(rows([...dav, ...WATER.map(([e, x, y, z]) => [e, x + 100, y, z])], v => String(v))).b;
-  assert.equal(pair.ok, true); assert.ok(Date.now() - t1 < 1000);
+  const t1 = cpuMs(), pair = bo(rows([...dav, ...WATER.map(([e, x, y, z]) => [e, x + 100, y, z])], v => String(v))).b;
+  assert.equal(pair.ok, true); assert.ok(cpuMs() - t1 < 1000);
 });
 
 test('review 1.0.0: bonds of a MOL file that are equivalent to the inferred ones', () => {
@@ -2768,8 +2770,8 @@ test('minus signs set apart from their numbers: left at the end of a line, or lo
   // numbers with different numbers of decimals are not cut
   assert.ok(!parseCoordinates(`${head} C 1.21.3 0.5 O 0.2531.2 2.1 H 1.10.4 0.33 C 2.20.1 1.0`).fixes.some(f => f.kind === 'minusLost'));
   // a long run of digits and points (text extracted from a PDF) is passed over quickly
-  const t0 = Date.now(); parseCoordinates(`C ${'12.'.repeat(40)}x ${'1.2'.repeat(3)} O0.1.2.3.4.5.6.7.8.9.0.1.2.3.4.5.6.7.8.9.0.1.2.3.4.5x ${'0.123456'.repeat(5)}`);
-  assert.ok(Date.now() - t0 < 1000);
+  const t0 = cpuMs(); parseCoordinates(`C ${'12.'.repeat(40)}x ${'1.2'.repeat(3)} O0.1.2.3.4.5.6.7.8.9.0.1.2.3.4.5.6.7.8.9.0.1.2.3.4.5x ${'0.123456'.repeat(5)}`);
+  assert.ok(cpuMs() - t0 < 1000);
 });
 
 test('a lanthanide is drawn in contact with the atoms coordinated to it, not with the atoms behind them', () => {
@@ -3358,8 +3360,8 @@ test('a list on every other line stays whole when a table whose line breaks were
 test('lines of many whole numbers next to a table whose line breaks were lost are read in a moment', () => {
   const run = flowRows(false).map(r => r.join(' ')).join(' ');
   const wide = ['1 6', 'C'].map(h => `${h} ${Array.from({ length: 24 }, (_, i) => 1000000 + i).join(' ')} 0.5 end`).join('\n');
-  const t = Date.now(), r = parseCoordinates(`${wide}\n\nEtOH\n${run}\n`);
-  assert.ok(Date.now() - t < 3000, `${Date.now() - t} ms`);
+  const t = cpuMs(), r = parseCoordinates(`${wide}\n\nEtOH\n${run}\n`);
+  assert.ok(cpuMs() - t < 3000, `${cpuMs() - t} ms`);
   assert.equal(r.structures.at(-1).atoms.length, 9);
 });
 
@@ -3560,8 +3562,8 @@ test('the symbols one per line, then x, y and z of each atom on one line', () =>
 
 test('many atoms on top of each other are checked in a short time', () => {
   const atoms = []; for (let k = 0; k < 6; k++) atoms.push(...alkane(16, [0.12 * k, 0.1 * k, 0.05 * k]));
-  const t = Date.now(), r = parseCoordinates(`mixed\n${atoms.map(line6).join('\n')}`); r.structures.forEach(s => analyze(s));
-  assert.equal(r.structures.reduce((n, s) => n + s.atoms.length, 0), 300); assert.ok(Date.now() - t < 20000);
+  const t = cpuMs(), r = parseCoordinates(`mixed\n${atoms.map(line6).join('\n')}`); r.structures.forEach(s => analyze(s));
+  assert.equal(r.structures.reduce((n, s) => n + s.atoms.length, 0), 300); assert.ok(cpuMs() - t < 20000);
 });
 
 test('structures of the same atoms with only page numbers between them, on top of each other, are separate', () => {
@@ -3812,4 +3814,53 @@ test('two tables side by side under one line with both names and multiplicities,
   assert.deepEqual(sizes(two), [['[(L)X]2 (UKS), multiplicity 3', 38], ['[(L)X]2 (UKS), multiplicity 1', 38]]);
   // one table under a line with one state is read as before
   const one = parseCoordinates(['TS1 | multiplicity 3 (UKS)', ...A.map(row)].join('\n')); assert.deepEqual(sizes(one), [['TS1 (UKS)', 38]]); assert.ok(!one.fixes.some(x => x.kind === 'pairedTables'));
+});
+
+test('lines of results and methods over the rows are not names; the name or number above them is', () => {
+  const A = alkane(6), row = a => line6(a), rows = A.map(row), names = text => parseCoordinates(text).structures.map(s => s.name);
+  const SCF = ['SCF Done: E(RwB97XD) = -2040.60093966 A.U.', 'Sum of electronic and thermal Free Energies = -2039.896292 A.U.'];
+  // two structures one after the other stay two, each under its own name
+  assert.deepEqual(names(['INT1', ...SCF, 'no imaginary frequency', ...rows, 'TS1', ...SCF, 'νi = –123.18 cm-1', ...rows].join('\n')), ['INT1', 'TS1']);
+  assert.deepEqual(names(['Int 1', 'ni = 0', ...rows, 'TS2', 'ni = 1', ...rows].join('\n')), ['Int 1', 'TS2']);
+  assert.deepEqual(names(['Table S5. Coordinates of [15]+', '(LANL2DZ/CAM-B3LYP).', ...rows].join('\n')), ['Table S5. Coordinates of [15]+']);
+  // the number before the first symbol, under a heading of columns and after the parts of an energy
+  const num = n => [`${n} ${rows[0]}`, ...rows.slice(1), 'Coulomb energy = 1243.576182', 'Nuclear repulsion energy = 868.227414'];
+  assert.deepEqual(names(['No. Cartesian coordinates, energies', ...num(1), ...num(2)].join('\n')), ['1', '2']);
+  // a number alone over energies, in a text whose pages are S20, S21 ...
+  const energy = ['M06-2x/BSI SCF energy: -3022.135263a.u.', 'M06-2x/BSII free energy in solution: -3022.549138a.u.'];
+  assert.deepEqual(names(['S20', 'Bu3P', ...energy, ...rows, 'S21', '1', ...energy, ...rows, 'S22', '2', ...energy, ...rows].join('\n')), ['Bu3P', '1', '2']);
+  assert.deepEqual(names(['12', 'Bu3P', ...energy, ...rows, '13', ...energy, ...rows].join('\n')), ['Bu3P', '']);
+  // the number of the atoms over the energies stays their number, and the name stands before the method
+  assert.deepEqual(names(['S20', 'S21', 'S22', '20', 'Structure C E(RB3LYP) = -1858.44645747 Is +20.5 kcal/mol above baseline', ...rows].join('\n')), ['Structure C']);
+  assert.deepEqual(names(['TS1', 'E(scf) = -4088.17 a.u.', '\uF06Emin = -179.98 cm-1', ...rows].join('\n')), ['TS1']);
+  // (one of the 20 rows cannot be read: the number is not taken for a name, and the missing row is reported)
+  const lost = parseCoordinates(['S20', 'S21', 'S22', '20', 'SCF energy: -1858.446457 a.u.', ...rows.slice(0, 19), '?? 1.2'].join('\n'));
+  assert.deepEqual(lost.structures.map(s => [s.name, s.atoms.length, s.declared]), [['', 19, 20]]);
+  // the number of repeating units and a vibrational level are names, a method before the energy is not
+  for (const n of ['n = 5', 'v = 1']) assert.deepEqual(names([n, ...rows].join('\n')), [n]);
+  assert.deepEqual(names(['TS2', 'B3LYP/6-31G(d) E(RB3LYP) = -40.5', ...rows].join('\n')), ['TS2']);
+  // XYZ blocks on pages S20, S21 ...: a number that does not agree with the rows is reported, and is no name (also a smaller one)
+  const block = (n, i) => [`S${20 + i}`, String(n), `SCF energy: -${100 + i}.123456`, ...rows];
+  for (const n of [17, 23]) assert.deepEqual(parseCoordinates([20, 20, n, 20].flatMap(block).join('\n')).structures.map(s => [s.name, s.declared]), [['', 20], ['', 20], ['', n], ['', 20]]);
+  // (also when one number of two agrees)
+  for (const [m, n] of [[20, 17], [17, 20]]) assert.deepEqual(parseCoordinates([...block(m, 0), ...block(n, 1), 'S22'].join('\n')).structures.map(s => [s.name, s.declared]), [['', m], ['', n]]);
+  // "TS2/3" is the name of a transition state, "M06/def2-TZVP/SMD" a method
+  assert.deepEqual(names(['TS2/3', ...rows, 'Table 1', 'M06/def2-TZVP/SMD', ...rows].join('\n')), ['TS2/3', 'Table 1']);
+  // a long path over the rows is read at once
+  const start = cpuMs(); parseCoordinates([`${'calculation/'.repeat(12)}ts1.log`, ...rows].join('\n')); assert.ok(cpuMs() - start < 2000);
+  // energies with an index; a charge, a number or a note in parentheses under the name
+  assert.deepEqual(names(['Water', 'E0 = -188.514763', 'H (298 K) = -188.511201', ...rows, '[2]2–', '(including dummy atoms)', 'ESCF = –748.1310879 Ha', 'νmin = 36.45 cm–1', ...rows].join('\n')), ['Water', '[2]2– (including dummy atoms)']);
+  assert.deepEqual(names(["[3'-Cr2]", '2–', 'ESCF = –3516.3577171 Ha', ...rows, 'Indol-11-one', '(2)', 'E0 = -722.494471', ...rows].join('\n')), ["[3'-Cr2] 2–", 'Indol-11-one (2)']);
+  // letters of the Symbol font, with the formula above
+  assert.deepEqual(names(['Ac(L)+', ' \uF044(\uF064\uF06C\uF064)(\uF064\uF06C\uF064)', ...rows].join('\n')), ['Ac(L)+ Δ(δλδ)(δλδ)']);
+  assert.deepEqual(names(['Compound I3', '-', 'in dichloromethane solution', 'Cartesian Coordinates', ...rows].join('\n')), ['Compound I3- in dichloromethane solution']);
+});
+
+test('a row of a table of charges and the rest of a reference are not atoms', () => {
+  const A = alkane(6), rows = A.map(a => line6(a));
+  for (const text of [['Atom 1a 1b 1c', 'OTHF -0.57 -0.58 -0.57', 'Cl -0.44 -0.43 -0.44'], ['Co(d) 0.25 0.32 0.33', 'Co(e) 0.40 0.56 0.56', 'As -0.13 -0.16 -0.15'], ['14. (a) A. D. Becke, J. Chem. Phys., 1993, 98, 5648; (b) C. Lee, Phys. Rev.', 'B, 1988, 37, 785.']]) {
+    const r = parseCoordinates([...text, '7', 'Hexane', ...rows].join('\n')); assert.deepEqual(sizes(r), [['Hexane', 20]]); same(r.structures[0], A);
+  }
+  // an ion with two decimals beside a formula is kept
+  assert.equal(parseCoordinates('Chloride\nCl 0.10 0.20 0.30').structures.length, 1);
 });
