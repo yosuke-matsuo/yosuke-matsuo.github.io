@@ -3860,3 +3860,79 @@ test('a row of a table of charges and the rest of a reference are not atoms', ()
   // an ion with two decimals beside a formula is kept
   assert.equal(parseCoordinates('Chloride\nCl 0.10 0.20 0.30').structures.length, 1);
 });
+
+test('a block of a file format in a pasted text does not hide the plain tables around it', () => {
+  const A = alkane(3), B = alkane(2, [0.4, 0.2, 0.1]), before = ['Optimized geometries', '', 'Propane', ...A.map(a => line6(a)), ''], after = ['', 'Ethane', ...B.map(a => line6(a))];
+  const mol = ['CO', '  made up', '', '  2  1  0  0  0  0  0  0  0  0999 V2000', '    0.0000    0.0000    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0', '    1.1300    0.0000    0.0000 O   0  0  0  0  0  0  0  0  0  0  0  0', '  1  2  3  0', 'M  END'];
+  const blocks = {
+    PDB: ['HETATM    1  C1  UNL A   1       0.000   0.000   0.000  1.00  0.00           C', 'HETATM    2  O1  UNL A   1       1.130   0.000   0.000  1.00  0.00           O', 'END'],
+    'MOL/SDF': mol,
+    MOL2: ['@<TRIPOS>MOLECULE', 'CO', ' 2 1 1', 'SMALL', 'NO_CHARGES', '', '@<TRIPOS>ATOM', ' 1 C1 0.0000 0.0000 0.0000 C.1 1 UNL 0.0', ' 2 O1 1.1300 0.0000 0.0000 O.2 1 UNL 0.0', '@<TRIPOS>BOND', ' 1 1 2 3'],
+    Molden: ['[Molden Format]', '[Atoms] Angs', 'C 1 6 0.0000 0.0000 0.0000', 'O 2 8 1.1300 0.0000 0.0000'],
+    CIF: ['data_CO', '_cell_length_a 10.0', '_cell_length_b 10.0', '_cell_length_c 10.0', '_cell_angle_alpha 90', '_cell_angle_beta 90', '_cell_angle_gamma 90', 'loop_', '_atom_site_label', '_atom_site_fract_x', '_atom_site_fract_y', '_atom_site_fract_z', 'C1 0.0 0.0 0.0', 'O1 0.113 0.0 0.0']
+  };
+  for (const [format, block] of Object.entries(blocks)) {
+    const r = parseCoordinates([...before, ...block, ...after].join('\n')), at = r.structures.map(s => s.atoms.map(a => a.sym).join('')).indexOf('CO');
+    assert.equal(r.structures.length, 3, format); assert.equal(at, 1, format); assert.equal(r.unread.length, 0, format);
+    assert.deepEqual([r.structures[0].name, r.structures[2].name], ['Propane', 'Ethane'], format); same(r.structures[0], A); same(r.structures[2], B);
+    assert.equal(r.structures[2].from, before.length + block.length + 3, format); assert.equal(r.structures[2].atoms[0].line, before.length + block.length + 3, format);
+    assert.ok(r.notices.some(x => x.kind === 'format' && x.format === format));
+    // (the same block alone, and in a file named after its format, is read as before)
+    assert.deepEqual(parseCoordinates(block.join('\n')).structures.map(s => s.atoms.map(a => a.sym).join('')), ['CO'], format);
+  }
+  assert.equal(parseCoordinates(['=== a.pdb ===', ...before, ...blocks.PDB, ...after].join('\n')).structures.length, 1);
+  // the notices of the block point to its structure
+  const flat = parseCoordinates([...before, ...mol.slice(0, 3), '  3  2' + mol[3].slice(6), ...mol.slice(4, 6), '    2.2600    0.0000    0.0000 O   0  0', '  1  2  2  0', '  1  3  2  0', 'M  END', ...after].join('\n'));
+  assert.deepEqual(flat.notices.filter(x => x.kind === 'flat').map(x => x.structure), [1]);
+});
+
+test('MOL blocks copied from a PDF: names over the counts line, page lines inside, spaces lost', () => {
+  const block = (name, more = []) => [name, '3 2 0 0 0 0 0 0 0 0999 V2000', '0.0000 0.0000 0.1173 O 0 0 0 0 0 0 0 0 0 0 0 0', '0.0000 0.7572 -0.4692 H 0 0 0 0 0 0 0 0 0 0 0 0', ...more, '0.0000 -0.7572 -0.4692 H 0 0 0 0 0 0 0 0 0 0 0 0', '1 2 1 0 0 0 0', '1 3 1 0 0 0 0', 'M END'];
+  const text = ['S0. Geometries of the compounds', 'Curcuminoids', ...block('1A: water S0', ['Supplementary Information (SI) for a journal.', 'S2']), ...block('1B: water S1'), '', ...block('1C: water', ['']).map(l => ` ${' '.repeat(6)}${l}`)];
+  const r = parseCoordinates(text.join('\n'));
+  assert.deepEqual(r.structures.map(s => [s.name.trim(), s.atoms.length, s.declared]), [['1A: water S0', 3, 3], ['1B: water S1', 3, 3], ['1C: water', 3, 3]]); assert.equal(r.unread.length, 0);
+  for (const s of r.structures) assert.deepEqual([s.input.unchecked, s.input.bonds.map(b => b.slice(0, 2).join('-'))], [false, ['0-1', '0-2']]);
+});
+
+test('two tables side by side end where the next structure starts', () => {
+  const A = alkane(6, [5, 5, 5]), B = alkane(3), C = alkane(2, [-3, 2, 1]), row = a => line6(a), head = 'Hexane | multiplicity 3 (UKS) Propane | multiplicity 1 (RKS)';
+  const rows = A.map((a, i) => [a, B[i]].filter(Boolean).map(row).join(' '));
+  for (const [gap, last] of [[['', '8', ''], ['', 8]], [[''], ['', 8]], [['12'], ['', 8]], [['', 'Ethane'], ['Ethane', 8]]]) {
+    const r = parseCoordinates([head, ...rows, ...gap, ...C.map(row)].join('\n'));
+    assert.deepEqual(sizes(r), [['Hexane (UKS)', 20], ['Propane (RKS)', 11], last]); [A, B, C].forEach((x, i) => same(r.structures[i], x));
+  }
+  // rows of the longer table after an empty line, a page number or an empty line after every row are still its rows
+  for (const lines of [[...rows.slice(0, 14), '', ...rows.slice(14)], [...rows.slice(0, 14), '99', ...rows.slice(14)], rows.flatMap(x => [x, ''])]) {
+    const r = parseCoordinates([head, ...lines].join('\n')); assert.deepEqual(sizes(r), [['Hexane (UKS)', 20], ['Propane (RKS)', 11]]); same(r.structures[0], A);
+  }
+});
+
+test('tables of distances, states, compounds and vectors are not atoms', () => {
+  const none = { bonds: ['Selected distances', 'C-C 1.540 1.532 1.528', 'C-N 1.470 1.465 1.461', 'O-H 0.960 0.965 0.962'], bonds2: ['Fe-N 2.012 2.034 2.021', 'C-O 1.230 1.241 1.238'], states: ['S1 3.4512 359.25 0.1234', 'S2 3.8921 318.55 0.0021', 'S3 4.1203 300.91 0.4512'], states2: ['T1 2.1012 0.0000 0.0012', 'S1 3.4512 0.1234 0.0020', 'S2 3.8921 0.0021 0.0011'],
+    spin: ['Table S6. Spin densities', 'Fe 3.812 3.901 3.855', 'O 0.412 0.398 0.405'], roman: ['I 0.00 0.00 0.00', 'II 12.34 11.98 13.02', 'IV 22.10 21.50 23.75', 'V 3.21 3.05 4.10'], lattice: ['a 10.1234 0.0000 0.0000', 'b 0.0000 11.2345 0.0000', 'c 0.0000 0.0000 12.3456'], matrix: ['X 0.9000 0.1000 0.0000', 'Y -0.1000 0.9000 0.0000', 'Z 0.0000 0.0000 1.0000'] };
+  for (const [k, lines] of Object.entries(none)) assert.equal(parseCoordinates(lines.join('\n')).structures.length, 0, k);
+  // S8, the last two S of a table after a page break, and carbons and nitrogens with an atom type of Amber
+  const ring = Array.from({ length: 8 }, (_, k) => `S${k + 1} ${(2.35 * Math.cos(k * Math.PI / 4)).toFixed(4)} ${(2.35 * Math.sin(k * Math.PI / 4)).toFixed(4)} ${k % 2 ? '-0.5000' : '0.5000'}`);
+  assert.deepEqual(sizes(parseCoordinates(ring.join('\n'))), [['', 8]]);
+  assert.deepEqual(sizes(parseCoordinates(['C1 0.0000 0.0000 0.0000', 'C2 1.5000 0.0000 0.0000', '', 'S15', '', 'S1 -0.9000 1.5600 0.0000', 'S2 2.4000 -1.5600 0.0000'].join('\n'))), [['', 4]]);
+  assert.deepEqual(parseCoordinates('C-C 0.0000 0.0000 0.0000\nO-O 1.2000 0.0000 0.0000\nN-N -0.7000 1.1500 0.0000').structures[0].atoms.map(a => a.sym), ['C', 'O', 'N']);
+});
+
+test('a column of masses, and the number of the atom after its atomic number', () => {
+  const want = [['O', 0, 0, 0.1173], ['H', 0, 0.7572, -0.4692], ['H', 0, -0.7572, -0.4692]], xyz = want.map(a => a.slice(1).map(v => v.toFixed(6)).join(' ')), mass = ['15.9949', '1.0078', '1.0078'];
+  const texts = [xyz.map((v, k) => `${want[k][0]} ${mass[k]} ${v}`), xyz.map((v, k) => `${k + 1} ${want[k][0]} ${mass[k]} ${v}`), [0, 1].map(k => `${want[k][0]} ${mass[k]} ${xyz[k]}`).concat('S12', `H 1.0078 ${xyz[2]}`), xyz.map((v, k) => `${[8, 1, 1][k]} ${k + 1} ${v}`)];
+  for (const t of texts) { const r = parseCoordinates(t.join('\n')); assert.equal(r.structures.length, 1, t[0]); assert.deepEqual(r.structures[0].atoms.map(a => [a.sym, a.x, a.y, a.zc]), want, t[0]); }
+  // values that are not all masses are coordinates with one more column, and "number, atomic number" stays as it is
+  assert.deepEqual(parseCoordinates('C 12.0110 0.0000 0.0000 0.1000\nC 13.4110 0.0000 0.0000 0.1000\nH 14.0000 0.5000 0.9000 0.1000').structures[0].atoms.map(a => a.x), [12.011, 13.411, 14]);
+  assert.deepEqual(parseCoordinates('1 6 0.0000 0.0000 0.0000\n2 7 1.1600 0.0000 0.0000\n3 8 2.3000 0.3000 0.0000').structures[0].atoms.map(a => a.sym), ['C', 'N', 'O']);
+});
+
+test('headings of program output, "Total charge" and names with a note side by side', () => {
+  const rows = ['O 0.000000 0.000000 0.117300', 'H 0.000000 0.757200 -0.469200', 'H 0.000000 -0.757200 -0.469200'], first = text => { const s = parseCoordinates(text).structures[0]; return [s.name, s.charge ?? null, s.mult ?? null]; };
+  for (const h of ['ATOMIC COORDINATES', 'Output coordinates in angstroms (scale by 1.889725989 to convert to a.u.)', 'Standard Nuclear Orientation (Angstroms)\n    I     Atom           X                Y                Z']) assert.deepEqual(first([h, ...rows].join('\n')), ['', null, null], h);
+  assert.deepEqual(first(['Water', 'Geometry (in Angstrom), charge = 0, multiplicity = 1:', ...rows].join('\n')), ['Water', 0, 1]);
+  assert.deepEqual(first(['Total charge: -2, spin multiplicity: 3', ...rows].join('\n')), ['', -2, 3]); assert.deepEqual(first(['TS1, total charge +1, multiplicity 2', ...rows].join('\n')), ['TS1', 1, 2]);
+  const A = alkane(4), B = alkane(4, [0.3, 0.2, 0.4]), v = a => a.slice(1).map(x => x.toFixed(5)).join(' ');
+  const r = parseCoordinates(['Table S1. Coordinates', 'atom', 'x y z x y z', 'M-1 (anti-trans-1) M-2 (syn-trans-1)', ...A.map((a, i) => `${a[0]}${i + 1} ${v(a)} ${v(B[i])}`)].join('\n'));
+  assert.deepEqual(sizes(r), [['M-1 (anti-trans-1)', 14], ['M-2 (syn-trans-1)', 14]]);
+});

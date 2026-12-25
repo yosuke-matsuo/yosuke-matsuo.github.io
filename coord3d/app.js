@@ -692,14 +692,19 @@ function select(i) {
 }
 
 // ---- reading ----
-// The structure shown stays selected when the input is read again: the one with the same name and elements, or the one
-// at the same place with the same elements. Returns false when a structure other than the first was shown and is not
+// The structure shown, and the one compared with it, stay selected when the input is read again: the one with the same name and
+// elements, or the one at the same place with the same elements. Returns false when a structure other than the first was shown and is not
 // found again (the first is then shown).
 const elementsOf = s => s.atoms.map(a => a.sym).join(' ');
+const placeOf = (s, at) => {
+  if (!s) return -1;
+  const same = result.structures.map((x, k) => k).filter(k => result.structures[k].name === s.name && elementsOf(result.structures[k]) === elementsOf(s));
+  return same.length === 1 ? same[0] : result.structures[at] && elementsOf(result.structures[at]) === elementsOf(s) ? at : -1;
+};
 function read() {
   clearTimeout(timer); pending = false;
   const text = $('paste').value, lost = edited; edited = false;
-  const before = result.structures[current], was = current;
+  const before = result.structures[current], was = current, other = result.structures[compareWith];
   // the note on a structure of a paper applies only while its text is in the box
   if (text !== sharedText) $('sharedNote').hidden = true;
   // an error in reading leaves no structure (not the structures read before, which could then be saved as this input's)
@@ -710,13 +715,9 @@ function read() {
   analyses = result.structures.map(analyze); perceptions = [];
   names = result.structures.map((s, i) => s.name || t.unnamed(i + 1));
   charges = result.structures.map(s => s.charge ?? 0); mults = result.structures.map(s => s.mult ?? 1);
-  let keep = 0;
-  if (before) {
-    const same = result.structures.map((x, k) => k).filter(k => result.structures[k].name === before.name && elementsOf(result.structures[k]) === elementsOf(before));
-    keep = same.length === 1 ? same[0] : result.structures[was] && elementsOf(result.structures[was]) === elementsOf(before) ? was : 0;
-  }
+  const keep = Math.max(0, placeOf(before, was));
+  compareWith = placeOf(other, compareWith); if (compareWith === keep) compareWith = -1;
   current = keep; picked = [];
-  if (compareWith >= result.structures.length || compareWith === keep) compareWith = -1;
   const any = result.structures.length > 0, typed = text.trim() !== '';
   $('results').hidden = !typed;
   for (const id of ['structures', 'save', 'quickSave']) $(id).hidden = !any;
