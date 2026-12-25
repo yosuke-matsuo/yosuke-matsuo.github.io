@@ -4205,3 +4205,11 @@ test('a single atom next to a whole molecule, damaged rows that begin with a num
   const diatomics = parseCoordinates('Cartesian coordinates (Bohr)\n\nH2\nH 0 0 0.7\nH 0 0 -0.7\n\nN2\nN 0 0 1.037\nN 0 0 -1.037\n\nCO\nC 0 0 0\nO 0 0 2.132\n\nLiH\nLi 0 0 0\nH 0 0 3.015\n');
   assert.deepEqual(diatomics.structures.map(s => s.unit), ['bohr', 'bohr', 'bohr', 'bohr']);
 });
+
+test('units: the Bohr radius a0 after a coordinate word or an axis', () => {
+  const rows = 'O 0.000000 0.000000 0.222591\nH 0.000000 1.427600 -0.890365\nH 0.000000 -1.427600 -0.890365';
+  for (const [head, unit] of [['Cartesian coordinates (a0)', 'bohr'], ['Coordinates (a₀)', 'bohr'], ['Atom x/a0 y/a0 z/a0', 'bohr'], ['Atom X (a0) Y (a0) Z (a0)', 'bohr'], ['Coordinates (A0)', 'angstrom'], ['Coordinates of a0', 'angstrom'], ['Structure a0', 'angstrom']]) {
+    const r = parseCoordinates(`${head}\n${rows}`); assert.deepEqual(r.structures.map(s => [s.unit, s.unitStated]), [[unit, unit === 'bohr']], head);
+  }
+  assert.equal(plainTitle('Water, coordinates (a0)', 'angstrom'), 'Water, coordinates'); assert.equal(plainTitle('Water a0', 'angstrom'), 'Water a0');
+});
