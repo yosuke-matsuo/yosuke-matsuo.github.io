@@ -985,7 +985,9 @@ function toXML(block,info,methyl=false,groups=[],plain=[],bold=[],persp=[],labs=
   // the arcs between two atoms: curves on the page, in pieces of at most 60 degrees (handle, point, handle for every point)
   arcs.forEach(([i,j,sweep,tail],no)=>{const [ax,ay]=P(atoms[i]),[bx,by]=P(atoms[j]);
     // (a hydrogen bond: a dashed line that ends beside the letters)
-    if(sweep==='hbond'){const x=ax+7.2*tail[0],y=ay+9*tail[1],l=Math.hypot(bx-x,by-y);if(l<13)return;const u=(bx-x)/l,v=(by-y)/l;extra+='<graphic id="'+(420000+no)+'" BoundingBox="'+[x+u*5,y+v*5,bx-u*5.2,by-v*5.2].map(q=>q.toFixed(3)).join(' ')+'" LineType="Dashed" GraphicType="Line"/>\n';return}
+    if(sweep==='hbond'){
+      // (from the side where the label now has its H, which turns with the structure)
+      const side=(tail[0]||tail[1])&&atoms[i].h&&(xml.split('<n id="'+(10+i)+'" ')[1]||'').match(/^[^>]*LabelDisplay="(\w+)"/)?.[1],[hx,hy]=side==='Right'?[-1,0]:side==='Left'?[1,0]:side==='Above'?[0,-1]:side==='Below'?[0,1]:tail,x=ax+7.2*hx,y=ay+9*hy,l=Math.hypot(bx-x,by-y);if(l<13)return;const u=(bx-x)/l,v=(by-y)/l;extra+='<graphic id="'+(420000+no)+'" BoundingBox="'+[x+u*5,y+v*5,bx-u*5.2,by-v*5.2].map(q=>q.toFixed(3)).join(' ')+'" LineType="Dashed" GraphicType="Line"/>\n';return}
     // (the rest of a bond beyond the wavy line drawn on it)
     if(sweep==='tail'){const l=Math.hypot(ax-bx,ay-by)||1,u=(ax-bx)/l,v=(ay-by)/l,e=Math.max(9.5,14.4*tail+2.5);extra+='<graphic id="'+(420000+no)+'" BoundingBox="'+[ax+u*5.4,ay+v*5.4,ax+u*e,ay+v*e].map(q=>q.toFixed(3)).join(' ')+'" GraphicType="Line"/>\n';return}
     const round=(id,ax,ay,bx,by,sweep,dash)=>{const k=1/Math.tan(sweep/2)/2,cx=(ax+bx)/2-(by-ay)*k,cy=(ay+by)/2+(bx-ax)*k,n=Math.max(1,Math.ceil(Math.abs(sweep)/(Math.PI/3))),h=4/3*Math.tan(sweep/n/4),out=[];
