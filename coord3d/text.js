@@ -11,7 +11,7 @@ export const strings = {
  ja: {
   title: 'Coord3D（分子座標の3D表示・変換ツール）', brandSub: '（分子座標の3D表示・変換ツール）', toolsPage: 'ツール', skip: '本文へ移動', languageLabel: '言語',
   metaDescription: '論文の補足資料（SI、Supporting Information など）からコピーした分子の直交座標や、XYZ・Gaussian の出力・MOL・PDB・CIF などのファイルを3Dで表示し、XYZ・PDB・MOL・SDF・MOL2・Gaussian 入力・ORCA 入力・CSV・画像に変換して保存するブラウザー用ツール。',
-  intro: '論文の補足資料（SI。Supporting / Supplementary Information、Supplementary Material など）の座標を貼り付けて、分子を3D表示・保存できます。PDFからのコピーで崩れた改行やマイナス記号を補正し、混ざったページ番号や横に並んだ座標の表も読み取ります。',
+  intro: '論文の補足資料（SI、Supporting Information や Supplementary Material など）の座標を貼り付けて、分子を3D表示・保存できます。PDFからのコピーで崩れた改行やマイナス記号を補正し、混ざったページ番号や横に並んだ座標の表も読み取ります。',
   lead: '保存する前に、原子数・単位・読み取り結果を確認してください。',
   privacy: '処理はすべてブラウザー内で行い、貼り付けた内容や開いたファイルはどこにも送信しません。',
   pasteLabel: '座標', taskLine: '座標を貼り付けるか、ファイルをドロップしてください。', formatsLink: '対応形式と読み取り方', pastePlaceholder: 'SI の座標を貼り付けてください。\n\n例：\nC   -0.7560   0.0000   0.0000\nC    0.7560   0.0000   0.0000\nH   -1.1404   1.0164   0.0000\n…',
