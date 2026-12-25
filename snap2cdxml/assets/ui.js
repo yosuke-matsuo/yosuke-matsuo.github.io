@@ -437,13 +437,18 @@ function joinRows(got){
     const sx=Math.sign(b.at[0]-a.at[0])||1,sy=Math.sign(b.at[1]-a.at[1])||1,fx=8+(p.w+q.w)/2-Math.abs(q.x-p.x),fy=8+(p.h+q.h)/2-Math.abs(q.y-p.y);
     if(gx>=0&&gx>=gy&&fx>0){q.dx+=sx*fx;q.x+=sx*fx}else if(gy>=0&&gy>gx&&fy>0){q.dy+=sy*fy;q.y+=sy*fy}}
   const left=Math.min(...place.map(p=>p.x-p.w/2)),top=Math.min(...place.map(p=>p.y-p.h/2));for(const p of place){p.dx+=40-left;p.dy+=40-top}
+  // (one table of colours for all: each colour of a later molecule is looked up in it or added to it. 0 and 1 are not in the table)
+  const root=doc[0].documentElement,table=()=>root.querySelector('colortable'),rgb=c=>['r','g','b'].map(k=>c.getAttribute(k)).join();
+  doc.forEach((d,i)=>{const own=i?d.querySelector('colortable'):null;if(!own)return;if(!table())root.insertBefore(doc[0].importNode(own,true),root.querySelector('fonttable'));
+    const at=[...own.children].map(c=>{let k=[...table().children].findIndex(q=>rgb(q)===rgb(c));if(k<0){k=table().children.length;table().appendChild(doc[0].importNode(c,true))}return k+2});
+    for(const e of d.querySelectorAll('page [color]')){const v=+e.getAttribute('color');if(v>1&&at[v-2])e.setAttribute('color',at[v-2])}});
   const points=['p','BoundingBox','Center3D','MajorAxisEnd3D','MinorAxisEnd3D','CurvePoints'],ids=['id','B','E','object','Attachments','BracketedObjectIDs','GraphicID','BondID','InnerAtomID'],page=doc[0].querySelector('page');
   doc.forEach((d,i)=>{const p=place[i],more=i*1000000;for(const e of d.querySelectorAll('page *')){
       for(const n of points)if(e.hasAttribute(n)){const v=e.getAttribute(n).trim().split(/\s+/).map(Number),z=/3D$/.test(n)?3:2;e.setAttribute(n,v.map((t,j)=>(j%z===0?t+p.dx:j%z===1?t+p.dy:t).toFixed(3)).join(' '))}
       if(more)for(const n of ids)if(e.hasAttribute(n))e.setAttribute(n,e.getAttribute(n).trim().split(/\s+/).map(t=>+t+more).join(' '))}
     if(i)for(const e of [...d.querySelector('page').childNodes])page.appendChild(doc[0].importNode(e,true))});
   const body=new XMLSerializer().serializeToString(doc[0].documentElement),head=got[0].r.cdxml.slice(0,got[0].r.cdxml.indexOf('<CDXML')),cdxml=head+body+'\n',svg=acsPreview(cdxml),R=got.map(g=>g.r);
-  return {cdxml,svg,smiles:R.map(r=>r.smiles.split(' ')[0]).join('.'),molExport:joinMol(R.map(r=>r.molExport),place),core:R.map(r=>r.core).join('.'),hcl:0,style:{},poses:[],mode:4,offset:0,traced:R.every(r=>r.traced==='regular')?'regular':'pose',asBuilt:true,joint:R,kept:R.flatMap(r=>r.kept||[]),plainN:R.some(r=>r.plainN),unclear:R.some(r=>r.unclear),noEZ:R.some(r=>r.noEZ),openStereo:R.some(r=>r.openStereo),
+  return {cdxml,svg,smiles:R.map(r=>r.smiles.split(' ')[0]).join('.'),molExport:joinMol(R.map(r=>r.molExport),place),core:R.map(r=>r.core).join('.'),hcl:0,style:{perspWarn:R.some(r=>r.style?.plain?.length||r.mode===4&&r.style?.perspWarn)},poses:[],mode:4,offset:0,traced:R.every(r=>r.traced==='regular')?'regular':'pose',asBuilt:true,joint:R,kept:R.flatMap(r=>r.kept||[]),plainN:R.some(r=>r.plainN),unclear:R.some(r=>r.unclear),noEZ:R.some(r=>r.noEZ),openStereo:R.some(r=>r.openStereo),
     open:{guess:R.reduce((n,r)=>n+(r.open?.guess||0),0),undrawn:0,dbl:0},rd:R[0].rd,block:'',note:''}}
 // The MOL files of several molecules as one (V2000 with plain atom lists and charges only; null for others)
 function joinMol(list,place){
