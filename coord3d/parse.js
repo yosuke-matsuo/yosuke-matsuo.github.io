@@ -311,6 +311,14 @@ function piecesJoin(above, after) {
   if (!(above.atoms.length === 1 || after.length === 1 || above.count > 1 || below.count > 1)) return false;
   // bonds between two atoms that are not too close (an atom at exactly half the distance joins but is not bonded)
   const real = cross.filter(([j, i]) => { const q = below.p[i], d = Math.hypot(q[0] - above.p[j][0], q[1] - above.p[j][1], q[2] - above.p[j][2]); return d > 0.5 * (covalentRadius(after[i].el.z) + covalentRadius(above.atoms[j].el.z)); });
+  // a single atom is a piece of one whole molecule only at the distance of a bond from its atoms, and with as many bonds as it can
+  // have: an ion or an atom written at the origin is within a bond of an atom of most molecules (Na+ in the middle of benzene)
+  if (above.count === 1 && below.count === 1 && (above.atoms.length === 1 || after.length === 1)) {
+    const z = (above.atoms.length === 1 ? above.atoms[0] : after[0]).el.z, most = z === 6 || z === 7 ? 4 : z === 8 ? 3 : Infinity;
+    const metal = x => (x >= 21 && x <= 30) || (x >= 39 && x <= 48) || (x >= 57 && x <= 80) || (x >= 89 && x <= 103);
+    const short = ([j, i]) => { const q = below.p[i], a = after[i].el.z, b = above.atoms[j].el.z, d = Math.hypot(q[0] - above.p[j][0], q[1] - above.p[j][1], q[2] - above.p[j][2]); return d < (metal(a) || metal(b) ? 0.62 : 0.72) * (covalentRadius(a) + covalentRadius(b)); };
+    if (cross.length > most || cross.some(short)) return false;
+  }
   const upper = new Map(), lower = new Map();
   for (const [j, i] of real) { upper.set(j, (upper.get(j) || 0) + 1); lower.set(i, (lower.get(i) || 0) + 1); }
   const single = z => z === 1 || z === 9 || z === 17 || z === 35 || z === 53;
@@ -3554,6 +3562,12 @@ const reEsd = /^[+\-−]?\d*\.\d+\(\d{1,3}\)$/;
 function classifyText(ctx) {
   const { rawLines, options, N, cleaned, tokens, rec, fixes, unread, ignored, notices, noteFixes, single, isInt } = ctx;
   // 3. lines of text: what they are
+  // the number of parts of the row of an atom next to line i that starts with a whole number as line i does, or 0
+  const numberedRow = (i, t, numeric, dotted) => {
+    if (!(t.length >= 3 && t.length <= 8 && /^\d{1,4}$/.test(t[0]) && numeric >= 3 && dotted >= 2 && t.slice(1).every((x, k) => /\d/.test(x) || (k === 0 && elementOf(x))))) return 0;
+    const k = [i - 1, i + 1].find(j => j >= 0 && j < N && rec[j].cls === 'atom' && /^\d{1,4}$/.test(tokens[j][0] || '') && Math.abs(tokens[j].length - t.length) <= 1 && !(t.every(isNum) && tokens[j].length === t.length));
+    return k === undefined ? 0 : tokens[k].length;
+  };
   for (let i = 0; i < N; i++) {
     const r = rec[i]; if (r.cls !== 'text') continue;
     const s = cleaned[i].text;
@@ -3601,6 +3615,9 @@ function classifyText(ctx) {
     else if (((e0 && !isNum(t[0])) || elementLike(t[0])) && t.length >= 4 && t.slice(1, 4).every(isNum)) { r.suspect = 'unclear'; r.bad = true; }
     // a symbol joined to the first coordinate that cleanLine could not split ("C2.519495 1.791979 -1.000084")
     else if (/^[A-Z][a-z]?[+-]?\d*\.\d+$/.test(t[0]) && elementOf(/^[A-Z][a-z]?/.exec(t[0])[0]) && t.length >= 3 && t.length <= 4 && t.slice(1).every(isNum)) { r.suspect = 'unclear'; r.bad = true; }
+    // a damaged row of a table whose rows start with a number (a serial or an atomic number: "3 H -1.086520 0.975586", "3 1 0
+    // -1.086520 0.975586 0.0000O0", "1 -1.086520 0.975586 0,000000"), right next to a row of that form
+    else if (numberedRow(i, t, numeric, dotted)) { r.suspect = t.length < numberedRow(i, t, numeric, dotted) ? 'tooFew' : 'badNumber'; r.bad = true; }
     else if (t.length <= 6 && t.every(isNum) && dotted >= 3) r.near = 'noElement';
     else if (t.length >= 4 && t.length <= 6 && /^[A-Za-z]{1,3}\d*$/.test(t[0]) && !e0 && t.slice(1).every(isNum) && dotted >= 3) r.near = 'unknownElement';
     // other lines that start with a symbol (or a number and a symbol) and hold three decimals ("H = -0.94 0.00 -0.54",
@@ -3835,7 +3852,7 @@ function atomRuns(ctx, doubleSpaced) {
 // read in Å the distances are those of bonds.
 function onlyAngstrom(rows) {
   const list = rows.filter(a => !a.el.dummy && a.coords.every(v => Number.isFinite(+v))).map(a => [...a.coords.map(Number), covalentRadius(a.el.z)]);
-  if (list.length < 3) return false;
+  if (list.length < 2) return false;
   const some = list.slice(0, 200); let bonds = 0;
   for (const p of some) {
     let near = Infinity;
@@ -3933,7 +3950,9 @@ function buildStructures(ctx, runs) {
     for (let k = start - 1, seen = 0; k > prevEnd && seen < 3; k--, seen++) { if (rec[k].kind === 'count' && rec[k].count >= 1) { declared = rec[k].count; countLine = k; break; } }
     // the comment line of an XYZ block can look like an atom line: right after the count line, with one atom more
     // than the count, it is the comment line
-    if (declared !== null && countLine === start - 1 && rec[start].cls === 'atom' && first.atoms.length === declared + 1) {
+    // (not when it is bonded to the rows below it and lies on top of none: the number is then of a compound or of a page)
+    if (declared !== null && countLine === start - 1 && rec[start].cls === 'atom' && first.atoms.length === declared + 1
+      && !(joinsOn(first.atoms.slice(1), [first.atoms[0]]) && !overlaps(first.atoms.slice(1), [first.atoms[0]]))) {
       rec[start] = { cls: 'text', kind: 'xyzComment' };
       first = runs[r] = { ...first, from: start + 1, atoms: first.atoms.slice(1) };
       start = first.from;
@@ -4045,17 +4064,36 @@ function buildStructures(ctx, runs) {
         // (a lone number right above atom lines, with no comment line as an XYZ block has, is a page number when the atoms
         // after it are still short of the count above)
         if (g.length > 6 || g.some(k => rec[k].kind === 'count' && (!rec[k].page || (rec[k].count === runs[e + 1].atoms.length && !(k + 1 === runs[e + 1].from && total + runs[e + 1].atoms.length <= declared))))) break;
+        // a charge and a multiplicity start another structure
+        if (g.some(k => rec[k].kind === 'chargeMult')) break;
+        const above = runs.slice(r, e + 1).flatMap(x => x.atoms), below = runs[e + 1].atoms, bonded = () => [1, BOHR].some(f => joinsOn(above, below, f));
         // past a number (a page number, or the number of another compound: "12 ⏎ water ⏎ 13 ⏎ ethanol" with 3 + 9
         // atoms), the rows go on only when they are bonded to the atoms above
-        if (g.some(k => rec[k].kind === 'count') && ![1, BOHR].some(f => joinsOn(runs.slice(r, e + 1).flatMap(x => x.atoms), runs[e + 1].atoms, f))) break;
-        // (a number with a name under it is the heading of the next compound, also when an atom of it is near one above)
-        if (g.some(k => rec[k].kind === 'count') && g.some(k => rec[k].cls === 'text' && rec[k].kind === 'other' && !rec[k].pageHead && !rec[k].stamp && !rec[k].suspect && isHeading(rawLines[k]) && !reContinued.test(cleaned[k].text))) break;
+        // (or, under the comment line of an XYZ block and past a page break only, when they complete the count exactly and none
+        // of them lies on top of an atom above: the second molecule of a dimer)
+        const completes = () => countLine < start - 1 && total + below.length === declared && g.every(k => rec[k].kind === 'page' || rec[k].pageHead || rec[k].cls === 'blank' || (rec[k].kind === 'count' && rec[k].page)) && !overlaps(above, below);
+        if (g.some(k => rec[k].kind === 'count') && !completes() && !bonded()) break;
+        // (a number with a name under it is the heading of the next compound, also when an atom of it is near one above; and past a
+        // heading alone, "9 ⏎ Water ⏎ 3 rows ⏎⏎ Methanol ⏎ 6 rows", the rows go on only when they are bonded to the atoms above)
+        const heading = g.some(k => rec[k].cls === 'text' && rec[k].kind === 'other' && !rec[k].pageHead && !rec[k].stamp && !rec[k].suspect && isHeading(rawLines[k]) && !reContinued.test(cleaned[k].text));
+        if (heading && (g.some(k => rec[k].kind === 'count') || (g.some(k => rec[k].kind === 'other' && !rec[k].pageHead && !rec[k].stamp && /\p{L}/u.test(cleaned[k].text) && isHeading(rawLines[k])) && !bonded()))) break;
         e++; total += runs[e].atoms.length;
       }
       if (total === declared) { for (let k = r + 1; k <= e; k++) members.push(runs[k]); end = e; count = total; }
       // (a page number above the title, "44 ⏎ 1b-03 ⏎ 48 rows with a page break among them": the rows bonded over the break are more)
       else if (total > declared && rec[countLine].page && countLine < start - 1 && [1, BOHR].some(f => joinsOn(runs.slice(r, e).flatMap(x => x.atoms), runs[e].atoms, f))) declared = null;
       else if (rec[countLine].page && countLine < start - 1 && rec[start - 1].cls !== 'blank' && count !== declared) { /* keep as declared: mismatch is reported */ }
+    }
+    // up to three atom lines that cannot be read (listed as such), with no empty line around them, in a block with a number of
+    // atoms: the rows after them belong to the block when the rows and these lines are exactly that number
+    if (declared !== null && count < declared) {
+      let e = end, total = count;
+      while (e + 1 < runs.length && total < declared) {
+        const g = gapOf(runs[e].to, runs[e + 1].from);
+        if (!(g.length >= 1 && g.length <= 3 && g.every(k => rec[k].bad) && runs[e + 1].from - runs[e].to - 1 === g.length)) break;
+        e++; total += g.length + runs[e].atoms.length;
+      }
+      if (total === declared) while (end < e) { members.push(runs[++end]); count += runs[end].atoms.length; }
     }
     // a lone number right above the atoms (no comment line, as an XYZ block has) that the atoms do not agree with
     // is a page number or a compound number, not a number of atoms
@@ -4171,10 +4209,20 @@ function buildStructures(ctx, runs) {
           if (cleaned[k].text.split(/\s+/).length >= 8 && (/[a-z]\.$/.test(cleaned[k].text) || /^[a-z]/.test(cleaned[k].text))) return false;
           if (!reBasisSet.test(cleaned[k].text)) return isHeading(rawLines[k]);
           const rest = methodRest(rawLines[k]); return rest !== '' && nameOf(rest) !== ''; } return false; };
+        // a name over up to six lines of energies right above the rows ("Benzene ⏎ E = -232.248651 Hartree") starts a structure when
+        // one side of it is a single atom (Na+, H) and the other one whole molecule: an atom written at the origin is within a
+        // bond of an atom of most molecules. (Between the pieces of one molecule such lines are the cells of a table beside its
+        // rows.) Used after piecesOfOne(), which fills the graph of the atoms above
+        const nameOverEnergies = () => { let energies = 0; for (let i = g.length - 1; i >= 0; i--) { const k = g[i];
+          if (rec[k].cls === 'blank' || pageLine(k) || rec[k].pageHead) continue;
+          if (!reBasisSet.test(cleaned[k].text) && reEnergyWord.test(cleaned[k].text) && nameOf(rawLines[k]) === '' && energies < 6) { energies++; continue; }
+          return energies > 0 && rec[k].kind === 'other' && isHeading(rawLines[k]); } return false; };
+        const loneAndWhole = () => { const below = pieceGraph(graph.f); below.add(next.atoms);
+          return (graph.atoms.length === 1 && below.count === 1 && below.atoms.length >= 2) || (below.atoms.length === 1 && graph.count === 1 && graph.atoms.length >= 2); };
         const headingBetween = () => g.some(k => rec[k].cls !== 'blank' && (chargeMultOf(rawLines[k]) !== null || reGapFile.test(rawLines[k])));
         const figureBreak = !(pageOnly || onePageBreak) && g.length >= 1 && g.length <= 150 && declared === null && !nextDeclared && !midName
           && g.every(k => rec[k].cls !== 'atom' && rec[k].kind !== 'chargeMult' && (rec[k].kind !== 'count' || rec[k].page) && !rec[k].bad)
-          && !nameAbove() && !headingBetween() && piecesOfOne();
+          && !nameAbove() && !headingBetween() && piecesOfOne() && !(nameOverEnergies() && loneAndWhole());
         // rows of two different side-by-side tables are not joined
         const tableOf = x => x.atoms.find(t => t.table)?.table;
         if (tableOf(prev) && tableOf(next) && tableOf(prev) !== tableOf(next)) break;

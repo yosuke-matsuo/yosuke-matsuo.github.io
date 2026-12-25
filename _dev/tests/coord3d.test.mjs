@@ -966,10 +966,10 @@ test('units: the unit after "coordinates" wins over units of energies, dipoles a
     ['Units=AU', 'bohr'], ['Coordinates (Bohr)', 'bohr'], ['Cartesian coordinates (Å)', 'angstrom'],
     ['Cartesian coordinates, dipole moment (Debye), E (a.u.)', 'angstrom'],
   ]) {
-    const r = parseCoordinates(`2\n${head}\nC 0 0 0\nO 1.23 0 0`);
+    const x = unit === 'bohr' ? 2.32 : 1.23, r = parseCoordinates(`2\n${head}\nC 0 0 0\nO ${x} 0 0`);
     assert.equal(r.structures.length, 1, head); const s = r.structures[0];
     assert.equal(s.unit, unit, head); assert.equal(s.unitStated, head !== 'Cartesian coordinates, dipole moment (Debye), E (a.u.)', head);
-    assert.ok(close(s.atoms[1].x, 1.23 * (unit === 'bohr' ? BOHR : 1), 1e-9), head); assert.equal(s.unitProblem, undefined, head);
+    assert.ok(close(s.atoms[1].x, x * (unit === 'bohr' ? BOHR : 1), 1e-9), head); assert.equal(s.unitProblem, undefined, head);
   }
 });
 
@@ -4145,4 +4145,63 @@ test('the first row joined to the name, with the number of the page in the first
   for (const after of ['', '\n\nTS2\n' + l.join('\n')]) { const r = parseCoordinates(`TS1${WATER.map(line6).join('\n')}${after}`); assert.deepEqual(sizes(r)[0], ['TS1', 3]); same(r.structures[0], WATER); }
   // orbital energies over the rows are not a first row
   assert.deepEqual(parseCoordinates(`HOMO -0.234000 -0.123000 0.456000\n${l.join('\n')}`).structures.map(s => s.atoms.length), [14]);
+});
+
+test('names before an energy on the same line, also when they begin with the letters of one', () => {
+  const rows = 'O 0.000000 0.000000 0.117790\nH 0.000000 0.755453 -0.471161\nH 0.000000 -0.755453 -0.471161';
+  const nameIn = line => ['Coordinates of all structures\n\n' + line + '\n' + rows, '3\n' + line + '\n' + rows].map(t => { const r = parseCoordinates(t); assert.deepEqual(r.structures.map(s => s.atoms.length), [3], line); return r.structures[0].name; });
+  for (const [line, name] of [
+    ['syn-8 E = -76.408953', 'syn-8'], ['EtOH, G = -76.408953', 'EtOH'], ['exo-TS E = -76.4 Hartree', 'exo-TS'], ['H2O E = -76.408953', 'H2O'], ['S1 E = -76.408953', 'S1'],
+    ['Host E = -76.4', 'Host'], ['Sc-2, E = -76.408953', 'Sc-2'], ['E isomer E = -76.4', 'E isomer'], ['anti-8 SCF energy: -76.408953', 'anti-8'], ['TS1 Gibbs free energy: -76.408953', 'TS1'],
+    ['TS1 Electronic energy = -76.408953 Hartree', 'TS1'], ['TS1 Eel = -76.4 G = -76.5', 'TS1'], ['Conformer 2 (relative total energy = 36.6 kJ mol-1)', 'Conformer 2'], ['VII Energy= −76.583854050 Hartrees', 'VII'],
+    ['TS2 Sum of electronic and thermal Free Energies= -76.272666', 'TS2'], ['2a E(gas)= -76.02161101 E(H2O)= -76.25676293', '2a'],
+  ]) assert.deepEqual(nameIn(line), [name, name], line);
+  // the words and the symbols of an energy alone are no name
+  for (const line of ['E = -76.408953', 'Etot = -76.4 H = -76.3 G = -76.35', 'E0 = -76.4 G = -76.5', 'EE + ZPE = -76.4 G = -76.5', 'ZPE-corrected E = -76.4', 'Final energy: -76.4', 'Interaction energy: -12.3 kcal/mol',
+    'Avg. Energy: -76.052279 au.', 'Electron Energy = –76.625369560555', 'FINAL SINGLE POINT ENERGY -76.485835234593', 'Zero-point energy: 0.021', 'Single-point energy: -76.4', 'One imaginary frequency: -239.16 cm-1'])
+    assert.ok(nameIn(line).every(n => n === '' || n === 'Coordinates of all structures'), line);
+});
+
+test('a number of atoms above the rows: a compound number, the rows after a heading, a second molecule and unreadable rows', () => {
+  const water = 'O 0.000000 0.000000 0.117790\nH 0.000000 0.755453 -0.471161\nH 0.000000 -0.755453 -0.471161', water2 = 'O 0.000000 0.000000 3.117790\nH 0.000000 0.755453 2.528839\nH 0.000000 -0.755453 2.528839';
+  const meoh = 'C -0.046520 0.662586 0.000000\nO -0.046520 -0.754586 0.000000\nH -1.086520 0.975586 0.000000\nH 0.437480 1.071586 0.889000\nH 0.437480 1.071586 -0.889000\nH 0.861480 -1.063586 0.000000', M = meoh.split('\n');
+  const of = t => parseCoordinates(t).structures.map(s => [s.name, s.atoms.length]);
+  // the number of a compound that is one less than the number of its atoms: the first row is an atom, not a comment line
+  assert.deepEqual(parseCoordinates(`5\n${meoh}\n`).structures.map(s => s.atoms.map(a => a.sym).join('')), ['COHHHH']);
+  assert.deepEqual(parseCoordinates('2\nC 9 9 9\nH 0 0 0\nH 0 0 0.74\n').structures.map(s => s.atoms.map(a => a.sym).join('')), ['HH']);
+  // rows under a heading of their own, or with a charge and multiplicity of their own, do not complete the number above
+  assert.deepEqual(of(`9\nWater\n${water}\n\nMethanol\n${meoh}\n`), [['Water', 3], ['Methanol', 6]]);
+  assert.deepEqual(of(`9\nWater\nE = -76.408953 Hartree\n${water}\n\nMethanol\nE = -115.714532 Hartree\n${meoh}\n`), [['Water', 3], ['Methanol', 6]]);
+  const ion = parseCoordinates(`4\nWater\n${water}\n\nChloride\nCharge = -1 Multiplicity = 1\nCl 0.000000 0.000000 0.000000\n`).structures;
+  assert.deepEqual(ion.map(s => [s.name, s.atoms.length, s.charge]), [['Water', 3, null], ['Chloride', 1, -1]]);
+  // (a caption or a running head in the middle of a structure does not part it)
+  assert.deepEqual(of(`6\nMethanol\n${M.slice(0, 3).join('\n')}\nFigure S3. Optimized structure of methanol\n${M.slice(3).join('\n')}\n`), [['Methanol', 6]]);
+  // the second molecule of a dimer after a page number
+  assert.deepEqual(of(`6\nWater dimer\n${water}\n14\n${water2}\n`), [['Water dimer', 6]]);
+  assert.deepEqual(of(`9\nwater\n${water}\n13\nmethanol\n${meoh}\n`), [['water', 3], ['methanol', 6]]);
+  // an unreadable row in a block with a number of atoms is listed and does not part the block
+  const bad = parseCoordinates(`6\nMethanol\n${M.map((l, i) => i === 2 ? l.replace(/\S+$/, '1.2x4') : l).join('\n')}\n`);
+  assert.deepEqual(bad.structures.map(s => [s.name, s.atoms.length, s.declared]), [['Methanol', 5, 6]]); assert.deepEqual(bad.unread.map(u => u.line), [5]);
+});
+
+test('a single atom next to a whole molecule, damaged rows that begin with a number, and two atoms that cannot be in Bohr', () => {
+  const ring = (el, r) => Array.from({ length: 6 }, (_, i) => `${el} ${(r * Math.cos(i * Math.PI / 3)).toFixed(6)} ${(r * Math.sin(i * Math.PI / 3)).toFixed(6)} 0.000000`), benzene = [...ring('C', 1.396), ...ring('H', 2.479)].join('\n');
+  const sodium = 'Na 0.000000 0.000000 0.000000', of = t => parseCoordinates(t).structures.map(s => [s.name, s.atoms.length]);
+  assert.deepEqual(of(`Na+\nE = -162.081234 Hartree\n${sodium}\n\nBenzene\nE = -232.248651 Hartree\n${benzene}\n`), [['Na+', 1], ['Benzene', 12]]);
+  assert.deepEqual(of(`Benzene\nE = -232.248651 Hartree\n${benzene}\n\nNa+\nE = -162.081234 Hartree\n${sodium}\n`), [['Benzene', 12], ['Na+', 1]]);
+  assert.deepEqual(of(`Na+\nCharge = 1 Multiplicity = 1\n${sodium}\nPage 38 of 120\nBenzene\n${benzene}\n`), [['Na+', 1], ['Benzene', 12]]);
+  // (a figure and a page break between two parts of one ring)
+  const B = benzene.split('\n'); assert.deepEqual(of(`Benzene\nE = -232.248651 Hartree\n${B.slice(0, 5).join('\n')}\n\nFigure S2. ORTEP drawing of the complex with ellipsoids.\nS14\n${B.slice(5).join('\n')}\n`), [['Benzene', 12]]);
+  // a row of a numbered table whose symbol or value is lost is listed as unread and does not part the structure
+  const M = [['C', 6, '-0.046520 0.662586 0.000000'], ['O', 8, '-0.046520 -0.754586 0.000000'], ['H', 1, '-1.086520 0.975586 0.000000'], ['H', 1, '0.437480 1.071586 0.889000'], ['H', 1, '0.437480 1.071586 -0.889000'], ['H', 1, '0.861480 -1.063586 0.000000']];
+  for (const [text, line] of [
+    [`Methanol\n${M.map(([s, , c], i) => `${i + 1} ${s} ${i === 2 ? c.split(' ').slice(0, 2).join(' ') : c}`).join('\n')}\n`, 4],
+    [`Methanol\nStandard orientation:\n${M.map(([, z, c], i) => `${i + 1} ${z} 0 ${i === 2 ? c.replace(/0$/, 'O0').replace(/0\.00000O0/, '0.0000O0') : c}`).join('\n')}\n`, 5],
+    [`Methanol\n${M.map(([, z, c], i) => `${z} ${i === 2 ? c.replace(/ 0\.000000$/, ' 0,000000') : c}`).join('\n')}\n`, 4],
+  ]) { const r = parseCoordinates(text); assert.deepEqual(r.structures.map(s => [s.name, s.atoms.length]), [['Methanol', 5]], text); assert.deepEqual(r.unread.map(u => u.line), [line], text); }
+  // the Bohr of the table before does not go on to N2 with a bond of 1.10
+  const r = parseCoordinates('Table S1. Cartesian coordinates of 1 (Bohr)\nO 0.000000 0.000000 0.222591\nH 0.000000 1.427600 -0.890365\nH 0.000000 -1.427600 -0.890365\n\nTable S2. Cartesian coordinates of 2\nN 0.000000 0.000000 0.548800\nN 0.000000 0.000000 -0.548800\n');
+  assert.deepEqual(r.structures.map(s => s.unit), ['bohr', 'angstrom']); assert.ok(r.notices.some(n => n.kind === 'unitNotBohr'));
+  const diatomics = parseCoordinates('Cartesian coordinates (Bohr)\n\nH2\nH 0 0 0.7\nH 0 0 -0.7\n\nN2\nN 0 0 1.037\nN 0 0 -1.037\n\nCO\nC 0 0 0\nO 0 0 2.132\n\nLiH\nLi 0 0 0\nH 0 0 3.015\n');
+  assert.deepEqual(diatomics.structures.map(s => s.unit), ['bohr', 'bohr', 'bohr', 'bohr']);
 });
