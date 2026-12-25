@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
 <title>Coord3D（分子座標の3D表示・変換ツール）</title>
-<meta name="description" content="論文の補足資料（SI）からコピーした分子の直交座標や、XYZ・Gaussian の出力・MOL・PDB・CIF などのファイルを3Dで表示し、XYZ・PDB・MOL・SDF・MOL2・Gaussian 入力・ORCA 入力・CSV・画像に変換して保存するブラウザー用ツール。">
+<meta name="description" content="論文の補足資料（SI、Supporting Information など）からコピーした分子の直交座標や、XYZ・Gaussian の出力・MOL・PDB・CIF などのファイルを3Dで表示し、XYZ・PDB・MOL・SDF・MOL2・Gaussian 入力・ORCA 入力・CSV・画像に変換して保存するブラウザー用ツール。">
 <link rel="canonical" href="https://yosuke-matsuo.github.io/coord3d/">
 <link rel="alternate" hreflang="ja" href="https://yosuke-matsuo.github.io/coord3d/">
 <link rel="alternate" hreflang="en" href="https://yosuke-matsuo.github.io/coord3d/en/">
@@ -13,7 +13,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Yosuke Matsuo（松尾洋介）">
 <meta property="og:title" content="Coord3D（分子座標の3D表示・変換ツール）">
-<meta property="og:description" content="論文の補足資料（SI）からコピーした分子の直交座標や、XYZ・Gaussian の出力・MOL・PDB・CIF などのファイルを3Dで表示し、XYZ・PDB・MOL・SDF・MOL2・Gaussian 入力・ORCA 入力・CSV・画像に変換して保存するブラウザー用ツール。">
+<meta property="og:description" content="論文の補足資料（SI、Supporting Information など）からコピーした分子の直交座標や、XYZ・Gaussian の出力・MOL・PDB・CIF などのファイルを3Dで表示し、XYZ・PDB・MOL・SDF・MOL2・Gaussian 入力・ORCA 入力・CSV・画像に変換して保存するブラウザー用ツール。">
 <meta property="og:url" content="https://yosuke-matsuo.github.io/coord3d/">
 <meta property="og:locale" content="ja_JP">
 <meta property="og:image" content="https://yosuke-matsuo.github.io/images/og/coord3d-ja.png">
@@ -26,7 +26,7 @@
  "@type": "WebApplication",
  "name": "Coord3D",
  "url": "https://yosuke-matsuo.github.io/coord3d/",
- "description": "論文の補足資料（SI）からコピーした分子の直交座標や、XYZ・Gaussian の出力・MOL・PDB・CIF などのファイルを3Dで表示し、XYZ・PDB・MOL・SDF・MOL2・Gaussian 入力・ORCA 入力・CSV・画像に変換して保存するブラウザー用ツール。",
+ "description": "論文の補足資料（SI、Supporting Information など）からコピーした分子の直交座標や、XYZ・Gaussian の出力・MOL・PDB・CIF などのファイルを3Dで表示し、XYZ・PDB・MOL・SDF・MOL2・Gaussian 入力・ORCA 入力・CSV・画像に変換して保存するブラウザー用ツール。",
  "applicationCategory": "Science",
  "operatingSystem": "Any (web browser)",
  "browserRequirements": "Requires JavaScript",
@@ -67,7 +67,7 @@
 </header>
 <main id="main">
 <div class="intro">
-<p class="lead" data-t="intro">論文の補足資料（SI）からコピーした座標を貼り付けて、分子を3D表示・保存できます。PDFからのコピーで崩れた改行やマイナス記号を補正し、混ざったページ番号や横に並んだ座標の表も読み取ります。</p>
+<p class="lead" data-t="intro">論文の補足資料（Supporting Information、Supplementary Information、Supplementary Material など。以下 SI）からコピーした座標を貼り付けて、分子を3D表示・保存できます。PDFからのコピーで崩れた改行やマイナス記号を補正し、混ざったページ番号や横に並んだ座標の表も読み取ります。</p>
 <noscript><p class="notice" data-t="noscript">このツールにはJavaScriptが必要です。 / This tool requires JavaScript.</p></noscript>
 <div class="task-head"><p class="task-line" data-t="taskLine">座標を貼り付けるか、ファイルをドロップしてください。</p><a href="#method" data-t="formatsLink">対応形式と読み取り方</a></div>
 </div>
