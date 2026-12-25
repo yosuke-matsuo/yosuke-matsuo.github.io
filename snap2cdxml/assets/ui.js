@@ -680,7 +680,7 @@ async function handle(file,label,again,part){
     // (another rule has put a different one first since)
     if(/一致した候補を A/.test(builtNote)&&built&&!rows[0].asBuilt){builtNote='';builtInfo.note='';for(const r of rows)r.note=''}
     // (what the drawing leaves open goes with every row that has the built structure, also one kept from the recognition)
-    if(built)for(const r of rows)if(r.asBuilt&&r!==built)for(const k of ['openStereo','noEZ','unclear'])if(built[k])r[k]=built[k];
+    if(built)for(const r of rows)if(r.asBuilt&&r!==built)for(const k of ['openStereo','noEZ','unclear','plainN'])if(built[k])r[k]=built[k];
     if(fits(rows[0])){for(const r of rows)r.hide=!fits(r);rows.sort((a,b)=>!!a.hide-!!b.hide)}
     // (nothing lies on the drawing, and coloured arrows run over it: read once more without them. That reading counts when it lies on
     // the drawing and has no fewer atoms, but for one or two that an arrow was taken for)
