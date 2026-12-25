@@ -738,7 +738,9 @@ function read() {
   names = result.structures.map((s, i) => s.name || t.unnamed(i + 1));
   charges = result.structures.map(s => s.charge ?? 0); mults = result.structures.map(s => s.mult ?? 1);
   const keep = Math.max(0, placeOf(before, was));
-  compareWith = placeOf(other, compareWith); if (compareWith === keep) compareWith = -1;
+  // (one asked for before the first structures were read, by a link with "compare=2", stays)
+  if (other || before || !result.structures[compareWith]) compareWith = placeOf(other, compareWith);
+  if (compareWith === keep) compareWith = -1;
   current = keep; picked = [];
   const any = result.structures.length > 0, typed = text.trim() !== '';
   $('results').hidden = !typed;

@@ -62,7 +62,7 @@ function builder(lines, format) {
 // a line of the page in a record copied from a PDF: words without a coordinate ("Supplementary Information (SI) for ..."), or the page number "S12"
 const rePageLine = /^(?!.*\d\.\d)(?!M {1,2}[A-Z]).*[A-Za-z]{4}|^\s*S\d{1,4}\s*$/;
 const CHARGE_CODE = { 1: 3, 2: 2, 3: 1, 5: -1, 6: -2, 7: -3 };
-function readMol(lines) {
+function readMol(lines, part) {
   const B = builder(lines, 'MOL/SDF'), N = lines.length;
   let start = 0;
   for (let i = 0; i < N; i++) {
@@ -70,7 +70,7 @@ function readMol(lines) {
     if (/^\$\$\$\$/.test(L)) { start = i + 1; continue; }
     const v3 = /\bV3000\s*$/.test(L), v2 = /\bV2000\s*$/.test(L);
     if (!v2 && !v3) continue;
-    const s = B.open(molName(lines, start, i), i + 1);
+    const s = B.open(molName(lines, start, i, part), i + 1);
     let charge = 0, chg = null, j = i + 1;
     // the bond table and formal charges as written, kept only to check the bond orders found later
     // (row: index in the file -> index of the atom read, or null for an atom left out)
@@ -185,9 +185,11 @@ function readMol(lines) {
 }
 // The name of a MOL record: the first of the three lines above its counts line (name, program, comment; i: the counts line, start: the line after the
 // record before). A copy from a PDF loses the empty lines of the header: the name is then the line just above.
-function molName(lines, start, i) {
+function molName(lines, start, i, part) {
   const head = lines.slice(Math.max(start, i - 3), i), k = head.findIndex(l => /[23]D\b/.test(l) && /\d{6}|rdkit|babel|mrv|chemdraw|maestro|schrodinger|coord3d/i.test(l));
   if (k >= 0) return head[k - 1] || '';
+  // (all three lines in a file, in a record of an SDF file, or with a line of a program; in other text the lines above may be headings)
+  if (i - start === 3 && head.every(l => l.trim()) && (!part || /^ {2}\S|\bprogram\b/i.test(head[1]) || (start > 0 && /^\$\$\$\$/.test(lines[start - 1])))) return head[0];
   // (the line of the program starts with two spaces for initials)
   if (head.length === 3 && /^\S.*[A-Za-z]/.test(head[1]) && !head[2].trim()) return head[1];
   return head.length === 3 && !head[2].trim() ? head[0] : head.filter(l => l.trim()).pop() || '';
@@ -687,13 +689,16 @@ export function detectFormat(lines) {
   return null;
 }
 
+const reMoldenRow = /^\s*[A-Za-z]\S*\s+\d+\s+\d+(?:\s+\S*\d\S*){3}(?:\s|$)/;
 // Which lines of a text belong to the records of a format (one boolean for each line). A text that is one file, as a cube or
 // Chemical JSON, belongs to it as a whole.
 export function formatLines(lines, kind) {
   const N = lines.length, used = new Array(N).fill(false), blank = i => !lines[i].trim(), mark = (a, b) => { for (let i = Math.max(0, a); i <= Math.min(b, N - 1); i++) used[i] = true; };
   // the lines from i on up to the next empty line (in a text with an empty line after each line: up to a line with another number of words)
   const double = lines.filter(l => !l.trim()).length > 0.4 * N, words = i => lines[i].trim().split(/\s+/).length;
-  const block = i => { for (; i + 1 < N; i++) { if (!blank(i + 1)) continue; if (!double || i + 2 >= N || blank(i + 2) || (words(i + 2) !== words(i) && !/^\s*(?:[_@]|loop_)/i.test(lines[i]))) break; i++; } return i; };
+  // (also after one empty line when the row under it is of the same kind: as many words, as many decimals, the same kind of first word)
+  const kindOf = i => `${words(i)} ${(lines[i].match(/(?:^|\s)[-−–]?\d*\.\d/g) || []).length} ${/^\s*[A-Za-z]/.test(lines[i])}`;
+  const block = i => { for (; i + 1 < N; i++) { if (!blank(i + 1)) continue; if (i + 2 < N && !blank(i) && !blank(i + 2) && kindOf(i) === kindOf(i + 2) && words(i) > 4) { i++; continue; } if (!double || i + 2 >= N || blank(i + 2) || (words(i + 2) !== words(i) && !/^\s*(?:[_@]|loop_)/i.test(lines[i]))) break; i++; } return i; };
   if (kind === 'pdb') {
     const re = /^(?:ATOM|HETATM|ANISOU|SIGATM|SIGUIJ|TER|CONECT|LINK|SSBOND|CISPEP|SITE|MODEL|ENDMDL|END|MASTER|HEADER|OBSLTE|TITLE|SPLIT|CAVEAT|COMPND|SOURCE|KEYWDS|EXPDTA|NUMMDL|MDLTYP|AUTHOR|REVDAT|SPRSDE|JRNL|REMARK|DBREF|SEQADV|SEQRES|MODRES|HET|HETNAM|HETSYN|FORMUL|HELIX|SHEET|CRYST1|ORIGX\d|SCALE\d|MTRIX\d)(?:\s|\d|$)/;
     for (let i = 0; i < N; i++) if (re.test(lines[i])) used[i] = true;
@@ -716,7 +721,8 @@ export function formatLines(lines, kind) {
       if (!/^\s*\[[A-Za-z]/.test(lines[i])) continue;
       if (/^\s*\[(?:molden format|title)\]/i.test(lines[i])) { used[i] = true; if (/title/i.test(lines[i])) mark(i, block(i)); continue; }
       if (!/^\s*\[atoms\]/i.test(lines[i])) { mark(i, N - 1); break; }
-      let j = i; while (j + 1 < N && (words(j + 1) === 6 || (double && blank(j + 1) && j + 2 < N && words(j + 2) === 6))) j++;
+      // (its rows "symbol, number, atomic number, x y z", also after an empty line or a page break between them)
+      let j = i; for (let k = i + 1; k < N && k - j <= 8 && !/^\s*\[/.test(lines[k]); k++) if (words(k) === 6 || reMoldenRow.test(lines[k])) { if (k - j > 1 && !reMoldenRow.test(lines[k])) break; j = k; }
       mark(i, j); i = j;
     }
   } else if (kind === 'cif') {
@@ -740,7 +746,7 @@ export function readFormat(lines, part = false) {
   const kind = detectFormat(lines);
   if (!kind) return null;
   const used = part && kind !== 'pdb' ? formatLines(lines, kind) : null;
-  const out = READERS[kind](used ? lines.map((l, i) => (used[i] ? l : '')) : lines); out.kind = kind;
+  const out = READERS[kind](used ? lines.map((l, i) => (used[i] ? l : '')) : lines, part); out.kind = kind;
   // (an empty record is left out; the notices point to the structures that are kept)
   const at = new Map(); let n = 0;
   out.structures.forEach((s, i) => { if (s.rows.length) at.set(i, n++); });

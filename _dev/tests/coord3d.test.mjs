@@ -4272,3 +4272,27 @@ test('names: over a sentence or a value without its label, and captions that go 
   assert.deepEqual([s.name, s.charge, s.mult], ['C2H4_APFD', 0, 1]);
   assert.equal(nameOver('C2H4_PBE-\u00AD\u2010D3\nMultiplicity: 1\nMolecular term: 1\nAg\nCharge: 0\nMethod: PBE/def2-TZVP\nE = -78.92').name, 'C2H4_PBE-D3');
 });
+
+test('file formats: an empty line or a page number among the atoms of a Molden, CIF or MOL2 block in a text', () => {
+  const water = [['O', 8, '0.000000 0.000000 0.117300'], ['H', 1, '0.000000 0.757200 -0.469200'], ['H', 1, '0.000000 -0.757200 -0.469200']];
+  const row = ([s, z, x], i) => `${s} ${i + 1} ${z} ${x}`;
+  for (const gap of ['', '\n', '\nS12\n\n']) for (const after of ['', '\n[GTO]\n1 0\ns 1 1.0\n1.0 1.0\n', '\nMethane\nC 5.0 5.0 5.0\nH 5.63 5.63 5.63\nH 4.37 4.37 5.63\nH 4.37 5.63 4.37\nH 5.63 4.37 4.37\n']) {
+    const r = parseCoordinates(`[Molden Format]\n[Atoms] Angs\n${row(water[0], 0)}\n${gap}${row(water[1], 1)}\n${row(water[2], 2)}\n${after}`);
+    assert.equal(r.structures[0].atoms.length, 3, JSON.stringify([gap, after])); assert.equal(r.structures.length, after.includes('Methane') ? 2 : 1, JSON.stringify([gap, after]));
+  }
+  const cif = 'data_w\n_cell_length_a 10\n_cell_length_b 10\n_cell_length_c 10\n_cell_angle_alpha 90\n_cell_angle_beta 90\n_cell_angle_gamma 90\nloop_\n_atom_site_label\n_atom_site_type_symbol\n_atom_site_fract_x\n_atom_site_fract_y\n_atom_site_fract_z\nO1 O 0.1 0.1 0.11173\n\nH1 H 0.1 0.17572 0.05308\nH2 H 0.1 0.02428 0.05308\n';
+  assert.equal(parseCoordinates(cif).structures[0].atoms.length, 3);
+  const mol2 = '@<TRIPOS>MOLECULE\nwater\n3 2\nSMALL\nNO_CHARGES\n\n@<TRIPOS>ATOM\n1 O1 0.0000 0.0000 0.1173 O.3\n\n2 H1 0.0000 0.7572 -0.4692 H\n3 H2 0.0000 -0.7572 -0.4692 H\n@<TRIPOS>BOND\n1 1 2 1\n2 1 3 1\n';
+  assert.equal(parseCoordinates(mol2).structures[0].atoms.length, 3);
+});
+
+test('extended XYZ with the columns given: x near the atomic weight is a position; the title of a MOL header with a comment', () => {
+  const xyz = '2\nProperties=species:S:1:pos:R:3:charge:R:1\nC 12.0100 0.0000 0.0000 0.1000\nC 12.0100 1.3000 0.0000 -0.1000\n';
+  assert.deepEqual(parseCoordinates(xyz).structures[0].atoms.map(a => [a.x, a.y, a.zc]), [[12.01, 0, 0], [12.01, 1.3, 0]]);
+  // without the header the column is that of the mass
+  assert.deepEqual(parseCoordinates('C 12.0110 0.0000 0.0000 0.1000\nC 12.0110 1.3000 0.0000 -0.1000\n').structures[0].atoms.map(a => [a.x, a.y, a.zc]), [[0, 0, 0.1], [1.3, 0, -0.1]]);
+  const mol = head => `${head}\n  3  2  0  0  0  0  0  0  0  0999 V2000\n    0.0000    0.0000    0.1173 O   0  0\n    0.0000    0.7572   -0.4692 H   0  0\n    0.0000   -0.7572   -0.4692 H   0  0\n  1  2  1  0\n  1  3  1  0\nM  END\n`;
+  assert.equal(parseCoordinates(mol('Water\nGeneric program\nA nonempty comment')).structures[0].name, 'Water');
+  assert.equal(parseCoordinates(`=== a.mol ===\n${mol('Water\nXYZ 1.2\nA comment')}`).structures[0].name, 'Water');
+  assert.deepEqual(parseCoordinates(`${mol('Water\nGeneric program\nA comment')}$$$$\n${mol('Water 2\nGeneric program\nA comment')}$$$$\n`).structures.map(s => s.name), ['Water', 'Water 2']);
+});

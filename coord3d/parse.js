@@ -3008,8 +3008,11 @@ function orderColumns(ctx) {
     const e = elementOf(t[c - 1]), w = e && e.sym && +ATOMIC_WEIGHTS[e.sym];
     return w > 0 && Math.abs(+t[c] - w) <= 0.03 * w && /\.\d/.test(t[c]) ? c : 0;
   };
-  const masses = []; let last = -9;
+  const masses = []; let last = -9, given = -1;
   for (let i = 0; i < N; i++) {
+    // (not in extended XYZ whose comment line gives the columns of the positions, see byProperties)
+    if (i > 0 && /(?:^|\s)properties\s*=\s*"?\S*\bpos(?:itions?)?:R:3/i.test(rawLines[i]) && /^\s*\d+\s*$/.test(rawLines[i - 1])) given = i + parseInt(rawLines[i - 1], 10);
+    if (i <= given) continue;
     const c = massAt(i); if (!c) continue;
     let j = i; while (j + 1 < N && tokens[j + 1].length === tokens[i].length && massAt(j + 1) === c) j++;
     const same = k => k >= 0 && k < N && tokens[k].length === tokens[i].length && !isNum(tokens[k][c - 1]) && tokens[k].slice(c).every(isNum);
