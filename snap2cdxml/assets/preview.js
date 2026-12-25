@@ -96,7 +96,7 @@ function acsPreview(xml,highlight=[]){
  for(const e of root.querySelectorAll('page > graphic[RectangleType="Filled"]')){const [x1,y1,x2,y2]=e.getAttribute('BoundingBox').trim().split(/\s+/).map(Number);
    ovals.push('<path d="M'+f(x1)+','+f(y1)+' H'+f(x2)+' V'+f(y2)+' H'+f(x1)+' Z" fill="#fff" stroke="none"/>')}
  for(const e of root.querySelectorAll('page > graphic[GraphicType="Line"]')){const [x1,y1,x2,y2]=e.getAttribute('BoundingBox').trim().split(/\s+/).map(Number);
-   shapes.push('<path d="M'+f(x1)+','+f(y1)+' L'+f(x2)+','+f(y2)+'" stroke-width="'+width+'"/>');bound(Math.min(x1,x2),Math.min(y1,y2),Math.abs(x1-x2),Math.abs(y1-y2))}
+   shapes.push('<path d="M'+f(x1)+','+f(y1)+' L'+f(x2)+','+f(y2)+'" stroke-width="'+width+'"'+(e.getAttribute('LineType')==='Dashed'?' stroke-dasharray="'+f(1.6)+' '+f(1.6)+'" stroke-linecap="butt"':'')+'/>');bound(Math.min(x1,x2),Math.min(y1,y2),Math.abs(x1-x2),Math.abs(y1-y2))}
  for(const e of root.querySelectorAll('page > t')){
    const [x,y]=at(e);let u=x;
    // (a raised number behind the letter, R2, and a letter in italics)
@@ -176,6 +176,12 @@ function acsPreview(xml,highlight=[]){
       // the edge of the wedge, w0+g*(d-start) from its middle, meets the bond where d=end+m*that
       const h=(w0+g*(end-start))/(1-g*m),d=end+m*h;
       if(h>0&&Math.abs(d-end)<Math.min(3*r,.45*len)){ends[k]=d;half[k]=h}}
+    // (two wedges that meet with their wide ends, at the front of a small ring: each is cut where its edges meet those of the other)
+    const mate=b.s?null:edges.filter(q=>q!==e&&(q.a===b||q.b===b)).filter(q=>q.order===1&&q.display==='WedgeBegin'&&q.b===b);
+    if(mate?.length===1&&mate[0].b===b){const q=mate[0],L0=q.a.s?Math.min(q.len*.44,trim(q.a,q.u,q.v)):0,c=q.u*u+q.v*v,z=q.v*u-q.u*v;
+      if(Math.abs(z)>.3)for(const k of [0,1]){const sg=k?1:-1,at=(w,L,st,j,d)=>{const h=w0+(r-w0)*(d-st)/(L-st);return [w.a.x+w.u*d-w.v*j*h,w.a.y+w.v*d+w.u*j*h]};
+        const p0=at(e,end,start,sg,start),p1=at(e,end,start,sg,end),q0=at(q,q.len,L0,-sg,L0),q1=at(q,q.len,L0,-sg,q.len),dx=p1[0]-p0[0],dy=p1[1]-p0[1],ex=q1[0]-q0[0],ey=q1[1]-q0[1],den=dx*ey-dy*ex;if(!den)continue;
+        const t=((q0[0]-p0[0])*ey-(q0[1]-p0[1])*ex)/den,x=p0[0]+dx*t-a.x,y=p0[1]+dy*t-a.y,d=x*u+y*v;if(Math.abs(d-end)<Math.min(3*r,.45*len)){ends[k]=d;half[k]=sg*(-x*v+y*u)}}}
     shapes.push('<path fill="#000" stroke="none" d="M'+pt(start,-w0)+' L'+pt(ends[0],-half[0])+(next.length===2?' '+pt(end,0):'')+' '+pt(ends[1],half[1])+' '+pt(start,w0)+'Z"/>');
   }else if(e.arrow){
     // as ChemDraw draws a dative bond: a line with a small filled head at the atom that takes the pair
@@ -252,7 +258,10 @@ function acsPreview(xml,highlight=[]){
     for(let o=-1;o<=1;o++)line(start,o*gap,end,o*gap);
   }else{line(start,0,end,0);
     // the dashed line along the inside of a delocalised bond: short dashes beside the bond, clear of the next bonds
-    if(e.soft){const sd=e.pos==='Right'?-1:1,s0=start+(a.s?0:gap*.75),l0=end-(b.s?0:gap*.75)-s0,num=Math.max(2,Math.round((l0/1.7+1)/2)),l=l0/(2*num-1);
+    if(e.soft){const sd=e.pos==='Right'?-1:1;
+      // (at a corner sharper than usual the next bond on that side comes in sooner: the dashes stop where the lines beside the two bonds meet)
+      const cut=(n,o)=>n.s?0:Math.max(.75,...edges.filter(q=>q!==e&&(q.a===n||q.b===n)).map(q=>{const m=q.a===n?q.b:q.a,x=(m.x-n.x)/q.len,y=(m.y-n.y)/q.len,c=(x*(o.x-n.x)+y*(o.y-n.y))/len,j=y*u-x*v;return j*sd>.05?Math.min(3,Math.sqrt((1+c)/Math.max(.02,1-c))+.12):0}))*gap;
+      const s0=start+cut(a,b),l0=end-cut(b,a)-s0,num=Math.max(2,Math.round((l0/1.7+1)/2)),l=l0/(2*num-1);
       for(let i=0;i<num;i++)line(s0+2*i*l,sd*gap,s0+(2*i+1)*l,sd*gap)}}
  }
  // an attachment point: a wavy line across the end of its bond
