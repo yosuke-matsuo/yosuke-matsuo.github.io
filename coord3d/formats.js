@@ -696,12 +696,13 @@ export function formatLines(lines, kind) {
   const N = lines.length, used = new Array(N).fill(false), blank = i => !lines[i].trim(), mark = (a, b) => { for (let i = Math.max(0, a); i <= Math.min(b, N - 1); i++) used[i] = true; };
   // the lines from i on up to the next empty line (in a text with an empty line after each line: up to a line with another number of words)
   const double = lines.filter(l => !l.trim()).length > 0.4 * N, words = i => lines[i].trim().split(/\s+/).length;
-  // (also after one empty line when the row under it is of the same kind: as many words, as many decimals, the same kind of first word)
+  // (also after one to three empty lines when the row under it is of the same kind: as many words, as many decimals, the same kind of first word)
   const kindOf = i => `${words(i)} ${(lines[i].match(/(?:^|\s)[-−–]?\d*\.\d/g) || []).length} ${/^\s*[A-Za-z]/.test(lines[i])}`;
   // (four words, "O1 0.1 0.2 0.3", can also be a plain table under the block: then a label with a number, or one or two rows only, which
   // would not be read as a table of their own)
   const goesOn = i => { if (words(i) > 4 || /^\s*[A-Za-z]{1,2}\d/.test(lines[i])) return true; let k = i; while (k < N && !blank(k) && kindOf(k) === kindOf(i)) k++; return words(i) === 4 && k - i < 3; };
-  const block = i => { for (; i + 1 < N; i++) { if (!blank(i + 1)) continue; if (i + 2 < N && !blank(i) && !blank(i + 2) && kindOf(i) === kindOf(i + 2) && goesOn(i + 2)) { i++; continue; } if (!double || i + 2 >= N || blank(i + 2) || (words(i + 2) !== words(i) && !/^\s*(?:[_@]|loop_)/i.test(lines[i]))) break; i++; } return i; };
+  const after = i => { let m = i + 1; while (m < N && m - i <= 3 && blank(m)) m++; return m < N && !blank(m) ? m : 0; };
+  const block = i => { for (; i + 1 < N; i++) { if (!blank(i + 1)) continue; const m = after(i); if (m && !blank(i) && kindOf(i) === kindOf(m) && goesOn(m)) { i = m - 1; continue; } if (!double || i + 2 >= N || blank(i + 2) || (words(i + 2) !== words(i) && !/^\s*(?:[_@]|loop_)/i.test(lines[i]))) break; i++; } return i; };
   if (kind === 'pdb') {
     const re = /^(?:ATOM|HETATM|ANISOU|SIGATM|SIGUIJ|TER|CONECT|LINK|SSBOND|CISPEP|SITE|MODEL|ENDMDL|END|MASTER|HEADER|OBSLTE|TITLE|SPLIT|CAVEAT|COMPND|SOURCE|KEYWDS|EXPDTA|NUMMDL|MDLTYP|AUTHOR|REVDAT|SPRSDE|JRNL|REMARK|DBREF|SEQADV|SEQRES|MODRES|HET|HETNAM|HETSYN|FORMUL|HELIX|SHEET|CRYST1|ORIGX\d|SCALE\d|MTRIX\d)(?:\s|\d|$)/;
     for (let i = 0; i < N; i++) if (re.test(lines[i])) used[i] = true;
@@ -734,6 +735,11 @@ export function formatLines(lines, kind) {
     for (let i = 0; i < N; i++) {
       if (tag(i)) { if (a < 0) a = i; z = i; continue; }
       if (a >= 0 && lines[i][0] === ';') { let j = i + 1; while (j < N && lines[j][0] !== ';') j++; i = z = Math.min(j, N - 1); }
+    }
+    // (the rows of the last loop after an empty line under its tags: as many words as tags)
+    if (a >= 0 && z + 1 < N && blank(z + 1) && /^\s*_\S+\s*$/.test(lines[z])) {
+      let n = 0; for (let i = z; i >= a && (blank(i) || /^\s*_\S+\s*$/.test(lines[i])); i--) if (!blank(i)) n++;
+      const m = after(z); if (m && words(m) === n) z = m;
     }
     if (a >= 0) mark(a, block(z));
   } else if (kind === 'cml') {
