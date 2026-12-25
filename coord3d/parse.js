@@ -4080,7 +4080,9 @@ function buildStructures(ctx, runs) {
     const fixedUnit = converted || rows.some(a => a.bohr) || (problemAt >= 0 && unit && /^\$coord|^nr\s+atom\s+charge\s/i.test(cleaned[problemAt].text));
     if (rows.some(a => a.bohr)) { unit = 'bohr'; stated = true; unitProblem = null; }
     // a unit chosen on the page settles two units given for the coordinates
-    if ((options.unit === 'angstrom' || options.unit === 'bohr') && !fixedUnit) { unit = options.unit; stated = true; unitProblem = null; }
+    // (chosen against the unit given with the table: reported, as the choice may have been made for another input)
+    let against = null;
+    if ((options.unit === 'angstrom' || options.unit === 'bohr') && !fixedUnit) { if (unit && unit !== options.unit && !unitProblem && problemAt >= 0) against = unit; unit = options.unit; stated = true; unitProblem = null; }
     if (!unit) unit = 'angstrom';
     const f = unitScale(unit), atoms = [], partOf = new Map();
     for (const a of rows) {
@@ -4128,6 +4130,7 @@ function buildStructures(ctx, runs) {
         const same = notices.find(x => x.kind === 'unitNotBohr' && x.line === problemAt + 1);
         if (same) same.count++; else notices.push({ kind: 'unitNotBohr', structure: structures.length, count: 1, line: problemAt + 1, text: rawLines[problemAt].trim() });
       }
+      if (against && !notices.some(x => x.kind === 'unitChosen' && x.line === problemAt + 1)) notices.push({ kind: 'unitChosen', line: problemAt + 1, text: rawLines[problemAt].trim(), unit, stated: against });
       if (unitProblem) { s.unitProblem = unitProblem; notices.push({ kind: 'unitProblem', structure: structures.length, unit: unitProblem, line: problemAt + 1, text: rawLines[problemAt].trim() }); }
       const pdbNames = [...new Set(rows.filter(a => a.el.ambiguous && !(orca && a.el.ghost)).map(a => a.el.ambiguous))];
       if (pdbNames.length) notices.push({ kind: 'pdbName', structure: structures.length, names: pdbNames });

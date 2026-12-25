@@ -19,7 +19,19 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 function otherPage(l) { const u = new URL(l === 'en' ? 'en/' : '../', location.href); const q = new URLSearchParams(location.search); q.delete('lang'); u.search = q.toString(); u.hash = location.hash; return u.href; }
 { const q = new URLSearchParams(location.search).get('lang'); if ((q === 'ja' || q === 'en') && q !== lang) location.replace(otherPage(q)); }
 try { localStorage.setItem('ym-language', lang); } catch (e) { /* storage blocked */ }
-function setLanguage(value) { if (value === lang) return; try { localStorage.setItem('ym-language', value); } catch (e) { /* storage blocked */ } location.href = otherPage(value); }
+// The input goes with the user to the other page: it is put into sessionStorage (this tab only) and taken out again as soon as
+// that page opens. When it cannot be put there (too large, storage blocked), the user is asked before it is lost.
+const HANDOVER = 'coord3d-input';
+function setLanguage(value) {
+  if (value === lang) return;
+  const text = $('paste').value;
+  if (text.trim() && text !== sharedText) {
+    try { sessionStorage.setItem(HANDOVER, JSON.stringify({ text, unit: $('unit').value, columns: $('columns').value, edited })); }
+    catch (e) { if (!confirm(t.languageLosesInput)) return; }
+  }
+  try { localStorage.setItem('ym-language', value); } catch (e) { /* storage blocked */ }
+  location.href = otherPage(value);
+}
 $('langJa').onclick = () => setLanguage('ja'); $('langEn').onclick = () => setLanguage('en');
 
 // Settings kept in this browser (never the pasted text)
@@ -56,7 +68,8 @@ function perceived(i) {
 const structure = () => result.structures[current];
 const label = i => names[i] || t.unnamed(i + 1);
 // the title in a saved file: a structure without a name of its own is structure-1, ... in both languages
-const fileLabel = i => (names[i] && names[i] !== t.unnamed(i + 1) ? names[i] : defaultName(i));
+// (a mirror image that keeps the name given by the page is "name (mirror image)" in both languages: some formats take only ASCII)
+const fileLabel = i => { const s = result.structures[i]; return s?.made && names[i] === s.pageName ? s.fileLabel : names[i] && names[i] !== t.unnamed(i + 1) ? names[i] : defaultName(i); };
 let sharedText = null;
 // structures from the papers: conformation symbols in the names with sub- and superscripts and italics (the name field and file names stay plain text)
 const CONF_SYMBOLS = [[' ¹C₄ ', ' <sup>1</sup><i>C</i><sub>4</sub> '], [' ³S₁ ', ' <sup>3</sup><i>S</i><sub>1</sub> '], [' BO,3 ', ' <i>B</i><sub>O,3</sub> ']];
@@ -154,14 +167,15 @@ function finishView(v, atoms, shown, place, clickable) {
   v.setViewStyle({ style: [outline ? 'outline' : '', ao ? 'ambientOcclusion' : ''].join(' '), color: settings.background === 'dark' ? 'white' : 'black', width: 0.04, strength: ao });
   v.setProjection(settings.perspective ? 'perspective' : 'orthographic');
   v.enableFog(settings.fog);
-  if (settings.showNumbers && shown.length <= 600) for (const i of shown) v.addLabel(String(i + 1), { position: { x: atoms[i].x, y: atoms[i].y, z: atoms[i].zc }, fontSize: 12, fontColor: settings.background === 'dark' ? 'white' : 'black', showBackground: true, backgroundColor: settings.background === 'dark' ? 'black' : 'white', backgroundOpacity: 0.55, alignment: 'center', inFront: true });
+  // (labels are added without drawing, the last argument: addLabel would draw the whole view again for each of them)
+  if (settings.showNumbers && shown.length <= 600) for (const i of shown) v.addLabel(String(i + 1), { position: { x: atoms[i].x, y: atoms[i].y, z: atoms[i].zc }, fontSize: 12, fontColor: settings.background === 'dark' ? 'white' : 'black', showBackground: true, backgroundColor: settings.background === 'dark' ? 'black' : 'white', backgroundOpacity: 0.55, alignment: 'center', inFront: true }, undefined, true);
   for (const model of clickable) v.setClickable({ model }, true, a => pick(a.serial - 1));
   // atoms picked for a measurement, joined in the order they were picked
   const at = i => ({ x: atoms[i].x, y: atoms[i].y, z: atoms[i].zc });
   for (const i of picked) if (place.has(i)) v.addSphere({ center: at(i), radius: settings.style === 'spacefill' ? vdwRadius(atoms[i].z) + 0.15 : 0.55, color: '#06b6d4', opacity: 0.55 });
   for (let k = 1; k < picked.length; k++) if (place.has(picked[k - 1]) && place.has(picked[k])) v.addCylinder({ start: at(picked[k - 1]), end: at(picked[k]), radius: 0.04, color: '#06b6d4', dashed: true, fromCap: 1, toCap: 1 });
   const m = settings.showMeasure && picked.every(i => place.has(i)) && measureLabel({ atoms });
-  if (m) v.addLabel(m.text, { position: m.position, fontSize: 14, fontColor: 'black', showBackground: true, backgroundColor: '#06b6d4', backgroundOpacity: 0.85, alignment: 'center', inFront: true });
+  if (m) v.addLabel(m.text, { position: m.position, fontSize: 14, fontColor: 'black', showBackground: true, backgroundColor: '#06b6d4', backgroundOpacity: 0.85, alignment: 'center', inFront: true }, undefined, true);
 }
 const clearView = v => { if (v) { v.removeAllModels(); v.removeAllLabels(); v.removeAllShapes(); } };
 function draw(fit) {
@@ -335,6 +349,9 @@ const modified = e => e.shiftKey || e.ctrlKey || e.metaKey;
 // listeners on the box run before those of 3Dmol.js on its canvas (capture)
 for (const el of [$('viewer'), $('viewer2')]) {
   el.addEventListener('mousedown', e => {
+    // (3Dmol.js keeps the browser from doing this: the keys of the view and Esc then work after a click; the ring that shows
+    // the focus is for the keyboard)
+    el.classList.add('by-mouse'); el.focus({ preventScroll: true });
     leftDown = e.button === 0; dragAt = leftDown && !modified(e) ? { x: e.clientX, y: e.clientY } : null;
   }, true);
   el.addEventListener('mousemove', e => {
@@ -354,7 +371,9 @@ for (const el of [$('viewer'), $('viewer2')]) {
     if (e.touches.length !== 1 || !viewOf(el)) { dragAt = null; return; }
     e.stopPropagation(); e.preventDefault(); turnTo(el, e.touches[0].clientX, e.touches[0].clientY);
   }, { capture: true, passive: false });
+  el.addEventListener('blur', () => el.classList.remove('by-mouse'));
   el.addEventListener('keydown', e => {
+    el.classList.remove('by-mouse');
     const v = viewOf(el); if (!v || !structure()) return;
     const k = e.key;
     // Shift + left or right: the previous or next structure (the arrow keys alone turn the view)
@@ -410,8 +429,8 @@ $('mirror').onclick = () => {
   if (!fresh()) return;
   const s = structure(); if (!s) return;
   edited = true;
-  const m = { ...mirrorImage(s), made: true }, i = result.structures.length;
-  result.structures.push(m); analyses.push(analyze(m)); names.push(t.mirrorName(label(current))); charges.push(charges[current]); mults.push(mults[current]);
+  const m = { ...mirrorImage(s), made: true, pageName: t.mirrorName(label(current)), fileLabel: `${fileLabel(current)} (mirror image)` }, i = result.structures.length;
+  result.structures.push(m); analyses.push(analyze(m)); names.push(m.pageName); charges.push(charges[current]); mults.push(mults[current]);
   renderStructures(); select(i); status(t.mirrorDone);
 };
 // the second view takes the view of the first (after a reset, or when the views are linked again)
@@ -555,7 +574,7 @@ $('copyText').onclick = async () => {
     status(ok ? t.copied : t.copyFailed, !ok);
   }
 };
-$('name').oninput = () => { if (pending) { const v = $('name').value; read(); $('name').value = v; } if (!structure()) return; edited = true; names[current] = $('name').value; renderReport(); if (compared()) showCompare(comparedAtoms(), sideShown()); const b = $('structureTable').tBodies[0].rows[current]; if (b) b.querySelector('.select').textContent = label(current); const o = $('structureSelect').options[current]; if (o) o.textContent = label(current); renderHead(); status(''); renderSave(); };
+$('name').oninput = () => { if (pending) { const v = $('name').value; read(); $('name').value = v; } if (!structure()) return; edited = true; names[current] = $('name').value; renderReport(); if (compared()) showCompare(comparedAtoms(), sideShown()); const b = $('structureTable').tBodies[0].rows[current]; if (b) { const x = b.querySelector('.select'); x.textContent = label(current); x.setAttribute('aria-label', t.selectStructure(label(current))); } const o = $('structureSelect').options[current]; if (o) o.textContent = label(current); renderHead(); status(''); renderSave(); };
 $('format').onchange = () => { settings.format = $('format').value; saveSettings(); status(''); renderSave(); };
 $('charge').oninput = () => { if (pending) { const v = $('charge').value; read(); $('charge').value = v; } if (!structure()) return; edited = true; charges[current] = $('charge').value.trim() === '' ? NaN : Number($('charge').value); renderSave(); draw(false); };
 $('mult').oninput = () => { if (pending) { const v = $('mult').value; read(); $('mult').value = v; } if (!structure()) return; edited = true; mults[current] = $('mult').value.trim() === '' ? NaN : Number($('mult').value); renderSave(); draw(false); };
@@ -581,7 +600,7 @@ function renderStructures() {
   result.structures.forEach((s, i) => {
     const a = analyses[i], row = body.insertRow(), notes = notesOf(i);
     row.setAttribute('aria-current', String(i === current));
-    row.innerHTML = `<td><button type="button" class="select" aria-label="${esc(t.selectStructure(i + 1))}">${labelHtml(i)}</button></td><td class="num">${s.atoms.length}</td><td>${formulaHtml(a.composition)}</td><td class="num">${a.weight ?? '—'}</td><td>${esc(unitText(s))}</td><td class="notes">${notes.length ? `<span class="flag">${notes.map(esc).join('<br>')}</span>` : ''}</td>`;
+    row.innerHTML = `<td><button type="button" class="select" aria-label="${esc(t.selectStructure(label(i)))}">${labelHtml(i)}</button></td><td class="num">${s.atoms.length}</td><td>${formulaHtml(a.composition)}</td><td class="num">${a.weight ?? '—'}</td><td>${esc(unitText(s))}</td><td class="notes">${notes.length ? `<span class="flag">${notes.map(esc).join('<br>')}</span>` : ''}</td>`;
     row.querySelector('.select').onclick = () => select(i);
   });
   const sel = $('structureSelect'); sel.textContent = '';
@@ -654,6 +673,7 @@ function renderReport() {
     else if (x.kind === 'pageSymbol') strong.push(t.warnPageSymbol(x.line, x.text, x.symbol));
     else if (x.kind === 'valueOrder') strong.push(t.warnValueOrder(x.line, x.atoms, x.by));
     else if (x.kind === 'unitNotBohr') strong.push(t.warnUnitNotBohr(x.count, x.line, x.text));
+    else if (x.kind === 'unitChosen') strong.push(t.warnUnitChosen(x.line, x.text, x.unit === 'bohr' ? 'Bohr' : 'Å', x.stated === 'bohr' ? 'Bohr' : x.stated === 'angstrom' ? 'Å' : x.stated));
     else if (x.kind === 'unitProblem') strong.push(t.warnUnitProblem(label(x.structure), x.unit, x.line, x.text));
     else if (x.kind === 'doubleSpaced') plain.push(t.warnDoubleSpaced);
     else if (x.kind === 'flat') strong.push(t.warnFlat(label(x.structure)));
@@ -722,13 +742,16 @@ function read() {
   $('results').hidden = !typed;
   for (const id of ['structures', 'save', 'quickSave']) $(id).hidden = !any;
   if (!any) $('saveError').hidden = $('spinWarn').hidden = true;
-  $('savePng').disabled = $('savePngLarge').disabled = $('resetView').disabled = $('mirror').disabled = $('fullScreen').disabled = !any;
+  $('mirror').disabled = !any; enableView();
   if (!any && isFull()) toggleFull(false);
   renderStructures(); renderReport(); markScrollable();
   if (any) select(keep); else { $('picked').textContent = t.pickHint; renderHead(); draw(false); }
+  enableView();
   if (lost && any) status(t.editsLost, true);
   return was === 0 || keep !== 0;
 }
+// the buttons of the 3D view need a structure and a view (WebGL)
+function enableView() { for (const id of ['savePng', 'savePngLarge', 'resetView', 'fullScreen']) $(id).disabled = !result.structures.length || viewerFailed; }
 $('structureSelect').onchange = () => select(Number($('structureSelect').value));
 $('compareWith').onchange = () => { compareWith = Number($('compareWith').value); showPicked(); draw(true); };
 $('compareMode').onchange = () => { compareMode = $('compareMode').value; draw(true); };
@@ -749,7 +772,9 @@ $('paste').addEventListener('input', () => { loading++; pending = true; $('fileS
 $('paste').addEventListener('paste', () => { pending = true; clearTimeout(timer); timer = setTimeout(read, 0); });
 $('unit').onchange = read;
 $('columns').onchange = read;
-$('clear').onclick = () => { loading++; $('paste').value = ''; $('fileStatus').textContent = ''; beforeExample = null; $('exampleUndo').hidden = true; read(); $('paste').focus(); };
+// (a unit or a way of reading columns chosen for one input is not used for the next one)
+const resetChoices = () => { $('unit').value = $('columns').value = 'auto'; };
+$('clear').onclick = () => { loading++; $('paste').value = ''; resetChoices(); $('fileStatus').textContent = ''; beforeExample = null; $('exampleUndo').hidden = true; read(); $('paste').focus(); };
 
 // Files are read in the browser and put into the paste box, so the report shows their line numbers.
 // A CIF may be larger (up to MAX_CIF_BYTES each): its reflection data and embedded files are left out before it is
@@ -790,6 +815,7 @@ async function readFiles(list, append, me) {
   }
   // the file replaces the input: an example's restore point no longer applies
   beforeExample = null; $('exampleUndo').hidden = true;
+  if ($('paste').value.trim()) resetChoices(); // (a unit chosen while the box is empty is meant for the file)
   $('paste').value = parts.join('\n'); read(); out.textContent = [t.filesLoaded(list.length), ...notes].join(' ');
 }
 // Adding structures: the text goes at the end of the input (after a line that starts a new part, as for files), and
@@ -1043,15 +1069,15 @@ H
 const EXAMPLES = { catechin: CATECHIN, ethanol: EXAMPLE, sideBySide: SIDE_EXAMPLE, oneLine: ONE_LINE_EXAMPLE, columns: COLUMNS_EXAMPLE, cells: CELLS_EXAMPLE };
 let beforeExample = null;
 function loadExample(key) {
-  const prev = $('paste').value, prevUnit = $('unit').value;
+  const prev = $('paste').value, prevUnit = $('unit').value, prevColumns = $('columns').value;
   // a pending read of typed text or a file would overwrite the example: cancel it
   loading++; clearTimeout(timer); $('fileStatus').textContent = ''; $('fileStatus').classList.remove('error'); status('');
   // the example coordinates are in Å; a unit chosen earlier (e.g. Bohr) would change the distances
-  $('unit').value = 'auto';
+  resetChoices();
   $('paste').value = EXAMPLES[key]; read();
   // the user's own input is kept while one example follows another; an empty input has nothing to restore
   const example = Object.values(EXAMPLES).includes(prev);
-  if (!example) beforeExample = prev.trim() !== '' ? { text: prev, unit: prevUnit } : null;
+  if (!example) beforeExample = prev.trim() !== '' ? { text: prev, unit: prevUnit, columns: prevColumns } : null;
   $('exampleUndo').hidden = !beforeExample;
 }
 for (const b of document.querySelectorAll('[data-example]')) b.addEventListener('click', () => {
@@ -1067,7 +1093,7 @@ $('exampleMenu').addEventListener('toggle', () => {
 });
 $('exampleMenu').addEventListener('keydown', e => { if (e.key === 'Escape' && $('exampleMenu').open) { $('exampleMenu').open = false; $('example').focus({ preventScroll: true }); } });
 // (a file still being read is not put into the box afterwards)
-$('undoExample').onclick = () => { if (beforeExample == null) return; loading++; $('fileStatus').textContent = ''; $('paste').value = beforeExample.text; $('unit').value = beforeExample.unit; beforeExample = null; $('exampleUndo').hidden = true; read(); $('paste').focus(); };
+$('undoExample').onclick = () => { if (beforeExample == null) return; loading++; $('fileStatus').textContent = ''; $('paste').value = beforeExample.text; $('unit').value = beforeExample.unit; $('columns').value = beforeExample.columns; beforeExample = null; $('exampleUndo').hidden = true; read(); $('paste').focus(); };
 $('paste').addEventListener('input', () => { beforeExample = null; $('exampleUndo').hidden = true; });
 
 // Structures from the owner's published papers, opened by a link from the publications page (?s=name). Only the names
@@ -1105,5 +1131,11 @@ for (const id of ['showH', 'showNumbers', 'showMeasure', 'outline', 'perspective
 for (const id of ['style', 'background', 'palette', 'shading']) $(id).onchange = () => { settings[id] = $(id).value; saveSettings(); draw(false); };
 $('route').value = settings.route; $('keywords').value = settings.keywords;
 applyBackground();
+// the input handed over by the page in the other language (see setLanguage)
+{
+  let x = null;
+  try { x = JSON.parse(sessionStorage.getItem(HANDOVER)); sessionStorage.removeItem(HANDOVER); } catch (e) { /* storage blocked */ }
+  if (typeof x?.text === 'string' && !$('paste').value) { $('paste').value = x.text; for (const id of ['unit', 'columns']) { $(id).value = x[id]; if (!$(id).value) $(id).value = 'auto'; } edited = x.edited === true; }
+}
 read();
 openShared();

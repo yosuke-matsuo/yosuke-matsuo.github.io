@@ -3938,3 +3938,12 @@ test('headings of program output, "Total charge" and names with a note side by s
   const r = parseCoordinates(['Table S1. Coordinates', 'atom', 'x y z x y z', 'M-1 (anti-trans-1) M-2 (syn-trans-1)', ...A.map((a, i) => `${a[0]}${i + 1} ${v(a)} ${v(B[i])}`)].join('\n'));
   assert.deepEqual(sizes(r), [['M-1 (anti-trans-1)', 14], ['M-2 (syn-trans-1)', 14]]);
 });
+
+test('a unit chosen on the page against the one given with the table is reported', () => {
+  const rows = 'O 0.0000 0.0000 0.1173\nH 0.0000 0.7572 -0.4692\nH 0.0000 -0.7572 -0.4692', at = (text, unit) => parseCoordinates(text, { unit }).notices.filter(x => x.kind === 'unitChosen').map(x => [x.line, x.unit, x.stated]);
+  assert.deepEqual(at(`Cartesian coordinates (Angstrom)\nwater\n${rows}`, 'bohr'), [[1, 'bohr', 'angstrom']]); assert.deepEqual(at(`Coordinates in Bohr\nwater\n${rows}`, 'angstrom'), []); // (0.5 A apart in bohr: that line is not taken as the unit)
+  const far = rows.replace(/-?\d\.\d+/g, v => (v / 0.529177).toFixed(4)); assert.deepEqual(at(`Coordinates in Bohr\nwater\n${far}`, 'angstrom'), [[1, 'angstrom', 'bohr']]);
+  for (const [text, unit] of [[`water\n${rows}`, 'bohr'], [`Cartesian coordinates (Angstrom)\nwater\n${rows}`, 'angstrom'], [`Cartesian coordinates (Angstrom)\nwater\n${rows}`, 'auto']]) assert.deepEqual(at(text, unit), []);
+  // one line that holds for two structures is reported once
+  assert.equal(at(`Cartesian coordinates (Angstrom)\nwater\n${rows}\n\nwater 2\n${rows}`, 'bohr').length, 1);
+});
