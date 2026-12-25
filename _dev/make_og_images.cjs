@@ -1,7 +1,7 @@
-// Makes the sharing images (1200 x 630) of HRMS Calc, Coord3D and the Gaussian guide, in Japanese and English, into images/og/.
+// Makes the sharing images (1200 x 630) of Snap2CDXML, HRMS Calc, Coord3D and the Gaussian guide, in Japanese and English, into images/og/.
 // The page is served at http://localhost:8765/ (python3 -m http.server 8765) and the fonts are unpacked from npm:
 //   npm pack @fontsource/inter@5.2.5 @fontsource/noto-sans-jp@5.2.5, then extract them into <fonts>/inter and <fonts>/noto-sans-jp
-// Usage: node _dev/make_og_images.cjs <fonts>
+// Usage: node _dev/make_og_images.cjs <fonts> [snap2cdxml]   (with a name: only the images of that tool)
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path'), os = require('os');
 const root = path.join(__dirname, '..'), F = path.resolve(process.argv[2] || '');
@@ -58,8 +58,47 @@ const cards = {
   'gaussian-ja': { lang: 'ja', icon: 'gauss.svg', title: 'Gaussian入門', sub: '量子化学計算ソフト Gaussian の使い方', items: ['計算の基礎と計算条件', 'エラーへの対処', '計算化学ソフトの一覧'], url: 'yosuke-matsuo.github.io/gaussian/', panel: `<pre>${gin}</pre>` },
   'gaussian-en': { lang: 'en', icon: 'gauss.svg', title: 'Gaussian guide', sub: 'Using the quantum chemistry program Gaussian', items: ['Basics and calculation settings', 'Handling errors', 'Computational chemistry software'], url: 'yosuke-matsuo.github.io/en/gaussian/', panel: `<pre>${gin}</pre>` },
 };
+// Snap2CDXML: the picture of an example (drawn for the page) beside the structure that the page makes of it
+const snapCss = `
+.head{position:absolute;left:64px;top:52px;display:flex;align-items:center;gap:22px;white-space:nowrap}
+.head img{width:72px;height:72px}
+.head .sub{margin:6px 0 0 8px;font-size:29px}
+.box{position:absolute;top:160px;width:492px;height:368px;background:#fff;display:flex;align-items:center;justify-content:center}
+.box img,.box svg{max-width:460px;max-height:340px;width:460px;height:340px;object-fit:contain}
+.from{left:64px;outline:3px dashed #2c6a54;outline-offset:-3px}
+.from{overflow:hidden}.from img{max-width:none;max-height:none;width:520px;height:390px}
+.to{right:64px;border:1px solid #d9dfd3;border-radius:10px}
+.arrow{position:absolute;left:566px;top:316px;width:68px;height:56px}
+.cap{position:absolute;top:545px;width:492px;text-align:center;font-size:27px;font-weight:500;white-space:nowrap}
+.foot{left:0;width:1200px;text-align:center;bottom:16px;font-size:20px}
+`;
+const snapCards = {
+  'snap2cdxml-ja': { lang: 'ja', sub: '構造式の画像を、編集できる構造式に', from: '画像を貼り付ける', to: 'ChemDraw の CDXML（ACS style）', url: 'yosuke-matsuo.github.io/snap2cdxml/' },
+  'snap2cdxml-en': { lang: 'en', sub: 'Editable structures from images', from: 'Paste an image', to: 'ChemDraw CDXML in ACS style', url: 'yosuke-matsuo.github.io/snap2cdxml/en/' },
+};
+async function snapImages(b) {
+  const m = await b.newPage({ viewport: { width: 1200, height: 1000 } });
+  await m.goto('http://localhost:8765/snap2cdxml/');
+  await m.locator('body:not(.loading)').waitFor({ timeout: 120000 });
+  await m.click('.sample button[data-id="14"]'); await m.waitForTimeout(500);
+  await m.locator('body:not(.busy)').waitFor({ timeout: 120000 });
+  const { src, svg } = await m.evaluate(() => ({ src: samples['14'], svg: rows[0].svg })); await m.close();
+  fs.copyFileSync(path.join(root, 'snap2cdxml/icon.svg'), path.join(work, 'snap.svg'));
+  const p = await b.newPage({ viewport: { width: 1200, height: 630 }, deviceScaleFactor: 1 });
+  for (const [k, c] of Object.entries(snapCards)) {
+    fs.writeFileSync(path.join(work, `${k}.html`), `<!doctype html><html lang="${c.lang}"><head><meta charset="utf-8"><style>${css}${snapCss}</style></head><body><div class="bar"></div>
+<div class="head"><img src="snap.svg"><h1>Snap2CDXML</h1><p class="sub">${c.sub}</p></div>
+<div class="box from"><img src="${src}"></div><svg class="arrow" viewBox="0 0 68 56" fill="none" stroke="#2c6a54" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 28H60M42 10L60 28L42 46"/></svg><div class="box to">${svg}</div>
+<p class="cap" style="left:64px">${c.from}</p><p class="cap" style="right:64px">${c.to}</p><p class="foot">${c.url}</p></body></html>`);
+    await p.goto('file://' + path.join(work, `${k}.html`)); await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(300);
+    await p.screenshot({ path: path.join(root, 'images/og', `${k}.png`) });
+  }
+  await p.close();
+}
 (async () => {
   const b = await chromium.launch();
+  await snapImages(b);
+  if (process.argv[3] === 'snap2cdxml') { await b.close(); return; }
   // (+)-catechin, the example of Coord3D, drawn by Coord3D on white and cut to the molecule
   const m = await b.newPage({ viewport: { width: 1400, height: 1100 }, deviceScaleFactor: 2 });
   await m.goto('http://localhost:8765/coord3d/');

@@ -41,6 +41,7 @@ const ABBREVIATIONS=[
  ['SMe','MeS','*-[SX2;D2]-'+ME],
  ['Et','Et','*-[CH2;D2]-'+ME], // isocyanide, written NC as drawn (CN on the left)
  ['NC','CN','*-[N+;D2]#[C-;D1]'],
+ ['CO','OC','*~[C-;D2]#[O+;D1]'], // carbon monoxide on a metal
  ['NO2','O2N','*-[N+;D3](=[OX1;D1])-[O-;D1]'],
  ['SnBu3','SnBu3','*-[Sn;D4]('+['','',''].map(()=>'[CH2;D2][CH2;D2][CH2;D2]'+ME).join(')(')+')'],
  ['SnMe3','SnMe3','*-[Sn;D4]('+ME+')('+ME+')'+ME],
@@ -197,7 +198,7 @@ function genericMOL(block,generic=GENERIC){
  const l=block.split('\n'),n=+l[3].slice(0,3),out=[];
  for(let i=0;i<n;i++){const row=l[4+i];if(row.slice(31,34).trim()!=='R')continue;const f=row.slice(34).trim().split(/\s+/),map=+f[9]||0;
    if(!generic.has(map))fail('可変基の表記を確認できませんでした。');
-   f[9]='0';l[4+i]=row.slice(0,34)+f.map((v,k)=>v.padStart(k?3:2)).join('');out.push('A  '+String(i+1).padStart(3),generic.get(map).replace('\u03b1','alpha').replace('\u03b2','beta'))}
+   f[9]='0';l[4+i]=row.slice(0,34)+f.map((v,k)=>v.padStart(k?3:2)).join('');out.push('A  '+String(i+1).padStart(3),plainDigits(generic.get(map).replace(/^\u25cf.*/,'Bead')).replace('\u03b1','alpha').replace('\u03b2','beta'))}
  if(!out.length)return block;
  const end=l.findIndex(s=>s.startsWith('M  END'));l.splice(end<0?l.length:end,0,...out);return l.join('\n')}
 // Groups to draw as labels for a style: '' follows the original, 'full' none, 'all' every group.
@@ -215,7 +216,7 @@ const REVERSED={AllylO:'OAllyl',MeO:'OMe',TolS:'STol',TolO:'OTol',BnS:'SBn',BzS:
   NaO:'ONa',LiO:'OLi',KO:'OK',  TESO:'OTES',TBSO:'OTBS',TBDMSO:'OTBDMS',TIPSO:'OTIPS',TBDPSO:'OTBDPS',MOMO:'OMOM',PMBO:'OPMB',THPO:'OTHP',BocO:'OBoc',AcS:'SAc',
   MeS:'SMe',PhS:'SPh',HO:'OH',HS:'SH',H2N:'NH2',MeHN:'NHMe',Me2N:'NMe2',BocHN:'NHBoc',AcHN:'NHAc',TsHN:'NHTs',CbzHN:'NHCbz',
   NC:'CN',D3C:'CD3',D3CO:'OCD3',CD3O:'OCD3',DO:'OD',F3C:'CF3',F5S:'SF5',HO2C:'CO2H',HOOC:'CO2H',MeO2C:'CO2Me',MeOOC:'CO2Me',EtO2C:'CO2Et',EtOOC:'CO2Et',tBuO2C:'CO2tBu','t-BuO2C':'CO2tBu','CO2t-Bu':'CO2tBu',BnO2C:'CO2Bn',BnOOC:'CO2Bn',tBuOOC:'CO2tBu',
-  OHC:'CHO',F3CO:'OCF3',MeO2S:'SO2Me',FmocHN:'NHFmoc',O2N:'NO2',PhthN:'NPhth',TrS:'STr',DMTrO:'ODMTr',DMTO:'ODMTr',MMTrO:'OMMTr',TrO:'OTr',PhO2S:'SO2Ph',F5C2:'C2F5',TrtS:'STrt',EEO:'OEE',PhHN:'NHPh',
+  OHC:'CHO',OHCO:'OCHO',F3CO:'OCF3',MeO2S:'SO2Me',FmocHN:'NHFmoc',O2N:'NO2',ON:'NO',PhthN:'NPhth',TrS:'STr',DMTrO:'ODMTr',DMTO:'ODMTr',MMTrO:'OMMTr',TrO:'OTr',PhO2S:'SO2Ph',F5C2:'C2F5',TrtS:'STrt',EEO:'OEE',PhHN:'NHPh',
   BnHN:'NHBn',NAPO:'ONAP',pinB:'Bpin',PPO:'OPP',FmO:'OFm',LevO:'OLev',F2HC:'CHF2',MeOC:'COMe',F3CH2CO:'OCH2CF3',CF3CH2O:'OCH2CF3',F3CCH2O:'OCH2CF3',
   tBuO:'OtBu','t-BuO':'OtBu','Ot-Bu':'OtBu',iPrO:'OiPr','i-PrO':'OiPr','Oi-Pr':'OiPr',nBuO:'OnBu',tBuS:'StBu',EtS:'SEt',tBuHN:'NHtBu',iPrHN:'NHiPr',Et2N:'NEt2',EtHN:'NHEt',iPrO2C:'CO2iPr',BzHN:'NHBz',MsHN:'NHMs',Me3Si:'SiMe3',Me3Sn:'SnMe3',Bu3Sn:'SnBu3',Cl3C:'CCl3'};
 for(const [a,b] of Object.entries({'AllocO':'OAlloc','AllocHN':'NHAlloc','TrocO':'OTroc','TrocHN':'NHTroc','TeocHN':'NHTeoc','SEMO':'OSEM','MEMO':'OMEM','BOMO':'OBOM','DMBO':'ODMB','PNBO':'OPNB','TDSO':'OTDS','F3COC':'COCF3','F3COCO':'OCOCF3','F3COCHN':'NHCOCF3','CF3CONH':'NHCOCF3','F5C6':'C6F5','H2NOC':'CONH2','H2NCO':'CONH2','AllylO2C':'CO2Allyl','H3CO2C':'CO2CH3','H3COOC':'COOCH3','H3COC':'COCH3','H3COCO':'OCOCH3','PhOC':'COPh','PhOCO':'OCOPh','CbzO':'OCbz','MeOCHN':'NHCOMe','MeO2CHN':'NHCO2Me','EtO2CHN':'NHCO2Et','PivHN':'NHPiv','H2NHN':'NHNH2','HOHN':'NHOH','MeOHN':'NHOMe','TfHN':'NHTf','PMPHN':'NHPMP','PMBHN':'NHPMB','HO3S':'SO3H','HO3SO':'OSO3H','H2NO2S':'SO2NH2','ClO2S':'SO2Cl','FO2S':'SO2F','EtO2S':'SO2Et','F3CO2S':'SO2CF3','TolO2S':'SO2Tol','MeOS':'SOMe','PhOS':'SOPh','F3CS':'SCF3','F2HCO':'OCHF2','HF2CO':'OCHF2','HF2C':'CF2H','FH2C':'CH2F','ClH2C':'CH2Cl','BrH2C':'CH2Br','IH2C':'CH2I','Br3C':'CBr3','H2O3P':'PO3H2','H2O3PO':'OPO3H2','PhSe':'SePh','MeSe':'SeMe','Et3Si':'SiEt3','Ph3Si':'SiPh3','Me3SiO':'OSiMe3','Et3SiO':'OSiEt3','PhMe2Si':'SiMe2Ph','catB':'Bcat','CyO':'OCy','PMPO':'OPMP','PhH2CO':'OCH2Ph','PhH2C':'CH2Ph','HOH2C':'CH2OH','MeOH2C':'CH2OMe','AcOH2C':'CH2OAc','BnOH2C':'CH2OBn','H2NH2C':'CH2NH2','NCH2C':'CH2CN','Me3SiH2C':'CH2SiMe3','TBSOH2C':'CH2OTBS','TIPSOH2C':'CH2OTIPS','HOH2CH2C':'CH2CH2OH'}))if(!REVERSED[a])REVERSED[a]=b;
@@ -233,13 +234,13 @@ const EXPANSIONS=(()=>{
   OMe:'OC',OCH2CH3:'OCC',OEt:'OCC',OPh:'Oc%91ccccc%91',OBn:'OCc%91ccccc%91',OAc:'OC(C)=O',OBz:'OC(=O)c%91ccccc%91',OPiv:'OC(=O)C(C)(C)C',Ang:'C(=O)/C(C)=C\\C',OAng:'OC(=O)/C(C)=C\\C',Tig:'C(=O)/C(C)=C/C',OTig:'OC(=O)/C(C)=C/C',
   OTs:'OS(=O)(=O)c%91ccc(C)cc%91',OMs:'OS(=O)(=O)C',OTf:'OS(=O)(=O)C(F)(F)F',OTMS:'O[Si](C)(C)C',OTES:'O[Si](CC)(CC)CC',
   OTBS:'O[Si](C)(C)C(C)(C)C',OTBDMS:'O[Si](C)(C)C(C)(C)C',OTIPS:'O[Si](C(C)C)(C(C)C)C(C)C',OTBDPS:'O[Si](c%91ccccc%91)(c%91ccccc%91)C(C)(C)C',
-  OMOM:'OCOC',OPMB:'OCc%91ccc(OC)cc%91',OTHP:'OC%91CCCCO%91',OBoc:'OC(=O)OC(C)(C)C',SAc:'SC(C)=O',OCF3:'OC(F)(F)F',SO2Me:'S(=O)(=O)C',NO2:'[N+](=O)[O-]',
+  OMOM:'OCOC',OPMB:'OCc%91ccc(OC)cc%91',OTHP:'OC%91CCCCO%91',OBoc:'OC(=O)OC(C)(C)C',SAc:'SC(C)=O',OCF3:'OC(F)(F)F',SO2Me:'S(=O)(=O)C',NO2:'[N+](=O)[O-]',NO:'N=O',
   'i-Bu':'CC(C)C',sBu:'C(C)CC','s-Bu':'C(C)CC',Tol:'c%91ccc(C)cc%91',Mes:'c%91c(C)cc(C)cc%91C',Dipp:'c%91c(C(C)C)cccc%91C(C)C','p-Tol':'c%91ccc(C)cc%91',
   Fmoc:'C(=O)OCC%91c%92ccccc%92-c%92ccccc%92%91',NHFmoc:'NC(=O)OCC%91c%92ccccc%92-c%92ccccc%92%91',
   Fm:'CC%91c%92ccccc%92-c%92ccccc%92%91',OFm:'OCC%91c%92ccccc%92-c%92ccccc%92%91',Lev:'C(=O)CCC(C)=O',OLev:'OC(=O)CCC(C)=O',CHF2:'C(F)F',COMe:'C(C)=O',COCl:'C(=O)Cl',AZMB:'C(=O)c%91ccccc%91CN=[N+]=[N-]',OAZMB:'OC(=O)c%91ccccc%91CN=[N+]=[N-]',OAllyl:'OCC=C',N3:'N=[N+]=[N-]',OCH2CF3:'OCC(F)(F)F',CH2CF3:'CC(F)(F)F',
   OtBu:'OC(C)(C)C',OiPr:'OC(C)C',OnBu:'OCCCC',OnPr:'OCCC',StBu:'SC(C)(C)C',SEt:'SCC',NHtBu:'NC(C)(C)C',NHiPr:'NC(C)C',NEt2:'N(CC)CC',NHEt:'NCC',CO2iPr:'C(=O)OC(C)C',COPh:'C(=O)c%91ccccc%91',
   NHBz:'NC(=O)c%91ccccc%91',NHMs:'NS(=O)(=O)C',SiMe3:'[Si](C)(C)C',SnMe3:'[Sn](C)(C)C',SnBu3:'[Sn](CCCC)(CCCC)CCCC',CCl3:'C(Cl)(Cl)Cl',CONHMe:'C(=O)NC',CONMe2:'C(=O)N(C)C',OCHO:'OC=O',
-  Bpin:'B%91OC(C)(C)C(C)(C)O%91',NPhth:'N%91C(=O)c%92ccccc%92C%91=O',
+  BPin:'B%91OC(C)(C)C(C)(C)O%91',Bpin:'B%91OC(C)(C)C(C)(C)O%91',NPhth:'N%91C(=O)c%92ccccc%92C%91=O',
   All:'CC=C',Allyl:'CC=C',Tr:'C(c%91ccccc%91)(c%91ccccc%91)c%91ccccc%91',Trt:'C(c%91ccccc%91)(c%91ccccc%91)c%91ccccc%91',
   STr:'SC(c%91ccccc%91)(c%91ccccc%91)c%91ccccc%91',STrt:'SC(c%91ccccc%91)(c%91ccccc%91)c%91ccccc%91',
   DMTr:'C(c%91ccccc%91)(c%91ccc(OC)cc%91)c%91ccc(OC)cc%91',ODMTr:'OC(c%91ccccc%91)(c%91ccc(OC)cc%91)c%91ccc(OC)cc%91',MMTr:'C(c%91ccccc%91)(c%91ccccc%91)c%91ccc(OC)cc%91',OMMTr:'OC(c%91ccccc%91)(c%91ccccc%91)c%91ccc(OC)cc%91',OTr:'OC(c%91ccccc%91)(c%91ccccc%91)c%91ccccc%91',
@@ -250,6 +251,10 @@ const EXPANSIONS=(()=>{
   STol:'Sc%91ccc(C)cc%91',OTol:'Oc%91ccc(C)cc%91',SBn:'SCc%91ccccc%91',SBz:'SC(=O)c%91ccccc%91',SiPr:'SC(C)C',NMe3:'[N+](C)(C)C',NEt3:'[N+](CC)(CC)CC',OCH2CO2CH3:'OCC(=O)OC',OCH2CO2Me:'OCC(=O)OC',OCH2CO2Et:'OCC(=O)OCC',OCH2CO2H:'OCC(=O)O',CH2CO2CH3:'CC(=O)OC',CH2CO2Me:'CC(=O)OC',CH2CO2Et:'CC(=O)OCC',CH2CO2H:'CC(=O)O',
   OPP:'OP(=O)(O)OP(=O)(O)O', // diphosphate
   'p-BrC6H4':'c%91ccc(Br)cc%91','p-Br-C6H4':'c%91ccc(Br)cc%91',C6H5:'c%91ccccc%91'};
+ // phosphines, as ligands of a metal: PPh3 or Ph3P
+ for(const [x,y] of [['Me','C'],['Et','CC'],['Ph','c%91ccccc%91'],['Cy','C%91CCCCC%91'],['iPr','C(C)C'],['tBu','C(C)(C)C'],['Bu','CCCC'],['nBu','CCCC']]){t['P'+x+'3']='P('+y+')('+y+')'+y;REVERSED[x+'3P']='P'+x+'3'}
+ // an ether as a ligand of a metal: OEt2 or Et2O
+ for(const [x,y] of [['Me','C'],['Et','CC']]){t['O'+x+'2']='O('+y+')'+y;REVERSED[x+'2O']='O'+x+'2'}
  // chains written with a bracket: (CH2)6CH3, (CH2)4OH
  for(let n=2;n<=24;n++){t['(CH2)'+n+'CH3']='C'.repeat(n+1);t['(CH2)'+n+'OH']='C'.repeat(n)+'O';REVERSED['CH3(CH2)'+n]=REVERSED['H3C(H2C)'+n]='(CH2)'+n+'CH3'}
  // para-substituted aryl groups (p-Tol, p-Br-C6H4), without their hyphens as they are read from the letters
@@ -286,7 +291,7 @@ const EXPANSIONS=(()=>{
   SCF3:'SC(F)(F)F', SCHF2:'SC(F)F', OCHF2:'OC(F)F', OCF2H:'OC(F)F', CF2H:'C(F)F', CH2F:'CF',
   CH2Cl:'CCl', CH2Br:'CBr', CH2I:'CI', CBr3:'C(Br)(Br)Br', nC3F7:'C(F)(F)C(F)(F)C(F)(F)F', nC4F9:'C(F)(F)C(F)(F)C(F)(F)C(F)(F)F',
   SCN:'SC#N', NCS:'N=C=S', NCO:'N=C=O', PO3H2:'P(=O)(O)O', OPO3H2:'OP(=O)(O)O',
-  SePh:'[Se]c%91ccccc%91', SeMe:'[Se]C', TePh:'[Te]c%91ccccc%91', GeMe3:'[Ge](C)(C)C', SiEt3:'[Si](CC)(CC)CC', SiPh3:'[Si](c%91ccccc%91)(c%91ccccc%91)c%91ccccc%91',
+  SNAC:'SCCNC(C)=O', SePh:'[Se]c%91ccccc%91', SeMe:'[Se]C', TePh:'[Te]c%91ccccc%91', GeMe3:'[Ge](C)(C)C', SiEt3:'[Si](CC)(CC)CC', SiPh3:'[Si](c%91ccccc%91)(c%91ccccc%91)c%91ccccc%91',
   OSiMe3:'O[Si](C)(C)C', OSiEt3:'O[Si](CC)(CC)CC', SiMe2Ph:'[Si](C)(C)c%91ccccc%91', SiMe2tBu:'[Si](C)(C)C(C)(C)C', OSiMe2tBu:'O[Si](C)(C)C(C)(C)C', Bcat:'B%91Oc%92ccccc%92O%91',
   Bneo:'B%91OCC(C)(C)CO%91', Bnep:'B%91OCC(C)(C)CO%91', OCy:'OC%91CCCCC%91', OtAm:'OC(C)(C)CC', OMes:'Oc%91c(C)cc(C)cc%91C', OPMP:'Oc%91ccc(OC)cc%91',
   OAd:'OC%91%92CC%93CC(CC(C%93)C%91)C%92', OCH2Ph:'OCc%91ccccc%91', CH2Ph:'Cc%91ccccc%91', CH2OH:'CO', CH2OMe:'COC', CH2OAc:'COC(C)=O',
@@ -305,9 +310,10 @@ let BRACKET=null;
 // text of an attachment point (the end of a fragment, drawn as a wavy line across the bond) in GENERIC
 const ATTACH='*';
 const genericText=l=>{const t=l.replace(/\[(\d+)\]/g,'$1');
-  return /^(R|X|Y|Z|Ar|Het|Hal|PG|EWG|EDG|Nu|E|L|Xyl)(\d{0,2}|'{1,2})$/.test(t)||/^C(\d{1,2})H(\d{1,2})$/.test(t)&&+RegExp.$2===2*+RegExp.$1+1?t:null};
+  return /^(R|X|Y|Z|Ar|Het|Hal|PG|FG|EWG|EDG|Nu|E|L|Xyl)(\d{0,2}|'{1,2})$/.test(t)||/^C(\d{1,2})H(\d{1,2})$/.test(t)&&+RegExp.$2===2*+RegExp.$1+1?t:null};
 // a variable group (R1, X, PG), as opposed to a label kept as written because its structure is not known (C9H19, Anth, M)
-const isVariable=t=>/^(SiR3|R3Si)$|^(R|X|Y|Z|Ar|Het|Hal|PG|EWG|EDG|Nu|E|L|Xyl)(\d{0,2}|'{1,2})$/.test(t);
+// (\u25cf with a colour: a ball at the end of a bond)
+const isVariable=t=>/^\u25cf|^(SiR3|R3Si)$|^(R|X|Y|Z|Ar|Het|Hal|PG|FG|EWG|EDG|Nu|E|L|Xyl)(\d{0,2}|'{1,2})$/.test(t);
 // Any other label is kept as written on an R atom: its structure is not guessed ([2] is a raised or lowered 2)
 const keptText=l=>{const t=l.replace(/\[(\d+)\]/g,'$1');return /^[A-Za-z][A-Za-z0-9()'-]{0,11}$/.test(t)?t:null};
 // Labels read from the drawing itself (OTBDPS, OPMB written in the original while the recognizer gave the full

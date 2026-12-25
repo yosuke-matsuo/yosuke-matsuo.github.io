@@ -110,7 +110,7 @@ function editedRow(old,m,p){
    const same=k=>ix.has(k)&&!m.atoms[ix.get(k)].t,bond=(a,b)=>m.bonds.some(x=>x.k>=0&&!x.t&&(x.a===a&&x.b===b||x.a===b&&x.b===a));
    const pairs=l=>(l||[]).filter(([a,b])=>ix.has(a)&&ix.has(b)&&bond(ix.get(a),ix.get(b))).map(([a,b,...x])=>[ix.get(a),ix.get(b),...x]);
    const byAtom=o=>o&&Object.fromEntries(Object.entries(o).filter(([k])=>same(+k)).map(([k,v])=>[ix.get(+k),v]));
-   const dbl={};m.bonds.forEach((b,i)=>{if(b.k>=0&&!b.t&&(b.o===2||/^(Ring|Dash)$/.test(st.dbl?.[b.k]))&&st.dbl?.[b.k])dbl[i]=st.dbl[b.k]});
+   const dbl={};m.bonds.forEach((b,i)=>{if(b.k>=0&&!b.t&&(b.o===2||/^(Ring|Dash|Arrow|ArrowBack)$/.test(st.dbl?.[b.k]))&&st.dbl?.[b.k])dbl[i]=st.dbl[b.k];if(b.k>=0&&!b.t&&b.o===2&&st.dbl?.['D'+b.k])dbl['D'+i]='Both'});
    const index=new Map(m.atoms.map((a,i)=>[a,i])),kept=m.groups.map(G=>{const atoms=G.atoms.map(a=>index.get(a));
      return {...G.g,attach:adj[atoms[0]].find(j=>!atoms.includes(j)),first:atoms[0],atoms}});
    const used=new Set(kept.flatMap(k=>k.atoms)),groups=kept.concat(findGroups(rd,mol).filter(k=>!k.atoms.some(a=>used.has(a))));
@@ -135,6 +135,6 @@ function editedRow(old,m,p){
    try{alt=rd.get_mol(block);if(alt.set_new_coords(true)){const b=alt.get_molblock();chk=rd.get_mol(b);if(chk&&heavySmiles(rd,chk)===core&&chk.get_num_atoms()===n)original=b}}catch{}
    const poses=[];poses[2]={block,points:p.map(a=>a.slice()),angle:0,method:'manual',...pose};
    return {...out,block,rd,groups,methyls:findMethyls(rd,mol,groups),drawnH:[],target:old.target,original,base:block,degree:0,poses,mode:2,offset:0,
-     note:old.note,edited:true,recognized:old.recognized||old};
+     note:old.note,edited:true,plainN:old.plainN&&/\[[Nn]\+/.test(core)?old.plainN:0,recognized:old.recognized||old};
  }finally{mol?.delete();alt?.delete();chk?.delete()}
 }

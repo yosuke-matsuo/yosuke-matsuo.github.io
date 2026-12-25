@@ -318,6 +318,16 @@ function register(block,target,quick=false){
  const key=(quick?'q':'f')+block;if(!done.has(key))done.set(key,registerOnce(block,target,quick));
  return {...done.get(key)};
 }
+// the closeness map with a margin of zeros around it (its outermost points count as outside, as in score below), so that whole-pixel
+// moves of up to 8 need no test of the edges
+const padded=new WeakMap(),PAD=20;
+function padOf(target){
+ let m=padded.get(target);if(m)return m;
+ const {n,near}=target,N=n+2*PAD;m=new near.constructor(N*N);
+ for(let y=1;y<n-1;y++)for(let x=1;x<n-1;x++)m[(y+PAD)*N+x+PAD]=near[y*n+x];
+ padded.set(target,m);return m;
+}
+const sumAt=(map,at,len,move)=>{let total=0;for(let i=0;i<len;i++)total+=map[at[i]+move];return total};
 function registerOnce(block,target,quick){
  const g=parseBlock(block),{points,bonds}=g,{n,near}=target;
  const pts=[];
@@ -329,7 +339,7 @@ function registerOnce(block,target,quick){
    }
  }
  const stride=Math.max(1,Math.ceil(pts.length/(quick?72:220))),samples=pts.filter((_,i)=>i%stride===0);
- const len=samples.length,rx=new Float32Array(len),ry=new Float32Array(len),qx=new Int32Array(len),qy=new Int32Array(len);
+ const len=samples.length,rx=new Float32Array(len),ry=new Float32Array(len),at=new Int32Array(len),map=padOf(target),N=n+2*PAD,edge=v=>v<-9?-9:v>n+8?n+8:v;
  function orient(angle){
     const cs=Math.cos(Math.PI*angle/180),sn=Math.sin(Math.PI*angle/180);
     const bb=box(points.map(([x,y])=>[x*cs-y*sn,x*sn+y*cs]));
@@ -353,10 +363,9 @@ function registerOnce(block,target,quick){
    const base=orient(angle);let current={value:-1};
    // the moves are whole pixels: each sample is rounded once per scale and moved by whole steps
    for(const f of scales){const scale=base*f;
-     for(let i=0;i<len;i++){qx[i]=Math.floor(rx[i]*scale+target.x+.5);qy[i]=Math.floor(ry[i]*scale+target.y+.5)}
+     for(let i=0;i<len;i++)at[i]=(edge(Math.floor(ry[i]*scale+target.y+.5))+PAD)*N+edge(Math.floor(rx[i]*scale+target.x+.5))+PAD;
      for(const dx of moves)for(const dy of moves){
-       let total=0;for(let i=0;i<len;i++){const x=qx[i]+dx,y=qy[i]+dy;if(x>0&&x<n-1&&y>0&&y<n-1)total+=near[y*n+x]}
-       const value=total/len;
+       const value=sumAt(map,at,len,dy*N+dx)/len;
        if(value>current.value)current={angle,scale,x:target.x+dx,y:target.y+dy,value};
      }
    }

@@ -101,7 +101,9 @@ function dativeMOL(rd,mb){
  const l=mb.split('\n'),na=+l[3].slice(0,3),nb=+l[3].slice(3,6);
  if(!l.slice(4+na,4+na+nb).some(s=>+s.slice(6,9)===9))return mb;
  let m,c;try{m=rd.get_mol(mb,JSON.stringify({removeHs:false}));if(!m||!m.is_valid())fail('配位結合を含む MOL を書き出せませんでした。');
-  const v3=m.get_v3Kmolblock();c=rd.get_mol(v3,JSON.stringify({removeHs:false}));if(!c||c.get_smiles()!==m.get_smiles())fail('配位結合を含む MOL を書き出せませんでした。');return v3}
+  const v3=m.get_v3Kmolblock();c=rd.get_mol(v3,JSON.stringify({removeHs:false}));// (the double bonds of a chelate ring, whose geometry the ring gives, are named in one of the two and not in the other)
+  const plain=x=>{let q;try{q=rd.get_mol(x.get_smiles().replace(/[\/\\]/g,''));return q?.get_smiles()}finally{q?.delete()}},ringEZ=()=>typeof doublesInRings==='function'&&doublesInRings(JSON.parse(m.get_json()).molecules[0])&&!!plain(m)&&plain(m)===plain(c);
+  if(!c||c.get_smiles()!==m.get_smiles()&&!ringEZ())fail('配位結合を含む MOL を書き出せませんでした。');return v3}
  finally{m?.delete();c?.delete()}
 }
 // A group at no fixed place of a ring (Md in the structure carried here): the coordinates of a block as points
@@ -130,9 +132,9 @@ function openSMILES(rd,info,block,tail){
   const n=info.atoms.length,l=block.split('\n'),pts=blockPoints(block,n),nb=+l[3].slice(3,6),mid=i=>info.atoms[i].z===102,to=new Map(),bonds=[],p=v=>String(v).padStart(3);let k=0;info.atoms.forEach((_,i)=>{if(!mid(i))to.set(i,++k)});
   for(const s of l.slice(4+n,4+n+nb)){const [a,b]=[+s.slice(0,3)-1,+s.slice(3,6)-1];if(!mid(a)&&!mid(b)){bonds.push(p(to.get(a))+p(to.get(b))+s.slice(6));continue}
    if(+s.slice(6,9)===9)continue;const c=mid(a)?a:b,m=mid(a)?b:a;for(const x of openAtoms(info,pts,c))bonds.push(p(to.get(x))+p(to.get(m))+p(9)+p(0))}
-  // (charges and the like name atoms by number)
+  // (charges and the like name atoms by number; the count of bonds noted at the metal no longer holds)
   const rest=l.slice(4+n+nb).map(s=>/^M  (CHG|RAD|ISO)/.test(s)?s.slice(0,9)+Array.from({length:+s.slice(6,9)},(_,q)=>' '+p(to.get(+s.slice(10+8*q,13+8*q)-1))+s.slice(13+8*q,17+8*q)).join(''):s);
-  let m;try{m=rd.get_mol([...l.slice(0,3),p(k)+p(bonds.length)+l[3].slice(6),...l.slice(4,4+n).filter((_,i)=>!mid(i)),...bonds,...rest].join('\n'));if(!m||!m.is_valid())fail('結合位置を書き出せませんでした。');return m.get_smiles()+tail}finally{m?.delete()}}
+  let m;try{m=rd.get_mol([...l.slice(0,3),p(k)+p(bonds.length)+l[3].slice(6),...l.slice(4,4+n).map((s,i)=>TRACE_METAL.test(s.slice(31,34).trim())?s.slice(0,48)+'  0'+s.slice(51):s).filter((_,i)=>!mid(i)),...bonds,...rest].join('\n'));if(!m||!m.is_valid())fail('結合位置を書き出せませんでした。');return m.get_smiles()+tail}finally{m?.delete()}}
  const n=info.atoms.length,l=block.split('\n'),pts=blockPoints(block,n),gen=new Map(),nb=+l[3].slice(3,6);
  for(let i=0;i<n;i++){const row=l[4+i].padEnd(69),k=+row.slice(60,63);if(k)gen.set(i,k);l[4+i]=row.slice(0,60)+String(i+1).padStart(3)+row.slice(63)}
  const keep=l.slice(4+n,4+n+nb).filter(s=>!(+s.slice(6,9)===9&&[s.slice(0,3),s.slice(3,6)].some(x=>info.atoms[x-1].z===101)));
@@ -172,10 +174,10 @@ function outputs(rd,block,mol,core,count,style={}){
   finally{q?.delete();t?.delete()}
   if(list.length)smiles+=' |'+list.map((b,i)=>'Sg:n:'+to[i].join(',')+':'+b.label+':ht').join(',')+'|'}
  // (M, any metal, is carried through as Lr)
- smiles=smiles.replace(/\[(?:Lr|Rf|Db)([+-]?\d*)\]/g,'[*$1]').replace(/\[Ts\]/g,'[H]');
+ smiles=smiles.replace(/\[(?:Lr|Rf|Db|Es)([+-]?\d*)\]/g,'[*$1]').replace(/\[Ts\]/g,'[H]');
  // (a carbon beside the stand-in atom is written [C], as beside a metal: written again with deuterium itself)
  if(smiles.includes('[Mc]')){smiles=lightD(smiles);if(!smiles.includes(' ')){let m;try{m=rd.get_mol(smiles);if(m?.is_valid())smiles=m.get_smiles()}catch{}finally{m?.delete()}}}
- const molOut=molExport.replace(/^(M  V30 \d+ )(?:Lr|Rf|Db) /gm,'$1* ').replace(/^(.{31})(?:Lr|Rf|Db)/gm,'$1* ').replace(/^(M  V30 \d+ )Ts /gm,'$1H ').replace(/^(.{31})Ts/gm,'$1H ').replace(/^(M  V30 \d+ )Mc (.*)$/gm,'$1H $2 MASS=2').replace(/^(.{31})Mc/gm,'$1D ');
+ const molOut=molExport.replace(/^(M  V30 \d+ )(?:Lr|Rf|Db|Es) /gm,'$1* ').replace(/^(.{31})(?:Lr|Rf|Db|Es)/gm,'$1* ').replace(/^(M  V30 \d+ )Ts /gm,'$1H ').replace(/^(.{31})Ts/gm,'$1H ').replace(/^(M  V30 \d+ )Mc (.*)$/gm,'$1H $2 MASS=2').replace(/^(.{31})Mc/gm,'$1D ');
  const svg=acsPreview(cdxml);
  return {cdxml,svg,smiles,molExport:molOut,core,hcl:count,style,hasMe:methyl,bridges:sites.length,added:draw.added,abbrs:(style.groups||[]).length};
 }
