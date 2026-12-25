@@ -4246,6 +4246,10 @@ test('file formats: an empty line or a page number among the atoms of a Molden, 
   }
   const cif = 'data_w\n_cell_length_a 10\n_cell_length_b 10\n_cell_length_c 10\n_cell_angle_alpha 90\n_cell_angle_beta 90\n_cell_angle_gamma 90\nloop_\n_atom_site_label\n_atom_site_type_symbol\n_atom_site_fract_x\n_atom_site_fract_y\n_atom_site_fract_z\nO1 O 0.1 0.1 0.11173\n\nH1 H 0.1 0.17572 0.05308\nH2 H 0.1 0.02428 0.05308\n';
   assert.equal(parseCoordinates(cif).structures[0].atoms.length, 3);
+  // (four columns: the label and x, y, z; a plain table after them is read on its own)
+  const four = cif.replace('_atom_site_type_symbol\n', '').replace(/^([OH])(\d) [OH] /gm, '$1$2 ');
+  for (const x of [four, four.replace(/^([OH])\d (?=0)/gm, '$1 ')]) assert.equal(parseCoordinates(x).structures[0].atoms.length, 3, x);
+  assert.deepEqual(parseCoordinates(`${four}\nC 5.0 5.0 5.0\nH 5.63 5.63 5.63\nH 4.37 4.37 5.63\nH 4.37 5.63 4.37\nH 5.63 4.37 4.37\n`).structures.map(s => s.atoms.length), [3, 5]);
   const mol2 = '@<TRIPOS>MOLECULE\nwater\n3 2\nSMALL\nNO_CHARGES\n\n@<TRIPOS>ATOM\n1 O1 0.0000 0.0000 0.1173 O.3\n\n2 H1 0.0000 0.7572 -0.4692 H\n3 H2 0.0000 -0.7572 -0.4692 H\n@<TRIPOS>BOND\n1 1 2 1\n2 1 3 1\n';
   assert.equal(parseCoordinates(mol2).structures[0].atoms.length, 3);
 });
