@@ -647,7 +647,9 @@ function toXML(block,info,methyl=false,groups=[],plain=[],bold=[],persp=[],labs=
   // the colours used besides black: written as a colour table, whose first two entries are the paper and the ink (numbers 2 and 3)
   const colours=[],colourNo=c=>{if(!colours.includes(c))colours.push(c);return 4+colours.indexOf(c)};
   const outNo=i=>atoms.slice(0,i).filter(o=>o.generic===ATTACH||o.generic?.[0]==='\u25cf').length+1;
-  const coloured=x=>{if(!colours.length)return x;const row=c=>'<color'+['r','g','b'].map((k,j)=>' '+k+'="'+(parseInt(c.slice(2*j,2*j+2),16)/255).toFixed(3).replace(/\.?0+$/,'')+'"').join('')+'/>';
+  // (white boxes over the bonds that pass behind the letters of a group, each with the number of its label; the paper is colour 2)
+  const covers=[],fronts=[];
+  const coloured=x=>{if(!colours.length&&!covers.length)return x;const row=c=>'<color'+['r','g','b'].map((k,j)=>' '+k+'="'+(parseInt(c.slice(2*j,2*j+2),16)/255).toFixed(3).replace(/\.?0+$/,'')+'"').join('')+'/>';
     return x.replace('<fonttable>',()=>'<colortable>'+['ffffff','000000',...colours].map(row).join('')+'</colortable>\n<fonttable>')};
   let xml='<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE CDXML SYSTEM "http://www.cambridgesoft.com/xml/cdxml.dtd">\n'+
   '<CDXML BondLength="14.4" BondSpacing="18" LineWidth="0.6" BoldWidth="2" MarginWidth="1.6" HashSpacing="2.5" ChainAngle="120" LabelFont="3" LabelSize="10" LabelFace="96" CaptionFont="3" CaptionSize="10">\n'+
@@ -796,6 +798,7 @@ function toXML(block,info,methyl=false,groups=[],plain=[],bold=[],persp=[],labs=
       const lead=sign==='-'&&/^O(O|2)C$/.test(gt);
       // (two groups one above the other, BzO and BzO on a chair, in the smaller size where their letters would meet)
       const box=z=>boxOf(a,gt,right,z),meets=z=>shownHeads.some(([j,b])=>j!==i&&!(b(z)[2]<box(z)[0]||b(z)[0]>box(z)[2]||b(z)[3]<box(z)[1]||b(z)[1]>box(z)[3])),gs=meets(10)&&!meets(8)?8:10;
+      fronts.push([id,box(gs),k.atoms]);
       xml+=f.replace('NodeType="Fragment"','NodeType="Fragment" LabelDisplay="'+(right?'Right':'Left')+'"')+'</fragment><t Justification="'+(right?'Right':'Left')+'" LabelJustification="'+(right?'Right':'Left')+'">'+(near?labelRuns('N',gs)+'<s font="3" size="'+gs+'" face="64">+</s>'+labelRuns(gt.slice(1),gs,raised):lead?'<s font="3" size="'+gs+'" face="64">-</s>'+labelRuns(gt,gs,raised):labelRuns(gt+sign,gs,raised))+'</t></n>\n';
       return;
     }
@@ -972,6 +975,21 @@ function toXML(block,info,methyl=false,groups=[],plain=[],bold=[],persp=[],labs=
   atoms.forEach((a,i)=>{if(!drawnOf(a)?.spot||hidden.has(i))return;const [u,v]=P(a),c=drawnOf(a).spot,r=c===true?1.9:2.6,f=v=>v.toFixed(3);extra+='<graphic id="'+(510000+i)+'"'+(c===true?'':' color="'+colourNo(c)+'"')+' BoundingBox="'+[u+r,v,u,v].map(f).join(' ')+'" GraphicType="Oval" OvalType="Circle Filled" Center3D="'+f(u)+' '+f(v)+' 0" MajorAxisEnd3D="'+f(u+r)+' '+f(v)+' 0" MinorAxisEnd3D="'+f(u)+' '+f(v+r)+' 0"/>\n'});
   atoms.forEach((a,i)=>{const at=drawnOf(a)?.starAt;if(!at||hidden.has(i))return;const [u,v]=P(a);extra+='<t id="'+(500000+i)+'" p="'+(u+at[0]*14.4-1.95).toFixed(3)+' '+(v+at[1]*14.4+5.1).toFixed(3)+'"><s font="3" size="10">*</s></t>\n'});
   if(giving.size)xml=xml.replace(/<n id="(\d+)" (?=[^>]*(?:Element="(?:5|6|7|8|15|16|17|34|35|52|53)"|NodeType="Fragment"))/g,(q,id)=>giving.has(+id)?q+'IgnoreWarnings="yes" ':q);
+  // the thick front edge of a ring (bold bonds, and wedges that meet one with their wide end) is perspective, not a stereo centre: no red marks on it in ChemDraw
+  {const at={},of=q=>[/ B="(\d+)"/,/ E="(\d+)"/,/ Display="(\w+)"/].map(r=>q.match(r)?.[1]),wide=q=>{const [B,E,d]=of(q);return d==='Bold'?[B,E]:d==='WedgeBegin'?[E]:d==='WedgeEnd'?[B]:[]},all=xml.match(/<b [^>]*>/g)||[];
+    for(const q of all)for(const n of wide(q))at[n]=(at[n]||0)+1;
+    xml=xml.replace(/<b [^>]*>/g,q=>wide(q).some(n=>at[n]>1)||of(q)[2]==='Bold'?q.replace(/^<b id="\d+"/,'$& IgnoreWarnings="yes"'):q)}
+  // a plain bond of another part that runs right through the letters of a group (the C5-C6 bond behind the TBSO of a sugar): broken there,
+  // as in the drawings; not where any other bond comes near
+  for(const [id,[x0,y0,x1,y1],own] of fronts)bonds.forEach((b,i)=>{if(b.o!==1||!shown.includes(b)||own.includes(b.a-1)||own.includes(b.b-1))return;const [px,py]=P(atoms[b.a-1]),[qx,qy]=P(atoms[b.b-1]);let t0=0,t1=1;
+    for(const [u,d,lo,hi] of [[px,qx-px,x0-.6,x1+.6],[py,qy-py,y0-1.25,y1+1.25]]){if(Math.abs(d)<1e-6){if(u<lo||u>hi)t1=-1;continue}const m=(lo-u)/d,n=(hi-u)/d;t0=Math.max(t0,Math.min(m,n));t1=Math.min(t1,Math.max(m,n))}
+    if(t1-t0<.1||t0<.05||t1>.95||t1-t0>.75||!new RegExp('<b id="'+(10+na+i)+'" [^>]*Order="1"/>').test(xml))return;const X=[t0,t1].map(t=>px+(qx-px)*t),Y=[t0,t1].map(t=>py+(qy-py)*t),up=Math.abs(qy-py)>Math.abs(qx-px),
+      r=[Math.min(...X)-(up?1.2:0),Math.min(...Y)-(up?0:1.2),Math.max(...X)+(up?1.2:0),Math.max(...Y)+(up?0:1.2)];
+    if(!shown.some(z=>z!==b&&segHits(z,r)))covers.push([id,r])});
+  // (from the back to the front: the bonds, the white box, the label)
+  // every object at a height of its own (at most 32767, the number has 16 bits): with one height for several of them ChemDraw may take them in another order
+  if(covers.length){let z=10;xml=xml.replace(/<b id="\d+"/g,q=>q+' Z="'+(z++)+'"');z=9000;for(const id of new Set(covers.map(c=>c[0])))xml=xml.replace('<n id="'+id+'"','<n id="'+id+'" Z="'+(z++)+'"');
+    covers.forEach(([,r],j)=>{extra+='<graphic id="'+(520000+j)+'" BoundingBox="'+r.map(v=>v.toFixed(3)).join(' ')+'" Z="'+(5000+j)+'" color="2" GraphicType="Rectangle" RectangleType="Filled"/>\n'})}
   return coloured(xml+'</fragment>'+extra+'</page></CDXML>\n');
 }
 function square(img,padding=0){

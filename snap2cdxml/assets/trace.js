@@ -6907,8 +6907,8 @@ function snapRings(g,pts,kind,hidden=new Set(),leftward=new Set()){
     const far=[];for(const [q,k] of kind)if(k==='chair')for(const a of q)for(const j of g.adj[a]){if(q.includes(j)||subs.some(S=>S.a===a&&S.j===j))continue;const side=[j],seen=new Set([a,j]);let round=false;
       for(let x=0;x<side.length&&!round;x++)for(const y of g.adj[side[x]])if(y===a){if(x)round=true}else if(!seen.has(y)){if(q.includes(y)){round=true;break}seen.add(y);side.push(y)}
       if(!round&&side.length<n/2)far.push({a,j,branch:side,raw:[[start[j][0]-start[a][0],start[j][1]-start[a][1]]],d:[0,1]})}
-    for(const S of [...subs,...far]){const x=pts[S.j][0]-pts[S.a][0],y=pts[S.j][1]-pts[S.a][1];if(!x||Math.abs(S.d[0])>.3||Math.abs(x)>.14*Math.abs(y)||Math.abs(S.raw[0][0])>.14*Math.abs(S.raw[0][1]))continue;const c0=clash(true);
-      for(const v of S.branch)pts[v]=[pts[v][0]-x,pts[v][1]];if(clash(true)>c0+.004*L*L)for(const v of S.branch)pts[v]=[pts[v][0]+x,pts[v][1]]}
+    for(const S of [...subs,...far]){const x=pts[S.j][0]-pts[S.a][0],y=pts[S.j][1]-pts[S.a][1];if(!x||Math.abs(S.d[0])>.3||Math.abs(x)>.14*Math.abs(y)||Math.abs(S.raw[0][0])>.14*Math.abs(S.raw[0][1]))continue;const c0=clash()+clash(true);
+      for(const v of S.branch)pts[v]=[pts[v][0]-x,pts[v][1]];if(clash()+clash(true)>c0+.004*L*L)for(const v of S.branch)pts[v]=[pts[v][0]+x,pts[v][1]]}
   }
 }
 

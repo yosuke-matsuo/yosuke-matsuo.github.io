@@ -524,12 +524,18 @@ async function handle(file,label,again,part){
       if(b&&lettersSwapped(rd,b.smiles,rows,b.generic))b=null;
       const doubt=c=>tiny&&smallDoubt(rd,c.smiles,rows);
       if(b&&doubt(b))b=null;
+      // (a letter of a very small picture that no candidate has: only when the drawing gives it again at another size, and never a P of a ring)
+      const side=Math.max(work.naturalWidth||work.width,work.naturalHeight||work.height),noSi=c=>rows.length>0&&!/Si/.test(c.smiles)&&!c.generic?.size&&rows.every(r=>/\[Si/.test(r.smiles||'')),odd=c=>tiny&&(noSi(c)||smallDoubt(rd,c.smiles,rows,side<=130?'thumb':'small')),ringP=c=>/p/.test(c.smiles.split(' ')[0].replace(/\[(?!pH?\d?\])[^\]]*\]/g,''))&&!rows.some(r=>/p/i.test(genericKey(r).replace(/\[(Pd|Pt|Pb|Pr)[^\]]*\]/g,''))),seen=[];
+      // (never one with a charged N or without the silicon where every candidate reads otherwise, nor any from a picture of the size of a thumbnail)
+      const letters=z=>(z.split(' ')[0].replace(/\[Si[^\]]*\]/g,'C').match(/Cl|Br|[NOSFPnos]/g)||[]).length,keys=rows.map(genericKey),never=c=>ringP(c)||side<=130&&!keys.some(k=>letters(c.smiles)>letters(k))||/\[N\+\]/.test(c.smiles)&&!keys.some(k=>/\+/.test(k))||noSi(c);
+      const sure=c=>{if(!odd(c))return true;if(never(c))return false;if(seen.includes(c.smiles))return true;seen.push(c.smiles);return false};
+      if(b&&!sure(b)&&(never(b)||![1.6,2.2].some(z=>{const t=readTrace(z,false,false);try{return t&&buildFromTrace(t,rd)?.smiles===b.smiles}catch{return false}})))b=null;
       // (nothing built: the drawing is looked at once more, enlarged in another way, and then larger, for letters too small to be read)
-      for(const zoom of b?[]:[1,1.6,2.2]){const t=readTrace(zoom,false,false,zoom===1);if(!t)continue;const c=buildFromTrace(t,rd);if(c&&!doubt(c)&&!lostInk(lastTrace,t)&&!lettersMissed(c.smiles,rows)){lastTrace=t;b=c;break}}
+      for(const zoom of b?[]:[1,1.6,2.2]){const t=readTrace(zoom,false,false,zoom===1);if(!t)continue;const c=buildFromTrace(t,rd);if(c&&!doubt(c)&&sure(c)&&!lostInk(lastTrace,t)&&!lettersMissed(c.smiles,rows)){lastTrace=t;b=c;break}}
       // (lines that fade with their depth: read once more with all of them equally dark)
-      if(!b&&fadedLines(lastTrace))for(const zoom of [1.6,2.2]){const t=readTrace(zoom,true);if(!t)continue;const c=buildFromTrace(t,rd);if(c&&!doubt(c)&&!lostInk(lastTrace,t)&&!lettersMissed(c.smiles,rows)){lastTrace=t;b=c;break}}
+      if(!b&&fadedLines(lastTrace))for(const zoom of [1.6,2.2]){const t=readTrace(zoom,true);if(!t)continue;const c=buildFromTrace(t,rd);if(c&&!doubt(c)&&sure(c)&&!lostInk(lastTrace,t)&&!lettersMissed(c.smiles,rows)){lastTrace=t;b=c;break}}
       // (a very small picture, whose enlarged strokes run into each other: read once more with them drawn together)
-      if(!b&&tiny)for(const zoom of [1,1.6]){const t=readTrace(zoom,false,true);if(!t)continue;const c=buildFromTrace(t,rd);if(c&&!doubt(c)&&!lostInk(lastTrace,t)&&!lettersMissed(c.smiles,rows)){lastTrace=t;b=c;break}}
+      if(!b&&tiny)for(const zoom of [1,1.6]){const t=readTrace(zoom,false,true);if(!t)continue;const c=buildFromTrace(t,rd);if(c&&!doubt(c)&&(!odd(c)||!never(c)&&seen.includes(c.smiles))&&!lostInk(lastTrace,t)&&!lettersMissed(c.smiles,rows)){lastTrace=t;b=c;break}}
       if(b){lastTrace.built=b;built=convertBuilt(rd,b);raiseIndexes(built,lastTrace)}}catch{}
     // (the structure built once more from the drawing at another size: the same down to its configuration, or with one centre left open)
     const agrees=(x,y)=>{const n=z=>(z.match(/@+/g)||[]).length,bare=z=>z.replace(/@+/g,'').replace(/\[CH?\]/g,'C').replace(/[\/\\]/g,'');if(n(x)!==n(y)-1||n(y)<4||/[\/\\]/.test(x)!==/[\/\\]/.test(y))return false;let a,b,c,d;
@@ -707,12 +713,16 @@ function raiseIndexes(r,t){
 // The structure built from a very small picture is not to be trusted where the double lines have run together: a recognized candidate
 // has the same atoms and bonds with three double bonds more (a ring without its own), or none has its cumulated ones; nor where the noise of the picture was read as
 // lines, many more atoms than any candidate has
-function smallDoubt(rd,x,rows){
+// (letters: the same skeleton as every candidate has, with another element in it, or one atom more in the place of a letter)
+function smallDoubt(rd,x,rows,letters){
   const of=x=>{let m,q;try{m=rd.get_mol(x.replace(/@+/g,'').replace(/[\/\\]/g,''));if(!m||!m.is_valid())return null;const l=m.get_molblock().split('\n'),n=+l[3].slice(0,3),k=+l[3].slice(3,6),deg=Array(n).fill(0);let pi=0;
       for(let i=4+n;i<4+n+k;i++){const v=+l[i].slice(6,9)-1;if(v>0){pi+=v;for(const c of [0,3])deg[+l[i].slice(c,c+3)-1]+=v===1?1:0}l[i]=l[i].slice(0,6)+'  1'+l[i].slice(9)}
       q=rd.get_mol(l.slice(0,4+n+k).concat('M  END').join('\n'));const el=l.slice(4,4+n).map(r=>r.slice(31,34).trim());let w,anon=null;try{w=rd.get_mol(l.slice(0,4+n+k).map((r,i)=>i>3&&i<4+n?r.slice(0,31)+'C   0  0  0  0  0  0  0  0  0  0  0  0':r).concat('M  END').join('\n'));anon=w&&w.is_valid()?w.get_smiles():null}catch{}finally{w?.delete()}
-      return {n,pi,anon,het:el.filter(e=>/^(N|O|S|F|Cl|Br|I|P)$/.test(e)).length,cum:deg.filter((d,i)=>d>1&&l[4+i].slice(31,34).trim()==='C').length,bare:q&&q.is_valid()?q.get_smiles():null}}catch{return null}finally{m?.delete();q?.delete()}};
+      return {n,pi,anon,els:[...el].sort().join(),het:el.filter(e=>/^(N|O|S|F|Cl|Br|I|P)$/.test(e)).length,cum:deg.filter((d,i)=>d>1&&l[4+i].slice(31,34).trim()==='C').length,bare:q&&q.is_valid()?q.get_smiles():null}}catch{return null}finally{m?.delete();q?.delete()}};
   const b=of(x),R=rows.map(r=>of(genericKey(r))).filter(Boolean);if(!b||!R.length)return false;
+  if(letters){const plus=/\[N\+\]/.test(x)&&!rows.some(r=>/\+/.test(genericKey(r)));
+    // (a letter changed or lost; an NH read as N with a line; atoms lost, or the lines of double bonds run together)
+    return R.every(r=>r.anon&&(r.anon===b.anon&&r.els!==b.els||r.n===b.n-1&&(r.het>b.het||plus)||letters==='thumb'&&r.n>b.n&&r.n<b.n+4||r.pi>b.pi+3&&Math.abs(r.n-b.n)<2))}
   // (nor where a letter ran into its lines: the same skeleton, with a carbon or an open end where a candidate has N, O, S or F)
   if(R.some(r=>r.n===b.n&&r.anon&&r.anon===b.anon&&r.het>b.het)||/\[N\+\]/.test(genericKey(rows[0]))&&!/\[N\+\]/.test(x)&&R[0].het>b.het&&b.n>R[0].n&&b.n<R[0].n+3)return true;
   return R.some(r=>r.bare&&r.bare===b.bare&&r.pi>b.pi+2)||R.every(r=>r.cum<b.cum)||R.every(r=>b.n>3*r.n)}

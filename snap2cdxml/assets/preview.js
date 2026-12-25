@@ -92,6 +92,9 @@ function acsPreview(xml,highlight=[]){
    for(let i=6;i<v.length;i+=6)d+=' C'+[v[i-2],v[i-1],v[i],v[i+1],v[i+2],v[i+3]].map(f).join(',');shapes.push('<path d="'+d+'" fill="none" stroke-width="'+width+'"'+(e.getAttribute('LineType')==='Dashed'?' stroke-dasharray="'+f(2.7)+' '+f(2.7)+'"':'')+'/>');
    for(let i=2;i<v.length;i+=6)bound(v[i],v[i+1],0,0)}
  // plain lines on the page (the bracket of a charged complex)
+ // a white box between a bond and the letters in front of it
+ for(const e of root.querySelectorAll('page > graphic[RectangleType="Filled"]')){const [x1,y1,x2,y2]=e.getAttribute('BoundingBox').trim().split(/\s+/).map(Number);
+   ovals.push('<path d="M'+f(x1)+','+f(y1)+' H'+f(x2)+' V'+f(y2)+' H'+f(x1)+' Z" fill="#fff" stroke="none"/>')}
  for(const e of root.querySelectorAll('page > graphic[GraphicType="Line"]')){const [x1,y1,x2,y2]=e.getAttribute('BoundingBox').trim().split(/\s+/).map(Number);
    shapes.push('<path d="M'+f(x1)+','+f(y1)+' L'+f(x2)+','+f(y2)+'" stroke-width="'+width+'"/>');bound(Math.min(x1,x2),Math.min(y1,y2),Math.abs(x1-x2),Math.abs(y1-y2))}
  for(const e of root.querySelectorAll('page > t')){
