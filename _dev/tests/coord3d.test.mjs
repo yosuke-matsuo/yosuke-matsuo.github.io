@@ -4270,4 +4270,5 @@ test('names: over a sentence or a value without its label, and captions that go 
   // a minus sign copied as three characters, and the charge above the method
   const s = nameOver('C2H4_APFD\nMultiplicity: 1\nCharge: 0\nMethod: APFD/aug-cc-pVTZ\nE = -\u00AD\u201078.923372362');
   assert.deepEqual([s.name, s.charge, s.mult], ['C2H4_APFD', 0, 1]);
+  assert.equal(nameOver('C2H4_PBE\nMultiplicity: 1\nMolecular term: 1\nAg\nCharge: 0\nMethod: PBE/def2-TZVP\nE = -78.92').name, 'C2H4_PBE');
 });
