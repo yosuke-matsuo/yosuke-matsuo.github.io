@@ -8,10 +8,10 @@
 //   ignored = other lines that are not coordinates, each { line, text }
 //   notices = things to tell the user, each { kind, ... }
 // Line numbers are 1-based. Coordinates are returned in angstrom.
-import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261224-3';
-import { readFormat } from './formats.js?v=20261224-3';
-import { findBonds, IONIC } from './analyze.js?v=20261224-3';
-import { gaussianUnits } from './export.js?v=20261224-3';
+import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261225-1';
+import { readFormat } from './formats.js?v=20261225-1';
+import { findBonds, IONIC } from './analyze.js?v=20261225-1';
+import { gaussianUnits } from './export.js?v=20261225-1';
 
 const DUMMY = new Set(['X', 'Xx', 'Bq', 'Tv', 'Q', 'Du', 'Lp', 'Gh']);
 const MINUS_CLASS = '−–—‐‑‒﹣˗➖';
@@ -434,18 +434,24 @@ function captionSides(ctx, i) {
   return null;
 }
 
-// Rows of two columns read in turns, left and right, up to the end of the shorter column; the rows after it belong to the
-// longer one. Which column a row belongs to, as a function of the row index, or null when no single division leaves both
-// columns without close atoms and without an H with two bonds, in the fewest pieces (at most two each).
-function alternateCut(rows) {
-  const n = rows.length;
-  if (n < 12 || n > 1200) return null;
+// the bonds of each atom, [j, long] (long: more than 1.1 times the sum of the covalent radii), and the atoms on top of it
+function bondLists(rows) {
   const found = findBonds(rows), nb = rows.map(() => []), cl = rows.map(() => []);
   for (const [p, q] of [...found.bonds, ...found.contacts]) {
     const A = rows[p], B = rows[q], d = Math.hypot(A.x - B.x, A.y - B.y, A.zc - B.zc), r = covalentRadius(A.z) + covalentRadius(B.z);
     if (d < 0.7 * r) { cl[p].push(q); cl[q].push(p); } else { nb[p].push([q, d > 1.1 * r]); nb[q].push([p, d > 1.1 * r]); }
   }
   for (const [p, q] of found.close) { cl[p].push(q); cl[q].push(p); }
+  return { nb, cl };
+}
+
+// Rows of two columns read in turns, left and right, up to the end of the shorter column; the rows after it belong to the
+// longer one. Which column a row belongs to, as a function of the row index, or null when no single division leaves both
+// columns without close atoms and without an H with two bonds, in the fewest pieces (at most two each).
+function alternateCut(rows, least = Math.max(3, Math.ceil(rows.length / 5))) {
+  const n = rows.length;
+  if (n < 12 || n > 1200) return null;
+  const { nb, cl } = bondLists(rows);
   const half = n >> 1; let best = null, ties = 0;
   // long: the column that goes on alone (its rows: every second one, and all after row 2m)
   for (const long of [1, 0]) {
@@ -454,7 +460,7 @@ function alternateCut(rows) {
     for (let m = 1; m <= half; m++) { S.add(2 * (m - 1) + 1 - long); short[m] = state(S); }
     for (let m = 1; m <= half; m++) L.add(2 * (m - 1) + long);
     if (n % 2) L.add(n - 1);
-    for (let m = half; m >= Math.max(3, Math.ceil(n / 5)); m--) {
+    for (let m = half; m >= least; m--) {
       if (m < half) L.add(2 * m + 1 - long);
       if (L.close) break;
       const a = short[m], b = state(L);
@@ -995,7 +1001,9 @@ function chargeMultOf(raw) {
   const w = !m && c && /\b(singlet|doublet|triplet|quartet|quintet)\b/i.exec(text);
   if (w) mult = ['singlet', 'doublet', 'triplet', 'quartet', 'quintet'].indexOf(w[1].toLowerCase()) + 1;
   const rest = text.replace(reTitleCharge, '').replace(reTitleMult, '').replace(reTitleSpin, '').replace(/\(\s*[,;、，]?\s*\)|\[\s*[,;、，]?\s*\]/g, '')
-    .replace(/(?:\s*[,;、，]\s*)+$/, '').replace(/^\s*[,;、，]\s*/, '').replace(/\s*[,;、，]\s*(?=[,;、，])/g, '').trim();
+    .replace(/(?:\s*[,;、，]\s*)+$/, '').replace(/^\s*[,;、，]\s*/, '').replace(/\s*[,;、，]\s*(?=[,;、，])/g, '')
+    // ("TS1 | multiplicity 3 (UKS)")
+    .replace(/\s*\|\s*(?=\(|\||$)/g, ' ').trim();
   // a sign on both sides ("charge -1-") is not read
   if (c && c[1] && c[3]) return null;
   const charge = c ? parseInt(c[2], 10) * ((c[1] || c[3]) === '-' ? -1 : 1) : null;
@@ -2420,8 +2428,78 @@ function convertPoscar(sign) {
   }
   return poscar.length ? { ...sign, out, poscar } : sign;
 }
+// Two tables side by side under one line that names both, each with its multiplicity or charge ("A | multiplicity 3 (UKS) B |
+// multiplicity 1 (RKS)"), a line repeated on every page: "El x y z El x y z" in each row, then the rest of the longer
+// table alone. The rows may also have lost their line breaks. The rest goes to the table to which it is bonded; where that is not
+// certain, the text is left as it is. Each table is written under its own name.
+const reState = String.raw`(?:spin\s+)?(?:multiplicity|charge)\s*[:=]?\s*[+${MINUS_CLASS}-]?\d{1,2}(?!\d|\.\d)[+${MINUS_CLASS}-]?(?:\s*[,;|]?\s*(?:spin\s+)?(?:multiplicity|charge)\s*[:=]?\s*[+${MINUS_CLASS}-]?\d{1,2}(?!\d|\.\d)[+${MINUS_CLASS}-]?)?(?:\s*\([A-Z]{2,6}\))?`;
+const rePairHead = new RegExp(String.raw`^(\S.{0,79}?[\s|,;:(])(${reState})\s+(\S.{0,79}?[\s|,;:(])(${reState})$`, 'i');
+function splitPairedTables(sign) {
+  if (!sign.out.some(l => /multiplicity|charge/i.test(l))) return sign;
+  // the text as atoms and the words between them
+  const words = [], items = [];
+  sign.out.forEach((l, line) => { for (const w of l.split(/\s+/)) if (w) words.push({ w, line }); });
+  const value = k => words[k] && /^[+-]?\d{1,3}\.\d{3,}$/.test(words[k].w.replace(/^[−–]/, '-'));
+  for (let i = 0; i < words.length; i++) {
+    const el = /^[A-Z][a-z]?$/.test(words[i].w) && value(i + 1) && value(i + 2) && value(i + 3) && !value(i + 4) ? elementOf(words[i].w) : null, last = items[items.length - 1];
+    if (el) { const v = [1, 2, 3].map(k => words[i + k].w.replace(/^[−–]/, '-')), [x, y, zc] = v.map(Number); items.push({ el, z: el.z, x, y, zc, last: i + 3, line: words[i].line, text: `${words[i].w} ${v.join(' ')}` }); i += 3; }
+    else if (last?.words) last.words.push(words[i]); else items.push({ words: [words[i]], at: i });
+  }
+  // the names of both at the end of the words above the atoms (a "(" may stand at the end of the line before its name)
+  const headOf = list => {
+    let from = list.length - 1; const line = k => list[k].line;
+    while (from > 0 && (line(from - 1) === line(from) || /^\($/.test(list[from - 1].w))) from--;
+    const text = list.slice(from).map(x => x.w).join(' ').replace(/\(\s+/g, '('), m = text.length <= 260 ? rePairHead.exec(text) : null;
+    return m ? { from, text, names: [m[1] + m[2], m[3] + m[4]] } : null;
+  };
+  const heads = items.map(x => (x.words ? headOf(x.words) : null)), texts = new Set(heads.filter(Boolean).map(h => h.text));
+  // (a page number before the names, in a text without line breaks)
+  for (const h of heads) { const rest = h?.text.replace(/^S?\d{1,4}\s+/, ''); if (h && rest !== h.text && texts.has(rest)) { h.names[0] = h.names[0].replace(/^S?\d{1,4}\s+/, ''); h.text = rest; } }
+  const pageOnly = (x, h) => x.words.slice(0, h ? h.from : undefined).every(w => rePageAlone.test(w.w));
+  const out = [], origin = [], paired = []; let pos = 0, next = 0;
+  const put = (l, k) => { out.push(l); origin.push(sign.origin[k]); };
+  // the text from word `next` on up to a word: whole lines as they are, the part of a line on a line of its own
+  const upTo = (word, end) => {
+    if (next && words[next - 1].line === pos) { let k = next; while (k < word && words[k].line === pos) k++; if (k > next) put(words.slice(next, k).map(x => x.w).join(' '), pos); if (words[k]?.line !== pos) pos++; next = k; }
+    for (; pos < end; pos++) put(sign.out[pos], pos);
+    while (next < word && words[next].line < end) next++;
+    if (next < word) { put(words.slice(next, word).map(x => x.w).join(' '), end); next = word; }
+  };
+  for (let i = 0; i < items.length; i++) {
+    const h = heads[i]; if (!h || !items[i + 1]) continue;
+    const atoms = []; let j = i + 1;
+    for (; j < items.length; j++) { if (!items[j].words) atoms.push(items[j]); else if (!(items[j + 1] && pageOnly(items[j], heads[j]) && (!heads[j] || heads[j].text === h.text))) break; }
+    const first = items[i].words[h.from].line, end = atoms.length ? atoms[atoms.length - 1].line : first;
+    const side = atoms.length >= 8 ? sidesOfPairs(atoms) : null;
+    if (!side) { i = j - 1; continue; }
+    upTo(items[i].at + h.from, first);
+    for (const s of [0, 1]) { put('', first); put(h.names[s], first); atoms.forEach((a, k) => { if (side[k] === s) put(a.text, a.line); }); }
+    put('', end); paired.push({ line: sign.origin[first], to: sign.origin[end] }); next = atoms[atoms.length - 1].last + 1; pos = end; i = j - 1;
+  }
+  if (!paired.length) return sign;
+  upTo(words.length, sign.out.length);
+  return { ...sign, out, origin, paired };
+}
+// The table (0 or 1) of each atom of two tables side by side, or null: on their lines the first and the second of each row, and all
+// rows with one atom to the same table; without line breaks one by one, up to the end of the shorter table.
+function sidesOfPairs(atoms) {
+  const at = new Map(); atoms.forEach((a, k) => { if (at.has(a.line)) at.get(a.line).push(k); else at.set(a.line, [k]); });
+  const rows = [...at.values()], pairs = rows.filter(r => r.length === 2).length;
+  if (rows.some(r => r.length > 2)) { const cut = alternateCut(atoms, 3); return cut ? atoms.map((_, k) => cut(k)) : null; }
+  if (pairs < 3 || rows.findIndex(r => r.length === 1) !== (pairs === rows.length ? -1 : pairs) || atoms.length > 1200) return null;
+  const sides = long => { const s = []; for (const r of rows) r.forEach((k, c) => { s[k] = r.length === 2 ? c : long; }); return s; };
+  if (pairs === rows.length) return sides(0);
+  // (close pairs and H atoms with two bonds, then pieces, long bonds and narrow angles)
+  const score = s => {
+    const { nb, cl } = bondLists(atoms), sum = [0, 0, 0, 0];
+    for (const c of [0, 1]) { const S = growingSet(atoms, nb, cl); atoms.forEach((_, k) => { if (s[k] === c) S.add(k); }); [S.close + S.hOver, S.pieces, S.long, S.narrow].forEach((x, k) => { sum[k] += x; }); }
+    return sum;
+  };
+  const [p, q] = [0, 1].map(c => score(sides(c))), k = p.findIndex((x, i) => x !== q[i]);
+  return k < 0 ? null : sides(p[k] < q[k] ? 0 : 1);
+}
 function parseRepaired(raw, options) {
-  const twice = undoubleLines(raw), sign = joinNumberedColumns(joinSideRows(splitNameRows(splitLetterNames(rebuildColumnBlocks(convertPoscar(restoreMinusSigns(twice.out))))))), flow = rebuildAtomicNumberRows(sign.out);
+  const twice = undoubleLines(raw), sign = joinNumberedColumns(joinSideRows(splitNameRows(splitLetterNames(rebuildColumnBlocks(splitPairedTables(convertPoscar(restoreMinusSigns(twice.out)))))))), flow = rebuildAtomicNumberRows(sign.out);
   const r = parseFlow(raw, options, twice, sign, flow);
   // rows of a symbol, x, y, z whose line breaks were lost or moved in the same way: put back where fewer than
   // half of the atoms were read on their lines, and kept when this gives more atoms in all
@@ -2446,6 +2524,8 @@ function parseFlow(raw, options, twice, sign, flow) {
   const f0 = n => at0(page.origin[first.origin[n]]), origin = second.origin.map(f0);
   // (source: the line of the text that each line comes from)
   const r = parseLines(out, { ...options, source: origin, angstromLines: (sign.poscar || []).map(g => [twice.origin[g.line], twice.origin[g.to]]) });
+  // (the same molecule in two spin states: told apart by the multiplicity, which was taken out of the name)
+  if (sign.paired) { const same = r.structures.filter(s => s.mult && r.structures.some(o => o.name === s.name && o.mult && o.mult !== s.mult)); for (const s of same) s.name += `, multiplicity ${s.mult}`; }
   if (second.labels.length) {
     const back = x => x.replace(new RegExp(`${NAME_MARK}(\\d+)`, 'g'), (_, n) => second.labels[n - 1]);
     for (const s of r.structures) s.name = back(s.name);
@@ -2469,6 +2549,7 @@ function parseFlow(raw, options, twice, sign, flow) {
     for (const b of sign.blocks || []) r.fixes.push({ line: twice.origin[b.line] + 1, kind: 'symbolBlock', text: `${b.atoms}` });
     for (const g of sign.regrouped || []) r.fixes.push({ line: twice.origin[g.line] + 1, kind: 'columnCopy', text: `${twice.origin[g.line] + 1}–${twice.origin[g.to] + 1}` });
     for (const g of sign.poscar || []) r.fixes.push({ line: twice.origin[g.line] + 1, kind: 'poscar', text: `${twice.origin[g.line] + 1}–${twice.origin[g.to] + 1}` });
+    for (const g of sign.paired || []) r.fixes.push({ line: twice.origin[g.line] + 1, kind: 'pairedTables', text: `${twice.origin[g.line] + 1}–${twice.origin[g.to] + 1}` });
     if (sign.joined) r.fixes.push({ line: twice.origin[sign.first] + 1, kind: 'minusLine', text: `${sign.joined}` });
     if (twice.n) r.fixes.push({ line: twice.origin[twice.out.findIndex((x, k) => twice.origin[k + 1] === twice.origin[k] + 2)] + 1, kind: 'doubled', text: `${twice.n}` });
     // (signs that were put back without being in the text: to be checked)
