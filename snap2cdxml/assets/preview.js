@@ -5,6 +5,8 @@ function acsPreview(xml,highlight=[]){
  const root=new DOMParser().parseFromString(xml,'application/xml').documentElement;
  if(root.nodeName!=='CDXML')fail('描画データを確認できませんでした。');
  const read=(e,k,f)=>e.hasAttribute(k)?Number(e.getAttribute(k)):f;
+ // the colour of a node or a graphic: black, or an entry of the colour table (its first two are the paper and the ink)
+ const ink=e=>{const c=root.querySelectorAll('colortable > color')[read(e,'color',3)-2];return c?'#'+['r','g','b'].map(k=>Math.round(255*read(c,k,0)).toString(16).padStart(2,'0')).join(''):'#000'};
  const width=read(root,'LineWidth',.6),bold=read(root,'BoldWidth',2),hash=read(root,'HashSpacing',2.5);
  const length=read(root,'BondLength',14.4),margin=read(root,'MarginWidth',1.6),font=read(root,'LabelSize',10);
  const gap=read(root,'BondSpacing',18)*length/100,atoms=[],nodes=new Map(),edges=[];
@@ -16,10 +18,12 @@ function acsPreview(xml,highlight=[]){
  const at=e=>e.getAttribute('p').trim().split(/\s+/).map(Number);
  // places of the characters set as superscripts in a label (the 1 of R1)
  const raisedIn=t=>{const out=new Map();let i=0;for(const s of t?.querySelectorAll('s')||[]){for(const _ of s.textContent){const F=Number(s.getAttribute('face'));if((F&96)===64)out.set(i,(F&2)>0);i++}}return out};
+ // places of the characters set in italics on the line (the t of t-Bu)
+ const leanIn=t=>{const out=new Set();let i=0;for(const s of t?.querySelectorAll('s')||[]){const F=Number(s.getAttribute('face'));for(const _ of s.textContent){if(F&2&&(F&96)!==64)out.add(i);i++}}return out};
  // Nodes inside an abbreviation fragment are hidden behind its label.
  for(const e of root.querySelectorAll('page > fragment > n')){
   const [x,y]=at(e),t=e.querySelector(':scope > t'),label=t?.querySelector('s');
-  const a={x,y,id:e.id,z:read(e,'Element',6),s:t?.textContent||'',ups:raisedIn(t),font:read(label||root,'size',font),right:t?.getAttribute('Justification')==='Right',frag:e.getAttribute('NodeType')==='Fragment',ecp:e.getAttribute('NodeType')==='ExternalConnectionPoint',stack:e.getAttribute('LabelDisplay'),chg:read(e,'Charge',0),adj:[],i:atoms.length};
+  const a={x,y,id:e.id,z:read(e,'Element',6),s:t?.textContent||'',ups:raisedIn(t),lean:leanIn(t),font:read(label||root,'size',font),right:t?.getAttribute('Justification')==='Right',frag:e.getAttribute('NodeType')==='Fragment',ecp:e.getAttribute('NodeType')==='ExternalConnectionPoint',bead:e.getAttribute('ExternalConnectionType')==='PolymerBead'?ink(e):null,stack:e.getAttribute('LabelDisplay'),chg:read(e,'Charge',0),adj:[],i:atoms.length};
   atoms.push(a);nodes.set(a.id,a);
  }
  for(const e of root.querySelectorAll('page > fragment > b')){
@@ -29,7 +33,7 @@ function acsPreview(xml,highlight=[]){
   if(!a||!b)fail('結合の端点を確認できませんでした。');
   const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);
   if(len<.001)fail('原子が重なっています。');
-  const edge={a,b,len,u:dx/len,v:dy/len,order:/^(dative|1\.5)$/.test(e.getAttribute('Order'))?1:read(e,'Order',1),display:end?e.getAttribute('Display').replace('End','Begin'):e.getAttribute('Display'),pos:e.getAttribute('DoublePosition'),soft:e.getAttribute('Display2')==='Dash'};
+  const edge={a,b,len,u:dx/len,v:dy/len,order:/^(dative|1\.5)$/.test(e.getAttribute('Order'))?1:read(e,'Order',1),display:end?e.getAttribute('Display').replace('End','Begin'):e.getAttribute('Display'),pos:e.getAttribute('DoublePosition'),arrow:e.getAttribute('Order')==='dative',soft:e.getAttribute('Display2')==='Dash'&&read(e,'Order',1)!==2};
   edges.push(edge);a.adj.push(b);b.adj.push(a);
  }
  const elements={1:'H',5:'B',6:'C',7:'N',8:'O',9:'F',14:'Si',15:'P',16:'S',17:'Cl',34:'Se',35:'Br',53:'I'};
@@ -42,13 +46,13 @@ function acsPreview(xml,highlight=[]){
   const s=a.s,left=a.right;
   // a charge typed after the symbol (N+, C-) is set as a superscript
   const tail=a.chg||a.frag&&/^(?:[A-Z][A-Za-z0-9]*|\[[^+-]*\])[+-]$/.test(s)?(/[+-]+$/.exec(s)?.[0]||''):'',body=tail?s.slice(0,-tail.length):s;
-  // the t of t-Bu (and i-, s-, n-) is set in italics
-  const pieces=[...body.matchAll(/(?<![A-Za-z])[tisn](?=-[A-Z])|[0-9]+|(?:(?!(?<![A-Za-z])[tisn]-[A-Z])[^0-9])+/g)].flatMap(({0:t,index})=>{
-   // (a raised letter inside a run, the t of OtBu, is a piece of its own)
-   const k=[...t].findIndex((_,i)=>a.ups?.has(index+i));return k<0||t.length===1?[{0:t,index}]:[{0:t.slice(0,k),index},{0:t[k],index:index+k},{0:t.slice(k+1),index:index+k+1}].filter(q=>q[0])});
+  // the numbers, the raised characters and the letters in italics (the t of t-Bu) are pieces of their own
+  const kind=i=>a.ups?.has(i)?'u'+i:a.lean?.has(i)?'i':'';
+  const pieces=[...body.matchAll(/[0-9]+|[^0-9]+/g)].flatMap(({0:t,index})=>{const out=[];
+   for(let i=0;i<t.length;i++){const k=kind(index+i),q=out[out.length-1];if(q&&q.k===k)q[0]+=t[i];else out.push({0:t[i],index:index+i,k})}return out});
   const chunks=pieces.map(({0:t,index})=>{
    if(a.ups?.has(index)){const size=a.font*.72;if(t==='-')t='\u2212';return {t,sup:true,it:a.ups.get(index),size,w:tw(t,size)}}
-   const sub=/^\d+$/.test(t)&&!(index===0&&/^\d-[A-Z]/.test(body)),size=a.font*(sub?.72:1),it=/^[tisn]$/.test(t);
+   const sub=/^\d+$/.test(t)&&!(index===0&&/^\d-[A-Z]/.test(body)),size=a.font*(sub?.72:1),it=!!a.lean?.has(index);
    return {t,sub,it,size,w:tw(t,size)};
   });
   if(tail){const t=tail.replace(/-/g,'\u2212'),size=a.font*.72;chunks.push({t,sup:true,size,w:tw(t,size)})}
@@ -79,18 +83,21 @@ function acsPreview(xml,highlight=[]){
   labels.push(row);
  }
  // the circle in an aromatic ring
+ // (the circle of a ring goes over the white margins of crossing bonds, so that it stays whole)
+ const ovals=[];
  for(const e of root.querySelectorAll('page > graphic[GraphicType="Oval"]')){const g=n=>e.getAttribute(n).trim().split(/\s+/).map(Number),[x,y]=g('Center3D'),[a,b]=g('MajorAxisEnd3D'),[c,d]=g('MinorAxisEnd3D');
-   shapes.push('<ellipse cx="'+f(x)+'" cy="'+f(y)+'" rx="'+f(Math.hypot(a-x,b-y))+'" ry="'+f(Math.hypot(c-x,d-y))+'" transform="rotate('+f(Math.atan2(b-y,a-x)*180/Math.PI)+' '+f(x)+' '+f(y)+')" fill="none" stroke-width="'+width+'"/>')}
+   ovals.push('<ellipse cx="'+f(x)+'" cy="'+f(y)+'" rx="'+f(Math.hypot(a-x,b-y))+'" ry="'+f(Math.hypot(c-x,d-y))+'" transform="rotate('+f(Math.atan2(b-y,a-x)*180/Math.PI)+' '+f(x)+' '+f(y)+')" '+(/Filled/.test(e.getAttribute('OvalType')||'')?'fill="'+ink(e)+'" stroke="none"':'fill="none" stroke-width="'+width+'"')+'/>')}
  // the arcs between two atoms
  for(const e of root.querySelectorAll('page > curve')){const v=e.getAttribute('CurvePoints').trim().split(/\s+/).map(Number);if(v.length<12||v.length%6)continue;let d='M'+f(v[2])+','+f(v[3]);
-   for(let i=6;i<v.length;i+=6)d+=' C'+[v[i-2],v[i-1],v[i],v[i+1],v[i+2],v[i+3]].map(f).join(',');shapes.push('<path d="'+d+'" fill="none" stroke-width="'+width+'"/>');
+   for(let i=6;i<v.length;i+=6)d+=' C'+[v[i-2],v[i-1],v[i],v[i+1],v[i+2],v[i+3]].map(f).join(',');shapes.push('<path d="'+d+'" fill="none" stroke-width="'+width+'"'+(e.getAttribute('LineType')==='Dashed'?' stroke-dasharray="'+f(2.7)+' '+f(2.7)+'"':'')+'/>');
    for(let i=2;i<v.length;i+=6)bound(v[i],v[i+1],0,0)}
  // plain lines on the page (the bracket of a charged complex)
  for(const e of root.querySelectorAll('page > graphic[GraphicType="Line"]')){const [x1,y1,x2,y2]=e.getAttribute('BoundingBox').trim().split(/\s+/).map(Number);
    shapes.push('<path d="M'+f(x1)+','+f(y1)+' L'+f(x2)+','+f(y2)+'" stroke-width="'+width+'"/>');bound(Math.min(x1,x2),Math.min(y1,y2),Math.abs(x1-x2),Math.abs(y1-y2))}
  for(const e of root.querySelectorAll('page > t')){
-   const [x,y]=at(e),s=e.querySelector('s');
-   if(s){labels.push('<text x="'+f(x)+'" y="'+f(y)+'" font-size="'+read(s,'size',font)+'">'+esc(s.textContent)+'</text>');bound(x,y-font,tw(s.textContent,font),font)}
+   const [x,y]=at(e);let u=x;
+   // (a raised number behind the letter, R2, and a letter in italics)
+   for(const s of e.querySelectorAll('s')){const F=Number(s.getAttribute('face'))||0,up=(F&96)===64,n=read(s,'size',font)*(up?.72:1);labels.push('<text x="'+f(u)+'" y="'+f(up?y-.4*font:y)+'" font-size="'+n+'"'+(F&2?' font-style="italic"':'')+'>'+esc(s.textContent)+'</text>');bound(u,y-font,tw(s.textContent,font),font);u+=tw(s.textContent,n)}
  }
  function trim(a,u,v){
   if(!a.rect)return 0;
@@ -98,6 +105,14 @@ function acsPreview(xml,highlight=[]){
   const dx=Math.abs(u)<1e-6?Infinity:((u>0?x+w:x)-a.x)/u;
   const dy=Math.abs(v)<1e-6?Infinity:((v>0?y+h:y)-a.y)/v;
   return Math.max(0,Math.min(dx,dy))+margin;
+ }
+ // a slanted bond between two labels close together (S and CH3): the corners of the letters are empty, so the line may
+ // reach the round outline of the letter instead of its box
+ function snug(a,u,v){
+  if(!a.rect||Math.abs(u)<.34||Math.abs(v)<.34)return trim(a,u,v);
+  const {x,y,w,h}=a.rect,cx=Math.max(x+.36*a.font,Math.min(x+w-.36*a.font,a.x)),cy=Math.max(y+.36*a.font,Math.min(y+h-.36*a.font,a.y)),rx=Math.min(.4*a.font,u>0?x+w-cx+.04*a.font:cx-x+.04*a.font),ry=.4*a.font;
+  if(rx<.3*a.font||Math.abs(a.x-cx)>.1*a.font||Math.abs(a.y-cy)>.1*a.font)return trim(a,u,v);
+  return Math.min(trim(a,u,v),1/Math.hypot(u/rx,v/ry)+.7*margin);
  }
  // a bond in a ring: its ends are joined by another path
  function ringBond(a,b){const seen=new Set([a]),st=[a];while(st.length){const x=st.pop();for(const y of x.adj){if(x===a&&y===b)continue;if(y===b)return true;if(!seen.has(y)){seen.add(y);st.push(y)}}}return false}
@@ -135,10 +150,16 @@ function acsPreview(xml,highlight=[]){
   drawn.push(e);
   // two labels stacked so that they nearly touch (Ac set above its N): ChemDraw stops the line at both, so nothing of it shows
   // (side by side, as N⁺–Mes, the short line between them stays)
-  if(a.rect&&b.rect&&(Math.abs(v)>Math.abs(u)?trim(a,u,v)+trim(b,-u,-v)>=len:len<8.4&&trim(a,u,v)+trim(b,-u,-v)>=len-1.5))continue;
-  const start=Math.min(len*.44,trim(a,u,v)),end=len-Math.min(len*.44,trim(b,-u,-v));
+  // (no longer than such a short line usually is: between the two ways of cutting it)
+  const left0=len-trim(a,u,v)-trim(b,-u,-v),near=a.rect&&b.rect&&left0<=3,left1=near?len-snug(a,u,v)-snug(b,-u,-v):0,part=near&&left1>left0?Math.min(1,(4.4-left0)/(left1-left0)):1;
+  const cut=near?(c,x,y)=>trim(c,x,y)+(snug(c,x,y)-trim(c,x,y))*part:trim;
+  if(a.rect&&b.rect&&!(near&&left1>1.5)&&(Math.abs(v)>Math.abs(u)?trim(a,u,v)+trim(b,-u,-v)>=len:len<8.4&&trim(a,u,v)+trim(b,-u,-v)>=len-1.5))continue;
+  const start=Math.min(len*.44,cut(a,u,v)),end=len-Math.min(len*.44,cut(b,-u,-v));
   function pt(d,j=0){return f(a.x+u*d-v*j)+','+f(a.y+v*d+u*j)}
   function line(i,j,k,l,weight=width){
+    // (a double bond of two dashed lines)
+    if(order===2&&display==='Dash'&&k-i>3*hash){const num=Math.max(2,Math.round((k-i+hash)/(2*hash))),d=(k-i)/(2*num-1);for(let n=0;n<num;n++)solid(i+2*n*d,j,i+(2*n+1)*d,l,weight)}else solid(i,j,k,l,weight)}
+  function solid(i,j,k,l,weight=width){
    shapes.push('<path d="M'+pt(i,j)+' L'+pt(k,l)+'" stroke-width="'+weight+'"/>');
   }
   if(display==='WedgeBegin'){
@@ -153,6 +174,10 @@ function acsPreview(xml,highlight=[]){
       const h=(w0+g*(end-start))/(1-g*m),d=end+m*h;
       if(h>0&&Math.abs(d-end)<Math.min(3*r,.45*len)){ends[k]=d;half[k]=h}}
     shapes.push('<path fill="#000" stroke="none" d="M'+pt(start,-w0)+' L'+pt(ends[0],-half[0])+(next.length===2?' '+pt(end,0):'')+' '+pt(ends[1],half[1])+' '+pt(start,w0)+'Z"/>');
+  }else if(e.arrow){
+    // as ChemDraw draws a dative bond: a line with a small filled head at the atom that takes the pair
+    const h=Math.min(5.6,.6*(end-start));solid(start,0,end-.8*h,0);
+    shapes.push('<path fill="#000" stroke="none" d="M'+pt(end,0)+' L'+pt(end-h,-.27*h)+' '+pt(end-.84*h,0)+' '+pt(end-h,.27*h)+'Z"/>');
   }else if(display==='Wavy'&&order===1){
     // as ChemDraw draws it: small half circles, about 2 pt across, on alternate sides of the bond
     const arcs=Math.max(3,Math.round((end-start)/2)),r=(end-start)/arcs/2;let d='M'+pt(start,0);
@@ -228,7 +253,10 @@ function acsPreview(xml,highlight=[]){
       for(let i=0;i<num;i++)line(s0+2*i*l,sd*gap,s0+(2*i+1)*l,sd*gap)}}
  }
  // an attachment point: a wavy line across the end of its bond
- for(const a of atoms){if(!a.ecp||a.adj.length!==1)continue;const o=a.adj[0],l=Math.hypot(o.x-a.x,o.y-a.y),u=-(o.y-a.y)/l,v=(o.x-a.x)/l,n=8,r=length*.9/n/2,gx=(a.x-o.x)/l*(r+width+1.3),gy=(a.y-o.y)/l*(r+width+1.3);
+ for(const a of atoms){if(!a.ecp||a.adj.length!==1)continue;
+   // (a ball: over the end of its bond)
+   if(a.bead){const r=.36*length;shapes.push('<circle cx="'+f(a.x)+'" cy="'+f(a.y)+'" r="'+f(r)+'" fill="'+a.bead+'" stroke="none"/>');bound(a.x-r,a.y-r,2*r,2*r);continue}
+   const o=a.adj[0],l=Math.hypot(o.x-a.x,o.y-a.y),u=-(o.y-a.y)/l,v=(o.x-a.x)/l,n=8,r=length*.9/n/2,gx=(a.x-o.x)/l*(r+width+1.3),gy=(a.y-o.y)/l*(r+width+1.3);
    const pt=d=>f(a.x+gx+u*d)+','+f(a.y+gy+v*d);let d='M'+pt(-n*r);for(let i=0;i<n;i++)d+=' A'+f(r)+','+f(r)+' 0 0 '+(i%2)+' '+pt(-n*r+2*r*(i+1));
    shapes.push('<path d="'+d+'" stroke-width="'+width+'"/>');bound(a.x-n*r,a.y-n*r,2*n*r,2*n*r)}
  // repeat brackets: a round bracket across each crossing bond, bulging away from the atom inside; the label after the last one
@@ -249,5 +277,5 @@ function acsPreview(xml,highlight=[]){
    bound(a.x-6,a.y-6,12,12);
  }
  const pad=8,x=left-pad,y=top-pad,w=right-left+pad*2,h=bottom-top+pad*2;
- return '<svg xmlns="http://www.w3.org/2000/svg" width="'+f(w)+'pt" height="'+f(h)+'pt" viewBox="'+[x,y,w,h].map(f).join(' ')+'">'+marks.join('')+'<g fill="none" stroke="#000" stroke-linecap="round" stroke-linejoin="round">'+shapes.join('')+'</g><g fill="#000" '+textStyle+'>'+labels.join('')+'</g></svg>';
+ return '<svg xmlns="http://www.w3.org/2000/svg" width="'+f(w)+'pt" height="'+f(h)+'pt" viewBox="'+[x,y,w,h].map(f).join(' ')+'">'+marks.join('')+'<g fill="none" stroke="#000" stroke-linecap="round" stroke-linejoin="round">'+shapes.join('')+ovals.join('')+'</g><g fill="#000" '+textStyle+'>'+labels.join('')+'</g></svg>';
 }

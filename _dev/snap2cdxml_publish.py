@@ -12,6 +12,7 @@ import hashlib
 import re
 import shutil
 import sys
+from datetime import datetime
 from pathlib import Path
 
 SHA = {'read': 'd27dd6368f1b19dd0788f805207a07b4a05b1b8164a8d59cc949a9af162891a3',
@@ -64,6 +65,13 @@ for name, up in (('index.html', ''), ('en/index.html', '../')):
     h = h.replace(tag, tag + f'<script defer src="{up}assets/molparser-mobile-v2-write.js"></script>')
     h = re.sub(rf'src="{re.escape(up)}assets/([a-z0-9-]+\.js)"', lambda m: f'src="{up}assets/{m.group(1)}?v={tags.get(m.group(1), version)}"', h)
     h = re.sub(r'\?v=\d{8}-\d+', '?v=' + version, h)
+    # the last line of the page: date and version of this build
+    d = datetime.strptime(version[:8], '%Y%m%d')
+    when = (f'最終更新 {d.year}年{d.month}月{d.day}日（版 {version}）' if not up
+            else f'Last updated: {d:%B} {d.day}, {d.year} (version {version})')
+    h, n = re.subn(r'(<span id="updated">)[^<]*(</span>)', lambda m: m.group(1) + when + m.group(2), h)
+    if n != 1:
+        raise SystemExit('no place for the date of the update: ' + name)
     page.write_text(h, encoding='utf8')
 
 big = [p.name for p in out.rglob('*') if p.is_file() and p.stat().st_size >= LIMIT]
