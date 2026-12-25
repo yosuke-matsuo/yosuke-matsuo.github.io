@@ -3817,6 +3817,42 @@ test('two tables side by side under one line with both names and multiplicities,
   const one = parseCoordinates(['TS1 | multiplicity 3 (UKS)', ...A.map(row)].join('\n')); assert.deepEqual(sizes(one), [['TS1 (UKS)', 38]]); assert.ok(!one.fixes.some(x => x.kind === 'pairedTables'));
 });
 
+test('long runs of digits, spaces, tabs, symbols and lines of one value are read at once', () => {
+  // (each of these took from seconds to minutes: an expression or a scan that started again at every character, token or line)
+  const methane = 'C 0.0000 0.0000 0.0000\nH 0.6300 0.6300 0.6300\nH -0.6300 -0.6300 0.6300\nH -0.6300 0.6300 -0.6300\nH 0.6300 -0.6300 -0.6300';
+  const inputs = {
+    'digits before a unit': `${'1'.repeat(3000)} a.u.`,
+    'digits': `${'0'.repeat(20000)}S`,
+    'spaces after a row': `C 0.1 0.2 0.3${' '.repeat(40000)}x`,
+    'tabs after a row': `A 0.0 0.0 0.0${'\t'.repeat(300)}${' '.repeat(300)}\t!`,
+    'tabs before the line of a publisher': `H 0.1 0.2 0.3${'\t'.repeat(100000)}Downloaded`,
+    'column headings': 'Atom X Y Z '.repeat(9000),
+    'decimals with no space': `${'.0\t.00'.repeat(30)}.`,
+    'energies and units': `TS1 G=0.0 ${'Δ=0 AU\t'.repeat(40)}T`,
+    'separators': `TS1 charge 0 ${' ,'.repeat(40)} x`,
+    'symbols on one line': 'C1 '.repeat(10000),
+    'symbols, one per line': 'C1\n'.repeat(20000),
+    'lines of 1': '1\n'.repeat(30000),
+  };
+  for (const [what, text] of Object.entries(inputs)) {
+    const t0 = Date.now(), r = parseCoordinates(`${methane}\n${text}\n${methane}`), ms = Date.now() - t0;
+    assert.ok(ms < 3000, `${what}: ${ms} ms`);
+    // (the two molecules around the line are read; the line may add an atom to them)
+    assert.ok(r.structures.reduce((n, s) => n + s.atoms.length, 0) >= 10, what);
+  }
+  // corrections of 50,000 lines are grouped at once, each line once
+  const fixes = Array.from({ length: 100000 }, (_, i) => ({ line: (i >> 1) + 1, kind: i % 4 < 2 ? 'minus' : 'joined', text: '' }));
+  const t0 = Date.now(), groups = summarizeFixes(fixes);
+  assert.ok(Date.now() - t0 < 2000); assert.deepEqual(groups.map(g => [g.kind, g.lines.length, g.items.length]), [['joined', 25000, 25000], ['minus', 25000, 25000]]);
+  // what the changed expressions read is unchanged: an exponent with D, a name after a tab, values with no space
+  const d = parseCoordinates('H 0.0 0.0 0.0\nH 7.4D-01 0.0 0.0').structures[0];
+  assert.equal(d.atoms[1].x, 0.74);
+  const tail = cleanLine('O 1.2000 0.0000 0.0000 \t\t  next one \t ');
+  assert.equal(tail.text, 'O 1.2000 0.0000 0.0000'); assert.equal(tail.tail, 'next one'); assert.ok(tail.fixes.has('tailCut'));
+  assert.equal(cleanLine('O 1.2000 0.0000 0.0000 \t next \t one').tail, '');
+  assert.equal(cleanLine('H 1.5d+00 2.D-1 0.3D0 1d5x').text, 'H 1.5E+00 2.E-1 0.3E0 1d5x');
+});
+
 test('lines of results and methods over the rows are not names; the name or number above them is', () => {
   const A = alkane(6), row = a => line6(a), rows = A.map(row), names = text => parseCoordinates(text).structures.map(s => s.name);
   const SCF = ['SCF Done: E(RwB97XD) = -2040.60093966 A.U.', 'Sum of electronic and thermal Free Energies = -2039.896292 A.U.'];

@@ -1,6 +1,6 @@
 // Composition, molecular weight, bonds from distances, and checks of a structure read by parse.js.
-import { SYMBOLS, covalentRadius, BOND_TOLERANCE, BOHR } from './elements.js?v=20261225-3';
-import { ATOMIC_WEIGHTS } from './atomic-weights.js?v=20261225-3';
+import { SYMBOLS, covalentRadius, BOND_TOLERANCE, BOHR } from './elements.js?v=20261225-4';
+import { ATOMIC_WEIGHTS } from './atomic-weights.js?v=20261225-4';
 
 const ROUNDING = 1e-6; // angstrom: a distance at the limit is the same wherever the molecule is placed
 export const CLOSE_LIMIT = 0.5; // angstrom: two atoms closer than this are reported
@@ -118,7 +118,8 @@ const LONG_PAIRS = new Map([['1-1', 1.0], ['1-9', 1.2], ['9-9', 1.5]]);
 // stay fast.
 export function findBonds(atoms) {
   const bonds = [], contacts = [], others = [], close = [], long = [], cell = 2 * 2.6 * BOND_TOLERANCE, grid = new Map();
-  const key = (x, y, z) => `${x},${y},${z}`, at = v => Math.floor(v / cell);
+  // (the key of a cell: one number while the cell numbers are small, which is much faster than text; text for the others)
+  const H = 65536, key = (x, y, z) => (Math.abs(x) < H && Math.abs(y) < H && Math.abs(z) < H ? ((x + H) * 2 * H + y + H) * 2 * H + z + H : `${x},${y},${z}`), at = v => Math.floor(v / cell);
   atoms.forEach((a, i) => { const k = key(at(a.x), at(a.y), at(a.zc)); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(i); });
   atoms.forEach((a, i) => {
     const cx = at(a.x), cy = at(a.y), cz = at(a.zc);
@@ -419,8 +420,13 @@ export const spinPossible = (electrons, charge, mult) => Number.isInteger(charge
 const ORDER = ['column', 'symbolBlock', 'sideBySide', 'joined', 'numberJoined', 'blankJoined', 'figureJoined', 'headingCut', 'runOn', 'atomicRows', 'tailCut', 'valueLines', 'columnCopy', 'pairedTables', 'poscar', 'structureColumns', 'gaussianRows', 'twoColumns', 'centerRows', 'pageSplit', 'pageGlued', 'skippedInside', 'doubled', 'minus', 'minusLine', 'minusLost', 'minusDoubled', 'signSpace', 'minusJoined', 'symbolJoined', 'downloadCut', 'headGlued', 'markCut', 'numbersJoined', 'spacedDigits', 'fullwidth', 'decimalComma', 'dExponent', 'extraColumns', 'comment', 'frozen', 'isotope', 'isotopeLabel', 'dummy', 'altLoc'];
 export const FIX_ORDER = ORDER;
 export function summarizeFixes(fixes) {
-  const by = new Map();
-  for (const f of fixes) { if (!by.has(f.kind)) by.set(f.kind, { kind: f.kind, lines: [], items: [] }); const g = by.get(f.kind); if (!g.lines.includes(f.line)) { g.lines.push(f.line); g.items.push(f); } }
+  // (seen: the lines of each kind, so that thousands of corrections are grouped at once)
+  const by = new Map(), seen = new Map();
+  for (const f of fixes) {
+    if (!by.has(f.kind)) { by.set(f.kind, { kind: f.kind, lines: [], items: [] }); seen.set(f.kind, new Set()); }
+    const g = by.get(f.kind), lines = seen.get(f.kind);
+    if (!lines.has(f.line)) { lines.add(f.line); g.lines.push(f.line); g.items.push(f); }
+  }
   return [...by.values()].sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
 }
 // 3, 4, 5, 9 -> "3–5, 9"
