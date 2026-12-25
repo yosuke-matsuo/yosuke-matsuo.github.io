@@ -4304,3 +4304,13 @@ test('extended XYZ: columns of text (a second label, T or F) beside the symbol a
     assert.deepEqual([r.structures.map(s => s.atoms.map(a => `${a.sym} ${a.x} ${a.y} ${a.zc}`)), r.unread.length], [[['O 0 0 0.1173', 'H 0 0.7572 -0.4692', 'H 0 -0.7572 -0.4692']], 0], head);
   }
 });
+
+test('columns: numbers of atoms in one table only; an atom written like a shell of a basis set', () => {
+  const list = x => parseCoordinates(x).structures.map(s => s.atoms.map(a => a.sym).join(''));
+  assert.deepEqual(list('Hydrogen\n1 1 0.0000 0.0000 0.0000\n\nHelium\n1 2 0.0000 0.0000 0.0000\n'), ['H', 'He']);
+  const rows = ['8 1 0.0000 0.0000 0.1173', '1 2 0.0000 0.7572 -0.4692', '1 3 0.0000 -0.7572 -0.4692'];
+  assert.deepEqual(list(rows.join('\n')), ['OHH']); assert.deepEqual(list(rows.join('\n\n')), ['OHH']);
+  const h2s = '3\nhydrogen sulfide\nS 3 1.00 0.000000000000\nH 3 2.34 0.000000000000\nH 3 0.66 0.000000000000\n';
+  assert.deepEqual(list(h2s), ['SHH']); assert.deepEqual(list(`=== h2s.xyz ===\n${h2s}`), ['SHH']);
+  assert.deepEqual(list(' S   3 1.00       0.000000000000\n      0.1307093214D+03  0.1543289673D+00\n      0.2380886605D+02  0.5353281423D+00\n      0.6443608313D+01  0.4446345422D+00\n SP   3 1.00       0.000000000000\n      0.5033151319D+01 -0.9996722919D-01  0.1559162750D+00\n S   1 1.00       0.000000000000\n      0.1300000000D+01  0.1000000000D+01\n ****\n'), []);
+});
