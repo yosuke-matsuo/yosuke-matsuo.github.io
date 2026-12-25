@@ -530,6 +530,13 @@ const WATER = 'water\nO 0.0000 0.0000 0.1173\nH 0.0000 0.7572 −0.4692\nH 0.000
         ok((await p.textContent('#compareInfo')) === '元素の並びが同じでないため、重ね合わせはせず、中心だけをそろえています。', 'structures with other elements are only centered');
         await p.selectOption('#compareWith', '-1'); await p.waitForTimeout(300);
         ok(await p.isHidden('#tag1') && await p.isHidden('#compareInfo') && !(await p.evaluate(() => document.querySelector('.viewer-box').classList.contains('pair'))), 'no comparison: one view as before');
+        // the comparison goes on with the same two structures while the text is edited, and ends when one of them is not in the new text
+        const E = [['C', 0.76, 0, 0], ['C', -0.76, 0, 0], ['H', 1.16, 1.02, 0], ['H', 1.16, -0.51, 0.88], ['H', 1.16, -0.51, -0.88], ['H', -1.16, -1.02, 0], ['H', -1.16, 0.51, 0.88], ['H', -1.16, 0.51, -0.88]];
+        await p.fill('#paste', xyz('conf A', A) + xyz('conf B', B) + xyz('methanol', M)); await p.waitForTimeout(400); await p.selectOption('#structureSelect', '0'); await p.selectOption('#compareWith', '2'); await p.waitForTimeout(300);
+        await p.fill('#paste', xyz('ethane', E) + xyz('conf A', A) + xyz('methanol', M)); await p.waitForTimeout(500);
+        ok((await p.textContent('#tag1')) === '2: conf A' && (await p.textContent('#tag2')) === '3: methanol', `the same two structures are compared at their new places (${await p.textContent('#tag1')} | ${await p.textContent('#tag2')})`);
+        await p.fill('#paste', xyz('conf A', A) + xyz('ethane', E) + xyz('conf B', B)); await p.waitForTimeout(500);
+        ok(await p.isHidden('#tag1') && await p.isHidden('#viewer2') && (await p.inputValue('#compareWith')) === '-1' && (await p.inputValue('#structureSelect')) === '0', 'the comparison ends when the structure compared is not in the new text');
       }
       ok(!p.errors.length && !p.other.length, `${w}: no errors and no outside requests (${p.errors} ${p.other})`);
       await p.close();
