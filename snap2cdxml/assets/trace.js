@@ -207,7 +207,9 @@ function colourDiscs(d,dark,W,H,size){
     if(lines>2||lines===2&&pale){const runs=R=>{const k=Math.ceil(2*Math.PI*R*2),on=[...Array(k)].map((_,j)=>{const x=Math.round(x0-.5+R*Math.cos(2*Math.PI*j/k)),y=Math.round(y0-.5+R*Math.sin(2*Math.PI*j/k));return x>=0&&y>=0&&x<W&&y<H&&lum(y*W+x)<128}),list=[];
         for(let j=0;j<k;j++)if(on[j]&&!on[(j+k-1)%k]){let e=0;while(e<k&&on[(j+e)%k])e++;list.push({a:2*Math.PI*(j+(e-1)/2)/k,w:e/k*2*Math.PI*R})}return list};
       const near=runs(r+2.5),far=runs(r+2.5+Math.max(4,.35*r)),turn=(p,q)=>Math.abs(Math.atan2(Math.sin(p-q),Math.cos(p-q))),to=near.filter(p=>far.some(q=>turn(p.a,q.a)<.1));
-      if(to.length>1&&(to.length<near.length||pale)){for(let y=Math.max(0,Math.floor(y0-r-2));y<=Math.min(H-1,y0+r+2);y++)for(let x=Math.max(0,Math.floor(x0-r-2));x<=Math.min(W-1,x0+r+2);x++){const u=x+.5-x0,v=y+.5-y0;if(Math.hypot(u,v)>r+2)continue;
+      // (a letter printed on the disc is ink off those lines: such a disc is left to the reading of letters)
+      const off=px.filter(i=>{const u=i%W+.5-x0,v=(i/W|0)+.5-y0;return lum(i)<110&&!to.some(p=>{const c=Math.cos(p.a),e=Math.sin(p.a);return u*c+v*e>-p.w&&Math.abs(u*e-v*c)<=p.w/2+1})}).length,letter=off>.1*px.length;
+      if(!letter&&to.length>1&&(to.length<near.length||pale)){for(let y=Math.max(0,Math.floor(y0-r-2));y<=Math.min(H-1,y0+r+2);y++)for(let x=Math.max(0,Math.floor(x0-r-2));x<=Math.min(W-1,x0+r+2);x++){const u=x+.5-x0,v=y+.5-y0;if(Math.hypot(u,v)>r+2)continue;
         dark[y*W+x]=to.some(p=>{const c=Math.cos(p.a),e=Math.sin(p.a),s=u*c+v*e;return s>-p.w/2&&Math.abs(u*e-v*c)<=p.w/2})?255:0;if(pale)for(let j=0;j<3;j++)d[(y*W+x)*4+j]=255-dark[y*W+x]}}}
     if(lines===1){const v=lum(px[0]),R=r+3;for(let y=Math.max(0,Math.floor(y0-R));y<=Math.min(H-1,y0+R);y++)for(let x=Math.max(0,Math.floor(x0-R));x<=Math.min(W-1,x0+R);x++)if(Math.hypot(x-x0,y-y0)<=r||Math.hypot(x-x0,y-y0)<=R&&lum(y*W+x)>.72*v)dark[y*W+x]=0}}
   return out}
@@ -4886,6 +4888,9 @@ function loweredThree(t){
 function apartR(t){
   if(!t?.labels)return t;let hit=false;const labels=t.labels.flatMap(l=>{const m=/^R(MeO|EtO|BnO|AcO|HO|TBSO|MOMO|TMSO|MeS|MeN)$/.exec(l.text);if(!m||l.boxes.length!==l.text.length)return [l];hit=true;const cut=(a,b)=>({...l,text:l.text.slice(a,b),boxes:l.boxes.slice(a,b),...(l.chars?{chars:l.chars.slice(a,b)}:{})});return [cut(0,1),cut(1)]});
   return hit?{...t,labels}:t}
+// A plus sign: ink all along both middle lines of the box, none in its corners
+const plusShape=(t,q)=>{const on=(u,v)=>t.weak[Math.round(q.y+v*(q.h-1))*t.W+Math.round(q.x+u*(q.w-1))];
+  return [.08,.3,.5,.7,.92].every(e=>on(e,.5)&&on(.5,e))&&[[.12,.12],[.88,.12],[.12,.88],[.88,.88]].every(([u,v])=>!on(u,v))};
 // The letter that tells one hydrogen from the other, HR and HS or Ha and Hb: a smaller letter set higher or lower right after a lone H.
 // A mark like an atom number: the H stays
 function hydrogenMarks(t){
@@ -4897,7 +4902,7 @@ function hydrogenMarks(t){
       // (a small letter that was not read, no figure: only at an H by itself at the end of a bond, no letter before, above or below it)
       if(!m&&!t.labels.some(o=>o!==l&&o.boxes.some(b=>gap(b,{x:h.x+h.w/2,y:h.y+h.h/2})<1.05*h.h))){
         let free=true;for(let y=h.y;free&&y<h.y+h.h;y++)for(let x=Math.max(0,Math.round(h.x-.25*cap));x<h.x-1;x++)if(t.weak[y*t.W+x]&&!nodes.some((n,i)=>adj[i].size===1&&Math.hypot(n.x-x,n.y-y)<.5*cap)){free=false;break}
-        if(free)m=(t.blobs||[]).find(b=>b.box&&b.box.w>.3*cap&&b.box.h>.7*b.box.w&&set(h,b.box)&&!/^[1-4]$/.test(bracketDigit(t,b.box)||'')&&nodes.some((n,i)=>adj[i].size===1&&(gap(h,n)<.7*cap||gap(b.box,n)<.5*cap)))?.box||null}}
+        if(free)m=(t.blobs||[]).find(b=>b.box&&b.box.w>.3*cap&&b.box.h>.7*b.box.w&&set(h,b.box)&&!plusShape(t,b.box)&&!/^[1-4]$/.test(bracketDigit(t,b.box)||'')&&nodes.some((n,i)=>adj[i].size===1&&(gap(h,n)<.7*cap||gap(b.box,n)<.5*cap)))?.box||null}}
     // (a low 3 behind an H with the ink of a letter close before it: the count of a CH3 whose C runs into its bond)
     if(m&&m.y+m.h>h.y+h.h+.08*cap){const g=new Uint8Array(m.w*m.h);for(let y=0;y<m.h;y++)for(let x=0;x<m.w;x++)g[y*m.w+x]=t.weak[(m.y+y)*t.W+m.x+x];const [d,v]=readDigit(g,m.w,m.h);let rows=0;
       for(let y=h.y;y<h.y+h.h;y++)for(let x=Math.max(0,Math.round(h.x-.4*cap));x<h.x-1;x++)if(t.weak[y*t.W+x]){rows++;break}
@@ -5355,7 +5360,7 @@ function partLabels(t){
 // formula (NO2 read as No2, BnO as Bno, H2N as HZN, OBz as OBZ). A label that already reads as a formula is kept.
 // Letters that look the same in both cases, and a 3 read as s, in groups that are read only one way: Hsc is H3C, Nao3s is NaO3S,
 // Phse and Pbse are PhSe, NHsO2NH2 is NHSO2NH2
-function caseSlips(x){if(/^Na[oO0]{2}[cC]$/.test(x))return 'NaOOC';return x.length<3||!/s/i.test(x)?x:x.replace(/^H[sS][cC](?=$|[NOS])/,'H3C').replace(/^Na[oO0][3sS][sS]$/,'NaO3S').replace(/^[sS][oO0][3sS]Na$/,'SO3Na').replace(/^P[hb][sS]e$/,'PhSe').replace(/^[sS]eP[hb]$/,'SePh').replace(/^(NH|HN|N|O|H2N)?s(?=[oO0][2Z3])/,'$1S')}
+function caseSlips(x){if(/^Na[oO0]{2}[cC]$/.test(x))return 'NaOOC';return x.length<3||!/s/i.test(x)?x:x.replace(/^H[sS][cC](?=$|[NOS])/,'H3C').replace(/^(O?C)[hH]s$/,'$1H3').replace(/^Na[oO0][3sS][sS]$/,'NaO3S').replace(/^[sS][oO0][3sS]Na$/,'SO3Na').replace(/^P[hb][sS]e$/,'PhSe').replace(/^[sS]eP[hb]$/,'SePh').replace(/^(NH|HN|N|O|H2N)?s(?=[oO0][2Z3])/,'$1S')}
 function labelFix(text){if(/^(PR3|Het|S?IMes|IPr)$/.test(text||''))return text;if(text)text=caseSlips(text);
   // (Cl3Cl, a slip in the drawing: a chlorine carries nothing but its one bond, the group is Cl3C)
   if(/^C[lI1]3C[lI1]$/.test(text))return 'Cl3C';
@@ -6086,7 +6091,7 @@ function tracedPoseAs(r,t,sigma){
     if(t.labels.some(o=>o!==l&&o.boxes.some(q=>Math.abs(q.y+q.h/2-c.y)<.3*t.cap&&Math.max(q.x-b.x-b.w,b.x-q.x-q.w)<.5*t.cap&&(o.boxes.length>1||q.h>.8*b.h))))continue;
     // (a proton, H+, that an arrow goes to: the plus stands raised right behind the letter)
     if((t.blobs||[]).some(({box:q})=>{if(!q||q.w<.25*t.cap||q.w>.8*t.cap||Math.abs(q.w-q.h)>.2*t.cap||q.x-b.x-b.w<-2||q.x-b.x-b.w>.35*t.cap||q.y+q.h/2>b.y+.5*b.h||q.y+q.h/2<b.y-.35*b.h)return false;
-      const on=(u,v)=>t.weak[Math.round(q.y+v*(q.h-1))*t.W+Math.round(q.x+u*(q.w-1))];return [.08,.3,.5,.7,.92].every(e=>on(e,.5)&&on(.5,e))&&[[.12,.12],[.88,.12],[.12,.88],[.88,.88]].every(([u,v])=>!on(u,v))}))continue;
+      return plusShape(t,q)}))continue;
     // (the H of H3C or H2N whose number was not read, close to the bond: the C or N of an end group stands one small figure further in the same row)
     if([...used].some(i=>{const o=N[i]?.lab;if(!/^[CN]$/.test(o?.text||'')||o.boxes.length!==1||G.adj[i].size!==1)return false;const q=o.boxes[0],d=q.x-b.x-b.w;return Math.abs(q.y+q.h/2-c.y)<.15*t.cap&&d>.25*t.cap&&d<(o.text==='N'?1.1:.95)*t.cap}))continue;
     if(held.some(o=>o.boxes.some(q=>Math.hypot(Math.max(q.x-c.x,0,c.x-q.x-q.w),Math.max(q.y-c.y,0,c.y-q.y-q.h))<.9*t.cap))||[...used].some(i=>N[i]?.kind==='label'&&Math.hypot(N[i].x-c.x,N[i].y-c.y)<1.2*t.cap)||![...used].some(i=>N[i]?.kind==='pt'&&tdist(N[i],c)<1.3*G.L))continue;poseGhosts++}}
@@ -9246,9 +9251,10 @@ function buildFromTraceIn(t,rd){
       if(ks.length===3&&dn.length>=2){order[dn[0]]=2;dashedCN.add(dn[0]);
         // (four dashes and more in a bow from one N to the other: drawn so again)
         if(dn.length===2&&dn.reduce((v,k)=>v+marks(c,bonds[k][0]===c?bonds[k][1]:bonds[k][0]),0)>=4)dn.forEach(k=>softBonds.add(k))}}}
-  // (a bond between two carbons with a second line of three dashes or more, single or double: written as a double bond with a dashed line)
+  // (a bond between two carbons with a second line of three dashes or more, single or double: written as a double bond with a dashed line.
+  // Not in a ring with a circle, which a dashed line to its middle may cross)
   {const free=x=>types[x]==='C'&&N[part[x]].kind==='pt'&&bonds.reduce((n,q,j)=>n+(q.includes(x)?Math.max(1,order[j]||1):0),0)<4;
-    bonds.forEach(([a,b],k)=>{if(order[k]===1&&free(a)&&free(b)&&innerDashes(t,N[part[a]],N[part[b]],L).n>2){order[k]=2;softBonds.add(k)}})}
+    bonds.forEach(([a,b],k)=>{if(order[k]===1&&free(a)&&free(b)&&!(G.ovals||[]).some(o=>o.ring.includes(part[a])&&o.ring.includes(part[b]))&&innerDashes(t,N[part[a]],N[part[b]],L).n>2){order[k]=2;softBonds.add(k)}})}
   chelate();
   // a coordination centre (Si, Ge, Sn or a metal) bonded to an N that has its three bonds without it (the imine N of a
   // porphyrin complex): the N gives its lone pair, a dative bond N→centre, left out of the bond counts below

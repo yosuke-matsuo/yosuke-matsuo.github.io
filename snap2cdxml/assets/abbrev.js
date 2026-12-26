@@ -370,8 +370,8 @@ function turnedFormula(text){
 const EXPANSIONS_OWN=EXPANSIONS_LIST,LEARNED=new Map();
 const learn=text=>{if(typeof text!=='string'||text.length<4||text.length>24||!/^([A-Z(]|[tins]-?(Bu|Pr))[A-Za-z0-9()-]+$/.test(text))return null;if(LEARNED.has(text))return LEARNED.get(text);
   let r=null;LEARNED.set(text,null);const f=condensed(text);if(f)r=[text,f];else{const t=turnedFormula(text),g=t&&t!==text&&(EXPANSIONS_OWN[t]||condensed(t));if(g)r=[t,g]}
-  if(r){if(r[0]!==text)REVERSED_LIST[text]=r[0];if(EXPANSIONS_OWN[r[0]]===undefined)EXPANSIONS_OWN[r[0]]=r[1]}LEARNED.set(text,r);return r};
-const EXPANSIONS=new Proxy(EXPANSIONS_LIST,{get:(o,k)=>{if(k in o||REVERSED_LIST[k])return o[k];const r=learn(k);return r&&r[0]===k?r[1]:undefined}});
+  if(r){if(r[0]!==text){REVERSED_LIST[text]=r[0];EXPANSIONS_OWN[text]=r[1]}if(EXPANSIONS_OWN[r[0]]===undefined)EXPANSIONS_OWN[r[0]]=r[1]}LEARNED.set(text,r);return r};
+const EXPANSIONS=new Proxy(EXPANSIONS_LIST,{get:(o,k)=>{if(k in o||REVERSED_LIST[k])return o[k];const r=learn(k);return r?r[1]:undefined}});
 const REVERSED=new Proxy(REVERSED_LIST,{get:(o,k)=>{if(k in o||k in EXPANSIONS_LIST)return o[k];learn(k);return o[k]}});
 // Labels read by the last expandLabels call, as written ({name: canonical label, text: spelling}).
 let SEEN_LABELS=[];
