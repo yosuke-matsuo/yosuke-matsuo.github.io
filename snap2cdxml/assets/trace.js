@@ -5467,7 +5467,7 @@ function labelPieces(text){
     if(/^(SiR3|R3Si)/.test(text.slice(i))){out.push('R');i+=4;continue}
     const k=keys.find(k=>text.startsWith(k,i));
     // a generic group (R, R1, R', X, Ar, PG) is one R atom
-    const gm=/^(BnG|GBn|R|X|Y|G|Ar|P[Gg]|P(?=[1-9])|FG|EWG|EDG|Nu|Het|Xyl|Glc|Gal|Rha)('{1,2}|\d{0,2})(?![a-z])/.exec(text.slice(i));
+    const gm=/^(BnG|GBn|R|X|Y|G|Ar|P[Gg]|P(?=[1-9])|FG|EWG|EDG|Nu|Het|Xyl|Glc|Gal|Rha)('{1,2}|\d{1,2}[a-d]|\d{0,2})(?![a-z])/.exec(text.slice(i));
     if(gm){out.push('R');i+=gm[0].length;continue}
     // an alkyl group written as its formula (C6H13), kept as written on an R atom
     const am=/^C(\d{1,2})H(\d{1,2})(?![0-9a-z])/.exec(text.slice(i));if(am&&+am[2]===2*+am[1]+1){out.push('R');i+=am[0].length;continue}
