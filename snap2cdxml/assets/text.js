@@ -122,12 +122,12 @@ const TEXT_EN_RULES=[
 ];
 function tr(text){
  if(!PAGE_EN||!text)return text;
- // (a message of several sentences is looked up as a whole first, then with fewer of them)
+ // (a message of several sentences is looked up as a whole first, then with fewer of them; the rules are for one sentence)
  const parts=String(text).match(/[^。]*。|[^。]+$/g)||[],out=[];
  for(let i=0;i<parts.length;){
   let n=parts.length-i,said=null;
   for(;n>0&&said===null;n--){const s=parts.slice(i,i+n).join('');
-   if(Object.hasOwn(TEXT_EN,s))said=TEXT_EN[s];else for(const [re,f] of TEXT_EN_RULES)if(re.test(s)){said=s.replace(re,f);break}}
+   if(Object.hasOwn(TEXT_EN,s))said=TEXT_EN[s];else if(n===1)for(const [re,f] of TEXT_EN_RULES)if(re.test(s)){said=s.replace(re,f);break}}
   if(said===null){said=parts[i];n=0}
   out.push(said);i+=n+1}
  return out.join(' ');
