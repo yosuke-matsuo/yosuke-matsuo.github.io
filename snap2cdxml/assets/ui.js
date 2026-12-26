@@ -133,6 +133,7 @@ function renderPreview(){
  if(chair||all.some(q=>q.mode===4&&q.style.perspWarn))about.push('この図の立体配置の一部は、ChemDraw では立体配置として読まれません。MOL には候補の立体配置が入ります。');
  if(r.unclear)about.push('くさびと破線くさびが反対の立体配置を示す中心があり、SMILES と MOL ではその中心を指定していません。');
  if(r.noEZ)about.push('元の画像から E/Z を読めない二重結合があり、その部分は指定していません。');
+ if(r.oxides)check.push('元の画像に電荷の記号のない N と O があります。表示は元の画像のままで、SMILES と MOL では N⁺ と O⁻ です。');
  if(r.plainN)check.push('元の画像で結合が4本ある N に＋が書かれていません。表示は元の画像のままで、SMILES と MOL では N⁺ です。');
  if(r.openStereo)about.push('立体的に描かれた骨格の立体配置は、SMILES と MOL では指定していません。');
  el('saltNote').textContent=tr(check.concat(about).join(''));el('info').hidden=!check.length&&!about.length;el('info').classList.toggle('warn',!!check.length);
@@ -450,7 +451,7 @@ function joinRows(got){
       if(more)for(const n of ids)if(e.hasAttribute(n))e.setAttribute(n,e.getAttribute(n).trim().split(/\s+/).map(t=>+t+more).join(' '))}
     if(i)for(const e of [...d.querySelector('page').childNodes])page.appendChild(doc[0].importNode(e,true))});
   const body=new XMLSerializer().serializeToString(doc[0].documentElement),head=got[0].r.cdxml.slice(0,got[0].r.cdxml.indexOf('<CDXML')),cdxml=head+body+'\n',svg=acsPreview(cdxml),R=got.map(g=>g.r);
-  return {cdxml,svg,smiles:joinSmiles(R.map(r=>r.smiles)),molExport:joinMol(R.map(r=>r.molExport),place),core:R.map(r=>r.core).join('.'),hcl:0,style:{},poses:[],mode:4,offset:0,traced:R.every(r=>r.traced==='regular')?'regular':'pose',asBuilt:true,joint:R,kept:R.flatMap(r=>r.kept||[]),plainN:R.some(r=>r.plainN),unclear:R.some(r=>r.unclear),noEZ:R.some(r=>r.noEZ),openStereo:R.some(r=>r.openStereo),
+  return {cdxml,svg,smiles:joinSmiles(R.map(r=>r.smiles)),molExport:joinMol(R.map(r=>r.molExport),place),core:R.map(r=>r.core).join('.'),hcl:0,style:{},poses:[],mode:4,offset:0,traced:R.every(r=>r.traced==='regular')?'regular':'pose',asBuilt:true,joint:R,kept:R.flatMap(r=>r.kept||[]),plainN:R.some(r=>r.plainN),oxides:R.some(r=>r.oxides),unclear:R.some(r=>r.unclear),noEZ:R.some(r=>r.noEZ),openStereo:R.some(r=>r.openStereo),
     open:{guess:R.reduce((n,r)=>n+(r.open?.guess||0),0),undrawn:0,dbl:0},rd:R[0].rd,block:'',note:''}}
 // The SMILES of several molecules as one, with what follows each (repeat brackets, bonds to any place) counted on from the atoms before
 function joinSmiles(list){
@@ -494,7 +495,7 @@ async function handle(file,label,again,part){
     // the drawing is read first: NC and CN labels joined at N make the nitriles of the candidates isocyanides
     // (flat: the picture copied to a canvas first; the browser then enlarges it in another way, and thin strokes come out a little different)
     let flatWork=null;const copied=()=>{if(flatWork)return flatWork;const c=document.createElement('canvas');c.width=work.naturalWidth||work.width;c.height=work.naturalHeight||work.height;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(work,0,0);return flatWork=c};
-    const readTrace=(zoom,even,sharp,copy)=>{try{const t=readBrackets(copy||even||sharp?readLabels(traceImage(copy?copied():work,zoom,even,sharp)):lettersTraced(work,zoom));if(t)t.zoom=zoom||1;return t}catch{return null}};
+    const readTrace=(zoom,even,sharp,copy,face)=>{try{const t=readBrackets(copy||even||sharp||face?readLabels(traceImage(copy?copied():work,zoom,even,sharp,face)):lettersTraced(work,zoom));if(t)t.zoom=zoom||1;return t}catch{return null}};
     lastTrace=readTrace(1);
     try{const c=cyanoLabels(lastTrace);ISO_HINT=c.nitrile?0:c.iso}catch{ISO_HINT=0}
     const add=r=>{if(!rows.some(m=>m.smiles===r.smiles))rows.push(r)};
@@ -538,7 +539,7 @@ async function handle(file,label,again,part){
       const doubt=c=>tiny&&smallDoubt(rd,c.smiles,rows);
       if(b&&doubt(b))b=null;
       // (a letter of a very small picture that no candidate has: only when the drawing gives it again at another size, and never a P of a ring)
-      const side=Math.max(work.naturalWidth||work.width,work.naturalHeight||work.height),noSi=c=>rows.length>0&&!/Si/.test(c.smiles)&&!c.generic?.size&&rows.every(r=>/\[Si/.test(r.smiles||'')),odd=c=>tiny&&(noSi(c)||ringP(c)||smallDoubt(rd,c.smiles,rows,side<=130?'thumb':'small')),ringP=c=>/p/.test(c.smiles.split(' ')[0].replace(/\[(?!pH?\d?\])[^\]]*\]/g,''))&&!rows.some(r=>/p/i.test(genericKey(r).replace(/\[(Pd|Pt|Pb|Pr)[^\]]*\]/g,''))),seen=[];
+      const side=Math.max(work.naturalWidth||work.width,work.naturalHeight||work.height),noSi=c=>rows.length>0&&!/Si/.test(c.smiles)&&!c.generic?.size&&rows.every(r=>/\[Si/.test(r.smiles||'')),odd=c=>tiny&&(noSi(c)||ringP(c)||smallDoubt(rd,c.smiles,rows,side<=130&&!lastTrace.hMarks?'thumb':'small')),ringP=c=>/p/.test(c.smiles.split(' ')[0].replace(/\[(?!pH?\d?\])[^\]]*\]/g,''))&&!rows.some(r=>/p/i.test(genericKey(r).replace(/\[(Pd|Pt|Pb|Pr)[^\]]*\]/g,''))),seen=[];
       // (never one with a charged N or without the silicon where every candidate reads otherwise, nor any from a picture of the size of a thumbnail)
       const letters=z=>(z.split(' ')[0].replace(/\[Si[^\]]*\]/g,'C').match(/Cl|Br|[NOSFPnos]/g)||[]).length,keys=rows.map(genericKey),never=c=>ringP(c)||side<=130&&!keys.some(k=>letters(c.smiles)>letters(k))||/\[N\+\]/.test(c.smiles)&&!keys.some(k=>/\+/.test(k))||noSi(c);
       const sure=c=>{if(!odd(c))return true;if(never(c))return false;if(seen.includes(c.smiles))return true;seen.push(c.smiles);return false};
@@ -549,6 +550,8 @@ async function handle(file,label,again,part){
       if(!b&&fadedLines(lastTrace))for(const zoom of [1.6,2.2]){const t=readTrace(zoom,true);if(!t)continue;const c=buildFromTrace(t,rd);if(c&&!doubt(c)&&sure(c)&&!lostInk(lastTrace,t)&&!lettersMissed(c.smiles,rows)){lastTrace=t;b=c;break}}
       // (a very small picture, whose enlarged strokes run into each other: read once more with them drawn together)
       if(!b&&tiny)for(const zoom of [1,1.6]){const t=readTrace(zoom,false,true);if(!t)continue;const c=buildFromTrace(t,rd);if(c&&!doubt(c)&&(!odd(c)||!never(c)&&seen.includes(c.smiles))&&!lostInk(lastTrace,t)&&!lettersMissed(c.smiles,rows)){lastTrace=t;b=c;break}}
+      // (letters in print with serifs: read once more against the letters of that print)
+      if(!b&&[lastTrace,readTrace(1.6)].some(serifPrint))for(const [zoom,sharp] of tiny?[[1],[1.6],[2.2],[1.6,true]]:[[1],[1.6],[2.2]]){const t=readTrace(zoom,false,!!sharp,false,'serif');if(!t)continue;const c=buildFromTrace(t,rd);if(c&&!doubt(c)&&sure(c)&&!lostInk(lastTrace,t)&&!lettersMissed(c.smiles,rows)){lastTrace=t;b=c;break}}
       if(b){lastTrace.built=b;built=convertBuilt(rd,b);raiseIndexes(built,lastTrace)}}catch{}
     // (the structure built once more from the drawing at another size: the same down to its configuration, or with one centre left open)
     const agrees=(x,y)=>{const n=z=>(z.match(/@+/g)||[]).length,bare=z=>z.replace(/@+/g,'').replace(/\[CH?\]/g,'C').replace(/[\/\\]/g,'');if(n(x)!==n(y)-1||n(y)<4||/[\/\\]/.test(x)!==/[\/\\]/.test(y))return false;let a,b,c,d;
@@ -614,7 +617,7 @@ async function handle(file,label,again,part){
         for(let i=4+n;i<4+n+k;i++)l[i]=l[i].slice(0,6)+'  1'+l[i].slice(9);q=rd.get_mol(l.slice(0,4+n+k).concat('M  END').join('\n'));return q&&q.is_valid()?q.get_smiles():null}catch{return null}finally{m?.delete();q?.delete()}};
       // (nor when that candidate goes against the wedges of the drawing and none lies on it)
       const none=!rows.some(r=>r.poses[4]);
-      const fewer=!built.wavy&&rows.some(r=>r.traced!=='partial'&&(r.poses[4]||!rows[0].poses[4])&&moreCentres(r,built)&&!(none&&/^p[89]$/.test(r.traced||''))&&!((r.poses[4]?.loose?.length||0)>=centres(r.core)-centres(built.core)&&r===rows[0]));
+      const fewer=!built.wavy&&rows.some(r=>r.traced!=='partial'&&(r.poses[4]||!rows[0].poses[4])&&moreCentres(r,built)&&!(none&&/^p([89]|13)$/.test(r.traced||''))&&!((r.poses[4]?.loose?.length||0)>=centres(r.core)-centres(built.core)&&r===rows[0]));
       // (a candidate laid on the drawing with fewer atoms than the built structure leaves drawn atoms unexplained, while the
       // built structure accounts for every mark: it does not count as lying on the drawing)
       // (or one that differs from the built structure only by O, N or a halogen where that one has a bare end carbon: a letter that
@@ -654,6 +657,9 @@ async function handle(file,label,again,part){
       // A lies on the drawing, and yet every line and letter of it, read alone, gives other atoms or bonds: both are shown
       else if(!fewer&&rows[0].poses[4]&&flat(genericKey(rows[0]))!==flat(genericKey(built))){rows.splice(1,0,built);rows.length=Math.min(rows.length,3);builtNote='元の画像の線と文字から組み立てた構造を候補 B に加えました。'}
       if(rows.includes(built))place(work,lastTrace,[built]);
+      // (A leaves lines of the drawing out and has bonds where none is drawn, while the built structure, of as many atoms, lies on all of it)
+      if(rows[0]!==built&&rows.includes(built)&&!fewer&&rows[0].traced==='partial'&&built.traced==='pose'&&built.poses[4]?.whole&&!built.poses[4].ghosts&&built.poses[4].offInk<rows[0].poses[4]?.offInk&&nb>=atomsOf(genericKey(rows[0]))){
+        rows.splice(rows.indexOf(built),1);rows.unshift(built);builtNote='認識モデルの候補は元の画像の線に重ならないため、元の画像の線と文字から組み立てた構造を候補 A にしました。'}
       // (built from a very small picture and not to be laid on it either: the recognized candidates stay as they were)
       if(tiny&&rows[0]===built&&rows.length>1&&!built.poses[4]){rows.shift();rows.push(built);rows.length=Math.min(rows.length,3);builtNote=''}
     }
@@ -677,11 +683,15 @@ async function handle(file,label,again,part){
     // a note that names a candidate by letter is dropped when the letters have moved
     if(builtNote&&rows.length>1)for(const r of rows)r.note=(rows[rows.length-1]===built?r.note||'':'')+builtNote;
     // (kept in the order that the letters follow: the ones on the drawing first)
+    // (A differs from the built structure only by the configuration of a centre at which the drawing shows no wedge: every line that
+    // reaches it was read, with no mark left over near it. The built structure, which leaves that centre open, comes first)
+    if(built&&!rows.some(r=>genericKey(r)===genericKey(built))&&rows[0].poses[4]?.guess?.length&&rows[0].traced!=='partial'){const p=rows[0].poses[4],B=lastTrace?.blobs||[],far=Math.max(...p.guess.map(a=>B.reduce((m,b)=>Math.min(m,Math.hypot(b.x-p.drawnAt[a][0],b.y-p.drawnAt[a][1])),1e9)).map(d=>-d));
+      if(-far>2.2*lastTrace.cap&&centres(rows[0].core)-centres(built.core)===p.guess.length&&flat(genericKey(rows[0]))===flat(genericKey(built))){place(work,lastTrace,[built]);if(built.poses[4]&&built.traced!=='partial'){rows.unshift(built);rows.length=Math.min(rows.length,3)}}}
     if(built)for(const r of rows)r.asBuilt=genericKey(r)===genericKey(built);
     // (another rule has put a different one first since)
     if(/一致した候補を A/.test(builtNote)&&built&&!rows[0].asBuilt){builtNote='';builtInfo.note='';for(const r of rows)r.note=''}
     // (what the drawing leaves open goes with every row that has the built structure, also one kept from the recognition)
-    if(built)for(const r of rows)if(r.asBuilt&&r!==built)for(const k of ['openStereo','noEZ','unclear','plainN'])if(built[k])r[k]=built[k];
+    if(built)for(const r of rows)if(r.asBuilt&&r!==built)for(const k of ['openStereo','noEZ','unclear','plainN','oxides'])if(built[k])r[k]=built[k];
     if(fits(rows[0])){for(const r of rows)r.hide=!fits(r);rows.sort((a,b)=>!!a.hide-!!b.hide)}
     // (nothing lies on the drawing, and coloured arrows run over it: read once more without them. That reading counts when it lies on
     // the drawing and has no fewer atoms, but for one or two that an arrow was taken for)
@@ -721,7 +731,7 @@ function flatKey(r){const canon=z=>{let m;try{m=r.rd.get_mol(z);return m&&m.is_v
   return canon((canon(r.core||r.smiles)||'').replace(/\[[^\]]*\]/g,'C').replace(/Cl|Br/g,'C').replace(/[A-Za-z]/g,'C').replace(/[=#@\/\\]/g,''))||r.smiles}
 // The number of R1 and the small t of tBu, raised or lowered as in the drawing
 function raiseIndexes(r,t){
-  if(!t||!r?.style||r.style.raised||!/(R|FG)[1-9]|[tisn]-?(Bu|Pr)/.test(r.cdxml.replace(/<[^>]*>/g,''))&&!(t.labels||[]).some(l=>/[tisn]-?(Bu|Pr)/.test(l.text||'')))return;const style=r.style;let m=null;
+  if(!t||!r?.style||r.style.raised||!/(R|FG|P)[1-9]|[tisn]-?(Bu|Pr)/.test(r.cdxml.replace(/<[^>]*>/g,''))&&!(t.labels||[]).some(l=>/[tisn]-?(Bu|Pr)/.test(l.text||'')))return;const style=r.style;let m=null;
   try{r.style={...style,raised:indexHeights(t)};m=r.rd.get_mol(r.block);Object.assign(r,outputs(r.rd,r.block,m,r.core,r.hcl,r.style))}catch{r.style=style}finally{m?.delete()}}
 // The structure built from a very small picture is not to be trusted where the double lines have run together: a recognized candidate
 // has the same atoms and bonds with three double bonds more (a ring without its own), or none has its cumulated ones; nor where the noise of the picture was read as
@@ -990,7 +1000,7 @@ function fewerDoubles(r,block,t){
     if(two&&!seen)return null}
   const single=[],l=A.l.slice();A.bonds.forEach((x,k)=>{if(to.has(x[0])&&to.has(x[1])&&order(x)!==2)single.push(k);if(to.has(x[0])&&to.has(x[1]))l[4+A.na+k]=l[4+A.na+k].slice(0,6)+String(order(x)).padStart(3)+l[4+A.na+k].slice(9)});
   let m;try{m=r.rd.get_mol(l.join('\n'));if(!m||!m.is_valid())return null;const s=heavySmiles(r.rd,m);return (s.match(/@+/g)||[]).length===(r.core.match(/@+/g)||[]).length?{core:s,block:l.join('\n'),single,lost}:null}catch{return null}finally{m?.delete()}}
-function convertBuilt(rd,b){const old=GENERIC;GENERIC=b.generic||new Map();try{return Object.assign(convert(rd,b.smiles),{from:b.block},...['wavy','openStereo','noEZ','unclear','radicals','isotopes','cation','plainN'].map(k=>({[k]:b[k]})))}finally{GENERIC=old}}
+function convertBuilt(rd,b){const old=GENERIC;GENERIC=b.generic||new Map();try{return Object.assign(convert(rd,b.smiles),{from:b.block},...['wavy','openStereo','noEZ','unclear','radicals','isotopes','cation','plainN','oxides'].map(k=>({[k]:b[k]})))}finally{GENERIC=old}}
 // (with what the drawing leaves open, for every way a built structure becomes a candidate)
 // Candidates with generic groups are compared by the texts of the groups, not by the order they were numbered in:
 // the SMILES with each R atom marked by its text (as an isotope number, the same for the same text)

@@ -11,6 +11,7 @@ const TEXT_EN={
  '元の画像のくさびを読み取れなかった立体中心があります。元の画像と確認してください。':'The wedge of one or more stereocenters could not be read from the picture. Please check against the original.',
  'くさびと破線くさびが反対の立体配置を示す中心があり、SMILES と MOL ではその中心を指定していません。':'At one or more centers the wedge and the hashed wedge show opposite configurations; these centers are left unspecified in SMILES and MOL.',
  '元の画像から E/Z を読めない二重結合があり、その部分は指定していません。':'One or more double bonds show neither E nor Z in the original; they are left unspecified.',
+ '元の画像に電荷の記号のない N と O があります。表示は元の画像のままで、SMILES と MOL では N⁺ と O⁻ です。':'An N and an O are drawn without a charge sign. The drawing is kept as it is; the SMILES and MOL output has N⁺ and O⁻.',
  '元の画像で結合が4本ある N に＋が書かれていません。表示は元の画像のままで、SMILES と MOL では N⁺ です。':'An N with four bonds is drawn without its plus sign. The drawing is kept as it is; the SMILES and MOL output has N⁺.',
  '立体的に描かれた骨格の立体配置は、SMILES と MOL では指定していません。':'The configuration of the skeleton drawn in perspective is not specified in the SMILES and MOL output.',
  'この図の立体配置の一部は、ChemDraw では立体配置として読まれません。':'ChemDraw does not read some of the stereochemistry of this drawing.',

@@ -44,7 +44,10 @@ function overallXML(xml,o){
  if(sign){const n=Math.abs(o.net),text=(n>1?n:'')+(o.net>0?'+':'&#8722;');
   a+='<t id="7010" p="'+(sign[0]-2.9-(n>1?5.6:0)).toFixed(3)+' '+(sign[1]+3.4).toFixed(3)+'" Justification="Left"><s font="3" size="10">'+text+'</s></t>\n'}
  // (the counterion, its P or symbol before its sign; not over an atom)
- let ion=null;if(map&&(o.ion||o.first)){const [x,y]=map(o.ion||o.first);ion=[o.ion?x-15.6:x,y];if(all.some(q=>q[0]>ion[0]-10&&q[0]<ion[0]+24&&Math.abs(q[1]-y)<9))ion=null}
+ let ion=null;if(map&&(o.ion||o.first)){const [x,y]=map(o.ion||o.first);ion=[o.ion?x-15.6:x,y];
+  // (right behind the charged atom, N+Cl-: with room for the sign of that atom)
+  if(o.first)for(const m of xml.matchAll(/<n id="\d+" p="([\d.-]+) ([\d.-]+)"[^>]* Charge="/g))if(Math.abs(m[2]-y)<9&&ion[0]>+m[1]&&ion[0]-m[1]<17)ion[0]=+m[1]+17;
+  if(all.some(q=>q[0]>ion[0]-10&&q[0]<ion[0]+24&&Math.abs(q[1]-y)<9))ion=null}
  return {xml:xml.replace('</page>',a+'</page>'),ion,right:sign?sign[0]:-Infinity};
 }
 function saltXML(xml,count,overall=null){
