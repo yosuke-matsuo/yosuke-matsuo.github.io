@@ -328,10 +328,12 @@ function condensed(text){
     const rest=text.slice(i,end),k=ends.find(k=>rest.startsWith(k)&&!/^(?![tins]-?(?:Bu|Pr))[a-z]/.test(rest.slice(k.length)));if(k&&!(k==='CN'&&/^[A-Z(]/.test(rest.slice(2))))return [copy(E[k]),i+k.length];
     const m=/^(Si|Sn|Ge|Se|Cl|Br|[CNOSPBFI])(?!(?![tins]-?(?:Bu|Pr))[a-z])/.exec(rest);if(!m)return null;const e=m[1];i+=e.length;
     if(single.test(e))return [e,i];
-    let v={C:3,N:2,O:1,S:1,Se:1,P:2,B:2,Si:3,Sn:3,Ge:3}[e],s=e.length>1?'['+e+']':e;const kids=[];
+    let v={C:3,N:2,O:1,S:1,Se:1,P:2,B:2,Si:3,Sn:3,Ge:3}[e],s=e.length>1?'['+e+']':e,own=0;const kids=[],
+      // (an element in brackets has no hydrogens but those written with it: SiH3 is [SiH3])
+      all=()=>(own&&e.length>1?'['+e+'H'+(own>1?own:'')+']':s)+kids.map(k=>'('+k+')').join('');
     const oxo=(sym,n)=>{for(let q=0;q<n;q++)kids.push('=O')};
     // (oxides: SO2, SO3H, PO3H2, CO2, C(O), P(O); a thiocarbonyl before N)
-    if(e==='S'&&text[i]==='O'&&i<end){const [n,l]=count(i+1);if(n<=3&&(n>1||/^[A-Z(]/.test(text.slice(i+1,end)))){oxo('O',Math.min(n,2));i+=1+l;if(n===3){const g=text[i]==='H'?['',i+1]:group(i,end);if(!g)return null;kids.push('O'+g[0]);return [s+kids.map(k=>'('+k+')').join(''),g[1]]}}}
+    if(e==='S'&&text[i]==='O'&&i<end){const [n,l]=count(i+1);if(n<=3&&(n>1||/^[A-Z(]/.test(text.slice(i+1,end)))){oxo('O',Math.min(n,2));i+=1+l;if(n===2&&text[i]==='H'&&i+1===end)return ['S(=O)(O)',end];if(n===3){const g=text[i]==='H'?['',i+1]:group(i,end);if(!g)return null;kids.push('O'+g[0]);return [s+kids.map(k=>'('+k+')').join(''),g[1]]}}}
     else if(e==='S'&&/^\(O\)/.test(text.slice(i,end))){const [n,l]=count(i+3);if(n>2)return null;oxo('O',n);i+=3+l}
     else if(e==='P'&&/^\(O\)/.test(text.slice(i,end))){oxo('O',1);i+=3}
     else if(e==='P'&&text[i]==='O'&&/^(\(|[A-Z])/.test(text.slice(i+1,end))){oxo('O',1);i+=1}
@@ -339,14 +341,15 @@ function condensed(text){
     else if(e==='C'&&/^O2(?!\d)/.test(text.slice(i,end))||e==='C'&&/^OO/.test(text.slice(i,end))){const j=i+2,g=text[j]==='H'?['',j+1]:group(j,end);if(!g)return null;return ['C(=O)O'+g[0],g[1]]}
     else if(e==='C'&&/^O(?=[A-Z(])/.test(text.slice(i,end))){kids.push('=O');v-=2;i+=1}
     else if(e==='C'&&/^S(?=N)/.test(text.slice(i,end))){kids.push('=S');v-=2;i+=1}
-    if(text[i]==='H'&&i<end){const [n,l]=count(i+1);if(n>v)return null;v-=n;i+=1+l;if(e==='C'&&v===2&&i<end&&text[i]==='O'&&i+1===end){kids.push('=O');v=0;i++}}
+    if(text[i]==='H'&&i<end){const [n,l]=count(i+1);if(n>v)return null;v-=n;own+=n;i+=1+l;if(e==='C'&&v===2&&i<end&&text[i]==='O'&&i+1===end){kids.push('=O');v=0;i++}}
     while(v>0){if(i>=end)return null;let g,n=1,l=0;
       if(text[i]==='('){const c=close(i);if(c<0||c>=end)return null;if(text.slice(i+1,c)==='H')g=['',c+1];else{g=group(i+1,c);if(!g||g[1]!==c)return null;g=[g[0],c+1]}[n,l]=count(c+1)}
+      else if(e.length>1&&text[i]==='H'&&!/^H\d/.test(text.slice(i,end)))g=['',i+1];
       else{const from=i;g=group(i,end);if(!g)return null;[n,l]=count(g[1]);
         // (a count belongs to an end group: Me2, F3, Ph2)
         if(l&&!(ends.includes(text.slice(from,g[1]))||single.test(text.slice(from,g[1]))))return null}
-      if(n>v)return null;for(let q=0;q<n;q++)if(g[0])kids.push(q?copy(g[0]):g[0]);v-=n;i=g[1]+l}
-    return [s+kids.map(k=>'('+k+')').join(''),i]};
+      if(n>v)return null;for(let q=0;q<n;q++)if(g[0])kids.push(q?copy(g[0]):g[0]);else own++;v-=n;i=g[1]+l}
+    return [all(),i]};
   try{const g=group(0,text.length);return g&&g[1]===text.length?g[0]:null}catch{return null}}
 // The same formula written towards the bond on its right (PhO2SHN, (EtO)2(O)PO), turned round
 function turnedFormula(text){
