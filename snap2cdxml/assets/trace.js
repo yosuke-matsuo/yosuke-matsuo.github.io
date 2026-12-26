@@ -8188,7 +8188,8 @@ function genericLabel(raw){
   if(/^(R3N|NR3|PR3|R3P|SiR3|R3Si|M|Z|Py|OP|PO|DG'?|(Py|Ar)F[1-5]|[FD][2-5])$/.test(raw||''))return {text:raw,els:['R'],bonds:[],gen:{0:raw}};
   // (XH and HY: any hetero atom with its hydrogen)
   {const m=/^(?:H([XYyx])|([XYyx])H)$/.exec(raw||'');if(m)return {text:raw.toUpperCase(),els:['R'],bonds:[],gen:{0:raw.toUpperCase()}}}
-  const t=(raw||'').replace(/[ocs]/g,x=>x.toUpperCase()).replace(/(?<=[OH])Z/g,'2').replace(/^(O?)[CGO][lI1]C(O?)$/,(w,a,b)=>a||b||w[0]!=='C'?a+'Glc'+b:w).replace(/ACy[lI1]/,'Acyl').replace(/Ary[lI1]/,'Aryl').replace(/A[lI1]ky[lI1]/,'Alkyl'),G="(R|X|Y|G|Ar|Het|Hal|[PF][Gg]|P(?=[1-9])|EWG|EDG|Nu|BnG|GBn|Glc|Gal|Rha|Xyl|Acyl|Aryl|Alkyl)([1-9]\\d?[a-d]?|'{1,2})?";
+  // (small o, c and s are capitals read small, but the c of an index stays: R1c)
+  const t=(raw||'').replace(/[ocs]/g,(x,i,w)=>x==='c'&&i===w.length-1&&/(R|X|Y|G|Ar|Het)\d{1,2}$/.test(w.slice(0,i))?x:x.toUpperCase()).replace(/(?<=[OH])Z/g,'2').replace(/^(O?)[CGO][lI1]C(O?)$/,(w,a,b)=>a||b||w[0]!=='C'?a+'Glc'+b:w).replace(/ACy[lI1]/,'Acyl').replace(/Ary[lI1]/,'Aryl').replace(/A[lI1]ky[lI1]/,'Alkyl'),G="(R|X|Y|G|Ar|Het|Hal|[PF][Gg]|P(?=[1-9])|EWG|EDG|Nu|BnG|GBn|Glc|Gal|Rha|Xyl|Acyl|Aryl|Alkyl)([1-9]\\d?[a-d]?|'{1,2})?";
   let m=new RegExp('^'+G+'$').exec(t);if(m)return {text:t,els:['R'],bonds:[],gen:{0:t}};
   for(const [fwd,back,els,bonds] of GEN_LINKS){
     m=new RegExp('^'+fwd+G+'$').exec(t)||new RegExp('^'+G+back+'$').exec(t);if(!m)continue;

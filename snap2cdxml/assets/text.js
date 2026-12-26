@@ -47,6 +47,8 @@ const TEXT_EN={
  '元の画像のくさびから読み取った立体配置が認識モデルの候補と異なるため、元の画像のとおりの立体配置を候補 A にしました。':'The stereochemistry read from the wedges differs from the recognition model, so candidate A has the configuration as drawn.',
  '元の画像の円で描かれた環が出力に含まれていません。':'The output does not contain the ring drawn as a circle in the original.',
  '円で描かれた環の文字と、その環の置換基も図形です。':'The letter of a ring drawn as a circle and the group on it are drawn as graphics as well.',
+ '結合位置を確認できませんでした。':'The attachment point could not be found.',
+ '結合位置を書き出せませんでした。':'The attachment point could not be written.',
  '水素結合の点線は図形として重ねています。SMILES と MOL には含まれません。':'Hydrogen bonds are added as dashed lines. They are not part of the SMILES or MOL data.',
  '構造を省略した円弧は図形として重ねています。SMILES と MOL には含まれません。':'Arcs that stand for an omitted part of the structure are added as drawn curves. They are not part of the SMILES or MOL data.',
  '認識モデルの候補は元の画像の線に重ならないため、元の画像の線と文字から組み立てた構造を候補 A にしました。':'The recognition model did not match the lines, so candidate A is the structure built from the lines and text of the original.',
@@ -120,9 +122,13 @@ const TEXT_EN_RULES=[
 ];
 function tr(text){
  if(!PAGE_EN||!text)return text;
- return (String(text).match(/[^。]*。|[^。]+$/g)||[]).map(s=>{
-  if(Object.hasOwn(TEXT_EN,s))return TEXT_EN[s];
-  for(const [re,f] of TEXT_EN_RULES)if(re.test(s))return s.replace(re,f);
-  return s;
- }).join(' ');
+ // (a message of several sentences is looked up as a whole first, then with fewer of them)
+ const parts=String(text).match(/[^。]*。|[^。]+$/g)||[],out=[];
+ for(let i=0;i<parts.length;){
+  let n=parts.length-i,said=null;
+  for(;n>0&&said===null;n--){const s=parts.slice(i,i+n).join('');
+   if(Object.hasOwn(TEXT_EN,s))said=TEXT_EN[s];else for(const [re,f] of TEXT_EN_RULES)if(re.test(s)){said=s.replace(re,f);break}}
+  if(said===null){said=parts[i];n=0}
+  out.push(said);i+=n+1}
+ return out.join(' ');
 }
