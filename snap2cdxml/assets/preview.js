@@ -20,10 +20,12 @@ function acsPreview(xml,highlight=[]){
  const raisedIn=t=>{const out=new Map();let i=0;for(const s of t?.querySelectorAll('s')||[]){for(const _ of s.textContent){const F=Number(s.getAttribute('face'));if((F&96)===64)out.set(i,(F&2)>0);i++}}return out};
  // places of the characters set in italics on the line (the t of t-Bu)
  const leanIn=t=>{const out=new Set();let i=0;for(const s of t?.querySelectorAll('s')||[]){const F=Number(s.getAttribute('face'));for(const _ of s.textContent){if(F&2&&(F&96)!==64)out.add(i);i++}}return out};
+ // places of the letters set low (the n of (CH2)n)
+ const lowIn=t=>{const out=new Set();let i=0;for(const s of t?.querySelectorAll('s')||[]){const F=Number(s.getAttribute('face'));for(const _ of s.textContent){if((F&96)===32)out.add(i);i++}}return out};
  // Nodes inside an abbreviation fragment are hidden behind its label.
  for(const e of root.querySelectorAll('page > fragment > n')){
   const [x,y]=at(e),t=e.querySelector(':scope > t'),label=t?.querySelector('s');
-  const a={x,y,id:e.id,z:read(e,'Element',6),s:t?.textContent||'',ups:raisedIn(t),lean:leanIn(t),font:read(label||root,'size',font),right:t?.getAttribute('Justification')==='Right',frag:e.getAttribute('NodeType')==='Fragment',ecp:e.getAttribute('NodeType')==='ExternalConnectionPoint',bead:e.getAttribute('ExternalConnectionType')==='PolymerBead'?ink(e):null,stack:e.getAttribute('LabelDisplay'),chg:read(e,'Charge',0),adj:[],i:atoms.length};
+  const a={x,y,id:e.id,z:read(e,'Element',6),s:t?.textContent||'',ups:raisedIn(t),lean:leanIn(t),lows:lowIn(t),font:read(label||root,'size',font),right:t?.getAttribute('Justification')==='Right',frag:e.getAttribute('NodeType')==='Fragment',ecp:e.getAttribute('NodeType')==='ExternalConnectionPoint',bead:e.getAttribute('ExternalConnectionType')==='PolymerBead'?ink(e):null,stack:e.getAttribute('LabelDisplay'),chg:read(e,'Charge',0),adj:[],i:atoms.length};
   atoms.push(a);nodes.set(a.id,a);
  }
  for(const e of root.querySelectorAll('page > fragment > b')){
@@ -47,12 +49,12 @@ function acsPreview(xml,highlight=[]){
   // a charge typed after the symbol (N+, C-) is set as a superscript
   const tail=a.chg||a.frag&&/^(?:[A-Z][A-Za-z0-9]*|\[[^+-]*\])[+-]$/.test(s)?(/[+-]+$/.exec(s)?.[0]||''):'',body=tail?s.slice(0,-tail.length):s;
   // the numbers, the raised characters and the letters in italics (the t of t-Bu) are pieces of their own
-  const kind=i=>a.ups?.has(i)?'u'+i:a.lean?.has(i)?'i':'';
+  const kind=i=>a.ups?.has(i)?'u'+i:a.lows?.has(i)?'d':a.lean?.has(i)?'i':'';
   const pieces=[...body.matchAll(/[0-9]+|[^0-9]+/g)].flatMap(({0:t,index})=>{const out=[];
    for(let i=0;i<t.length;i++){const k=kind(index+i),q=out[out.length-1];if(q&&q.k===k)q[0]+=t[i];else out.push({0:t[i],index:index+i,k})}return out});
   const chunks=pieces.map(({0:t,index})=>{
    if(a.ups?.has(index)){const size=a.font*.72;if(t==='-')t='\u2212';return {t,sup:true,it:a.ups.get(index),size,w:tw(t,size)}}
-   const sub=/^\d+$/.test(t)&&!(index===0&&/^\d-[A-Z]/.test(body)),size=a.font*(sub?.72:1),it=!!a.lean?.has(index);
+   const sub=a.lows?.has(index)||/^\d+$/.test(t)&&!(index===0&&/^\d-[A-Z]/.test(body)),size=a.font*(sub?.72:1),it=!!a.lean?.has(index);
    return {t,sub,it,size,w:tw(t,size)};
   });
   if(tail){const t=tail.replace(/-/g,'\u2212'),size=a.font*.72;chunks.push({t,sup:true,size,w:tw(t,size)})}
@@ -156,7 +158,7 @@ function acsPreview(xml,highlight=[]){
   // (no longer than such a short line usually is: between the two ways of cutting it)
   const left0=len-trim(a,u,v)-trim(b,-u,-v),near=a.rect&&b.rect&&left0<=3,left1=near?len-snug(a,u,v)-snug(b,-u,-v):0,part=near&&left1>left0?Math.min(1,(4.4-left0)/(left1-left0)):1;
   const cut=near?(c,x,y)=>trim(c,x,y)+(snug(c,x,y)-trim(c,x,y))*part:trim;
-  if(a.rect&&b.rect&&!(near&&left1>1.5)&&(Math.abs(v)>Math.abs(u)?trim(a,u,v)+trim(b,-u,-v)>=len:len<8.4&&trim(a,u,v)+trim(b,-u,-v)>=len-1.5))continue;
+  if(a.rect&&b.rect&&!(near&&left1>1.5)&&(Math.abs(v)>Math.abs(u)?trim(a,u,v)+trim(b,-u,-v)>=len:len<8.4&&trim(a,u,v)+trim(b,-u,-v)>=len-1.5||Math.abs(v)<.35&&len-trim(a,u,v)-trim(b,-u,-v)+2*margin<1.6))continue; // (nor inside the letters of a group written along the chain, CO–NH)
   const start=Math.min(len*.44,cut(a,u,v)),end=len-Math.min(len*.44,cut(b,-u,-v));
   function pt(d,j=0){return f(a.x+u*d-v*j)+','+f(a.y+v*d+u*j)}
   function line(i,j,k,l,weight=width){

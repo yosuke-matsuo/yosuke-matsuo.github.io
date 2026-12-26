@@ -11,6 +11,7 @@ const TEXT_EN={
  '元の画像のくさびを読み取れなかった立体中心があります。元の画像と確認してください。':'The wedge of one or more stereocenters could not be read from the picture. Please check against the original.',
  'くさびと破線くさびが反対の立体配置を示す中心があり、SMILES と MOL ではその中心を指定していません。':'At one or more centers the wedge and the hashed wedge show opposite configurations; these centers are left unspecified in SMILES and MOL.',
  '元の画像から E/Z を読めない二重結合があり、その部分は指定していません。':'One or more double bonds show neither E nor Z in the original; they are left unspecified.',
+ '元の画像に電荷の記号のない N と O があります。表示は元の画像のままで、SMILES と MOL では N⁺ と O⁻ です。':'An N and an O are drawn without a charge sign. The drawing is kept as it is; the SMILES and MOL output has N⁺ and O⁻.',
  '元の画像で結合が4本ある N に＋が書かれていません。表示は元の画像のままで、SMILES と MOL では N⁺ です。':'An N with four bonds is drawn without its plus sign. The drawing is kept as it is; the SMILES and MOL output has N⁺.',
  '立体的に描かれた骨格の立体配置は、SMILES と MOL では指定していません。':'The configuration of the skeleton drawn in perspective is not specified in the SMILES and MOL output.',
  'この図の立体配置の一部は、ChemDraw では立体配置として読まれません。':'ChemDraw does not read some of the stereochemistry of this drawing.',
@@ -46,6 +47,8 @@ const TEXT_EN={
  '元の画像のくさびから読み取った立体配置が認識モデルの候補と異なるため、元の画像のとおりの立体配置を候補 A にしました。':'The stereochemistry read from the wedges differs from the recognition model, so candidate A has the configuration as drawn.',
  '元の画像の円で描かれた環が出力に含まれていません。':'The output does not contain the ring drawn as a circle in the original.',
  '円で描かれた環の文字と、その環の置換基も図形です。':'The letter of a ring drawn as a circle and the group on it are drawn as graphics as well.',
+ '結合位置を確認できませんでした。':'The attachment point could not be found.',
+ '結合位置を書き出せませんでした。':'The attachment point could not be written.',
  '水素結合の点線は図形として重ねています。SMILES と MOL には含まれません。':'Hydrogen bonds are added as dashed lines. They are not part of the SMILES or MOL data.',
  '構造を省略した円弧は図形として重ねています。SMILES と MOL には含まれません。':'Arcs that stand for an omitted part of the structure are added as drawn curves. They are not part of the SMILES or MOL data.',
  '認識モデルの候補は元の画像の線に重ならないため、元の画像の線と文字から組み立てた構造を候補 A にしました。':'The recognition model did not match the lines, so candidate A is the structure built from the lines and text of the original.',
@@ -119,9 +122,13 @@ const TEXT_EN_RULES=[
 ];
 function tr(text){
  if(!PAGE_EN||!text)return text;
- return (String(text).match(/[^。]*。|[^。]+$/g)||[]).map(s=>{
-  if(Object.hasOwn(TEXT_EN,s))return TEXT_EN[s];
-  for(const [re,f] of TEXT_EN_RULES)if(re.test(s))return s.replace(re,f);
-  return s;
- }).join(' ');
+ // (a message of several sentences is looked up as a whole first, then with fewer of them; the rules are for one sentence)
+ const parts=String(text).match(/[^。]*。|[^。]+$/g)||[],out=[];
+ for(let i=0;i<parts.length;){
+  let n=parts.length-i,said=null;
+  for(;n>0&&said===null;n--){const s=parts.slice(i,i+n).join('');
+   if(Object.hasOwn(TEXT_EN,s))said=TEXT_EN[s];else if(n===1)for(const [re,f] of TEXT_EN_RULES)if(re.test(s)){said=s.replace(re,f);break}}
+  if(said===null){said=parts[i];n=0}
+  out.push(said);i+=n+1}
+ return out.join(' ');
 }
