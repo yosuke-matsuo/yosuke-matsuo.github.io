@@ -173,7 +173,11 @@ function outputs(rd,block,mol,core,count,style={}){
  // (its index in the atom order of the SMILES written, which RDKit may have reordered)
  // (brackets drawn without a label have no such note)
  if(style.bracket&&!open){const list=bracketList(style.bracket).filter(b=>b.label);let q,t,to;
-  try{q=rd.get_mol(block);t=rd.get_mol(smiles);const m=q&&t?JSON.parse(t.get_substruct_match(q)||'{}'):{};to=list.map(b=>bracketAtoms(b).map(k=>m.atoms?.[k]).sort((x,y)=>x-y));if(to.some(l=>l.some(k=>k===undefined)))fail('括弧の位置を確認できません。')}
+  try{q=rd.get_mol(block);t=rd.get_mol(smiles);let m=q&&t?JSON.parse(t.get_substruct_match(q)||'{}'):{},at=k=>k;
+   // (an H written out in the drawing is no atom of the SMILES: the rest keep their order without it)
+   if(!m.atoms&&t){const l=block.split('\n'),H=Array.from({length:+l[3].slice(0,3)},(_,i)=>l[4+i].slice(31,34).trim()==='H');q?.delete();q=rd.get_mol(block,JSON.stringify({removeHs:true}));
+     if(q&&q.get_num_atoms()===H.filter(h=>!h).length){m=JSON.parse(t.get_substruct_match(q)||'{}');at=k=>H[k]?-1:k-H.slice(0,k).filter(Boolean).length}}
+   to=list.map(b=>bracketAtoms(b).filter(k=>at(k)>=0).map(k=>m.atoms?.[at(k)]).sort((x,y)=>x-y));if(to.some(l=>l.some(k=>k===undefined)))fail('括弧の位置を確認できません。')}
   finally{q?.delete();t?.delete()}
   if(list.length)smiles+=' |'+list.map((b,i)=>'Sg:n:'+to[i].join(',')+':'+b.label+':ht').join(',')+'|'}
  // (M, any metal, is carried through as Lr)
