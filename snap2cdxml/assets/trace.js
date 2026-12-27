@@ -7698,7 +7698,7 @@ function tidyLayout(g,pts,kind){
   // themselves, and those of a group go along with the atom that carries it)
   if(g.hid?.size&&![...kind.keys()].some(q=>q.some(a=>g.hid.has(a)))){
     const seen=pts.map((_,i)=>i).filter(i=>!g.hid.has(i)),at=new Map(seen.map((a,i)=>[a,i])),ks=g.bonds.map((_,k)=>k).filter(k=>g.bonds[k].every(a=>at.has(a)));if(!ks.length)return;
-    const h={...g,hid:null,types:seen.map(a=>g.types[a]),adj:seen.map(a=>g.adj[a].filter(b=>at.has(b)).map(b=>at.get(b))),bonds:ks.map(k=>g.bonds[k].map(a=>at.get(a))),order:g.order&&ks.map(k=>g.order[k])},P=seen.map(a=>pts[a].slice());
+    const h={...g,hid:null,types:seen.map(a=>g.types[a]),adj:seen.map(a=>g.adj[a].filter(b=>at.has(b)).map(b=>at.get(b))),bonds:ks.map(k=>g.bonds[k].map(a=>at.get(a))),order:g.order&&ks.map(k=>g.order[k]),asDrawn:g.asDrawn&&seen.map(a=>g.asDrawn[a].slice())},P=seen.map(a=>pts[a].slice());
     tidyLayout(h,P,new Map([...kind].map(([q,k])=>[q.map(a=>at.get(a)),k])));
     const was=pts.map(v=>v.slice()),done=new Set(seen);seen.forEach((a,i)=>{pts[a]=P[i]});
     for(const a of seen){const out=[a],own=new Set();for(const x of out)for(const y of g.adj[x])if(!at.has(y)&&!done.has(y)){done.add(y);own.add(y);out.push(y)}if(!own.size)continue;
