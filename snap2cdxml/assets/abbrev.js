@@ -424,7 +424,8 @@ function expandLabels(raw){
    k++;
    if(rep&&m.index===rep.index){out+=smi.slice(last,m.index);rep.at=out.length;out+=m[0];last=m.index+m[0].length;continue}
    if(m[0]!=='*'&&!/^\[\d*\*\]$/.test(m[0]))continue;
-   const text=labels.get(k),frag=EXPANSIONS[text];
+   // (N2 at the end of a double bond: a diazo group)
+   const text=labels.get(k),end=m.index+m[0].length,twice=smi[m.index-1]==='='&&/^(\)|$)/.test(smi.slice(end))||m.index===0&&smi[end]==='=',frag=EXPANSIONS[text]||(twice&&text==='N2'?'[N+]=[N-]':undefined);
    if(!frag){const g=dums.has(k)&&!text?ATTACH:text&&(genericText(text)||keptText(text));if(!g){bad=true;break}
      dums.delete(k);
      // a sugar on an oxygen, read as one label in the drawing (O\u03b2-D-Glu, which the recognizer writes O and p-Glu): that label, O included

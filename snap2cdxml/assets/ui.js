@@ -536,22 +536,28 @@ async function handle(file,label,again,part){
     const tiny=Math.max(work.naturalWidth||work.width,work.naturalHeight||work.height)<=480;
     if(BUILT_AUTO)try{const {rd}=await ready;let b=buildFromTrace(lastTrace,rd);
       if(b&&lettersSwapped(rd,b.smiles,rows,b.generic))b=null;
+      // (a letter read as another one of nearly the same shape, set right where a candidate agrees)
+      if(b&&rows.length){const flat=k=>{let m;try{m=rd.get_mol(k.replace(/@+/g,'').replace(/[\/\\]/g,''));return m.get_smiles()}catch{return k}finally{m?.delete()}},keys=rows.map(r=>flat(genericKey(r))),known=b=>{try{return keys.includes(flat(genericKey(convertBuilt(rd,b))))}catch{return false}};
+        if(!known(b)){const c=buildRelettered(lastTrace,rd,known,b);if(c){lastTrace=c.t;b=c.b}}}
+      if(b&&rows.length&&partBuilt(lastTrace,rd,b,rows.map(r=>genericKey(r))))b=null;
       const doubt=c=>tiny&&smallDoubt(rd,c.smiles,rows);
       if(b&&doubt(b))b=null;
       // (a letter of a very small picture that no candidate has: only when the drawing gives it again at another size, and never a P of a ring)
       const side=Math.max(work.naturalWidth||work.width,work.naturalHeight||work.height),noSi=c=>rows.length>0&&!/Si/.test(c.smiles)&&!c.generic?.size&&rows.every(r=>/\[Si/.test(r.smiles||'')),odd=c=>tiny&&(noSi(c)||ringP(c)||smallDoubt(rd,c.smiles,rows,side<=130&&!lastTrace.hMarks?'thumb':'small')),ringP=c=>/p/.test(c.smiles.split(' ')[0].replace(/\[(?!pH?\d?\])[^\]]*\]/g,''))&&!rows.some(r=>/p/i.test(genericKey(r).replace(/\[(Pd|Pt|Pb|Pr)[^\]]*\]/g,''))),seen=[];
       // (never one with a charged N or without the silicon where every candidate reads otherwise, nor any from a picture of the size of a thumbnail)
-      const letters=z=>(z.split(' ')[0].replace(/\[Si[^\]]*\]/g,'C').match(/Cl|Br|[NOSFPnos]/g)||[]).length,keys=rows.map(genericKey),never=c=>ringP(c)||side<=130&&!keys.some(k=>letters(c.smiles)>letters(k))||/\[N\+\]/.test(c.smiles)&&!keys.some(k=>/\+/.test(k))||noSi(c);
+      const letters=z=>(z.split(' ')[0].replace(/\[Si[^\]]*\]/g,'C').match(/Cl|Br|[NOSFPnos]/g)||[]).length,keys=rows.map(genericKey),never=c=>ringP(c)||side<=130&&!keys.some(k=>letters(c.smiles)>letters(k)||!letters(c.smiles)&&!letters(k))||/\[N\+\]/.test(c.smiles)&&!keys.some(k=>/\+/.test(k))||noSi(c);
       const sure=c=>{if(!odd(c))return true;if(never(c))return false;if(seen.includes(c.smiles))return true;seen.push(c.smiles);return false};
       if(b&&!sure(b)&&(never(b)||![1.6,2.2].some(z=>{const t=readTrace(z,false,false);try{return t&&buildFromTrace(t,rd)?.smiles===b.smiles}catch{return false}})))b=null;
+      // (nothing built: a label read wrong, set right where the candidates agree with what is then built)
+      if(!b&&rows.length){const c=buildRelabelled(lastTrace,rd,b=>{try{const k=genericKey(convertBuilt(rd,b));return rows.some(r=>genericKey(r)===k)}catch{return false}});if(c){lastTrace=c.t;b=c.b}}
       // (nothing built: the drawing is looked at once more, enlarged in another way, and then larger, for letters too small to be read)
       for(const zoom of b?[]:[1,1.6,2.2]){const t=readTrace(zoom,false,false,zoom===1);if(!t)continue;const c=buildFromTrace(t,rd);if(c&&!doubt(c)&&sure(c)&&!lostInk(lastTrace,t)&&!lettersMissed(c.smiles,rows)){lastTrace=t;b=c;break}}
       // (lines that fade with their depth: read once more with all of them equally dark)
       if(!b&&fadedLines(lastTrace))for(const zoom of [1.6,2.2]){const t=readTrace(zoom,true);if(!t)continue;const c=buildFromTrace(t,rd);if(c&&!doubt(c)&&sure(c)&&!lostInk(lastTrace,t)&&!lettersMissed(c.smiles,rows)){lastTrace=t;b=c;break}}
       // (a very small picture, whose enlarged strokes run into each other: read once more with them drawn together)
       if(!b&&tiny)for(const zoom of [1,1.6]){const t=readTrace(zoom,false,true);if(!t)continue;const c=buildFromTrace(t,rd);if(c&&!doubt(c)&&(!odd(c)||!never(c)&&seen.includes(c.smiles))&&!lostInk(lastTrace,t)&&!lettersMissed(c.smiles,rows)){lastTrace=t;b=c;break}}
-      // (letters in print with serifs: read once more against the letters of that print)
-      if(!b&&[lastTrace,readTrace(1.6)].some(serifPrint))for(const [zoom,sharp] of tiny?[[1],[1.6],[2.2],[1.6,true]]:[[1],[1.6],[2.2]]){const t=readTrace(zoom,false,!!sharp,false,'serif');if(!t)continue;const c=buildFromTrace(t,rd);if(c&&!doubt(c)&&sure(c)&&!lostInk(lastTrace,t)&&!lettersMissed(c.smiles,rows)){lastTrace=t;b=c;break}}
+      // (letters in print with serifs: read once more against the letters of that print, also where a letter that all candidates have is missing)
+      if((!b||lettersMissed(b.smiles,rows))&&[lastTrace,readTrace(1.6)].some(serifPrint))for(const [zoom,sharp] of tiny?[[1],[1.6],[2.2],[1.6,true]]:[[1],[1.6],[2.2]]){const t=readTrace(zoom,false,!!sharp,false,'serif');if(!t)continue;const c=buildFromTrace(t,rd);if(c&&!doubt(c)&&sure(c)&&!lostInk(lastTrace,t)&&!lettersMissed(c.smiles,rows)){lastTrace=t;b=c;break}}
       if(b){lastTrace.built=b;built=convertBuilt(rd,b);raiseIndexes(built,lastTrace)}}catch{}
     // (the structure built once more from the drawing at another size: the same down to its configuration, or with one centre left open)
     const agrees=(x,y)=>{const n=z=>(z.match(/@+/g)||[]).length,bare=z=>z.replace(/@+/g,'').replace(/\[CH?\]/g,'C').replace(/[\/\\]/g,'');if(n(x)!==n(y)-1||n(y)<4||/[\/\\]/.test(x)!==/[\/\\]/.test(y))return false;let a,b,c,d;
@@ -605,7 +611,10 @@ async function handle(file,label,again,part){
       const k=rows.findIndex((r,i)=>i>0&&r.poses[4]?.whole&&flat(genericKey(r))===flat(genericKey(built)));
       if(k>0){rows.unshift(...rows.splice(k,1));builtNote='元の画像の線と文字から組み立てた構造と一致した候補を A にしました。'}}
     // the dot of a radical is read from the drawing only: the structure that has it comes first
-    if((built?.radicals||built?.isotopes||built?.cation)&&same<0){rows=[built,...rows.filter(r=>r!==built)].slice(0,3);place(work,lastTrace)}
+    // (so does the one built from the drawing where A, the same atoms and bonds with as many stereocentres, has one whose wedge was not
+    // told from a hash when it was laid on the drawing and is taken from the candidate)
+    const guessed=built&&same<0&&rows[0].poses[4]?.guess?.length>0&&!built.openStereo&&centres(rows[0].core)===centres(built.core)&&flat(genericKey(rows[0]))===flat(genericKey(built))&&!rows.some(r=>genericKey(r)===genericKey(built));
+    if((built?.radicals||built?.isotopes||built?.cation||guessed)&&same<0){rows=[built,...rows.filter(r=>r!==built)].slice(0,3);place(work,lastTrace)}
     // the built structure may be the row that follows the drawn wedges (added in place)
     if(built&&same<0&&!alone&&!rows.some(r=>genericKey(r)===genericKey(built))){
       // The readings disagree. When no recognized candidate can be laid on the drawing, the built structure comes first;
@@ -685,7 +694,10 @@ async function handle(file,label,again,part){
     // (kept in the order that the letters follow: the ones on the drawing first)
     // (A differs from the built structure only by the configuration of a centre at which the drawing shows no wedge: every line that
     // reaches it was read, with no mark left over near it. The built structure, which leaves that centre open, comes first)
-    if(built&&!rows.some(r=>genericKey(r)===genericKey(built))&&rows[0].poses[4]?.guess?.length&&rows[0].traced!=='partial'){const p=rows[0].poses[4],B=lastTrace?.blobs||[],far=Math.max(...p.guess.map(a=>B.reduce((m,b)=>Math.min(m,Math.hypot(b.x-p.drawnAt[a][0],b.y-p.drawnAt[a][1])),1e9)).map(d=>-d));
+    if(built&&!rows.some(r=>genericKey(r)===genericKey(built))&&rows[0].poses[4]?.guess?.length&&rows[0].traced!=='partial'){const p=rows[0].poses[4],B=lastTrace?.blobs||[],
+      // (the dashes of a hashed bond that comes from the next atom and only ends here say nothing of this one)
+      rows1=lastTrace?hashRows(lastTrace):[],other=a=>{const [x,y]=p.drawnAt[a],d=q=>Math.hypot(q.x-x,q.y-y);return new Set(rows1.filter(h=>h.known&&d(h.wide)<d(h.narrow)).flatMap(h=>h.blobs))},
+      far=Math.max(...p.guess.map(a=>{const not=other(a);return B.reduce((m,b,i)=>not.has(i)?m:Math.min(m,Math.hypot(b.x-p.drawnAt[a][0],b.y-p.drawnAt[a][1])),1e9)}).map(d=>-d));
       if(-far>2.2*lastTrace.cap&&centres(rows[0].core)-centres(built.core)===p.guess.length&&flat(genericKey(rows[0]))===flat(genericKey(built))){place(work,lastTrace,[built]);if(built.poses[4]&&built.traced!=='partial'){rows.unshift(built);rows.length=Math.min(rows.length,3)}}}
     if(built)for(const r of rows)r.asBuilt=genericKey(r)===genericKey(built);
     // (another rule has put a different one first since)
@@ -731,7 +743,7 @@ function flatKey(r){const canon=z=>{let m;try{m=r.rd.get_mol(z);return m&&m.is_v
   return canon((canon(r.core||r.smiles)||'').replace(/\[[^\]]*\]/g,'C').replace(/Cl|Br/g,'C').replace(/[A-Za-z]/g,'C').replace(/[=#@\/\\]/g,''))||r.smiles}
 // The number of R1 and the small t of tBu, raised or lowered as in the drawing
 function raiseIndexes(r,t){
-  if(!t||!r?.style||r.style.raised||!/(R|FG|P)[1-9]|[tisn]-?(Bu|Pr)/.test(r.cdxml.replace(/<[^>]*>/g,''))&&!(t.labels||[]).some(l=>/[tisn]-?(Bu|Pr)/.test(l.text||'')))return;const style=r.style;let m=null;
+  if(!t||!r?.style||r.style.raised||!/(R|FG|P)[1-9]|[tisn]-?(Bu|Pr)/.test(r.cdxml.replace(/<[^>]*>/g,''))&&!(t.labels||[]).some(l=>/[tisn]-?(Bu|Pr)|nC\d/.test(l.text||'')))return;const style=r.style;let m=null;
   try{r.style={...style,raised:indexHeights(t)};m=r.rd.get_mol(r.block);Object.assign(r,outputs(r.rd,r.block,m,r.core,r.hcl,r.style))}catch{r.style=style}finally{m?.delete()}}
 // The structure built from a very small picture is not to be trusted where the double lines have run together: a recognized candidate
 // has the same atoms and bonds with three double bonds more (a ring without its own), or none has its cumulated ones; nor where the noise of the picture was read as
@@ -864,7 +876,9 @@ function place(work,traced,only,given){
   const drawnRows=[];
   for(const r of only||rows){
     r.chairConflict=false;
-    matchDrawing(r,target);
+    // (a structure that can be laid over the lines: its direction in the drawing is known before the regular layouts are compared with it)
+    let known=null,why=null;if(traced&&!r.style.bracket)try{known=tracedPose(r,traced)?.block||null;if(!known)why=poseWhy||' '}catch{}
+    matchDrawing(r,target,known);
     // Every candidate takes its best pose so that A, B and C face the same way as the original.
     r.mode=r.poses.length?0:-1;r.offset=0;
     // A pyranose drawn as a chair in the original is offered, and shown when it fits better.
@@ -880,7 +894,8 @@ function place(work,traced,only,given){
     // (a repeat bracket confirmed in the drawing: the positions come from the drawing with its brackets and count erased,
     // so that the atom inside sits at the bend of the chain, not where a bracket crosses it)
     let tr=traced;if(r.style.bracket?.checked&&traced)try{tr=bracketTrace(traced,+r.style.bracket.label)||traced}catch{}
-    try{pose=tracedPose(r,tr);if(pose?.block)pose.block=singleWedge(pose.block)}catch{}
+    // (not looked for again when it could not be laid; after another E or Z than drawn, the regular layout may settle it)
+    if(why&&why!=='p13')poseWhy=why.trim();else try{pose=tracedPose(r,tr);if(pose?.block)pose.block=singleWedge(pose.block)}catch{}
     // the brackets of the drawing, on the atoms where they stand (they replace the one named by the recognizer);
     // a structure that cannot carry them is not the drawing
     if(traced?.brk&&pose){const b=drawnBrackets(r,pose,traced);if(b)r.style={...r.style,bracket:b};else{pose=null;poseWhy='bracket'}}
@@ -917,7 +932,8 @@ function place(work,traced,only,given){
       // (nor when bonds are drawn bold, which the regular layout does not show)
       if(r.mode>=0&&tr===traced&&!traced?.brk&&!pose.bold?.length&&shapeGap(r.block,pose.block)<.12&&bondTurn(r.block,pose.block,pose.drawnGroups)<8&&flags(pose.block)<=flags(r.block)&&sameOrders(pose.block,r.block)&&(moved=wedgesAs(r,pose.block))){const style=r.style,was=r.traced;let m,kept=true;if(r.traced!=='partial')r.traced='regular';
         const block=r.block;try{r.block=alignBlock(moved,pose.block);r.style={...r.style,me:'drawn',auto:pose.abbr,labs:pose.labs,dbl:pose.dbl,wavy:pose.wavy||[],...drawnGroups(r.style,pose)};m=r.rd.get_mol(r.block);Object.assign(r,outputs(r.rd,r.block,m,r.core,r.hcl,r.style))}catch{r.style=style;r.block=block;r.traced=was;kept=false}finally{m?.delete()}
-        if(kept)pose=null}
+        // (what was read from the drawing, its raised letters, arcs and hydrogen bonds, stays with this layout when it is turned)
+        if(kept){const atoms=b=>b.split('\n')[3].slice(0,3);if(r.poses[r.mode]&&atoms(r.block)===atoms(pose.block)){const {plain,persp,perspWarn,...read}=pose;r.poses[r.mode]={...r.poses[r.mode],...read,block:r.block,angle:0,method:'trace'}}pose=null}}
     }
     if(pose){
       const style=r.style;

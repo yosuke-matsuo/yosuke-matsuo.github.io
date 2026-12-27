@@ -313,9 +313,10 @@ function doubleScore(g,p,target){
 }
 // the fit of a block to a drawing depends on nothing else: the same block met again (from another seed or label set) is not fitted twice
 const registered=new WeakMap();
-function register(block,target,quick=false){
+// (near: the direction in which the structure lies in the drawing, when it is known; only the angles about it are tried)
+function register(block,target,quick=false,near=null){
  let done=registered.get(target);if(!done)registered.set(target,done=new Map());
- const key=(quick?'q':'f')+block;if(!done.has(key))done.set(key,registerOnce(block,target,quick));
+ const key=(quick?'q':'f')+(near??'')+block;if(!done.has(key))done.set(key,registerOnce(block,target,quick,near));
  return {...done.get(key)};
 }
 // the closeness map with a margin of zeros around it (its outermost points count as outside, as in score below), so that whole-pixel
@@ -327,8 +328,16 @@ function padOf(target){
  for(let y=1;y<n-1;y++)for(let x=1;x<n-1;x++)m[(y+PAD)*N+x+PAD]=near[y*n+x];
  padded.set(target,m);return m;
 }
-const sumAt=(map,at,len,move)=>{let total=0;for(let i=0;i<len;i++)total+=map[at[i]+move];return total};
-function registerOnce(block,target,quick){
+// (given up once the places left over cannot bring the sum up to need: no place counts more than 1)
+const sumAt=(map,at,len,move,need)=>{let total=0,i=0;while(i<len){const end=Math.min(len,i+24);for(;i<end;i++)total+=map[at[i]+move];if(total+len-i<need)return -Infinity}return total};
+// The angle that turns block onto the same atoms at other places (at: the atom of the pose for each atom of the block; in both, y down)
+function angleTo(block,pose,at){
+ const p=parseBlock(block).points,q=parseBlock(pose).points,k=p.map((_,i)=>at?at[i]:i),I=p.map((_,i)=>i).filter(i=>q[k[i]]);if(I.length<3)return null;
+ const mid=(l,f)=>[0,1].map(c=>I.reduce((v,i)=>v+l[f(i)][c],0)/I.length),[a,b]=mid(p,i=>i),[u,v]=mid(q,i=>k[i]);let c=0,s=0;
+ for(const i of I){const x=p[i][0]-a,y=p[i][1]-b,X=q[k[i]][0]-u,Y=q[k[i]][1]-v;c+=x*X+y*Y;s+=x*Y-y*X}
+ return Math.hypot(c,s)?Math.round(Math.atan2(s,c)*180/Math.PI):null;
+}
+function registerOnce(block,target,quick,near0=null){
  const g=parseBlock(block),{points,bonds}=g,{n,near}=target;
  const pts=[];
  const steps=quick?3:6;
@@ -349,29 +358,32 @@ function registerOnce(block,target,quick){
     }
     return (bb.w*target.w+bb.h*target.h)/(bb.w*bb.w+bb.h*bb.h);
  }
- function score(scale,x0,y0){
-   let total=0;
+ function score(scale,x0,y0,least){
+   let total=0;const need=least*len-1e-6;
    // (v+.5)|0 rounds as Math.round for every place inside the grid (a negative value is outside either way)
-   for(let i=0;i<len;i++){
-     const x=(rx[i]*scale+x0+.5)|0,y=(ry[i]*scale+y0+.5)|0;
-     if(x>0&&x<n-1&&y>0&&y<n-1)total+=near[y*n+x];
-   }
+   for(let i=0;i<len;){const end=Math.min(len,i+24);
+     for(;i<end;i++){const x=(rx[i]*scale+x0+.5)|0,y=(ry[i]*scale+y0+.5)|0;
+       if(x>0&&x<n-1&&y>0&&y<n-1)total+=near[y*n+x]}
+     if(total+len-i<need)return -Infinity}
    return total/len;
  }
  const best=[],moves=quick?[-5,0,5]:[-8,-4,0,4,8],scales=quick?[.89,.985]:[.82,.91,.99,1.05];
+ // (only the best few angles are followed up: one that falls short of those found so far is not worked out to the end)
+ const keep=near0!==null?2:quick?3:9,top=[];
  for(let angle=-180;angle<180;angle+=quick?8:5){
-   const base=orient(angle);let current={value:-1};
+   if(near0!==null&&Math.abs(((angle-near0)%360+540)%360-180)>13)continue;
+   const base=orient(angle);let current={value:-1};const floor=top.length<keep?-1:top[keep-1];
    // the moves are whole pixels: each sample is rounded once per scale and moved by whole steps
    for(const f of scales){const scale=base*f;
      for(let i=0;i<len;i++)at[i]=(edge(Math.floor(ry[i]*scale+target.y+.5))+PAD)*N+edge(Math.floor(rx[i]*scale+target.x+.5))+PAD;
      for(const dx of moves)for(const dy of moves){
-       const value=sumAt(map,at,len,dy*N+dx)/len;
+       const value=sumAt(map,at,len,dy*N+dx,Math.max(current.value,floor)*len-1e-6)/len;
        if(value>current.value)current={angle,scale,x:target.x+dx,y:target.y+dy,value};
      }
    }
-   best.push(current);
+   best.push(current);top.push(current.value);top.sort((a,b)=>b-a);
  }
- const choices=best.sort((a,b)=>b.value-a.value).slice(0,quick?3:9);
+ const choices=best.sort((a,b)=>b.value-a.value).slice(0,keep);
  const stages=quick?[[3,.045,2],[1,.02,1]]:[[2,.04,2],[1,.02,1],[1,.008,.5],[.5,.004,.3]];
  for(let k=0;k<choices.length;k++){
    for(const [da,ds,dd] of stages){
@@ -379,7 +391,7 @@ function registerOnce(block,target,quick){
      for(let j=-1;j<=1;j++){
        const angle=b.angle+j*da;orient(angle);
        for(let m=-1;m<=1;m++)for(let a=-1;a<=1;a++)for(let d=-1;d<=1;d++){
-         const scale=b.scale*(1+ds*m),x=b.x+a*dd,y=b.y+d*dd,value=score(scale,x,y);
+         const scale=b.scale*(1+ds*m),x=b.x+a*dd,y=b.y+d*dd,value=score(scale,x,y,choices[k].value);
          if(value>choices[k].value)choices[k]={angle,scale,x,y,value};
        }
      }
@@ -504,7 +516,7 @@ function level(g,points){
   const m=points.reduce((v,p)=>[v[0]+p[0]/points.length,v[1]+p[1]/points.length],[0,0]),co=Math.cos(d),si=Math.sin(d);
   return points.map(([x,y])=>[m[0]+co*(x-m[0])-si*(y-m[1]),m[1]+si*(x-m[0])+co*(y-m[1])]);
 }
-function matchDrawing(r,target){
+function matchDrawing(r,target,pose=null){
  r.original=r.block;r.base=r.block;r.degree=0;r.poses=[];r.target=target;
  if(!target)return;
  const seeds=[r.block];
@@ -521,16 +533,18 @@ function matchDrawing(r,target){
  const groups=r.groups||[];
  for(const seed of seeds){
    const tries=groupSubsets(groups,r.methyls||[]).map(set=>{const c=collapseBlock(seed,set);
-     return {block:c.block,abbr:{seed,keep:c.keep,set},quick:register(c.block,target,true).score}});
+     return {block:c.block,abbr:{seed,keep:c.keep,set},quick:register(c.block,target,true,pose&&angleTo(c.block,pose,c.keep)).score}});
    for(const t of tries.sort((x,y)=>y.quick-x.quick).slice(0,4))entries.push({block:t.block,abbr:t.abbr});
  }
- const initial=entries.map(e=>({block:e.block,abbr:e.abbr,method:'rigid',fit:register(e.block,target)}));
+ // (a fit found roughly gives the direction for the full one)
+ const fit=(e,quick)=>register(e.block,target,quick,pose?angleTo(e.block,pose,e.abbr?.keep):e.fit?Math.round(e.fit.angle):null);
+ const initial=entries.map(e=>({block:e.block,abbr:e.abbr,method:'rigid',fit:fit(e)}));
  const pool=initial.slice();
  initial.sort((x,y)=>y.fit.score-x.fit.score);
  if(initial[0].fit.score<.96||initial[0].fit.value<.97||initial[0].fit.db!==null&&initial[0].fit.db<.85){
    for(const e of entries){
      const variants=layouts(e.block).slice(1);
-     const short=variants.map(item=>({...item,abbr:e.abbr,fit:register(item.block,target,true),quick:true})).sort((x,y)=>y.fit.score-x.fit.score);
+     const short=variants.map(item=>({...item,abbr:e.abbr,fit:fit({block:item.block,abbr:e.abbr},true),quick:true})).sort((x,y)=>y.fit.score-x.fit.score);
      pool.push(...short.slice(0,e.abbr?12:3));
    }
  }
@@ -559,9 +573,9 @@ function matchDrawing(r,target){
  const key=c=>(c.rank??c.fit.score)+(c.method==='rigid'?.005:0);
  const order=()=>pool.sort((a,b)=>key(b)-key(a));
  pool.sort((a,b)=>b.fit.score-a.fit.score);
- for(const c of labelled?pool:pool.slice(0,6)){if(labelled&&c.quick){c.fit=register(c.block,target);c.quick=false}turnRank(c)}
+ for(const c of labelled?pool:pool.slice(0,6)){if(labelled&&c.quick){c.fit=fit(c);c.quick=false}turnRank(c)}
  order();
- for(const c of pool.slice(0,6))if(c.quick){c.fit=register(c.block,target);c.quick=false;turnRank(c)}
+ for(const c of pool.slice(0,6))if(c.quick){c.fit=fit(c);c.quick=false;turnRank(c)}
  order();
  function add(c,local,turned=true){
   const g=parseBlock(c.block),start=turned&&c.turned?c.turned:project(g.points,c.fit);
