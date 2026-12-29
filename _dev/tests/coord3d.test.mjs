@@ -4354,3 +4354,31 @@ test('columns: numbers of atoms in one table only; an atom written like a shell 
   assert.deepEqual(list(h2s), ['SHH']); assert.deepEqual(list(`=== h2s.xyz ===\n${h2s}`), ['SHH']);
   assert.deepEqual(list(' S   3 1.00       0.000000000000\n      0.1307093214D+03  0.1543289673D+00\n      0.2380886605D+02  0.5353281423D+00\n      0.6443608313D+01  0.4446345422D+00\n SP   3 1.00       0.000000000000\n      0.5033151319D+01 -0.9996722919D-01  0.1559162750D+00\n S   1 1.00       0.000000000000\n      0.1300000000D+01  0.1000000000D+01\n ****\n'), []);
 });
+
+test('three structures side by side over two pages, copied column by column under their three names', () => {
+  // a chain of 16 atoms, whose ends are on the second page; each structure turned by some degrees and with its own metal
+  const chain = Array.from({ length: 16 }, (_, i) => [i % 4 === 0 ? 'O' : i % 2 ? 'C' : 'N', 1.25 * i, 0.7 * (i % 2), 0]);
+  const at = (m, w) => [[m, -1.9, 0.6, 0], ...chain, ['H', 19.4, 1.4, 0]].map(([e, x, y, z]) => `${e} ${(x * Math.cos(w) - y * Math.sin(w)).toFixed(4)} ${(x * Math.sin(w) + y * Math.cos(w)).toFixed(4)} ${z.toFixed(4)}`);
+  const cols = [at('Lu', 0), at('Yb', 0.02), at('Yb', 0.04)], names = ['[Lu(L)2]3+ singlet', '[Yb(L)2]3+ doublet', '[Yb(L)2]3+ quartet'], page = 'Journal 2020, 25, x FOR PEER REVIEW 24 of 29';
+  const text = head => `${head}\n${cols.flatMap(c => c.slice(0, 11)).join('\n')}\n${page}\n${cols.flatMap(c => c.slice(11)).join('\n')}\n`;
+  const read = x => parseCoordinates(x).structures.map(s => [s.name, s.atoms.length, s.atoms[0].sym]);
+  assert.deepEqual(read(text(names.map(n => `${n}\n6-31G**(C,N,O,H)`).join('\n'))), names.map((n, i) => [`${n}, 6-31G**(C,N,O,H)`, 18, i ? 'Yb' : 'Lu']));
+  assert.deepEqual(read(text(names.join('\n'))), names.map((n, i) => [n, 18, i ? 'Yb' : 'Lu']));
+  // one molecule over a page break under two lines of text is not divided
+  const long = [...at('Lu', 0).slice(0, 18), ...at('Lu', 0).slice(1, 17).map(l => l.replace(/\S+$/, '9.0000'))];
+  assert.deepEqual(parseCoordinates(`Isomers of the complex\nComplex 1\n${long.slice(0, 18).join('\n')}\n${page}\n${long.slice(1, 17).map(l => l.replace(/\S+$/, '1.4000')).join('\n')}\n`).structures.map(s => s.atoms.length), [34]);
+});
+
+test('names over lines of energies, in parts, after a reference; a multiplicity above the title of rows over a page break', () => {
+  const w = 'O 0.0000 0.0000 0.1173\nH 0.0000 0.7572 -0.4692\nH 0.0000 -0.7572 -0.4692\n', name = x => parseCoordinates(x).structures.map(s => s.name);
+  assert.deepEqual(name(`TS-1\nSum of electronic and thermal Free Energies= -76.4\nE solvent= -76.7098\n${w}`), ['TS-1']);
+  assert.deepEqual(name(`1-BF3\nE = -76.4\nNimag = 0\nSP = -76.3497\n${w}`), ['1-BF3']);
+  assert.deepEqual(name(`S1\nText\nS2\nText\nS3\nAll values are given in atomic units.\n2\nE = -76.4\nH = -76.3\nSP = -76.3497\n${w}`), ['2']);
+  assert.deepEqual(name(`Gaussian 03, revision D.01; Gaussian,\nInc.: Wallingford CT, 2004\nCartesian coordinates\n0 1\n${w}`), ['']);
+  assert.deepEqual(name(`[PaO(H2O)9]\n3+(H3O)+\n${w}`), ['[PaO(H2O)9] 3+(H3O)+']);
+  assert.deepEqual(name(`[Ti(OH)2]\n2+ (cis)\n${w}`), ['[Ti(OH)2] 2+ (cis)']);
+  assert.deepEqual(name(`Fea3\nHS,3+-OH−\n-CuB\n2+\n:\n${w}`), ['Fea3 HS,3+-OH−-CuB 2+']);
+  assert.deepEqual(name(`Fea3\nHS,3+-H2O-CuB\n2+(a):\n${w}`), ['Fea3 HS,3+-H2O-CuB 2+(a)']);
+  const rows = Array.from({ length: 20 }, (_, i) => `C ${(1.4 * i).toFixed(4)} ${(0.6 * (i % 2)).toFixed(4)} 0.0000`);
+  assert.deepEqual(parseCoordinates(`4\nINT5\n${rows.slice(0, 9).join('\n')}\nS98\n${rows.slice(9).join('\n')}\n`).structures.map(s => [s.name, s.atoms.length]), [['INT5', 20]]);
+});
