@@ -420,9 +420,9 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     ok(!bad.length && !big.length, `publication PNGs: width/height match the files, none wider than 1600px (${bad.concat(big)})`);
     const sm = read('sitemap.xml'), locs = (sm.match(/<loc>/g) || []).length;
     const guideUrls = GUIDE.flatMap(f => [f, 'en/' + f]).map(f => f.replace(/index\.html$/, ''));
-    ok(locs === 14 + guideUrls.length && (sm.match(/<lastmod>\d{4}-\d\d-\d\d<\/lastmod>/g) || []).length === locs && ['en/', 'en/research.html', 'en/publications.html', 'en/tools.html', 'hrms-calc/', 'hrms-calc/en/', 'coord3d/', 'coord3d/en/', 'snap2cdxml/', 'snap2cdxml/en/', ...guideUrls].every(u => sm.includes(`<loc>https://yosuke-matsuo.github.io/${u}</loc>`)),
+    ok(locs === 16 + guideUrls.length && (sm.match(/<lastmod>\d{4}-\d\d-\d\d<\/lastmod>/g) || []).length === locs && ['en/', 'en/research.html', 'en/publications.html', 'en/tools.html', 'hrms-calc/', 'hrms-calc/en/', 'coord3d/', 'coord3d/en/', 'snap2cdxml/', 'snap2cdxml/en/', 'snap2cdxml/ocsr/', 'snap2cdxml/en/ocsr/', ...guideUrls].every(u => sm.includes(`<loc>https://yosuke-matsuo.github.io/${u}</loc>`)),
       `sitemap: Japanese and English pages, each with lastmod (${locs} URLs)`);
-    ok(['snap2cdxml/index.html', 'snap2cdxml/en/index.html'].every(f => !/name="robots"/.test(read(f))), 'Snap2CDXML: listed in the sitemap, so not noindex');
+    ok(['snap2cdxml/index.html', 'snap2cdxml/en/index.html', 'snap2cdxml/ocsr/index.html', 'snap2cdxml/en/ocsr/index.html'].every(f => !/name="robots"/.test(read(f))), 'Snap2CDXML: listed in the sitemap, so not noindex');
     {
       const ja = read('snap2cdxml/index.html'), en = read('snap2cdxml/en/index.html');
       const files = (s, up) => [...s.matchAll(/<script defer src="([^"]+)"/g)].map(m => m[1].slice(up));

@@ -76,7 +76,10 @@ function parseBlock(block){
   return {l,points,bonds,types,order,adj};
 }
 // SMILES without explicit hydrogens (a traced chair can keep the drawn H atoms)
-function heavySmiles(rd,m){const s=m.get_smiles();if(!s.includes('[H'))return s;const h=rd.get_mol(s);try{return h?h.get_smiles():s}finally{h?.delete()}}
+function heavySmiles(rd,m){const s=m.get_smiles();if(!s.includes('[H'))return s;const h=rd.get_mol(s);try{const out=h?h.get_smiles():s;
+ // (RDKit turns E into Z when it takes away the drawn H of a C=C in a large ring: there the coordinates tell)
+ if(/[/\\]/.test(out)&&/\[H\]/.test(s)&&m.has_coords?.()){const flat=x=>x.replace(/[/\\]/g,'');let q;try{q=rd.get_mol(m.get_molblock(),JSON.stringify({removeHs:true}));const v=q?.is_valid()?q.get_smiles():'';if(v&&v!==out){const f=x=>{let z;try{z=rd.get_mol(flat(x));return z?.get_smiles()}finally{z?.delete()}};if(f(v)===f(out))return v}}catch{}finally{q?.delete()}}
+ return out}finally{h?.delete()}}
 // The block with an explicit H on each listed stereocentre, placed in the widest gap between its bonds; RDKit then
 // draws the wedges again (it prefers the bonds to H). The block is returned unchanged if the configuration differs.
 function withDrawnH(rd,block,list){
@@ -160,7 +163,7 @@ function applyPose(r,base,deg){
  }
  const block=l.join('\n'),m=r.rd.get_mol(block);
  try{
-   if(!m||heavySmiles(r.rd,m)!==r.core&&!(METAL.test(r.core)&&typeof sameMol==='function'&&sameMol(r.rd,block,r.core)))throw Error('配置変更後の立体化学を確認できません。');
+   if(!m||heavySmiles(r.rd,m)!==r.core&&!(typeof sameMol==='function'&&sameMol(r.rd,block,r.core,r.style?.generic||undefined)))throw Error('配置変更後の立体化学を確認できません。');
    const out=outputs(r.rd,block,m,r.core,r.hcl,r.style);
    Object.assign(r,{...out,block,degree:deg,base});
  }finally{m?.delete()}

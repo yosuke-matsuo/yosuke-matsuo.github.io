@@ -22,10 +22,12 @@ function acsPreview(xml,highlight=[]){
  const leanIn=t=>{const out=new Set();let i=0;for(const s of t?.querySelectorAll('s')||[]){const F=Number(s.getAttribute('face'));for(const _ of s.textContent){if(F&2&&(F&96)!==64)out.add(i);i++}}return out};
  // places of the letters set low (the n of (CH2)n)
  const lowIn=t=>{const out=new Set();let i=0;for(const s of t?.querySelectorAll('s')||[]){const F=Number(s.getAttribute('face'));for(const _ of s.textContent){if((F&96)===32)out.add(i);i++}}return out};
+ // a label of two lines (NH with its H above or below) as one word that starts with the atom
+ const oneLine=(s,way)=>s.includes('\n')&&/^(Above|Below)$/.test(way)?(way==='Above'?s.split('\n').reverse():s.split('\n')).join(''):s;
  // Nodes inside an abbreviation fragment are hidden behind its label.
  for(const e of root.querySelectorAll('page > fragment > n')){
   const [x,y]=at(e),t=e.querySelector(':scope > t'),label=t?.querySelector('s');
-  const a={x,y,id:e.id,z:read(e,'Element',6),s:t?.textContent||'',ups:raisedIn(t),lean:leanIn(t),lows:lowIn(t),font:read(label||root,'size',font),right:t?.getAttribute('Justification')==='Right',frag:e.getAttribute('NodeType')==='Fragment',ecp:e.getAttribute('NodeType')==='ExternalConnectionPoint',bead:e.getAttribute('ExternalConnectionType')==='PolymerBead'?ink(e):null,stack:e.getAttribute('LabelDisplay'),chg:read(e,'Charge',0),adj:[],i:atoms.length};
+  const a={x,y,id:e.id,z:read(e,'Element',6),s:oneLine(t?.textContent||'',e.getAttribute('LabelDisplay')),ups:raisedIn(t),lean:leanIn(t),lows:lowIn(t),font:read(label||root,'size',font),right:t?.getAttribute('Justification')==='Right',frag:e.getAttribute('NodeType')==='Fragment',ecp:e.getAttribute('NodeType')==='ExternalConnectionPoint',bead:e.getAttribute('ExternalConnectionType')==='PolymerBead'?ink(e):null,stack:e.getAttribute('LabelDisplay'),line:e.getAttribute('NodeType')==='Fragment'&&/^(Above|Below)$/.test(e.getAttribute('LabelDisplay'))?(q=>e.getAttribute('LabelDisplay')==='Above'?q[q.length-1]:q[0])((t?.textContent||'').split('\n')):null,chg:read(e,'Charge',0),adj:[],i:atoms.length};
   atoms.push(a);nodes.set(a.id,a);
  }
  for(const e of root.querySelectorAll('page > fragment > b')){
@@ -35,7 +37,7 @@ function acsPreview(xml,highlight=[]){
   if(!a||!b)fail('結合の端点を確認できませんでした。');
   const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);
   if(len<.001)fail('原子が重なっています。');
-  const edge={a,b,len,u:dx/len,v:dy/len,order:/^(dative|1\.5)$/.test(e.getAttribute('Order'))?1:read(e,'Order',1),display:end?e.getAttribute('Display').replace('End','Begin'):e.getAttribute('Display'),pos:e.getAttribute('DoublePosition'),arrow:e.getAttribute('Order')==='dative',soft:e.getAttribute('Display2')==='Dash'&&read(e,'Order',1)!==2};
+  const edge={a,b,len,margin:read(e,'MarginWidth',margin),hash:read(e,'HashSpacing',hash),u:dx/len,v:dy/len,order:/^(dative|1\.5)$/.test(e.getAttribute('Order'))?1:read(e,'Order',1),display:end?e.getAttribute('Display').replace('End','Begin'):e.getAttribute('Display'),pos:e.getAttribute('DoublePosition'),arrow:e.getAttribute('Order')==='dative',soft:e.getAttribute('Display2')==='Dash'&&read(e,'Order',1)!==2};
   edges.push(edge);a.adj.push(b);b.adj.push(a);
  }
  const elements={1:'H',5:'B',6:'C',7:'N',8:'O',9:'F',14:'Si',15:'P',16:'S',17:'Cl',34:'Se',35:'Br',53:'I'};
@@ -47,7 +49,7 @@ function acsPreview(xml,highlight=[]){
   const key=a.frag||a.z===6&&a.s?(a.right?a.s.slice(-1):a.s[0]):elements[a.z]||a.s.replace(/\d+$/,'');
   const s=a.s,left=a.right;
   // a charge typed after the symbol (N+, C-) is set as a superscript
-  const tail=a.chg||a.frag&&/^(?:[A-Z][A-Za-z0-9]*|\[[^+-]*\])[+-]$/.test(s)?(/[+-]+$/.exec(s)?.[0]||''):'',body=tail?s.slice(0,-tail.length):s;
+  const tail=a.chg||a.frag&&/^(?:[A-Z][A-Za-z0-9()]*|\[[^+-]*\])[+-]$/.test(s)?(/[+-]+$/.exec(s)?.[0]||''):'',body=tail?s.slice(0,-tail.length):s;
   // the numbers, the raised characters and the letters in italics (the t of t-Bu) are pieces of their own
   const kind=i=>a.ups?.has(i)?'u'+i:a.lows?.has(i)?'d':a.lean?.has(i)?'i':'';
   const pieces=[...body.matchAll(/[0-9]+|[^0-9]+/g)].flatMap(({0:t,index})=>{const out=[];
@@ -68,9 +70,11 @@ function acsPreview(xml,highlight=[]){
   if(!a.s)continue;
   // H stacked above or below the symbol (LabelDisplay), as drawn in the original
   if(a.stack==='Above'||a.stack==='Below'){
-   const sym=elements[a.z],hs=a.s.slice(sym.length),sw=tw(sym,a.font),x=a.x-sw/2,y=a.y-a.font*.37,h=a.font*.74;a.rect={x,y,w:sw,h};bound(x,y,sw,h);
+   const sym=a.line||elements[a.z],hs=a.s.slice(sym.length),sw=tw(sym,a.font),x=a.x-sw/2,y=a.y-a.font*.37,h=a.font*.74;a.rect={x,y,w:sw,h};bound(x,y,sw,h);
    let row='<text x="'+f(x)+'" y="'+f(a.y+a.font*.35)+'" font-size="'+a.font+'">'+esc(sym)+'</text>';
    const hy=a.y+(a.stack==='Above'?-1:1)*a.font*.85,hw=tw('H',a.font),n=hs.slice(1),nw=n?tw(n,a.font*.72):0;
+   // (a group, Ph2: its letters and its count)
+   if(a.line){let q=x,c=0;for(const p of hs.match(/\d+|\D+/g)||[]){const d=/\d/.test(p),z=d?a.font*.72:a.font;row+='<text x="'+f(q)+'" y="'+f(hy+a.font*(d?.56:.35))+'" font-size="'+f(z)+'">'+esc(p)+'</text>';q+=tw(p,z);c+=tw(p,z)}bound(x,hy-a.font*.37,c,a.font*.96);labels.push(row);continue}
    row+='<text x="'+f(a.x-hw/2)+'" y="'+f(hy+a.font*.35)+'" font-size="'+a.font+'">H</text>';
    if(n)row+='<text x="'+f(a.x+hw/2)+'" y="'+f(hy+a.font*.56)+'" font-size="'+f(a.font*.72)+'">'+esc(n)+'</text>';
    bound(a.x-hw/2,hy-a.font*.37,hw+nw,a.font*.96);labels.push(row);continue}
@@ -140,18 +144,24 @@ function acsPreview(xml,highlight=[]){
  // the dots of radicals
  for(const e of root.querySelectorAll('page > fragment > graphic[SymbolType="Electron"]')){const [x,y]=e.getAttribute('BoundingBox').trim().split(/\s+/).map(Number);shapes.push('<circle cx="'+f(x)+'" cy="'+f(y)+'" r="1.1" fill="#000" stroke="none"/>');bound(x-1.2,y-1.2,2.4,2.4)}
  // a charge set beside the label as a symbol of its own
- for(const e of root.querySelectorAll('page > fragment > graphic[SymbolType="Plus"],page > fragment > graphic[SymbolType="Minus"]')){const [x,y]=e.getAttribute('BoundingBox').trim().split(/\s+/).map(Number),r=2.2;
-   shapes.push('<path d="M'+f(x-r)+','+f(y)+' L'+f(x+r)+','+f(y)+(e.getAttribute('SymbolType')==='Plus'?' M'+f(x)+','+f(y-r)+' L'+f(x)+','+f(y+r):'')+'" stroke-width="'+f(width*.9)+'"/>');bound(x-3,y-3,6,6)}
+ for(const e of root.querySelectorAll('page > fragment > graphic[SymbolType="Plus"],page > fragment > graphic[SymbolType="Minus"],page > fragment > graphic[SymbolType="CirclePlus"],page > fragment > graphic[SymbolType="CircleMinus"]')){const [x,y,,y1]=e.getAttribute('BoundingBox').trim().split(/\s+/).map(Number),size=Math.abs(y1-y)||7.2,r=.27*size;
+   shapes.push('<path d="M'+f(x-r)+','+f(y)+' L'+f(x+r)+','+f(y)+(/Plus$/.test(e.getAttribute('SymbolType'))?' M'+f(x)+','+f(y-r)+' L'+f(x)+','+f(y+r):'')+'" stroke-width="'+f(width*.9)+'"/>');
+   if(/^Circle/.test(e.getAttribute('SymbolType')))shapes.push('<circle cx="'+f(x)+'" cy="'+f(y)+'" r="'+f(size/2)+'" fill="none" stroke-width="'+f(width*.9)+'"/>');bound(x-4,y-4,8,8)}
+ // the lines of a bond, by how far each lies to the side of the line between its atoms
+ const lines=o=>{const side=o.order!==2||o.pos==='Center'?0:o.pos==='Right'?-1:o.pos==='Left'?1:innerSide(o);return (o.order===2?side?[0,side*gap]:[-gap/2,gap/2]:o.order>2?[-gap,0,gap]:[0]).sort((p,q)=>p-q)};
  const drawn=[];
  for(const e of edges){
-  const {a,b,len,u,v,display,order}=e;
+  const {a,b,len,u,v,display,order,hash}=e;
   // where this bond crosses one drawn before it, a white margin hides the bond behind (as ChemDraw draws crossing bonds)
   for(const o of drawn){if(o.a===a||o.a===b||o.b===a||o.b===b)continue;
    const den=u*o.v-v*o.u;if(Math.abs(den)<1e-6)continue;
    const rx=o.a.x-a.x,ry=o.a.y-a.y,s=(rx*o.v-ry*o.u)/den,t=(rx*v-ry*u)/den;
    if(s<=0||s>=len||t<=0||t>=o.len)continue;
-   const half=(width/2+margin+(o.order>1?gap:0))/Math.abs(den)+width,x0=Math.max(0,s-half),x1=Math.min(len,s+half);
-   shapes.push('<path d="M'+f(a.x+u*x0)+','+f(a.y+v*x0)+' L'+f(a.x+u*x1)+','+f(a.y+v*x1)+'" stroke="#fff" stroke-linecap="butt" stroke-width="'+f(width+2*margin+(order>1?gap:0))+'"/>')}
+   // (the margin runs along both lines of a double bond, and is no wider on the side where that has none; it takes in the whole width of a
+   // bold bond, a wedge or a row of dashes)
+   const at=lines(o).map(g=>s-g/den),half=Math.max(width/2+e.margin,/Bold|Wedge|Hash/.test(o.display||'')?.6*bold+e.margin/2:0)/Math.abs(den),x0=Math.max(0,Math.min(...at)-half),x1=Math.min(len,Math.max(...at)+half);
+   const j=lines(e),mid=(j[0]+j[j.length-1])/2,wide=width+2*e.margin+j[j.length-1]-j[0],on=x=>f(a.x+u*x-v*mid)+','+f(a.y+v*x+u*mid);
+   shapes.push('<path d="M'+on(x0)+' L'+on(x1)+'" stroke="#fff" stroke-linecap="butt" stroke-width="'+f(wide)+'"/>')}
   drawn.push(e);
   // two labels stacked so that they nearly touch (Ac set above its N): ChemDraw stops the line at both, so nothing of it shows
   // (side by side, as N⁺–Mes, the short line between them stays)
@@ -172,19 +182,23 @@ function acsPreview(xml,highlight=[]){
     // the wide end is cut along the single bonds that go on from it, so that the wedge and the line meet without a gap (as ChemDraw
     // draws it): one bond gives the whole cut, two bonds on opposite sides give one half each
     const next=b.s?[]:edges.filter(q=>q!==e&&(q.a===b||q.b===b)).map(q=>{const o=q.a===b?q.b:q.a,x=(o.x-b.x)/q.len,y=(o.y-b.y)/q.len;
-      return {d:x*u+y*v,j:y*u-x*v,ok:q.order===1&&!/^Bold/.test(q.display||'')&&!(q.display==='WedgeBegin'&&q.b===b)}});
+      return {len:q.len,d:x*u+y*v,j:y*u-x*v,ok:q.order===1&&!/^Bold/.test(q.display||'')&&!(q.display==='WedgeBegin'&&q.b===b)}});
     if(next.length&&next.length<3&&next.every(q=>q.ok&&Math.abs(q.j)>.3)&&(next.length===1||next[0].j*next[1].j<0))for(const k of [0,1]){
       const sg=k?1:-1,q=next.length===1?next[0]:next.find(q=>q.j*sg>0),g=(r-w0)/(end-start),m=q.d/q.j*sg;
       // the edge of the wedge, w0+g*(d-start) from its middle, meets the bond where d=end+m*that
       const h=(w0+g*(end-start))/(1-g*m),d=end+m*h;
-      if(h>0&&Math.abs(d-end)<Math.min(3*r,.45*len)){ends[k]=d;half[k]=h}}
+      // (at a small angle it runs far along that bond, as drawn in a cage)
+      if(h>0&&Math.abs(d-end)<Math.min(6*r,.8*len,d>end?.8*(q.len??len):len)){ends[k]=d;half[k]=h}}
     // (two wedges that meet with their wide ends, at the front of a small ring: each is cut where its edges meet those of the other)
     const mate=b.s?null:edges.filter(q=>q!==e&&(q.a===b||q.b===b)).filter(q=>q.order===1&&q.display==='WedgeBegin'&&q.b===b);
     if(mate?.length===1&&mate[0].b===b){const q=mate[0],L0=q.a.s?Math.min(q.len*.44,trim(q.a,q.u,q.v)):0,c=q.u*u+q.v*v,z=q.v*u-q.u*v;
       if(Math.abs(z)>.3)for(const k of [0,1]){const sg=k?1:-1,at=(w,L,st,j,d)=>{const h=w0+(r-w0)*(d-st)/(L-st);return [w.a.x+w.u*d-w.v*j*h,w.a.y+w.v*d+w.u*j*h]};
         const p0=at(e,end,start,sg,start),p1=at(e,end,start,sg,end),q0=at(q,q.len,L0,-sg,L0),q1=at(q,q.len,L0,-sg,q.len),dx=p1[0]-p0[0],dy=p1[1]-p0[1],ex=q1[0]-q0[0],ey=q1[1]-q0[1],den=dx*ey-dy*ex;if(!den)continue;
         const t=((q0[0]-p0[0])*ey-(q0[1]-p0[1])*ex)/den,x=p0[0]+dx*t-a.x,y=p0[1]+dy*t-a.y,d=x*u+y*v;if(Math.abs(d-end)<Math.min(3*r,.45*len)){ends[k]=d;half[k]=sg*(-x*v+y*u)}}}
-    shapes.push('<path fill="#000" stroke="none" d="M'+pt(start,-w0)+' L'+pt(ends[0],-half[0])+(next.length===2?' '+pt(end,0):'')+' '+pt(ends[1],half[1])+' '+pt(start,w0)+'Z"/>');
+    // (its end always takes in the atom itself, also where only one side was cut)
+    shapes.push('<path fill="#000" stroke="none" d="M'+pt(start,-w0)+' L'+pt(ends[0],-half[0])+(next.length===2||(ends[0]===end)!==(ends[1]===end)?' '+pt(end,0):'')+' '+pt(ends[1],half[1])+' '+pt(start,w0)+'Z"/>');
+    // (and the line it was cut along keeps its width up to the far corner, without a step at the atom)
+    if(next.length===1&&ends[0]!==end&&ends[1]!==end)shapes.push('<path d="M'+pt(ends[0],-half[0])+' L'+pt(ends[1],half[1])+'" stroke-linecap="butt" stroke-width="'+width+'"/>');
   }else if(e.arrow){
     // as ChemDraw draws a dative bond: a line with a small filled head at the atom that takes the pair
     const h=Math.min(5.6,.6*(end-start));solid(start,0,end-.8*h,0);
@@ -285,8 +299,8 @@ function acsPreview(xml,highlight=[]){
    if(last&&text){const w=tw(text,7.5),hit=y=>atoms.some(p=>p.adj.some(q=>{for(let k=0;k<=24;k++){const u=p.x+(q.x-p.x)*k/24,v=p.y+(q.y-p.y)*k/24;if(u>last.x+1.5&&u<last.x+3.5+w&&v>y-6.6&&v<y+1)return true}return false}));
      for(let k=0;k<18&&hit(last.y+3.5);k++)last.y+=.5}
    if(last&&text){labels.push('<text x="'+f(last.x+2.5)+'" y="'+f(last.y+3.5)+'" font-size="7.5">'+esc(text)+'</text>');bound(last.x+2.5,last.y-4,tw(text,7.5),8)}}
- for(const i of highlight){
-   const a=atoms[i];if(!a)continue;
+ for(const i of typeof highlight==='function'?highlight(atoms):highlight){
+   const a=typeof i==='object'?i:atoms[i];if(!a)continue;
    marks.push('<circle cx="'+a.x+'" cy="'+a.y+'" r="5.3" stroke="#cc6305" stroke-width=".55" fill="#ffb84c" fill-opacity=".36"/>');
    bound(a.x-6,a.y-6,12,12);
  }
