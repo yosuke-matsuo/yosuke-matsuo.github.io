@@ -4445,10 +4445,11 @@ test('the name of a structure among the results printed with it, whatever the qu
     '-118.7393 -118.6352 -118.6689', ')', '--------------------']) assert.deepEqual(names(`Complex 7b\n${between}\n${rows.join('\n')}`), [['Complex 7b', 11]], between);
   // results on the line of the name
   for (const result of ['Relative energy (kcal/mol) 0.00 Population (%) 31.4', 'E = -118.7393 Hartree', '-118.73930 -118.63521 -118.66894', 'ΔG = 3.2 kcal/mol', '   H = -118.7393 a.u.']) assert.deepEqual(names(`TS4-b ${result}\n${rows.join('\n')}`), [['TS4-b', 11]], result);
-  assert.deepEqual(names(`4 ENERGY= -118.7393\n${rows.join('\n')}`), [['4', 11]]);
+  for (const text of ['4 ENERGY= -118.7393', '4 SCF Done: E(RB3LYP) = -118.7393']) assert.deepEqual(names(`${text}\n${rows.join('\n')}`), [['4', 11]], text);
   // no name at all
   for (const alone of ['Symmetry C5v', 'E0 = -118.7393', 'Atomic Symbol x y z', '-118.7393 -118.6352', '+']) assert.deepEqual(names(`${alone}\n${rows.join('\n')}`), [['', 11]], alone);
-  for (const text of ['TS2, 1 imaginary frequency', 'TS2 one imaginary frequency', 'TS2, 0.0 kcal/mol']) assert.deepEqual(names(`${text}\n${rows.join('\n')}`), [['TS2', 11]], text);
+  for (const text of ['TS2 SCF Done: E(RB3LYP) = -118.7393 A.U.', 'TS2 SCF Done:  E(UwB97XD) =  -118.739302     A.U. after   12 cycles', 'TS2 Total energy: E = -118.7393', 'TS2 Gibbs free energy: G = -118.7393 Hartree', 'TS2 Energy: E(RB3LYP) = -118.7393',
+    'TS2, 1 imaginary frequency', 'TS2 one imaginary frequency', 'TS2, 0.0 kcal/mol']) assert.deepEqual(names(`${text}\n${rows.join('\n')}`), [['TS2', 11]], text);
   // names that look like a quantity or a unit
   for (const name of ['H-shift TS', 'E-isomer', 'Au complex', 'G1', 'S0 minimum', 'Symmetric dimer', 'Lowest-energy conformer of 3', 'ZPE-corrected structure 3', 'Energy minimum 3']) assert.deepEqual(names(`${name}\n${rows.join('\n')}`), [[name, 11]], name);
 });
