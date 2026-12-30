@@ -8,11 +8,11 @@
 //   ignored = other lines that are not coordinates, each { line, text }
 //   notices = things to tell the user, each { kind, ... }
 // Line numbers are 1-based. Coordinates are returned in angstrom.
-import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261230-1';
-import { readFormat, formatLines } from './formats.js?v=20261230-1';
-import { findBonds, IONIC } from './analyze.js?v=20261230-1';
-import { gaussianUnits } from './export.js?v=20261230-1';
-import { ATOMIC_WEIGHTS } from './atomic-weights.js?v=20261230-1';
+import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261230-2';
+import { readFormat, formatLines } from './formats.js?v=20261230-2';
+import { findBonds, IONIC } from './analyze.js?v=20261230-2';
+import { gaussianUnits } from './export.js?v=20261230-2';
+import { ATOMIC_WEIGHTS } from './atomic-weights.js?v=20261230-2';
 
 const DUMMY = new Set(['X', 'Xx', 'Bq', 'Tv', 'Q', 'Du', 'Lp', 'Gh']);
 const MINUS_CLASS = '−–—‐‑‒﹣˗➖';
@@ -87,7 +87,7 @@ export function cleanLine(raw) {
     const m = /^(\s*\S+(?:\s+[+\-−]?\d+\.\d{3,}){2}\s+[+\-−]?\d+\.\d{3,})([A-Z][a-z]+(?:\s+\S+){2,})\s*$/.exec(s);
     if (m) { fixes.add('headGlued'); s = m[1]; }
   }
-  // a stray letter or footnote mark joined to the last coordinate of a row ("C 1.51140 -1.77850 5.01490a", "… 2.345*"): the
+  // a stray letter or footnote mark joined to the last coordinate of a row ("C 1.51590 -1.77310 5.01850a", "… 2.345*"): the
   // row is read without it. Only a row of a symbol or a number and three decimals of three or more places, and not e or
   // d (an exponent cut off) or a capital letter (the symbol of the next atom: "0.6700 1.7000 -0.5700H").
   {
@@ -834,8 +834,8 @@ const hartrees = c => c.filter(x => /^[+\-−]?\d{3,}\.\d{6,}$/.test(x)).length 
 // coordinates times 10^4 of a crystal structure, "H 4520.27 5114.03 7794.27 20", are read)
 const placesOf = x => (String(x).split('.')[1] || '').length;
 const fewPlaces = v => { const p = v.slice(0, 3).map(placesOf), most = Math.max(...p); return (most <= 2 && new Set(p).size > 1 && v.slice(0, 3).some(big) && v.slice(3).some(x => x.includes('.'))) || (most <= 1 && v.length >= 5); };
-// a row of coordinates with the vibrational frequencies of the molecule in the columns after it ("H -1.803376000 0.153677000
-// 0.876198000 924.61 947.63 950.80"): x y z below 100 with the same number of decimals, five or more, and values with one or two
+// a row of coordinates with the vibrational frequencies of the molecule in the columns after it ("H -1.807844000 0.157245000
+// 0.871666000 924.61 947.63 950.80"): x y z below 100 with the same number of decimals, five or more, and values with one or two
 const besideFreq = v => v.length >= 4 && v.slice(0, 3).every(x => !big(x) && placesOf(x) >= 5 && placesOf(x) === placesOf(v[0])) && v.slice(3).every(x => /^[+\-−]?\d+\.\d{1,2}$/.test(x));
 export function readAtom(t) {
   const a = readAtomRow(t);
@@ -1126,7 +1126,7 @@ function titleOf(raw) {
   // (a rule of dashes or points before or after the name, in text copied without line breaks, is left out)
   const s = raw.replace(/[　 \t]/g, ' ').trim().replace(/^[-=_.]{8,}\s+(?=\S)(?!.*\d\.\d{3})/, '').replace(/(\S)\s+[-=_.]{8,}(?:\s.*)?$/, '$1').replace(/^(?:[•●■*\-–]|\.(?=\s+[A-Za-z]))\s+/, '').replace(/\(\s+(?=[+\-−]?\d)/g, '(');
   if (!s || /^[.,;:]+$/.test(s) || /^cont(?:inued)?\.?$/i.test(s)) return '';
-  // a row whose symbol lost its capital ("r 4.8561 -0.1814 -0.0098" of Br) is not a name
+  // a row whose symbol lost its capital ("r 4.8516 -0.1859 -0.0044" of Br) is not a name
   if (reCutSymbol.test(s)) return '';
   // the caption of a spectrum above the rows is not the name of a structure
   if (/^(?:figure|fig\.?)\s*S?\d+\w?[.:]?\s.{0,60}\bspectr(?:um|a)\b/i.test(s)) return '';
@@ -1463,7 +1463,7 @@ function splitRunOnLines(lines, options) {
   // the number of the last atom, in rows with one ("1 Zn x y z 2 C x y z ...")
   let last = 0;
   lines.forEach((line, i) => {
-    // a minus sign that took the place of the space before a number ("C-1.27245 4.107289-0.33379")
+    // a minus sign that took the place of the space before a number ("C-1.27692 4.102757-0.33736")
     const t = line.trim().split(/\s+/).flatMap(x => {
       const p = /^(S\d{1,4})([\-\u2212]\d+\.\d.*)$/.exec(x);
       if (p && reGluedValues.test(p[2])) return [p[1], ...p[2].split(reBeforeMinus)];
@@ -1478,6 +1478,18 @@ function splitRunOnLines(lines, options) {
     for (let k = t.length - 4; k >= 0; k--) {
       const m = /^(.*\d{4})([A-Z][a-z]?)$/.exec(t[k]);
       if (m && elementOf(m[2]) && [1, 2, 3].every(c => reRunValue.test(t[k + c]))) t.splice(k, 1, m[1], m[2]);
+    }
+    // the symbol of a row copied before all others of its page, joined to the year ("... 2026C O H H x1 y1 z1 x2 y2 z2 x3 y3 z3 ..."), and
+    // the only row of the page without a symbol ("N x y z x y z N x y z"): put back there when the atom is bonded to those around it
+    for (let k = 1; k + 4 < t.length; k++) {
+      const m = /^((?:19|20)\d\d)([A-Z][a-z]?)$/.exec(t[k]); if (!m || !elementOf(m[2]) || !/^[A-Z][a-z]{2,8}\.?$/.test(t[k - 1])) continue;
+      const symbol = j => j < t.length && !/^[+\-\d.]/.test(t[j]) && !!elementOf(t[j]), values = j => { let v = 0; while (reRunValue.test(t[j + v] || '')) v++; return v; };
+      let n = 0; while (symbol(k + 1 + n)) n++;
+      if (!n || values(k + 1 + n) !== 3 * n) continue;
+      const rows = []; for (let j = k + 1 + 4 * n; j < t.length && !/^Downloaded$/.test(t[j]); j++) if (symbol(j) && !symbol(j - 1)) { const v = values(j + 1); if (v === 3 || v === 6) rows.push({ j, v }); }
+      const wide = rows.filter(r => r.v === 6); if (wide.length !== 1) continue;
+      const at = rows.indexOf(wide[0]), { j } = wide[0], near = rows.slice(Math.max(0, at - 12), at + 13).map(r => t.slice(r.j, r.j + 4));
+      if (bondedCount([[m[2], ...t.slice(j + 4, j + 7)]], near, options.unit === 'bohr' ? BOHR : 1) === 1) { t[k] = m[1]; t.splice(j + 4, 0, m[2]); }
     }
     // the page number inside a row ("C -0.177 S6 3.262 8.229 C H C ..."): after the row, when exactly the values missing follow it
     for (let k = 0; k + 4 < t.length; k++) {
@@ -1599,6 +1611,8 @@ function splitRunOnLines(lines, options) {
           const w = runAt(k + n + v + 1), fits = m => v + w === 3 * m && v % m === 0;
           if (w && (fits(n) || fits(n + 1))) { page = k + n + v; v += w; }
         }
+        // (the page number between the symbols and the values, "O C H S16 x1 y1 z1 ...", is no sulfur atom)
+        if (n > 3 && v === 3 * (n - 1) && /^S\d{1,4}$/.test(t[k + n - 1]) && !t.slice(k, k + n - 1).some(x => /\d/.test(x))) { flush(); pieces.push(t[k + n - 1]); t.splice(k + n - 1, 1); n--; kinds = null; }
         const glued = head.length && v === 3 * (n + 1) ? /^(.*\d)([A-Z][a-z]?)$/.exec(head[head.length - 1]) : null;
         if (glued && elementOf(glued[2])) { head[head.length - 1] = glued[1]; k--; t[k] = glued[2]; n++; kinds = null; }
         if (v === 3 * n && page >= 0) { t.splice(page, 1); kinds = null; }
@@ -1654,7 +1668,7 @@ function splitRunOnLines(lines, options) {
 
 // A Gaussian table of center number, atomic number and X, Y, Z copied into one line ("Center Number Atomic Number X Y Z
 // Center Number ... 1 6 x y z 25 8 x y z 2 6 x y z ...", two columns of a page side by side, as Chrome copies a table),
-// the spaces before minus signs lost too ("25 8-3.059424 1.915169-1.077912"): eight or more such rows on a line are
+// the spaces before minus signs lost too ("25 8-3.054982 1.919637-1.072579"): eight or more such rows on a line are
 // put on lines of their own, in the order of the center numbers when they are 1 to n (a new table starts at 1).
 // The text before each table stays on a line of its own (the column headings on one before it only when they give a unit);
 // text between its rows goes after.
@@ -1840,9 +1854,9 @@ function splitStructureColumns(lines) {
 // only text without numbers with a decimal point is left out (the line of the publisher, a page number). Center numbers
 // that are missing (one to three rows lost in the copy or absent from the table) are reported, in any Gaussian table.
 // A table whose minus signs stand in a narrow column of their own, so that a sign sits at the end of a line and its
-// number at the start of the next ("C 2.090071 -", "0.789697", "-", "1.374390 O ..."; Acrobat, Firefox): the lines are
+// number at the start of the next ("C 2.094548 -", "0.784265", "-", "1.378860 O ..."; Acrobat, Firefox): the lines are
 // joined at each sign. A copy from Chrome drops these signs and the space before the number, so that the numbers run
-// together ("C 2.1174021.0780081.214499", "O0.554156 1.878627 1.243202"): where every number of the line has the same
+// together ("C 2.1174021.0780081.214499", "O0.558624 1.873285 1.247769"): where every number of the line has the same
 // number of decimals, a run of numbers is cut at that number of decimals, and a number joined to the one before it
 // or to the symbol takes the minus sign back.
 // A page whose text is written twice on top of itself, copied one value per line (Acrobat): each value comes twice
@@ -2366,10 +2380,10 @@ function isXyzFile(lines) {
 // The name of a structure that is one letter ("A", "B", "C"; also the symbol of an element) copied at the end of the last row
 // above it, or after the page number ("H 0.701740 1.931935 4.121627 C ⏎ Rh ...", "S43 D ⏎ Rh ..."): put on a line of its own.
 // Such a letter has no coordinates after it, as the next line starts with the symbol of an atom.
-// The first row of a structure joined to the end of its name ("1 R1 + ClC -0.752659 1.501763 -0.701129" for "1 R1 + Cl" and a
+// The first row of a structure joined to the end of its name ("1 R1 + ClC -0.756227 1.505331 -0.705687" for "1 R1 + Cl" and a
 // row of C), when the three rows after it are plain rows with as many decimals: the row on a line of its own.
 const reNameRow = new RegExp(`^\\s*(\\S.*?)((?:\\s+[+\\-${MINUS_CLASS}]?\\d+\\.\\d{3,}){3})\\s*$`), rePlainRow = new RegExp(`^\\s*([A-Z][a-z]?)((?:\\s+[+\\-${MINUS_CLASS}]?\\d+\\.\\d{3,}){3})\\s*$`);
-// The name, the first row, the energy, the zero-point energy and frequencies in one line ("TS1 C -1.309324000 0.385004000 0.416799000
+// The name, the first row, the energy, the zero-point energy and frequencies in one line ("TS1 C -1.304882000 0.389562000 0.411367000
 // -409.626350 0.100581 -210.89 41.51 69.12"), over rows with frequencies beside them.
 const reNameEnergyRow = new RegExp(`^\\s*(\\S+(?: \\S+)?)\\s+([A-Z][a-z]?)((?:\\s+[+\\-${MINUS_CLASS}]?\\d{1,2}\\.\\d{5,}){3})\\s+[-${MINUS_CLASS}]\\d+\\.\\d{4,}\\s+\\d\\.\\d{4,}((?:\\s+[+\\-${MINUS_CLASS}]?\\d+\\.\\d{1,2})*)\\s*$`);
 function splitNameRows(sign) {
@@ -2525,9 +2539,55 @@ function rebuildColumnBlocks(sign) {
     line += text.slice(e.from, e.to).split('\n').length - 1; started = line; pos = e.to;
   }
   copy(text.length); flush(line);
-  return { ...sign, out, origin, blocks, missing, unsure };
+  return { ...sign, out, origin, blocks: [...(sign.blocks || []), ...blocks], missing, unsure };
 }
 
+// The symbols of two or more rows copied before their values ("C  O  H" and then as many lines of x, y, z, the first of them also on the
+// line of the symbols; the symbols on one line or one on each) among rows that kept theirs: each symbol goes to its line. The number of
+// the page may stand between them, and the first symbol may be joined to the year at the end of the line of the publisher. Such a symbol,
+// left over when the others have their rows, is that of the one line of the page with x, y, z alone, if the atom is bonded there.
+const reValues3 = new RegExp(`^\\s*(?:[-${MINUS_CLASS}]?\\d{1,3}\\.\\d{3,}(?:\\s+|$)){3}$`), reYearEnd = /^(Downloaded\s.*\s(?:19|20)\d\d)([A-Z][a-z]?)(?:\s+(\S.*))?$/;
+function symbolsAboveRows(sign) {
+  const lines = sign.out, values = lines.map(l => l.length < 80 && reValues3.test(l));
+  if (values.filter(Boolean).length < 2) return sign;
+  const isSymbol = x => /^[A-Z][a-z]?$/.test(x) && !!elementOf(x), rowOf = l => { const w = l.trim().split(/\s+/); return w.length === 4 && isSymbol(w[0]) && reValues3.test(w.slice(1).join(' ')) ? w : null; };
+  if (!lines.some((l, i) => (i + 1 < lines.length && values[i + 1]) && /^(?:.*\s)?(?:.*\d{4})?[A-Z]/.test(l.trim()))) return sign;
+  const out = [], origin = [], blocks = [], spare = [];
+  const put = (l, k) => { out.push(l); origin.push(sign.origin[k]); };
+  for (let i = 0; i < lines.length; i++) {
+    // the symbols from this line on, up to the first values
+    const syms = [], year = reYearEnd.exec(lines[i].trim()); let j = i, first = null, page = null, ok = !values[i] && !!lines[i].trim() && !rowOf(lines[i]);
+    for (; ok && j < lines.length && !values[j]; j++) {
+      const w = (j === i && year ? year[3] || '' : lines[j]).trim().split(/\s+/).filter(Boolean); let c = 0;
+      while (c < w.length && isSymbol(w[c])) syms.push(w[c++]);
+      if (!page && c < w.length && /^S\d{1,4}$/.test(w[c]) && syms.length) page = w[c++];
+      const rest = w.slice(c).join(' ');
+      if (rest) { if (syms.length > 0 && reValues3.test(rest)) { first = rest; j++; } else ok = false; break; }
+      if (j > i && !w.length) ok = false; // (a blank line: what is above it may be a name, "B")
+    }
+    if (ok && syms.length && (syms.length > 1 || year)) {
+      const rows = first ? [first] : []; let k = j; while (k < lines.length && values[k]) rows.push(lines[k++].trim());
+      const n = rows.length, all = year && isSymbol(year[2]) && n === syms.length + 1 ? [year[2], ...syms] : syms;
+      const byRow = n === all.length && n > 1 ? rows.map((v, q) => [all[q], ...v.split(/\s+/)]) : null, cell = byRow?.map(r => r.slice(1)), by = n === 3 && cell ? bondedCount(cell.map((_, q) => [all[q], ...cell.map(r => r[q])]), []) : 0;
+      if (byRow && (out.slice(-4).some(rowOf) || lines.slice(k, k + 4).some(rowOf)) && bondedCount(byRow, []) >= by) {
+        if (year) { put(year[1], i); if (all === syms) spare.push({ at: out.length, sym: year[2], k: i }); }
+        if (page) put(page, i);
+        byRow.forEach((r, q) => put(r.join(' '), Math.max(i, k - n + q)));
+        blocks.push({ line: sign.origin[i], atoms: n }); i = k - 1; continue;
+      }
+    }
+    put(lines[i], i);
+  }
+  if (!blocks.length) return sign;
+  for (const { at, sym } of spare) {
+    let end = at; while (end < out.length && !/^\s*Downloaded\s/.test(out[end])) end++;
+    const bare = []; for (let k = at; k < end; k++) if (reValues3.test(out[k])) bare.push(k);
+    if (bare.length !== 1) continue;
+    const row = [sym, ...out[bare[0]].trim().split(/\s+/)], near = out.slice(Math.max(at, bare[0] - 12), Math.min(end, bare[0] + 13)).map(rowOf).filter(Boolean);
+    if (bondedCount([row], near) === 1) out[bare[0]] = row.join(' ');
+  }
+  return { ...sign, out, origin, blocks: [...(sign.blocks || []), ...blocks] };
+}
 // Rows of structures side by side ("C x y z C x y z C x y z") (three rows or more, each of one element) whose last rows were copied with line breaks inside them
 // ("H ⏎ x ⏎ y ⏎ z ⏎ H x ⏎ y ⏎ z ..."): each is put back on one line when the lines right after such rows hold exactly the
 // atoms of one more row, all of the same element (rows broken inside an atom only: whole atoms on their own lines may be the
@@ -2867,7 +2927,7 @@ function sidesOfPairs(atoms) {
   return k < 0 ? null : sides(p[k] < q[k] ? 0 : 1);
 }
 function parseRepaired(raw, options) {
-  const twice = undoubleLines(raw), sign = joinNamedColumns(joinNumberedColumns(joinSideRows(splitNameRows(splitLetterNames(rebuildColumnBlocks(splitPairedTables(convertPoscar(restoreMinusSigns(twice.out))))))))), flow = rebuildAtomicNumberRows(sign.out);
+  const twice = undoubleLines(raw), sign = joinNamedColumns(joinNumberedColumns(joinSideRows(splitNameRows(splitLetterNames(rebuildColumnBlocks(splitPairedTables(convertPoscar(symbolsAboveRows(restoreMinusSigns(twice.out)))))))))), flow = rebuildAtomicNumberRows(sign.out);
   const r = parseFlow(raw, options, twice, sign, flow);
   // rows of a symbol, x, y, z whose line breaks were lost or moved in the same way: put back where fewer than
   // half of the atoms were read on their lines, and kept when this gives more atoms in all
@@ -3142,8 +3202,8 @@ function joinCutDigits(ctx) {
 }
 
 // Before stage 0 of parseLines: rows of a Gaussian orientation table whose digits a PDF copy (PDF.js with some fonts)
-// set apart with spaces ("1 0 1 0 2 . 1 5 0 83 5 -3 . 3 6 1 4 1 0 - 0 . 8 8 1 0 6 1" for "10 1 0 2.150835 -3.361410
-// -0.881061"). Without the spaces the coordinates are fixed by their six decimals; the center number, the atomic number,
+// set apart with spaces ("1 0 1 0 2 . 1 5 0 83 5 -3 . 3 6 1 4 1 0 - 0 . 8 8 1 0 6 1" for "10 1 0 2.154493 -3.365970
+// -0.885538"). Without the spaces the coordinates are fixed by their six decimals; the center number, the atomic number,
 // the atomic type 0 and the whole part of X run together, and are told apart by the center number, which goes on from
 // the row above (or is 1 under the column headings). Read only inside such a table, and only when one split remains;
 // other rows are left as they are and listed as unreadable.
@@ -3191,8 +3251,8 @@ function readSpacedOrientationRows(ctx) {
 // Stage 0 of parseLines: a last digit carried to the next line by a PDF copy.
 function joinCarriedZeros(ctx) {
   const { rawLines, options, N, cleaned, tokens, rec, fixes, unread, ignored, notices, noteFixes, single, isInt } = ctx;
-  // 0. a last digit 0 that a PDF copy (PDFium) moved to the start of the next line ("C 0.756031 2.30549 ⏎ 0 ⏎
-  //    -1.098623", "-0.29863 ⏎ 0 0.357691"): a number with one decimal fewer than the two numbers before it, and a
+  // 0. a last digit 0 that a PDF copy (PDFium) moved to the start of the next line ("C 0.751598 2.30996 ⏎ 0 ⏎
+  //    -1.093281", "-0.29329 ⏎ 0 0.352268"): a number with one decimal fewer than the two numbers before it, and a
   //    lone 0 that starts the next line, are one number (a lone 0 is no atomic number and no coordinate)
   {
     const decimals = t => (/^[+-]?\d*\.(\d+)$/.exec(t) || [])[1]?.length ?? -1;
@@ -3201,7 +3261,7 @@ function joinCarriedZeros(ctx) {
     // a zero coordinate ("H 1.00000 ⏎ 0 3.000000") or a charge and multiplicity line ("0 1") is kept
     const startsAtom = k => k < N && tokens[k].length > 0 && ((!isNum(tokens[k][0]) && !!elementOf(tokens[k][0])) ||
       (tokens[k].length === 1 && /^\d{1,3}$/.test(tokens[k][0]) && k + 1 < N && tokens[k + 1].length > 0 && !isNum(tokens[k + 1][0]) && !!elementOf(tokens[k + 1][0])));
-    // (a 0 on the next line may belong to the last value when that value is torn too: "H 3.93172 ⏎ 0 5.804502 1.41624 ⏎ 0")
+    // (a 0 on the next line may belong to the last value when that value is torn too: "H 3.93538 ⏎ 0 5.808169 1.41171 ⏎ 0")
     const complete = (s, lines, d) => {
       let n = 0, k = s, last = '';
       for (; k < N && n < 3; k++) {
@@ -3241,8 +3301,8 @@ function joinCarriedZeros(ctx) {
 // Stage 0 of parseLines: a Gaussian orientation table copied one value per line.
 function readValueLines(ctx) {
   const { rawLines, options, N, cleaned, tokens, rec, fixes, unread, ignored, notices, noteFixes, single, isInt } = ctx;
-  // 0. a Gaussian orientation table copied one value per line, row by row ("1 ⏎ 6 ⏎ 0 ⏎ -1.397565 ⏎ 1.301529 ⏎
-  //    0.162109 ⏎ 2 ⏎ 6 ⏎ ..."): center number, atomic number, [atomic type,] X, Y, Z. Taken only when the center
+  // 0. a Gaussian orientation table copied one value per line, row by row ("1 ⏎ 6 ⏎ 0 ⏎ -1.392133 ⏎ 1.305187 ⏎
+  //    0.166667 ⏎ 2 ⏎ 6 ⏎ ..."): center number, atomic number, [atomic type,] X, Y, Z. Taken only when the center
   //    numbers count up from 1 in every row of the run.
   // (run: the lines of one number each around line i, found once; the values from line i on are those from run[at] on,
   // up to 600,000, so that thousands of lines that hold "1" are not gone through again from each of them)
@@ -3731,7 +3791,7 @@ function readAtomLines(ctx) {
     const e0 = elementOf(t[0]), e1 = t.length > 1 && isIndex(t[0]) ? elementOf(t[1]) : null;
     // a lower-case letter alone on its line is a footnote mark of a table ("d ⏎ 2.4148 2.3179 0.097"), not an atom
     const lead = e0 && !isNum(t[0]) && !(t.length === 1 && /^[a-z]$/.test(t[0])) ? 1 : e1 && !isNum(t[1]) ? 2 : 0;
-    // an atomic number alone on its line, right before the line with its element ("6 ⏎ C 2.518656 ⏎ -0.826577 1.255396",
+    // an atomic number alone on its line, right before the line with its element ("6 ⏎ C 2.513224 ⏎ -0.821145 1.259864",
     // a PDFium copy of a "6 C x y z" table): taken as the first column when such lines repeat; a whole atom row after it
     // must not be followed by another atom row (the count line, an atom-like title and the atoms of an XYZ block,
     // "1 ⏎ H 0.0 0.0 0.0 ⏎ H 0.0 0.0 1.0", stay apart)
@@ -3750,7 +3810,7 @@ function readAtomLines(ctx) {
         if (page >= 0 && u.length && !used.length && joined.length - lead + u.length !== 3) break;
         if (!u.length) { if (loneZ && !used.length) break; continue; }
         if (loneZ && !used.length ? !(elementOf(u[0]) && !isNum(u[0]) && u.slice(1).every(x => isNum(x) || x === '-' || x === '+') && u.length <= 4)
-          // a sign alone on its line goes to the number on the next line ("N -1.633995 ⏎ -3.396321 ⏎ - ⏎ 0.076070")
+          // a sign alone on its line goes to the number on the next line ("N -1.637563 ⏎ -3.391888 ⏎ - ⏎ 0.071540")
           : !(u.every(isNum) || (u.length === 1 && (u[0] === '-' || u[0] === '+') && joined[joined.length - 1] !== '-' && joined[joined.length - 1] !== '+')) || u.length > 3) break;
         const last = joined[joined.length - 1];
         joined = last === '-' || last === '+' ? joined.slice(0, -1).concat(last + u[0], u.slice(1)) : joined.concat(u);
@@ -3893,7 +3953,7 @@ function classifyText(ctx) {
     // lines that look like coordinates but are not readable; those that start with an element (r.bad) do not end
     // the structure around them
     const e0 = elementOf(t[0]), numeric = t.filter(isNum).length, dotted = t.filter(hasDot).length;
-    // coordinates with standard uncertainties ("C4 0.61248(16) -0.03662(11) 0.89072(9)"): fractional coordinates of a
+    // coordinates with standard uncertainties ("C4 0.61695(16) -0.03128(11) 0.89438(9)"): fractional coordinates of a
     // crystal structure, which need the cell
     if (e0 && !isNum(t[0]) && t.length >= 4 && t.slice(1, 4).every(x => reEsd.test(x))) r.suspect = 'esd';
     else if (e0 && !isNum(t[0]) && t.length >= 2 && t.length <= 8 && numeric === t.length - 1) { r.suspect = numeric < 3 ? 'tooFew' : 'unclear'; r.bad = true; }
@@ -3913,7 +3973,7 @@ function classifyText(ctx) {
   }
 }
 
-// After stage 3 of parseLines: rows of hydrogen atoms without uncertainties (riding atoms, "H4 0.5489 -0.0856 0.9366")
+// After stage 3 of parseLines: rows of hydrogen atoms without uncertainties (riding atoms, "H4 0.5435 -0.0892 0.9312")
 // between rows with uncertainties belong to the same table of fractional coordinates, and are not read either. Up to
 // four rows in a row, next to a row with uncertainties above or below.
 function dropCrystalRows(ctx) {

@@ -1846,7 +1846,7 @@ test('SI layouts found in the Drive SI files: headings run on into a row, tables
   // tennessine, hafnium and nitrogen)
   for (const t of ['INT1 -6074.36321309 0.00000000 0.00\nTS -6074.34083626 0.02237683 14.04\nn-INT -6074.38064121 -0.01742801 -10.94',
     'Int2 -6097.562953177457 0.008855646095 5.56\nTS3 -6097.505988406580 0.065820416972 41.30',
-    'H-corr_B3LYP 0.141476 0.564320 0.276200 0.085575 0.022918', 'O(6) 1138.90 0.01 1050.5 0.00\nO(7) 1263.50 0.05 1248.2 0.24',
+    'H-corr_B3LYP 0.145944 0.568880 0.271700 0.089143 0.026576', 'O(6) 1138.90 0.01 1050.5 0.00\nO(7) 1263.50 0.05 1248.2 0.24',
     'F(000) 5368 2656 2492', 'HF -6.85 +0.85 7.70\nHF -5.36 -0.19 5.17', 'O\n10.7\n28.2\n36.5\nS\n8\n1\n3'])
     assert.equal(parseCoordinates(t).structures.length, 0, t);
   // the label of an energy value is not a name; a charge sign carried to the next line stays with the name above it
@@ -2052,11 +2052,11 @@ test('tables of other values and breaks inside a structure (drive2 set, 2026-12-
   same(glued, ETHANE); assert.ok(glued.result.fixes.some(f => f.kind === 'headGlued'));
   // a stray letter or footnote mark joined to the last coordinate: removed, and the XYZ block is read whole
   for (const mark of ['a', '*', '†']) {
-    const k = cleanLine('C          1.51140       -1.77850        5.01490' + mark);
-    assert.equal(k.text.trim().split(/\s+/).join(' '), 'C 1.51140 -1.77850 5.01490', mark); assert.ok(k.fixes.has('markCut'), mark);
+    const k = cleanLine('C          1.51590       -1.77310        5.01850' + mark);
+    assert.equal(k.text.trim().split(/\s+/).join(' '), 'C 1.51590 -1.77310 5.01850', mark); assert.ok(k.fixes.has('markCut'), mark);
   }
   // (not e, E, d or D, which may be an exponent cut off, nor a value with fewer than three decimals)
-  for (const t of ['C 1.51140 -1.77850 5.01490e', 'C 1.51140 -1.77850 5.01490D', 'C 1.5 -1.7 5.0a']) assert.ok(!cleanLine(t).fixes.has('markCut'), t);
+  for (const t of ['C 1.51590 -1.77310 5.01850e', 'C 1.51590 -1.77310 5.01850D', 'C 1.5 -1.7 5.0a']) assert.ok(!cleanLine(t).fixes.has('markCut'), t);
   const xyz = ['8', 'ethane', ...L.slice(0, 4), L[4] + 'a', ...L.slice(5)].join('\n');
   const marked = parseCoordinates(xyz);
   assert.deepEqual(marked.structures.map(x => [x.name, x.atoms.length]), [['ethane', 8]]); assert.deepEqual(marked.unread, []);
@@ -2077,10 +2077,10 @@ test('tables of other values and breaks inside a structure (drive2 set, 2026-12-
 
 test('rows of a Gaussian orientation table with spaces between the digits (PDF.js with some fonts; samples made up)', () => {
   // [center, atomic number, x, y, z]
-  const R = [[1, 6, 0.512345, -0.321987, -0.254321], [2, 6, 1.301234, -1.512345, 1.801234], [3, 8, -1.712345, 2.537381, -0.327627],
-    [4, 1, 1.703950, -2.598915, 1.128123], [5, 1, 0.000000, 0.000000, 2.000000], [6, 1, 2.100000, 1.000000, -1.000000],
-    [7, 7, -0.921391, -0.275766, 1.260383], [8, 1, 3.123456, 0.100000, 0.200000], [9, 1, -3.200000, 1.500000, 0.700000],
-    [10, 1, 2.150835, -3.361410, -0.881061], [11, 6, 10.250000, 0.400000, -0.500000], [12, 1, -12.300000, 1.100000, 2.200000]];
+  const R = [[1, 6, 0.512345, -0.321987, -0.254321], [2, 6, 1.301234, -1.512345, 1.801234], [3, 8, -1.712345, 2.532858, -0.322285],
+    [4, 1, 1.707520, -2.593573, 1.123681], [5, 1, 0.000000, 0.000000, 2.000000], [6, 1, 2.100000, 1.000000, -1.000000],
+    [7, 7, -0.925868, -0.279334, 1.264851], [8, 1, 3.123456, 0.100000, 0.200000], [9, 1, -3.200000, 1.500000, 0.700000],
+    [10, 1, 2.154493, -3.365970, -0.885538], [11, 6, 10.250000, 0.400000, -0.500000], [12, 1, -12.300000, 1.100000, 2.200000]];
   const f = v => v.toFixed(6), plain = ([c, z, x, y, w]) => `${c} ${z} 0 ${f(x)} ${f(y)} ${f(w)}`;
   // every character apart ("1 0 1 0 2 . 1 5 0 8 3 5 - 3 . 3 6 1 4 1 0 …"), and apart at odd places ("1 2 1 0 - 1 2 .3 0000 0 1. 10 0000 …")
   const apart = r => plain(r).replace(/\s+/g, '').split('').join(' ');
@@ -2102,8 +2102,8 @@ test('rows of a Gaussian orientation table with spaces between the digits (PDF.j
 
 test('rows of other tables read as lone atoms (drive2, epmc and real sets, 2026-12-20; samples made up)', () => {
   // a table of fractional coordinates with uncertainties: the rows of riding hydrogen atoms between them are not read
-  const cryst = ['Table S1. Atomic coordinates', 'C1 0.50853(15) 0.18592(11) 0.65644(9)', 'C2 0.60461(15) 0.10776(10) 0.74364(9)', 'H2 0.5489 -0.0856 0.9366',
-    'C3 0.79826(17) -0.03645(11) 0.89791(9)', 'H3A 0.7469 0.3514 0.798', 'H3B 0.7536 0.3989 0.681', 'C4 0.88910(16) 0.03341(11) 0.82960(9)'].join('\n');
+  const cryst = ['Table S1. Atomic coordinates', 'C1 0.50319(15) 0.18958(11) 0.65191(9)', 'C2 0.60827(15) 0.10233(10) 0.74721(9)', 'H2 0.5435 -0.0892 0.9312',
+    'C3 0.79373(17) -0.03192(11) 0.89257(9)', 'H3A 0.7415 0.3559 0.798', 'H3B 0.7572 0.3935 0.681', 'C4 0.88460(16) 0.03797(11) 0.82420(9)'].join('\n');
   const r = parseCoordinates(cryst);
   assert.equal(r.structures.length, 0);
   assert.deepEqual(r.unread.filter(u => u.reason === 'esd').map(u => u.line), [2, 3, 4, 5, 6, 7, 8]);
@@ -2119,7 +2119,7 @@ test('rows of other tables read as lone atoms (drive2, epmc and real sets, 2026-
   // labels of descriptors with a small letter before a capital ("nN", "nO") and small "d" (a distance) are no symbols
   assert.equal(elementOf('nN'), null); assert.equal(elementOf('nO'), null); assert.equal(elementOf('d'), null);
   assert.equal(elementOf('D').isotope, 'D'); assert.equal(elementOf('CB').sym, 'C'); assert.equal(elementOf('cl').sym, 'Cl');
-  assert.equal(parseCoordinates('Descriptors PC1 PC2 PC3\nnN 0.166556 0.342351 -0.318838\nnO 0.373606 -0.033044 0.060165\n').structures.length, 0);
+  assert.equal(parseCoordinates('Descriptors PC1 PC2 PC3\nnN 0.161124 0.346828 -0.313496\nnO 0.377264 -0.037512 0.064633\n').structures.length, 0);
   assert.equal(parseCoordinates('Table S3\nd 2.4387 2.4148 0.024\nnote').structures.length, 0);
   // energies in hartree after atomic numbers: not a structure
   assert.equal(parseCoordinates('Table S2. Energies\n15 -807.157374 0.241721 -806.870487\n20 -536.979277 0.156531 -536.767506\nnote').structures.length, 0);
@@ -4251,7 +4251,7 @@ test('units: the Bohr radius a0 after a coordinate word or an axis', () => {
 });
 
 test('names: over a sentence or a value without its label, and captions that go on over two or three lines', () => {
-  const rows = 'C 0.766950 0.669597 -0.010396\nC 0.766754 -0.669809 0.011509\nH 1.700000 1.200000 0.000000\nH 1.700000 -1.200000 0.000000\nH -0.170000 1.200000 0.000000\nH -0.170000 -1.200000 0.000000\n';
+  const rows = 'C 0.761520 0.664165 -0.014864\nC 0.761322 -0.664467 0.015167\nH 1.700000 1.200000 0.000000\nH 1.700000 -1.200000 0.000000\nH -0.170000 1.200000 0.000000\nH -0.170000 -1.200000 0.000000\n';
   const nameOver = head => { const r = parseCoordinates(`${head}\n${rows}`); assert.equal(r.structures.length, 1, head); assert.equal(r.structures[0].atoms.length, 6, head); return r.structures[0]; };
   for (const [head, name] of [
     ['IM1\nSum of electronic and thermal Free Energies\n= -78.113251', 'IM1'],
@@ -4387,4 +4387,31 @@ test('names over lines of energies, in parts, after a reference; a multiplicity 
   assert.deepEqual(name(`Fea3\nHS,3+-H2O-CuB\n2+(a):\n${w}`), ['Fea3 HS,3+-H2O-CuB 2+(a)']);
   const rows = Array.from({ length: 20 }, (_, i) => `C ${(1.4 * i).toFixed(4)} ${(0.6 * (i % 2)).toFixed(4)} 0.0000`);
   assert.deepEqual(parseCoordinates(`4\nINT5\n${rows.slice(0, 9).join('\n')}\nS98\n${rows.slice(9).join('\n')}\n`).structures.map(s => [s.name, s.atoms.length]), [['INT5', 20]]);
+});
+
+test('an H that moves between a metal and another atom: a bond to the metal, a dashed line to the other atom', () => {
+  const read = rows => { const a = placed(rows), r = analyze({ atoms: a, unit: 'angstrom' }); return [tags(a, r.bonds).filter(x => /Bi|Zn/.test(x)), tags(a, r.contacts)]; };
+  const me = x => [['C', x, 0, 0], ['H', x + 0.3, 1.04, 0], ['H', x + 0.3, -0.52, 0.9], ['H', x + 0.3, -0.52, -0.9]];
+  assert.deepEqual(read([['Bi', 0, 0, 0], ['H', 1.99, 0, 0], ...me(3.63)]), [['Bi1-H2'], ['H2-C3']]);
+  assert.deepEqual(analyze({ atoms: placed([['Bi', 0, 0, 0], ['H', 1.99, 0, 0], ['C', 3.63, 0, 0]]), unit: 'angstrom' }).isolated, []);
+  // a hydride near its metal, and an H far from other atoms
+  assert.deepEqual(read([['Bi', 0, 0, 0], ['H', 1.8, 0, 0], ...me(3.44)]), [['Bi1-H2'], []]);
+  assert.deepEqual(read([['Bi', 0, 0, 0], ['H', 1.99, 0, 0], ...me(3.8)]), [['Bi1-H2'], []]);
+});
+
+test('symbols copied before the rows of their atoms, with and without line breaks; one of them joined to the year', () => {
+  // a chain of 40 atoms on two pages; on the second page the symbols of some rows come first
+  const el = i => (i % 7 === 3 ? 'O' : i % 5 === 1 ? 'N' : 'C'), at = i => `${(3.4 * Math.cos(0.4 * i)).toFixed(4)} ${(3.4 * Math.sin(0.4 * i)).toFixed(4)} ${(0.5 * i - 7).toFixed(4)}`;
+  const row = i => `${el(i)} ${at(i)}`, span = (a, b) => Array.from({ length: b - a }, (_, k) => a + k), line = 'Downloaded from pubs.example.org/a/ by guest on 30 December 2026';
+  const want = span(0, 40).map(i => `${el(i)} ${at(i)}`), read = x => parseCoordinates(x).structures.map(s => s.atoms.map(a => `${a.sym} ${a.x.toFixed(4)} ${a.y.toFixed(4)} ${a.zc.toFixed(4)}`));
+  for (const one of [true, false]) for (const apart of [true, false]) {
+    const block = (is, extra = '') => { const s = is.map(el).join(one ? '\n' : ' '); return `${s}${extra}${apart ? '\n' : ' '}${is.map(at).join('\n')}`; };
+    // the symbol of row 30 is at the top of its page
+    const text = `Complex 1\n${span(0, 14).map(row).join('\n')}\n${line}${el(30)}${one ? '\n' : ' '}${block(span(14, 22))}\n${span(22, 30).map(row).join('\n')}\n${at(30)}\n${row(31)}\n${row(32)}\n${block(span(33, 38), `${one ? '\n' : ' '}S16`)}\n${row(38)}\n${row(39)}\n`;
+    assert.deepEqual(read(text), [want], `${one} ${apart}`);
+    assert.deepEqual(read(text.replace(/\n/g, ' ')), [want], `flat ${one} ${apart}`);
+  }
+  // a name that is also a symbol, with a blank line below it, is not the symbol of the first row
+  const named = parseCoordinates('B\n\nC\n0.0000 0.0000 0.0000\n1.4000 0.0000 0.0000\nH -0.5000 0.9000 0.0000\nH -0.5000 -0.9000 0.0000\nH 1.9000 0.9000 0.0000\nH 1.9000 -0.9000 0.0000\n').structures[0];
+  assert.equal(named.name, 'B'); assert.ok(!named.atoms.some(a => a.sym === 'B'));
 });
