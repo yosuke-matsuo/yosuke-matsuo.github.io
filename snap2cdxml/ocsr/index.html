@@ -61,6 +61,7 @@ main{padding-bottom:1rem}h1{margin:1.5rem 0 0;font-size:1.45rem;font-weight:600;
 <tr><th scope="row"><a href="#mineru">MinerU.Chem</a></th><td>2026</td><td></td><td>学習モデル</td><td>MOL、SMILES、原子の位置</td><td><a aria-label="MinerU.Chem: ウェブ版を開く" href="https://mineru.net/OpenSourceTools/Extractor" target="_blank" rel="noopener noreferrer">○</a></td><td>—</td></tr>
 <tr><th scope="row"><a href="#chemscraper">ChemScraper</a></th><td>2023</td><td>2026</td><td>PDF の描画情報</td><td>CDXML</td><td><a aria-label="ChemScraper: ウェブ版を開く" href="https://chemscraper.platform.moleculemaker.org/configuration" target="_blank" rel="noopener noreferrer">○</a></td><td>—</td></tr>
 <tr><th scope="row"><a href="#molminer">MolMiner</a></th><td>2022</td><td></td><td>アプリ（学習モデル）</td><td>SD</td><td></td><td>無料（条件の記載なし）</td></tr>
+<tr><th scope="row"><a href="#chemocr">ChemOCR</a></th><td>2026</td><td></td><td>アプリ（学習モデル）</td><td>SMILES、MOL、CDXML など14種類</td><td></td><td>MIT（モデルの重みは CC BY-NC-SA 4.0）</td></tr>
 <tr><th scope="row"><a href="#chemdraft">ChemDraft</a></th><td>2026</td><td></td><td>アプリ（学習モデル）</td><td>CDXML、SD、SMILES</td><td></td><td>Apache 2.0（認識の部分は MIT）</td></tr>
 <tr><th scope="row"><a href="#chemlasso">ChemLasso</a></th><td>2026</td><td></td><td>アプリ（学習モデル）</td><td>SMILES、MOL、CDXML</td><td></td><td>非公開</td></tr>
 <tr><th scope="row"><a href="#chemscanquill">ChemScanQuill</a></th><td>2026</td><td></td><td>アプリ（学習モデル）</td><td>CDXML</td><td></td><td>MIT（学習モデルは別）</td></tr>
@@ -116,6 +117,8 @@ main{padding-bottom:1rem}h1{margin:1.5rem 0 0;font-size:1.45rem;font-weight:600;
 <h3 id="molminer"><a href="https://github.com/iipharma/pharmamind-molminer" target="_blank" rel="noopener noreferrer">MolMiner</a></h3>
 <p class="text">Windows と Mac 用のソフトです。原子と結合を物体検出のモデルで見つけ、位置の近いものどうしをつないで構造にします。画面の切り取りのほか、PDF をまとめて読むことができ、結果を画面で直せます。</p>
 <p class="src">論文：<a href="https://doi.org/10.1021/acs.jcim.2c00733" target="_blank" rel="noopener noreferrer">J. Chem. Inf. Model. 2022, 62, 5321–5328</a></p>
+<h3 id="chemocr"><a href="https://github.com/kunal1320k/ChemOCR" target="_blank" rel="noopener noreferrer">ChemOCR</a></h3>
+<p class="text">Windows 用のソフトです。MolParser-Mobile-V2 で構造式の画像を SMILES に変換し、そこから座標を計算し直して各形式で書き出します。ChemDraw に貼り付けるためのコピーもできます。</p>
 <h3 id="chemdraft"><a href="https://github.com/jgassens/ChemDraft" target="_blank" rel="noopener noreferrer">ChemDraft</a></h3>
 <p class="text">構造式を描くための無料のソフトです。追加の機能として、画像の構造式を MolScribe で読み取れます（試験的な機能、Mac と Windows）。画像の大きさを変えて何度か読み、一致の多い結果を選びます。画像は外部に送られず、結果を確認してから図に入れます。</p>
 <h3 id="chemlasso"><a href="https://github.com/chemlasso-ocsr-official/ChemLasso" target="_blank" rel="noopener noreferrer">ChemLasso</a></h3>
