@@ -1,0 +1,321 @@
+// Words around the atoms: names of structures, energies, units, charge and multiplicity, running titles and page numbers.
+import { gaussianUnits } from './export.js?v=20261230-4';
+import { reEnergyWord, MINUS_CLASS, reDownloaded } from './tokens.js?v=20261230-4';
+
+export const reSeparator = /^[-=_*#~.\u2010-\u2015─-╿\s]{3,}$/;
+export const reHeader = /standard orientation|input orientation|z-matrix orientation|^symbolic\s+z-matrix:?(?:\s+S\d{1,4})?$|center\s+atomic|number\s+number|coordinates?\s*[([]|^cartesian\s+coordinates?:?$|^(?:atom|atoms|element|symbol|label|center|no\.?|#)?\s*x\s+y\s+z\b|^(?:atom|element|symbol|label|no\.?|number|num\.?|index|serial)\b.*\bx\b.*\by\b.*\bz\b|^xyz:?$|^\$|^\*\s*xyz|^\*$|^end$|^(?:#|%)\S|^-{2,}\s*link1|^no\s+lb\s+za|^nr\s+atom\s+charge\s+x\s+y\s+z$/i;
+// the running title of supporting information, alone or with the page number, a space between them or not
+// ("Supporting Information", "S70Supporting Information", "Supplementary Material S7"): never the name of a structure
+const RUN_TITLE = '(?:electronic\\s+)?(?:supporting|supplementary|supplemental)\\s+(?:information|materials?)(?:\\s+\\(E?SI\\))?';
+export const reRunTitle = new RegExp(`^${RUN_TITLE}$`, 'i'), reRunTitlePage = new RegExp(`^(?:S?-?\\d{1,4}\\s*${RUN_TITLE}|${RUN_TITLE}\\s*S?-?\\d{1,4})$`, 'i');
+export const reRunTitleStart = new RegExp(`^(?:S?-?\\d{1,4}\\s*${RUN_TITLE}|${RUN_TITLE}\\s*S?-?\\d{1,4})(?=\\s|$)`, 'i');
+export const rePageJunk = /^(?:\d{1,4}|SI?\s?-?\s?\d{1,4}|(?:page|p\.)\s*S?-?\d+(?:\s*(?:\/|of)\s*\d+)?|S?\d+\s*(?:\/|of)\s*S?\d+|[-–—]\s*S?\d(?:\s?\d){0,3}\s*[-–—])$/i;
+// the line of the publisher set at the side of a page, cut to the host ("Downloaded from pubs.acs.org/journal/"); passed
+// over between rows with atom numbers, whose order the numbers give
+export const reDownloadedHost = /^Downloaded (?:from|via|by)\s+\S+$/;
+export const reContinued = /(?:^|[\s(])(?:cont(?:inued|'d|\.)|続き)\)?\s*$/i;
+// column headings: X Y Z, after a word each ("IM x y z", "Atom X Y Z Atom X Y Z")
+// column headings of two or more columns in one line ("Centre number Atom type")
+export const headWordsOnly = s => { const w = s.trim().split(/\s+/); return reColumnHeads.test(s.trim()) || (w.length >= 3 && w.every(x => reHeadWord.test(x)) && /coordinates/i.test(s)); };
+const reColumnHeads = /^(?:(?:cent(?:er|re)|atom(?:ic)?|element)s?\s+(?:numbers?|no\.?|types?|symbols?|labels?)(?:\s+|$)){1,3}$/i;
+// the heading of every structure in some output, in one line or two, which names none ("Final structure in terms of initial ⏎
+// Cartesian coordinates:")
+export const reGeneralHead = /^(?:(.*\S)\s+)?(final structure in terms of initial(?:\s+cartesian(?:\s+coordinates)?)?\s*:?)$/i;
+export const reXYZHeads = /^(?:\S+\s+)?x\s+y\s+z(?:\s+\S+\s+x\s+y\s+z)*$/i;
+export const reColumnHead = /^(?:symbols?|atoms?|elements?|atom\s+(?:type|symbol)|center|centre|rows?|#|atomic|type|(?:atomic\s+)?(?:number|no\.?)|[XYZxyz](?:\s*[(/\[]\s*(?:Å|A|angstroms?|bohr)\s*[)\]]?)?)$/i;
+// a running head or foot that ends with the page number ("Version December 7, 2019 submitted to Materials S7 of S31")
+export const rePageTail = /(?:^|\s)(?:S\d{1,4}\s*(?:\/|of)\s*S\d{1,4}|page\s+S?\d{1,4}(?:\s*(?:\/|of)\s*S?\d{1,4})?|for\s+peer\s+review\s+\d{1,4}\s+of\s+\d{1,4})$/i;
+// (the same as whole words, for a name before the symbol of its energy: "SE-ES, E = -929.99" names SE-ES)
+export const reEnergyWordLead = /^[Δ∆]?(?:(?:E|G|H|U|S|HF|MP2|CCSD|ZPE|ZPVE|SCF)(?![\w-])|(?:energy|energies|electronic|gibbs|free|enthalpy|sum|total|thermal|zero|imaginary|lowest|freq\w*|nimag|number|charge|multiplicity)(?!\w)|エネルギー|電荷)/i;
+// the symbol of an energy with its index ("EZP", "Etot", "G298", "E_el"), the first one that has its value after some text, and the
+// words of an energy at the end of the text before the value ("TS1 SCF energy", "Conformer 1 (relative total energy")
+const ENERGY_INDEX = String.raw`[EGHU](?:0|298(?:\.15)?|_\w+|E|ZP(?:V?E)?|SCF|DFT|HF|TOT|tot|el|elec|corr|rel|solv?|gas)`;
+const reEnergyIndex = new RegExp(`^[Δ∆]?${ENERGY_INDEX}(?![\\w-])`);
+const reEnergyValue = new RegExp(`^(.*?\\S)\\s+[Δ∆]?(?:E|G|H|HF|SCF|ZPV?E|${ENERGY_INDEX})\\s*(?:\\([^()]{1,24}\\)\\s*[‡≠]?\\s*(?:[=:：]\\s*[-−+]?\\s?\\d|[-−]\\s?\\d+\\.\\d)|[‡≠]?\\s*[=:：]\\s*[-−+]?\\s?\\d)`);
+const reEnergyTail = new RegExp(String.raw`(?:^|[\s,;(–-]+|(?=Sum\s+of\s))(?:(?:avg\.?|average|mean|sum\s+of|and|total|rel(?:ative|\.)?|absolute|final|reference|internal|electron(?:ic)?|nuclear(?:\s+repulsion)?|exchange\S*|correlation|coulomb|dispersion|single[\s-]?point|sp|scf|r?hf|u?hf|dft|cas(?:scf|pt2)|(?:(?:c-?|ief-?)?pcm|smd|cosmo|gas[\s-]phase)|gibbs|free|thermal|corrections?\s+to|(?:un)?corrected|zero[\s-]?point|vibrational|potential|kinetic|interaction|binding|solvation|activation|reaction|formation|stabili[sz]ation|dissociation|excitation|ionization|deformation|distortion|strain|calculated|computed|optimi[sz]ed|lowest|minimum)[\s-]+)*(?:energy|energies|enthalpy|enthalpies|entropy|zpv?e)\s*(?:\([^()]*\)|(?:in|at)\s+[^\s=:]+(?:\s+K)?)?$`, 'i');
+const reEnergyLead = /^[Δ∆]?(?:E|G|H|U|S|HF|MP2|CCSD|ZPE|ZPVE|SCF|energy|energies|electronic|gibbs|free|enthalpy|sum|total|thermal|zero|imaginary|lowest|freq|nimag|number|charge|multiplicity|エネルギー|電荷)/i;
+// a.u. is "a.u.", "au" or "AU"; "Au" is gold ("Cartesian coordinates of the Au complex")
+export const reBohr = /\bbohrs?\b|ボーア/i, reAu = /(?<![\w])(?:a\.\s?u\.?|A\.\s?U\.?|au|AU)(?![\w])|[Aa][Tt][Oo][Mm][Ii][Cc]\s+[Uu][Nn][Ii][Tt][Ss]?|原子単位/, reCoordWord = /coordinat|cartesian|geometr|xyz|\bstructures?\b|\b(?:atomic\s+)?positions\b|\borientation\b|座標/i;
+const reAngstrom = /angstr|angstroem|Ångstr|[ÅÅ]|オングストローム/i;
+const reNotCoordUnit = /hartrees?\s*\/\s*bohr|force|gradient|勾配/i;
+// headings of tables that have the layout of coordinates but hold other values
+// headings of tables that are not coordinates: forces, gradients, displacements, and the normal modes of a Gaussian
+// frequency calculation ("Frequencies --", "IR Inten --", "Atom  AN  X  Y  Z")
+// tables of NMR shifts, atomic charges or energies per atom under their heading ("1H NMR chemical shifts (ppm)", "NBO
+// charges", "Energy (Hartree)"); not on a line about coordinates or a Gaussian route line ("# B3LYP/6-31G(d) NMR")
+export const reValueTable = /spin\s+(?:densit(?:y|ies)|populations?)|fukui|wiberg|mayer\s+bond|bond\s+(?:lengths?|distances?|orders?|ind(?:ex|ices))|(?:selected|key|main|important|interatomic)\s+(?:lengths?|distances?)|chemical\s+shifts?|shielding|\bppm\b|\bnmr\b|\bnbo\b|mulliken|hirshfeld|natural\s+(?:population|charges?)|\b(?:atomic|partial|esp|cm5|apt)\s+charges?\b|^(?:\S+\s+)?charges\s*(?:\([^)]*\))?$|^(?:electronic\s+|total\s+|relative\s+|free\s+)?energ(?:y|ies)\s*[(\[]\s*(?:hartrees?|a\.?u\.?|(?:kcal|kj)\s*(?:\/\s*mol|mol\s*(?:-|−|\^-)?\s*1|mol⁻¹)|ev)\s*[)\]]$/i;
+export const reOtherTable = /hartrees?\s*\/\s*bohr|frequencies\s*--|red\.\s*masses\s*--|frc\s+consts\s*--|ir\s+inten\s*--|^\s*atom\s+an\b/i;
+export const reEnergyHead = /^(?:electronic\s+|total\s+|relative\s+|free\s+)?energ(?:y|ies)\s*[(\[]\s*(?:hartrees?|a\.?u\.?|(?:kcal|kj)\s*(?:\/\s*mol|mol\s*(?:-|−|\^-)?\s*1|mol⁻¹)|ev)\s*[)\]]$/i;
+// headings of tables of a quantity of each atom (shifts, charges, energies with a unit)
+export const reQuantityHead = /chemical\s+shifts?|shielding|\bppm\b|mulliken|hirshfeld|natural\s+(?:population|charges?)|\b(?:atomic|partial|esp|cm5|apt)\s+charges?\b|^(?:\S+\s+)?charges\s*(?:\([^)]*\))?$|energ(?:y|ies)\s*[(\[]\s*(?:hartrees?|a\.?u\.?|(?:kcal|kj)\s*(?:\/\s*mol|mol\s*(?:-|−|\^-)?\s*1|mol⁻¹)|ev)\s*[)\]]$/i;
+// (words of a method, not of a table: "Force field optimized coordinates", "generalized gradient approximation")
+export const reMethodWord = /\b(?:molecular\s+)?force[\s-]*fields?\b|\bgradient[\s-]*(?:approximation|corrected|optimi[sz](?:ed|ation)|based|descent)\b/gi;
+export const reOtherWord = /\bforces?\b|gradient|displacement|velocit|勾配/i;
+
+// Units written after a quantity: "coordinates (Å)", "E (a.u.)", "energy in atomic units", "Units=nm". A unit after a
+// coordinate word is the unit of the coordinates; one after an energy, dipole or length word is not, wherever it stands
+// on the line ("Cartesian coordinates (Å), E (a.u.)" is in Å; "Cartesian coordinates (a.u.) and bond lengths (Å)" in Bohr).
+const UNIT = String.raw`(?:a\.?\s?u\.?|a_?0|a\u2080|atomic\s+units?|bohrs?|hartrees?|eh|kcal\s*/\s*mol|kj\s*/\s*mol|ev|debye|cm-1|[\u00C5\u212B]|angstr\w*|\u00C5ngstr\w*|nm|pm|nanomet(?:er|re)s?|picomet(?:er|re)s?)`;
+const reCoordUnit = new RegExp(String.raw`(?:coordinat\w*|cartesian|geometr\w*|xyz|座標)\s*(?:\(\s*(?:in\s+)?(${UNIT})\s*\)|\[\s*(?:in\s+)?(${UNIT})\s*\]|(?:in|/)\s+(${UNIT})(?![\w])|(?:are|is)\s+(?:(?:given|reported|listed|shown)\s+)?in\s+(${UNIT})(?![\w]))`, 'gi');
+// the unit of each axis in a column heading ("Atom X (a.u.) Y (a.u.) Z (a.u.)")
+const reAxisUnit = new RegExp(String.raw`(?<![\w])[XYZxyz]\s*(?:\(\s*(${UNIT})\s*\)|\[\s*(${UNIT})\s*\]|/\s*(${UNIT})(?![\w]))`, 'gi');
+const reOtherUnit = new RegExp(String.raw`(?<![\w])(?:[ΔΔ∆]?[EGH]|energ(?:y|ies)|enthalp(?:y|ies)|dipole(?:\s+moments?)?|(?:bond\s+)?lengths?|distances?|frequenc(?:y|ies)|wavelengths?)\s*(?:\(\s*(?:in\s+)?${UNIT}\s*\)|\[\s*(?:in\s+)?${UNIT}\s*\]|(?:in|/)\s*${UNIT}(?![\w]))`, 'gi');
+const reUnitsIs = /\bunits?\s*[=:]\s*(nm|pm)(?![\w])/i;
+// (written without points, the atomic unit is "au" or "AU": "Au" is gold, and "a U" is not a unit: "Coordinates in a U-shaped
+// pocket")
+const notAu = u => { const k = u.replace(/[.\s]/g, ''); return /^[aA][uU]$/.test(k) && k !== 'au' && k !== 'AU'; };
+// (the Bohr radius: "x/a0", "Coordinates (a₀)"; "A0" is a label)
+const unitKind = u => notAu(u) ? null : /^(?:a\.?\s?u\.?|atomic|bohr)/i.test(u) || /^a(?:_?0|\u2080)$/.test(u) ? 'bohr' : /^(?:[\u00C5\u212B]|angstr|\u00C5ngstr)/i.test(u) ? 'angstrom' : /^(?:nm|nanomet)/i.test(u) ? 'nm' : /^(?:pm|picomet)/i.test(u) ? 'pm' : null;
+// The unit of coordinates a line states: 'angstrom', 'bohr', 'nm', 'pm', null (none stated) or 'conflict' (two units
+// given for the coordinates). nm and pm count only after a coordinate word ("Coordinates (nm)") or as "Units = nm", so
+// a wavelength ("589.3 nm") is never taken for the unit.
+// (every unit read below has one of these in the line; most lines have none, and are not looked at further)
+const reUnitHint = /bohr|a\.?\s?u|a_?0|a\u2080|atomic|angstr|[\u00C5\u00E5\u212B]|nm|pm|nanomet|picomet|ボーア|原子単位|オングストローム|^[!#$]|^units|^nr\s/i;
+export function unitOf(text) {
+  if (!reUnitHint.test(text)) return null;
+  // ("AU" followed by a word in a line written in capitals is gold: "GEOMETRY IN AU CLUSTER")
+  if (!/[a-z]/.test(text)) text = text.replace(/(?<![\w.])AU(?=\s+[A-Z]{2,})/g, 'Au');
+  // ORCA keyword line with Bohrs or Angs (a comment runs from # to the next # or the end of the line); nothing else on
+  // the line is read ("! HF def2-SVP # Bohrs was tried #" is in angstrom)
+  if (/^!/.test(text)) {
+    const k = text.replace(/#[^#]*(?:#|$)/g, ' '), b = /(?:^|[\s!])bohrs(?=\s|$)/i.test(k), a = /(?:^|[\s!])angs(?=\s|$)/i.test(k);
+    return a && b ? 'conflict' : b ? 'bohr' : a ? 'angstrom' : null;
+  }
+  // a Gaussian route line with Units=AU or Units=Ang (not in a comment after !); a line starting with # says nothing
+  // else about the unit (an ORCA comment "# Bohrs")
+  if (/^#/.test(text)) return gaussianUnits(text.replace(/!.*/, ''));
+  // the unit of an ORCA %coords block ("Units Angs", "Units Bohrs # comment"); other words ("Units au") are read below
+  if (/^units\s+(?:angs|bohr)\w*(?:\s*#.*)?$/i.test(text)) return /^units\s+angs/i.test(text) ? 'angstrom' : 'bohr';
+  // (a unit of forces or gradients is not that of coordinates; "Force field optimized coordinates (Bohr)" still states one)
+  if (reNotCoordUnit.test(text) && ![...text.matchAll(reCoordUnit)].length) return null;
+  if (/^\$coord/i.test(text)) return /angs/i.test(text) ? 'angstrom' : 'bohr';
+  // Molpro's table of atomic coordinates ("NR  ATOM  CHARGE  X  Y  Z") is in Bohr
+  if (/^nr\s+atom\s+charge\s+x\s+y\s+z$/i.test(text)) return 'bohr';
+  const said = new Set([...text.matchAll(reCoordUnit)].map(m => unitKind(m[1] || m[2] || m[3] || m[4])).filter(Boolean));
+  for (const m of text.matchAll(reAxisUnit)) { const u = unitKind(m[1] || m[2] || m[3]); if (u) said.add(u); }
+  const m = reUnitsIs.exec(text); if (m) said.add(m[1].toLowerCase());
+  if (said.size > 1) return 'conflict';
+  if (said.size) return [...said][0];
+  const rest = text.replace(reOtherUnit, ' ');
+  // (a number is taken from its first digit and in one way only, so that a long run of digits is passed over once)
+  // "a.u." right after a number is the unit of that value (an energy: "E = -76.40 a.u."), not of the coordinates
+  // ("G = -1234.56 (a.u.)" too)
+  const au = rest.replace(/[-+]?(?:(?<!\d)\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?\s*(?:\(\s*(?:a\.?u\.?|hartrees?|eh)\s*\)|(?:a\.?u\.?|hartrees?|eh)(?![\w]))/gi, ' ');
+  // "a.u." with a word about coordinates, or alone on a line (an XYZ comment line "a.u."); not on a line about an
+  // energy where it does not follow the coordinate word ("Geometry of water; free energy is given in a.u.")
+  const energyToo = reEnergyWord.test(au.replace(/a\.u\./gi, ' ')) || /\benergetics?\b|\bthermo(?:chem|dynam)/i.test(au);
+  // ("AU" without points in a line written in capitals is as likely gold: "CARTESIAN COORDINATES OF THE AU COMPLEX";
+  // a line with only the unit, "AU" or "(AU)", is the unit)
+  const auHere = reAu.test(au) && (/[a-z]/.test(au) || /a\.\s?u|A\.\s?U|ATOMIC\s+UNIT|原子単位/.test(au) || unitOnly(rest));
+  if (reBohr.test(rest) || (auHere && ((reCoordWord.test(rest) && !energyToo) || unitOnly(rest)))) return 'bohr';
+  if (reAngstrom.test(rest)) return 'angstrom';
+  return null;
+}
+
+// The name of a structure for the title of a file whose coordinates are in the unit `unit`: a unit stated in the name
+// that is another unit ("H2 (Bohr)" over coordinates written in angstrom) is taken out, so that the file is not read in
+// that unit again. Returns the name unchanged when it states no unit or the same one.
+const reUnitWord = new RegExp(String.raw`\s*(?:\bunits?\s*[=:]\s*${UNIT}(?![\w])|\(\s*(?:in\s+)?${UNIT}\s*\)|\[\s*(?:in\s+)?${UNIT}\s*\]|(?:(?:are|is)\s+)?(?:in|/)\s+${UNIT}(?![\w])|(?<![\w])(?:bohrs?|a\.\s?u\.?|au|atomic\s+units?|angstr\w*|\u00C5ngstr\w*)(?![\w])|[\u00C5\u212B]|ボーア|オングストローム|原子単位)`, 'gi');
+export function plainTitle(name, unit) {
+  const s = String(name || '');
+  const u = unitOf(s.replace(/\s+/g, ' ').trim());
+  if (u === null || u === unit) return s;
+  // "(coordinates in Bohr)" leaves "(coordinates )": the brackets go too
+  // (a.u. right after a number is the unit of an energy, "E = -460.12 a.u.", and stays)
+  const out = s.replace(reUnitWord, (w, ...r) => { const at = r[r.length - 2], u = /([aA]\s*[uU])\s*[)\]]?\s*$/.exec(w); return (u && notAu(u[1])) || (/^\s*[aA]\.?\s?[uU]\.?\s*$/.test(w) && /\d\s*$/.test(s.slice(0, at))) ? w : ' '; }).replace(/[(\[]\s*(?:(?:cartesian|xyz)\s+)?(?:coordinates?|geometry)?\s*[)\]]/gi, ' ').replace(/[,;]\s*(?:(?:cartesian|xyz)\s+)?(?:coordinates?|geometry)\s*(?=[)\]])/gi, '').replace(/\s+/g, ' ').replace(/^[\s,;:]+|[\s,;:]+$/g, '');
+  return unitOf(out) === null ? out : 'structure';
+}
+
+// "All coordinates are in Bohr.", "Cartesian coordinates (Å)": a statement of the unit, not a name.
+export const unitOnly = text => !/[A-Za-z0-9\u3040-\u30FF\u4E00-\u9FFF]/.test(text.replace(/(?<![\w])(?:[aA]\.\s?[uU]\.?|au|AU)(?![\w])/g, '').replace(/\b(?:all|are|is|in|of|the|given|reported|listed|units?|cartesian|coordinates?|optimized|geometr(?:y|ies)|xyz|bohrs?|angstroe?ms?|nm|pm|\u00C5ngstr\u00F6ms?|atomic)\b/gi, '').replace(/[\u00C5\u212B]|座標|単位|ボーア|オングストローム|原子単位|直交|は|の|で|す|を|示|。/g, ''));
+
+// a method and basis set ("B3LYP/6-31G(d)", "ωB97X-D/def2-TZVP (SMD, DCM)")
+export const reGapFile = /\.(?:log|out|gjf|com|xyz|fchk|chk)\b/i;
+export const reBasisSet = /\/\s*(?:6-31|6-311|3-21|def2-|ma-def2|(?:aug-|jun-|may-)?cc-p|sto-3g|lanl2dz|sdd\b|tzvp|svp)/i;
+// (a wavenumber may run on into its unit: "Lowest Frequency = 11.5986cm-1")
+const reEnergyNumber = new RegExp(`(?:^|[\\s=:：(,])[${MINUS_CLASS}+-]?\\d+(?:\\.\\d+)?(?:(?=cm(?:[${MINUS_CLASS}-]1|⁻¹)(?![\\w.]))|(?![\\w.]))`);
+// A name from a line of text: the text itself, or the part before the number of a line like "TS1: -1234.5 Hartree".
+export const reCutSymbol = /^[a-z](?:\s+[-−]?\d+\.\d{3,}){3}$/;
+// characters of the Symbol font that a PDF gives as private ones (U+F044 for the capital delta, U+F02D for the minus sign)
+const SYMBOL_FONT = 'abgdezhqiklmnxoprstufjcywABGDEZHQIKLMNXOPRSTUFCYW()+,-./:;<=>[]{|}0123456789\xA2\xB2\xB0\xB1\xB4\xB7', SYMBOL_TEXT = 'αβγδεζηθικλμνξοπρστυφφχψωΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡΣΤΥΦΧΨΩ()+,−./:;<=>[]{|}0123456789′″°±×•';
+export const fromSymbolFont = s => /[\uF020-\uF0FF]/.test(s) ? s.replace(/[\uF020-\uF0FF]/g, c => SYMBOL_TEXT[SYMBOL_FONT.indexOf(String.fromCharCode(c.charCodeAt(0) - 0xF000))] ?? c) : s;
+// a line as it is read for a name: the characters of the Symbol font, and a minus sign that was copied as several hyphens with a
+// soft hyphen among them ("B3LYP-\u00AD\u2010D3", "E = -\u00AD\u2010563.92") as one
+const reSoftMinus = new RegExp(`[-${MINUS_CLASS}]\\u00AD(?:[-${MINUS_CLASS}]|(?=\\.?\\d))`, 'g');
+const plainLine = raw => { const s = fromSymbolFont(raw); return s.includes('\u00AD') ? s.replace(reSoftMinus, '-') : s; };
+// lines that hold a result or a method and no name: the number of imaginary frequencies ("no imaginary frequency", "νi = -123 cm-1",
+// "ni = 0"), an energy with its index or a part of it ("ESCF = -232.0171 Ha", "Nuclear repulsion energy = 868.2"), a row of a table of charges, a method in parentheses,
+// a reference, the line of Olex2 and headings of columns
+// (also the end of the reference of Gaussian, "Inc.: Wallingford CT, 2004")
+export const reReference = /^\d{1,3}\s+[A-Z]\.\s.*,\s(?:19|20)\d\d,\s\d+,\s\S+$|\bWallingford,?\s+(?:CT|Connecticut)\b/;
+const reNoName = new RegExp([
+  // (sentences and labels on the frequencies, a value whose label is on the line above, a label whose value was lost)
+  String.raw`^the\s+number\s+of\s+imaginary\s+freq`, String.raw`^(?:this|the)\s+structure\s+has\s+(?:no|one|two|\d+)\s+imaginary\s+freq`, String.raw`^all\s+(?:the\s+)?(?:\w+\s+)?frequencies\s+(?:are|were)\s+(?:real|positive)\b`, String.raw`^(?:number\s+of\s+)?negative\s+eigenvalues?\b`,
+  String.raw`^=\s*[-${MINUS_CLASS}]?\s?\d`, String.raw`^[-${MINUS_CLASS}]?\s?\d+\.\d+\s*(?:hartrees?|a\.\s?u\.|au|Eh|kcal|kJ|eV)(?![\w])`, String.raw`^[-${MINUS_CLASS}]\d+\.\d+$`, String.raw`^[^\s=]+\s*=\s*(?:hartrees?|a\.?\s?u\.?|Eh)$`,
+  // (an energy in a solvent or of a single point, and a frequency, without other words: "E solvent= -2892.62", "SP = -325.0777", "freq=28.99")
+  String.raw`^(?:[EGH]\s+(?:in\s+)?(?:solvent|solv|soln?|solution|gas)|SP)\s*[=:]\s*[-${MINUS_CLASS}]?\s?\d+\.\d+\s*(?:hartrees?|a\.?\s?u\.?|Eh)?$`, String.raw`^freq(?:uency)?\s*[=:]\s*[-${MINUS_CLASS}]?\d+(?:\.\d+)?\s*(?:i\s*)?(?:cm.*)?$`,
+  String.raw`^for\s+completeness\s+-\s+the\s+gibbs\b`, String.raw`^final\s+gibbs\s+free\s+energy\s*\.{3}`, String.raw`^\d+\s+cycles\.?$`, String.raw`^(?:method|molecular\s+term)\s*[:=]`, String.raw`^[ΣΠ][gu]?[+-${MINUS_CLASS}]?$`,
+  String.raw`^no\s+imaginary\s+frequenc(?:y|ies)\.?$`, String.raw`^(?:num(?:ber)?\.?\s+|#\s*)(?:of\s+)?imaginary\s+freq`, String.raw`^(?:one|two|three|\d+|the|lowest)\s+imaginary\s+frequenc(?:y|ies)\b`, String.raw`^(?:R|U|RO)HF\s*[=:]\s*[-${MINUS_CLASS}]?\d`, String.raw`^(?:(?:C-?|IEF-?)?PCM|SMD|COSMO)\s+(?:SCF|E|G|H)\b[^=:]{0,30}[=:]\s*[-${MINUS_CLASS}]?\s?\d`, String.raw`^[νvn]i\s*[=:]\s*[-${MINUS_CLASS}]?\d+(?:\.\d+)?\s*(?:i\s*)?(?:cm.*)?$`, String.raw`^(?:[νv]|ν(?:min|max|imag))\s*[=:]\s*[-${MINUS_CLASS}]?\d+(?:\.\d+)?\s*(?:i\s*)?cm`,
+  String.raw`^[Δ∆]?[EGH](?:SCF|SFC|el|elec|tot|total|ZPE|ZPVE|HF|DFT|rel|corr|solv?|gas|0|298(?:\.15)?|(?:298|0)\s?K)\s*[=:]\s*[-${MINUS_CLASS}]?\s?\d+(?:\.\d+)?\s*(?:Ha|Eh|hartrees?|a\.?\s?u\.?|kcal\b.*|kJ\b.*|eV)?\.?$`,
+  String.raw`^(?:nuclear\s+repulsion|(?:one|two)[- ]electron|coulomb|exchange\S*|kinetic|potential|total\s+dft|dispersion|solvation)\s+energy\s*[=:]`, String.raw`^\S+(?:\s+[+-]?\d\.\d{2}){3,}$`, String.raw`^\((?=.*(?:B3|PBE|BP86|TPSS|SCAN|M0[56]|MN1[25]|B97|LYP|LANL|SDD|def2|6-31|cc-p|TZ|SVP|MP2|CCSD|HF))(?:[\wω+*,()-]+\/)+[\wω+*,()-]+\)\.?$`,
+  reReference.source, String.raw`^\d{1,3}\s+cartesians$`, String.raw`^exported\s+from\s+olex2?$`, String.raw`^energies\s+\(hartrees?\)\s+cartesian\s+coordinates\b[^:]*$`, String.raw`^no\.?\s+cartesian\s+coordinates,\s+energies$`,
+  // (the comment line of extended XYZ: the cell and the columns of the rows)
+  String.raw`(?:^|\s)properties\s*=\s*"?\w+:[SRIL]:\d`, String.raw`^lattice\s*=\s*"`,
+  // (headings of the tables of Molpro, NWChem, Psi4 and Q-Chem)
+  String.raw`^atomic\s+coordinates$`, String.raw`^output\s+coordinates\s+in\s+\S+(?:\s+\([^)]*\))?$`, String.raw`^geometry\s+\(in\s+\w+\)[\s,:]*$`, String.raw`^(?:i|n|no\.?|#)\s+atoms?(?:\s+[xyz](?:\s*\([^)]*\))?){3}$`, String.raw`^standard\s+nuclear\s+orientation\b.*$`].join('|'), 'i');
+// a line of methods and basis sets only ("B3LYP/6-311++G(d,p) MP2/aug-cc-pVTZ"), or of a unit ("(Hartree/Particle)"); "TS2/3" and
+// "2a/2b" are names
+export const reFunctionalOrBasis = /B3|LYP|PBE|BP86|B97|TPSS|SCAN|M0[5-8]|M11|MN1[25]|PW[69]|B2|BH|HSE|X3|HF|DFT|MP[2-4]|CC|CAS|NEVPT|DLPNO|MRCI|QCI|xTB|GFN|AM1|PM[367]|DFTB|G[34]|CBS|APF|OPBE|SOGGA|N12|SMD|PCM|COSMO|LAN|SDD|def-?2|[36]-[23]\d|STO|DZ|TZ|QZ|SV|aug|ma-|gen|(?<!M)ECP|BS|ANO|SARC|ZORA|DKH|x2c|pob|basis/i;
+const isMethod = s => /^(?:[\w()+*,'ω-]+(?:\/{1,2}[\w()+*,'ω-]+)+(?:\s+|$))+$/.test(s) && (reFunctionalOrBasis.test(s) || !/^[A-Za-z]{0,5}-?\d{1,3}[a-z]?['′]?\/[A-Za-z]{0,5}-?\d{1,3}[a-z]?['′]?$/.test(s));
+export const isResult = raw => {
+  const s = plainLine(raw).trim();
+  // (also the words of an energy only, alone or before its value: "Avg. Energy: -920.05 au")
+  return reNoName.test(s) || (s.length < 200 && /energ|enthalp|entrop|zpv?e/i.test(s) && s.split(/[:=：]|\s[-−]?\d+\.\d/)[0].trim().replace(reEnergyTail, '') === '');
+};
+// the name of a structure in a line over its rows; a line of a result is none, but it is a heading (the rows under it are
+// those of a new structure)
+export const nameOf = raw => isResult(raw) ? '' : titleOf(raw);
+export const isHeading = raw => titleOf(raw) !== '';
+// The text before and after the last of , ; ( in a text, without the spaces around it: what
+// /^(.*?)\s*[,;、，(]\s*([^,;、，(]*)$/.exec(text) gives (the expression tries every division of a long text), or null.
+function lastPart(text) {
+  const k = Math.max(...[',', ';', '、', '，', '('].map(c => text.lastIndexOf(c)));
+  if (k < 0) return null;
+  const before = text.slice(0, k).trimEnd();
+  return /[\n\r\u2028\u2029]/.test(before) ? null : [text, before, text.slice(k + 1).trimStart()];
+}
+// the name before the thermochemistry of a Gaussian output on the same line ("[M(H2O)9]3+ Sum of electronic and thermal Free Energies=
+// -1128.7393", "TS1 Zero-point correction= 0.2"): [, the name, the energies]
+export const reThermo = /^(?=.{0,120}?\s(?:sum\s+of\s+electronic|zero-point\s+correction|thermal\s+correction))(\S(?:.*?\S)?)\s+((?:sum\s+of\s+electronic\s+and\s+(?:zero-point|thermal(?:\s+free)?)\s+(?:energies|energy|enthalpies|enthalpy)|zero-point\s+correction|thermal\s+correction\s+to\s+(?:gibbs\s+free\s+)?(?:energy|enthalpy))\s*(?:\([^()]*\)\s*)?[=:]\s*[-−]?\s?\d.*)$/i;
+function titleOf(raw) {
+  raw = plainLine(raw);
+  // (a rule of dashes or points before or after the name, in text copied without line breaks, is left out)
+  const s = raw.replace(/[　 \t]/g, ' ').trim().replace(/^[-=_.]{8,}\s+(?=\S)(?!.*\d\.\d{3})/, '').replace(/(\S)\s+[-=_.]{8,}(?:\s.*)?$/, '$1').replace(/^(?:[•●■*\-–]|\.(?=\s+[A-Za-z]))\s+/, '').replace(/\(\s+(?=[+\-−]?\d)/g, '(');
+  if (!s || /^[.,;:]+$/.test(s) || /^cont(?:inued)?\.?$/i.test(s)) return '';
+  // a row whose symbol lost its capital ("r 4.8516 -0.1859 -0.0044" of Br) is not a name
+  if (reCutSymbol.test(s)) return '';
+  // the caption of a spectrum above the rows is not the name of a structure
+  if (/^(?:figure|fig\.?)\s*S?\d+\w?[.:]?\s.{0,60}\bspectr(?:um|a)\b/i.test(s)) return '';
+  // the heading of the table before the name on one line, "Cartesian coordinates (Å) Methanol"
+  const head = /^(?:optimi[sz]ed\s+)?(?:cartesian\s+)?coordinates\s*(?:\((?:in\s+)?(?:Å|Å|angstroms?)\)|in\s+(?:Å|Å|angstroms?))\s*[:.]?\s+(?=[A-Za-z0-9[(])(?!(?:of|for|and|at|from|with|atom)\b)/i.exec(s);
+  if (head) return titleOf(s.slice(head[0].length));
+  // the name before the energy of a Gaussian output ("E SCF Done: -11529.19 A.U.", also a name of one letter; the number of
+  // atoms may stand before it in text without line breaks)
+  const done = /^(?:\d{2,4}\s+(?=\S*[A-Za-z]))?(\S(?:.{0,80}?\S)?)\s+SCF\s+Done\s*[:=]/i.exec(s);
+  if (done) return done[1].replace(/[,;:]$/, '');
+  const thermo = reThermo.exec(s);
+  if (thermo && /[A-Za-z]/.test(thermo[1]) && !/[=:：]|\d\.\d{3}/.test(thermo[1])) return titleOf(thermo[1]);
+  // the output file before its energies ("3-dimer.log SCF (B3PW91) = -4125.29")
+  const file = /(?:^|\s)(\S+\.(?:log|out))\s+(?:SCF|HF|E)\b[^=]{0,30}=/i.exec(s);
+  if (file) return file[1];
+  // the name before the method and the energy ("cP5 S0 B3LYP/6-31G* E(au): -14593.4950447")
+  const au = /^(\S.{0,80}?)(?:\s+\S+\/\S+)?\s+E\s*\((?:au|a\.u\.|hartrees?|eh)\)\s*[:=]?\s*[-−]\s?\d/i.exec(s);
+  if (au && !isMethod(au[1])) return au[1].replace(/[,;:]$/, '');
+  // the name before the energy of Gaussian with its method ("Scheme 3 Structure C E(RB3LYP) = -1858.44645747 Is +20.5 kcal/mol")
+  const method = /^(\S.{0,80}?)\s+E\((?:R|U|RO)[A-Za-zωw][\w+-]*\)\s*=\s*[-−]?\s?\d/.exec(s);
+  if (method && /[A-Za-z]/.test(method[1]) && !reEnergyWordLead.test(method[1]) && !isMethod(method[1])) return method[1].replace(/[,;:]$/, '');
+  // the heading of Gaussian's input section, with or without the charge that followed it, is not a name
+  if (/^symbolic\s+z-?matrix\s*:?$/i.test(s)) return '';
+  // the unit of an energy carried over to a line of its own ("Gibbs free energy (G) = -1682.78 ⏎ Hartree")
+  if (/^[(\[]?\s*(?:hartrees?|a\.?\s?u\.?|eh|kcal\s*\/\s*mol|kj\s*\/\s*mol|ev)\s*[)\]]?$/i.test(s)) return '';
+  // decimals only: what is left of a row cut off at the top of a copy ("2.578231 ⏎ H 2.21 2.81 1.75") is not a name
+  // (each value takes all its digits, so that values written with no space between them are divided in one way only)
+  if (/^(?:[+\-−]?\d*\.\d+(?:\s+|(?=[+\-−.])|$))+$/.test(s) || /^[+\-−]?(?:\d*\.\d+|\d+\.?)[eEdD][+\-−]?\d+$/.test(s)) return '';
+  // a row of numbers from a table of energies ("1 -1036.829692 0 100.00%") is not a name
+  if (/^(?:[+\-−]?\d+(?:\.\d+)?%?(?:\s+|$)){3,}$/.test(s) && /\d\.\d/.test(s)) return '';
+  // a heading with the energies of the structure after its name ("Cartesian Coordinates and Raw Energies for 1DFT 1DFT SCF
+  // (BP86) Energy = -2980.149 ...")
+  const of = /^(?:cartesian\s+)?coordinates\s+and\s+(?:\w+\s+){0,3}energ(?:y|ies)\s+(?:for|of)\s+(\S+)(?=\s.*[=:]\s*[-−]?\d)/i.exec(s);
+  if (of) return of[1];
+  // the title of a table of coordinates that only mentions the energy ("Table S8. The coordinates for the lowest energy
+  // conformers of 2. 2-01"): the label after it, or the whole title
+  if (/^(?:table|figure|fig\.?)\s+S?\d+\w?\s*[.:]/i.test(s) && /coordinat|geometr/i.test(s) && reEnergyWord.test(s) && !/[=＝]|\d\.\d/.test(s)) {
+    const label = /[a-z\d]\.\s+(\S*\d\S*)$/.exec(s);
+    return label && /[-A-Za-z]/.test(label[1]) ? label[1] : s.replace(/[:：]\s*$/, '').replace(/\s*\(\s*(?:free\s+)?energy$/i, '').slice(0, 120);
+  }
+  // the label of a value on the next line ("G(H ⏎ 2O)= ⏎ -2328.75") is not a name
+  if (/[=＝]$/.test(s)) return '';
+  // a line of methods and basis sets only is not a name
+  if (isMethod(s)) return '';
+  // the label of an energy whose value is on the next line, led by the method ("ωB97X-D free energy in solution ⏎ (au) -6209.47")
+  if (reEnergyWord.test(s) && /^(?:[ωw]B97\S*|B3LYP\S*|CAM-B3LYP\S*|M0[56]\S*|MN15\S*|PBE\S*|TPSS\S*|BP86\S*|r2SCAN\S*|MP2\S*|CCSD\S*|DLPNO\S*)\s/i.test(s)) return '';
+  // a correction to an energy ("G correction = 0.384430", "D3(0) correction= -0.00406571") is not a name
+  if (/^(?:(?:grimme(?:['’]s)?|D[234]\S*|dispersion|thermal|gibbs|free|energy|enthalpy|entropy|zero[- ]point|ZPE|[Δ∆]?[EGH]|BSSE|CP|counterpoise|solvation|solvent|to|the)\s+){1,6}corrections?\s*(?:\([^)]*\))?\s*[=:：]\s*[+\-−]?(?:\d+|\d*\.\d+)(?:[eEdD][+\-−]?\d+)?(?:\s*(?:hartrees?|a\.?u\.?|kcal\s*\/\s*mol|kj\s*\/\s*mol))?$/i.test(s)) return '';
+  // the unit of an energy and its value carried over to a line of their own ("ωB97X-D free energy in solution ⏎ (au) -6209.47")
+  if (/^\(\s*(?:au|a\.u\.|hartrees?|eh|kcal\s*\/\s*mol|kj\s*\/\s*mol|ev)\s*\)\s*[+\-−]?\d+(?:\.\d+)?$/i.test(s)) return '';
+  // a line with an energy value; a title that only names the energy ("... and electronic energy (E, au)") is kept whole
+  if (reEnergyWord.test(s) && (reEnergyNumber.test(s) || /[=:：]$/.test(s))) {
+    // (the name goes up to the symbol of the energy: "TS1 (SMD, solvent = DCM) E = −1889.74 Hartree" is TS1 (SMD, …))
+    let label = reEnergyValue.exec(s);
+    // (not in the row of an atom with the energy of the next column, nor in an elemental analysis, "C, 59.55; H: 5.48")
+    if (label && (/(?:\s[-−]?\d+\.\d{3,}){2}/.test(label[1]) || /\b(?:anal|calcd)\b/i.test(label[1]))) label = null;
+    let lead = label ? label[1].replace(/[\s,;:：、，]+$/, '') : s.split(/[:=：]|\s[-−]?\d+\.\d/)[0].trim();
+    const all = lead;
+    // "Ion, energy = -75.0": the energy label after the name is dropped
+    const tail = lastPart(lead);
+    if (!label && tail && tail[1] && reEnergyLead.test(tail[2])) lead = tail[1].trim();
+    // "M06/def2-TZVP/SMD(MeOH) single point energy: -3102.68": the label of the value with its method, not a name ("I Energy:
+    // -1234.5" names structure I)
+    // ("Conformer 1 (relative total energy: 0.0 kcal/mol)" is a name with its energy in parentheses)
+    if (/(?:energy|energies|enthalpy|entropy|correction|frequenc(?:y|ies)|ZPE|ZPVE)\s*(?:\([^)]*\))?$/i.test(lead) && (lead.match(/\(/g) || []).length <= (lead.match(/\)/g) || []).length && /\S\/\S/.test(lead)) return '';
+    // a name followed by its imaginary frequency in parentheses ("TS7b (-178.93 i cm-1)") is kept whole, as "TS7b (-178.93i cm-1)"
+    if (lead === s && /^[^\s(]+\s*\([^()]*\)$/.test(s) && !reEnergyLead.test(s)) return s.slice(0, 120);
+    // the words of the energy before its value ("TS1 SCF energy: -76.4", "Conformer 1 (relative total energy = 0)") are not of the name
+    // (a number of one to three digits before them is the one of a compound, "3 Energy = -76.4")
+    const bare = lead === all && lead !== s ? lead.replace(reEnergyTail, '') : lead, number = bare !== lead && /^\d{1,3}['′]?$/.test(bare), cut = bare !== lead && (number || /[A-Za-z]/.test(bare));
+    if (number) return bare;
+    if (cut) lead = bare;
+    // (before the words or the symbol of an energy the text is a name also when it begins with the letters of one, "syn-8 E = -76.4",
+    // "EtOH, G = ...", unless it is of another energy, "ZPE-corrected E = ...")
+    const energy = reEnergyLead.test(lead) && !/^(?:[EGHSU]|HF)\s+(?:isomer|conformer|enantiomer|form|configuration|molecule|dimer|state|structure|complex)\b/i.test(lead) &&
+      (!(label || cut) || reEnergyWordLead.test(lead) || reEnergyIndex.test(lead) || /\b(?:energy|energies|enthalp\w*|entropy|corrected|corrections?)\b/i.test(lead));
+    return (lead.length >= 2 || cut) && lead.length < s.length && !energy && /[A-Za-z぀-ヿ一-鿿]/.test(lead) ? lead : '';
+  }
+  return s.replace(/[:：]\s*$/, '').slice(0, 120);
+}
+
+// Charge and multiplicity written in a title line: "I12, charge 0, mult 2", "TS1 (charge = +1, multiplicity = 2)",
+// "電荷 0、多重度 2". Returns { charge, mult, rest } (rest: the line without them) or null.
+// the sign may follow the number ("charge 1-", "charge: 2−")
+// (a space may stand between the sign and the digits: "Charge = − 2")
+const reTitleCharge = /(?:\b(?:(?:total|net|overall|molecular)\s+)?charge|電荷)\s*[=:：]?\s*([+\-]?)\s?(\d{1,2})([+\-]?)(?![\d.])/i;
+const reTitleMult = /(?:\b(?:spin\s+)?mult(?:iplicity)?\.?|多重度)\s*[=:：]?\s*(\d{1,2})(?![\d.])/i;
+// "Spin = 1" next to a charge: not read as the multiplicity (it can mean the spin S), only left out of the name
+const reTitleSpin = /\bspin\s*[=:：]\s*\d{1,2}(?![\d.])/i;
+const reTitleMinus = new RegExp(`[${MINUS_CLASS}]`, 'g');
+// full-width characters and the minus signs of PDFs are read as in coordinate lines ("charge −1", "多重度 ２")
+export function chargeMultOf(raw) {
+  const text = raw.replace(/[！-～]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(reTitleMinus, '-');
+  const c = reTitleCharge.exec(text), m = reTitleMult.exec(text);
+  if (!c && !m) return null;
+  let mult = m ? parseInt(m[1], 10) : null;
+  if (mult === 0) return null;
+  // the state named next to a charge ("charge +2, doublet")
+  const w = !m && c && /\b(singlet|doublet|triplet|quartet|quintet)\b/i.exec(text);
+  if (w) mult = ['singlet', 'doublet', 'triplet', 'quartet', 'quintet'].indexOf(w[1].toLowerCase()) + 1;
+  const rest = text.replace(reTitleCharge, '').replace(reTitleMult, '').replace(reTitleSpin, '').replace(/\(\s*[,;、，]?\s*\)|\[\s*[,;、，]?\s*\]/g, '')
+    .replace(/(?<![\s,;、，])[\s,;、，]*[,;、，]\s*$/, '').replace(/^\s*[,;、，]\s*/, '').replace(/\s*[,;、，]\s*(?=[,;、，])/g, '')
+    // ("TS1 | multiplicity 3 (UKS)")
+    .replace(/\s*\|\s*(?=\(|\||$)/g, ' ').trim();
+  // a sign on both sides ("charge -1-") is not read
+  if (c && c[1] && c[3]) return null;
+  const charge = c ? parseInt(c[2], 10) * ((c[1] || c[3]) === '-' ? -1 : 1) : null;
+  return { charge, mult, rest };
+}
+
+// A line that starts a file in the box: "=== name.ext ===" (written by the page when files are opened).
+export const reFileLine = /^=== (.+) ===\s*$/;
+
+// A whole structure copied into one line ("CPb-Li C x y z C x y z ... S11 H x y z ...", as some PDF viewers copy a page
+// without line breaks): ten or more "symbol x y z" groups on a line, with only a name before them and page numbers between
+// them, are put on lines of their own before reading. The lines read are numbered as in the input.
+// (a coordinate may be written as "0", for an atom on an axis; other integers are taken as text, such as "3" in a
+// table of NMR shifts after the coordinates)
+export const reHeadWord = /^(?:[XYZ]|\(?(?:[\u00C5\u212B]|A|angstroms?|bohrs?|a\.?u\.?)\)?|atomic|atoms?|names?|symbols?|elements?|coordinates?|cartesian|center|centre|number|no\.?|type|labels?)$/i;
+const reTitleI = new RegExp(RUN_TITLE, 'i');
+export const isBreakText = x => {
+  const s = x.trim(); if (!s) return true;
+  if (rePageJunk.test(s) || reRunTitle.test(s) || reRunTitlePage.test(s) || reDownloaded.test(s) || /\bfor\s+peer\s+review\s+\d{1,4}\s+of\s+\d{1,4}$/i.test(s)) return true;
+  const k = s.search(reTitleI); return k > 0 && /^S?\d{1,4}$|\bon\s.*\d{4}(?:\s*S?\d{1,4})?$/.test(s.slice(0, k).trim()) && reRunTitleTail.test(s.slice(k));
+};
+const reRunTitleTail = new RegExp(`^${RUN_TITLE}(?:\\s*S?\\d{1,4})?$`, 'i');

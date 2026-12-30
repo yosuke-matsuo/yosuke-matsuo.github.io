@@ -14,7 +14,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 // the folder that holds coord3d/: the website repository (two levels up) or a release copy (one level up)
 const root = (() => { let d = path.dirname(fileURLToPath(import.meta.url)); for (let i = 0; i < 3; i++, d = path.dirname(d)) if (fs.existsSync(path.join(d, 'coord3d', 'parse.js'))) return d; throw Error('coord3d/ not found'); })();
 const load = f => import(pathToFileURL(path.join(root, ...f.split('/'))).href);
-const { parseCoordinates, cleanLine, elementOf, readAtom, plainTitle } = await load('coord3d/parse.js');
+const { parseCoordinates } = await load('coord3d/parse.js');
+const { cleanLine, elementOf, readAtom } = await load('coord3d/tokens.js');
+const { plainTitle } = await load('coord3d/titles.js');
 const { analyze, formulaText, molecularWeight, findBonds, spinPossible, summarizeFixes, lineRanges, distance, angle, dihedral, mirrorImage, superpose, FIX_ORDER } = await load('coord3d/analyze.js');
 const { toXyz, toXyzAll, toGjf, toOrca, toCsv, toPdb, toMol, toSdf, toMol2, fileName, gaussianUnits } = await load('coord3d/export.js');
 const { perceiveBondOrders, checkInputBonds } = await load('coord3d/bondorder.js');
