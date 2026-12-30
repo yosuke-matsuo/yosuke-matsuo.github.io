@@ -4448,8 +4448,9 @@ test('the name of a structure among the results printed with it, whatever the qu
   assert.deepEqual(names(`4 ENERGY= -118.7393\n${rows.join('\n')}`), [['4', 11]]);
   // no name at all
   for (const alone of ['Symmetry C5v', 'E0 = -118.7393', 'Atomic Symbol x y z', '-118.7393 -118.6352', '+']) assert.deepEqual(names(`${alone}\n${rows.join('\n')}`), [['', 11]], alone);
+  for (const text of ['TS2, 1 imaginary frequency', 'TS2 one imaginary frequency', 'TS2, 0.0 kcal/mol']) assert.deepEqual(names(`${text}\n${rows.join('\n')}`), [['TS2', 11]], text);
   // names that look like a quantity or a unit
-  for (const name of ['H-shift TS', 'E-isomer', 'Au complex', 'G1', 'S0 minimum', 'Symmetric dimer']) assert.deepEqual(names(`${name}\n${rows.join('\n')}`), [[name, 11]], name);
+  for (const name of ['H-shift TS', 'E-isomer', 'Au complex', 'G1', 'S0 minimum', 'Symmetric dimer', 'Lowest-energy conformer of 3', 'ZPE-corrected structure 3', 'Energy minimum 3']) assert.deepEqual(names(`${name}\n${rows.join('\n')}`), [[name, 11]], name);
 });
 
 test('the first row of atoms on the line of the name is no part of the name', () => {

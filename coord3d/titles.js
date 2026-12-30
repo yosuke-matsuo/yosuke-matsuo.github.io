@@ -178,7 +178,7 @@ const QUANTITY_WORDS = String.raw`(?:(?:avg\.?|average|mean|sum|of|and|the|total
 const QUANTITY_SYMBOL = String.raw`(?:[Δδ∆]{0,2}(?:[EGH]|[RU]?O?HF|SCF|SP|EZP(?:\s+E)?|ZPV?E)[‡≠°]?(?:_?(?:0|298(?:\.15)?|\d{3}K?|ZPV?E|SCF|SFC|DFT|HF|MP2|tot(?:al)?|el(?:ec)?|corr|rel|solv?(?:ent)?|sol|gas|aq|sp|int|bind))?[‡≠°]?(?:\s+(?:(?:in\s+)?(?:solv(?:ent)?|soln?|solution|gas)|aq|tot(?:al)?|corr))?|[ν\u03BD]_?(?:min|max|imag?|i|1)?)`;
 const reQuantity = new RegExp(`(?:(?<![^\\s,;(|])|(?=sum\\s+of\\s+electronic\\s))(?:(${QUANTITY_WORDS})|(${QUANTITY_SYMBOL}))\\s*(?:(?:[(\\[][^()\\[\\]]{1,40}(?:\\([^()]*\\)[^()]*)?[)\\]]\\s*){0,2}(?:\\s+at\\s+\\S+\\s+K)?\\s*[=:：]|[(\\[](?:in\\s+)?${ENERGY_UNIT}[^()]{0,12}[)\\]])\\s*(${NUMBER})\\s*(${ENERGY_UNIT})?`, 'giu');
 // (results that have words or no "=": the symmetry, "Symmetry C5v", the share of a conformer, "Population (%) 31.4", "Imag. Freq. 0")
-const reState = /(?<![^\s,;(|])(?:(?:(?:molecular|electronic)\s+)?symmetry|point\s+group)\s*[:=]?\s*(?:$|(?:C[1-9]?[vhsi]?|[DS]\d{1,2}[hd]?|[TOI][dh]?|[CD](?:∞|inf)[vh])(?![\w-]))|(?<![^\s,;(|])(?:boltzmann\s+)?(?:populations?|distribution|weight)\s*(?:\(\s*%\s*\)\s*$|(?:\(\s*%\s*\)|%)?\s*[=:：]?\s*\d+(?:\.\d+)?)|(?<![^\s,;(|])(?:the\s+)?(?:num(?:ber|\.)?\s+of\s+(?:the\s+)?)?(?:(?:no|one|two|three|\d+)\s+)?(?:imag(?:inary|\.)|lowest)\s+freq(?:uenc(?:y|ies)|s?\.)?\s+(?:was\s+|is\s+|were\s+|are\s+)?[-−]?\d|(?<=^|\s)[-−]\s?\d{2,}\.\d{4,}(?=\s|$)/iu;
+const reState = /(?<![^\s,;(|])(?:(?:(?:molecular|electronic)\s+)?symmetry|point\s+group)\s*[:=]?\s*(?:$|(?:C[1-9]?[vhsi]?|[DS]\d{1,2}[hd]?|[TOI][dh]?|[CD](?:∞|inf)[vh])(?![\w-]))|(?<![^\s,;(|])(?:boltzmann\s+)?(?:populations?|distribution|weight)\s*(?:\(\s*%\s*\)\s*$|(?:\(\s*%\s*\)|%)?\s*[=:：]?\s*\d+(?:\.\d+)?)|(?<![^\s,;(|])(?:the\s+)?(?:num(?:ber|\.)?\s+of\s+(?:the\s+)?)?(?:(?:no|one|two|three|\d+)\s+)?(?:imag(?:inary|\.)|lowest)\s+freq(?:uenc(?:y|ies)|s?\.)?\s+(?:was\s+|is\s+|were\s+|are\s+)?[-−]?\d|(?<![^\s,;(|])(?:no|one|two|three|\d)\s+imag(?:inary|\.)\s+(?:freq\w*|modes?)|(?<=^|\s)[-−]\s?\d{2,}\.\d{4,}(?=\s|$)/iu;
 // (a row of a table of results, its value on the line or on the next: "Electronic Energy, BS1 (a.u.) -118.739", "Imaginary frequencies (cm-1) None")
 const reResultRow = new RegExp(`^(?:${QUANTITY_WORDS})(?:,\\s*\\S{1,12})?\\s*(?:\\([^()]*\\))?\\s*(?:none|${NUMBER})?$`, 'i');
 // where the first result of a line starts, or -1
@@ -208,16 +208,19 @@ export const isResult = raw => {
   // (also the words of an energy only, alone or before its value: "Avg. Energy: -920.05 au")
   return reNoName.test(s) || isValues(s) || isHeadWords(s) || resultAt(s) === 0 || reResultRow.test(s) || /^property\s+value$/i.test(s) || (reResultGoesOn.test(s) && !/^Au\b/.test(s)) || (s.length < 200 && /energ|enthalp|entrop|zpv?e/i.test(s) && s.split(/[:=：]|\s[-−]?\d+\.\d/)[0].trim().replace(reEnergyTail, '') === '');
 };
+const reNamedThing = /^(?!.*(?:[=:：]|\d\.\d))(?=.*\b(?:conformer|isomer|minimum|structure|geometry|complex|dimer)\b)\s*(?:\S+\s+){0,5}\(?\d{1,3}[a-z]?['′]?\)?\s*$/i;
 // the name of a structure in a line over its rows; a line of a result is none, but it is a heading (the rows under it are
 // those of a new structure)
 export function nameOf(raw) {
   const line = beforeRows(plainLine(raw));
   if (isResult(line)) return '';
   const name = titleOf(line), at = name ? resultAt(name) : -1;
+  // (a name that has a word of energies, "Lowest-energy conformer of 3", "ZPE-corrected structure 3")
+  if (!name && reNamedThing.test(line)) return line.trim();
   if (at === 0) return '';
   // (the name of a line of results, without the symbol of an energy left before them, "Conformer 2 E ΔE = 1.20")
   const cut = at > 0 ? name.slice(0, at).replace(/[\s,;:(|]+$/, '').replace(/^[-−Δ∆δ]/.test(name.slice(at)) ? /\s+[EGH]$/ : /$^/, '') : name;
-  return at > 0 && /[=＝]/.test(cut) ? name : cut;
+  return (at > 0 && /[=＝]/.test(cut) ? name : cut).replace(/[\s,;]+$/, '');
 }
 export const isHeading = raw => titleOf(raw) !== '';
 // The text before and after the last of , ; ( in a text, without the spaces around it: what
