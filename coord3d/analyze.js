@@ -406,7 +406,7 @@ export function analyze(structure) {
   const bonded = new Set(), join = list => { for (const [i, j] of list) { bonded.add(i); bonded.add(j); } }, alone = () => atoms.map((a, i) => i).filter(i => !bonded.has(i));
   join([...bonds, ...contacts, ...close]);
   if (atoms.length > 2 && !close.length && bonded.size < atoms.length) { const partial = partialBonds(atoms, bonds, alone()); join(partial); contacts.push(...partial); contacts.sort((p, q) => p[0] - q[0] || p[1] - q[1]); }
-  if (!close.length) { const moving = movingH(atoms, bonds, contacts); if (moving.length) { contacts.push(...moving); contacts.sort((p, q) => p[0] - q[0] || p[1] - q[1]); } }
+  if (!close.length) { const moving = movingH(atoms, bonds, contacts); if (moving.length) { join(moving); contacts.push(...moving); contacts.sort((p, q) => p[0] - q[0] || p[1] - q[1]); } }
   const isolated = atoms.length > 1 ? alone() : [];
   return {
     composition: composition(atoms), formula: formulaText(atoms), weight: molecularWeight(atoms), bonds, contacts, close, isolated,
