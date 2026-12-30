@@ -1,6 +1,6 @@
 // The name of a structure from the lines above its rows.
 import { elementOf, reEnergyWord, reDownloaded } from './tokens.js?v=20261230-4';
-import { reRunTitle, headWordsOnly, reGeneralHead, reXYZHeads, reColumnHead, reEnergyWordLead, reOtherTable, reEnergyHead, unitOnly, fromSymbolFont, reReference, isResult, nameOf, chargeMultOf } from './titles.js?v=20261230-4';
+import { reRunTitle, headWordsOnly, reGeneralHead, reXYZHeads, reColumnHead, energyWordLed, reOtherTable, reEnergyHead, unitOnly, fromSymbolFont, reReference, isResult, nameOf, chargeMultOf } from './titles.js?v=20261230-4';
 
 // nameFinder(ctx, ...) gives the function used for each run of rows: it takes what is known of the rows (their number, charge and
 // multiplicity) and returns it with the name; a number, a charge or a multiplicity that belongs to the name changes there.
@@ -56,8 +56,8 @@ export function nameFinder(ctx, { runs, structures, gapOf, numberOf, numbered, s
       for (const d of [-1, 1]) for (let j = nextText(k, d); n < 8 && j >= 0 && j < N && /^\S$/.test(textAt(j)); j = nextText(j, d)) { n++; small ||= /[a-z]/.test(textAt(j)); }
       if (n >= 5 && small) return true;
     }
-    // (B and D, and C after B, are more likely the names of structures A, B, C, D)
-    if (t === 'B' || t === 'D' || (t === 'C' && structures.some(x => x.name === 'B'))) return false;
+    // (B, D, I and V, and C after B, are more likely the names of structures A, B, C, D or I, II, ... V)
+    if (/^[BDIV]$/.test(t) || (t === 'C' && structures.some(x => x.name === 'B'))) return false;
     return !!elementOf(t) && /^[A-Z][a-z]?$/.test(t) && [above, below].some(x => (x.length <= 2 && elementOf(x)) || /^[-−+]?\s?\d{1,2}\.\d{3,}(?:\s+[-−+]?\s?\d{1,2}\.\d{3,}){0,2}$/.test(x));
   };
   return ({ first, r, start, prevEnd, countLine, chargeLine, orca, declared, charge, mult }) => {
@@ -162,7 +162,7 @@ export function nameFinder(ctx, { runs, structures, gapOf, numberOf, numbered, s
         const whole = wholeName(name, k, prevEnd);
         // (the end of a sentence whose start is not joined to it, "shifts of the nitrogen of the ring.": the text above has no name)
         tail = whole === name && /^[a-z]{2,}\s(?:\S+\s+){2,}\S*[a-z)]\.$/.test(name);
-        name = tail || (whole !== name && reEnergyWordLead.test(whole)) ? '' : whole;
+        name = tail || (whole !== name && energyWordLed(whole)) ? '' : whole;
       }
       // (a sign, a bracket or a rule alone that nothing above belongs to)
       if (!/[\p{L}\d]/u.test(name)) name = '';

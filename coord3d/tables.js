@@ -175,10 +175,13 @@ export function joinCutDigits(ctx) {
   for (let i = 0; i < N; i++) {
     const t = tokens[i], n = t.length;
     if (n < 5 || n > 7) continue;
-    const at = t.findIndex((x, k) => k > 0 && k + 1 < n && places(x) && /^\d{1,7}$/.test(t[k + 1]));
-    if (at < 0 || t.filter(places).length !== 3) continue;
-    const d = places(t[at]) + t[at + 1].length;
-    if (d < 4 || t.some((x, k) => k !== at && places(x) && places(x) !== d)) continue;
+    // (also a value cut at its point, "2. 4932" or "1 .7787": then the two pieces together are the third value with decimals)
+    const cutAt = k => /^[+-]?\d+\.$/.test(t[k]) ? /^\d{3,10}$/.test(t[k + 1]) : /^[+-]?\d{1,3}$/.test(t[k]) && /^\.\d{3,10}$/.test(t[k + 1]);
+    let at = t.findIndex((x, k) => k > 0 && k + 1 < n && places(x) && /^\d{1,7}$/.test(t[k + 1]));
+    const whole = at >= 0 && t.filter(places).length === 3;
+    if (!whole) { at = t.findIndex((x, k) => k > 0 && k + 1 < n && cutAt(k)); if (at < 0 || t.filter((x, k) => places(x) && k !== at + 1).length !== 2) continue; }
+    const d = places(t[at] + t[at + 1]);
+    if (d < 4 && !(d === 3 && !whole) || t.some((x, k) => k !== at && k !== at + 1 && places(x) && places(x) !== d)) continue;
     const row = [...t.slice(0, at), t[at] + t[at + 1], ...t.slice(at + 2)];
     // (the same columns: a number of the atom in this row and in the others)
     const lead = r => r.findIndex(places), a = readAtom(row);

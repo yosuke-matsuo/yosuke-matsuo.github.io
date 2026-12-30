@@ -198,8 +198,21 @@ export function regroupColumnCopies(structures, notices, fixes, sidesOf = () => 
       // (not when every row is there twice: two copies of one structure)
       if (twice.size < once.length && piecesOf(once) === 1) continue;
     }
+    // rows joined over lines that were passed over (a page break, or a number and a running title taken for one): when the rows
+    // before and after that place are each one molecule with no atoms on top of each other and no bond too short, they are two
+    // structures and are cut there; the cut by the bonds alone may give an atom of the first to the second
+    const gapCut = rows => {
+      const gaps = []; for (let k = 1; k < rows.length; k++) if (rows[k].line - rows[k - 1].line > 1) gaps.push(k);
+      if (gaps.length !== 1) return null;
+      const g = gaps[0], whole = part => {
+        if (part.length < 2 || piecesOf(part) !== 1) return false;
+        const f = findBonds(part);
+        return !f.close.length && !f.bonds.some(([p, q]) => Math.hypot(part[p].x - part[q].x, part[p].y - part[q].y, part[p].zc - part[q].zc) < 0.7 * (covalentRadius(part[p].z) + covalentRadius(part[q].z)));
+      };
+      return whole(rows.slice(0, g)) && whole(rows.slice(g)) ? k => (k < g ? 0 : 1) : null;
+    };
     const cutOf = rows => {
-      const one = bestColumnCut(rows, 1, overlap);
+      const one = gapCut(rows) || bestColumnCut(rows, 1, overlap);
       if (one || !overlap) return one;
       const two = bestColumnCut(rows, 2, true), atomsOf = c => rows.filter((a, k) => two(k) === c).map(a => a.z).sort((x, y) => x - y).join();
       return two && atomsOf(0) === atomsOf(1) ? two : null;
