@@ -1,6 +1,6 @@
 // Composition, molecular weight, bonds from distances, and checks of a structure read by parse.js.
-import { SYMBOLS, covalentRadius, BOND_TOLERANCE, BOHR } from './elements.js?v=20261230-3';
-import { ATOMIC_WEIGHTS } from './atomic-weights.js?v=20261230-3';
+import { SYMBOLS, covalentRadius, BOND_TOLERANCE, BOHR } from './elements.js?v=20261230-4';
+import { ATOMIC_WEIGHTS } from './atomic-weights.js?v=20261230-4';
 
 const ROUNDING = 1e-6; // angstrom: a distance at the limit is the same wherever the molecule is placed
 export const CLOSE_LIMIT = 0.5; // angstrom: two atoms closer than this are reported
@@ -179,6 +179,8 @@ const ratioOf = (atoms, i, j) => distance(atoms[i], atoms[j]) / (covalentRadius(
 //   (Ir...H 1.8 to 2.0 A, C-H 1.12 A). The H of a hydride or of B-H-M is bonded, and so is an H on its way between two atoms.
 //   A C-H bond in contact with a metal is longer, 1.16 to 1.20 A (up to AGOSTIC x the sum; a C-H that breaks is longer than 1.23 A).
 const WEAK_METALS = 1.1, NORMAL = 1.08, AGOSTIC = 1.13;
+// (whether a C-H bond near a metal is kept: one test, with the rounding of the distances, for both places that ask)
+const keepsCH = (atoms, i, j) => distance(atoms[i], atoms[j]) <= AGOSTIC * (covalentRadius(6) + covalentRadius(1)) + ROUNDING;
 function atMetals(atoms, bonds) {
   const metal = i => !NONMETALS.has(atoms[i].z);
   if (!atoms.some((a, i) => metal(i) || RING_METALS.has(a.z)) && !bonds.some(([i, j]) => P_BLOCK.has(atoms[i].z) && P_BLOCK.has(atoms[j].z))) return { bonds, weak: [] };
@@ -188,7 +190,7 @@ function atMetals(atoms, bonds) {
   const kept = bonds.filter(p => {
     if (drop.has(p)) return false;
     const [i, j] = p, m = metal(i) ? i : metal(j) ? j : -1, x = m === i ? j : i;
-    if (m < 0 || (metal(x) ? P_BLOCK.has(atoms[i].z) || P_BLOCK.has(atoms[j].z) || ratio(i, j) <= WEAK_METALS + ROUNDING : atoms[x].z !== 1 || ratio(i, j) <= 1 || ![...near[x]].some(k => !metal(k) && atoms[k].z !== 1 && atoms[k].z !== 5 && ratio(k, x) <= (atoms[k].z === 6 ? AGOSTIC : NORMAL)))) return true;
+    if (m < 0 || (metal(x) ? P_BLOCK.has(atoms[i].z) || P_BLOCK.has(atoms[j].z) || ratio(i, j) <= WEAK_METALS + ROUNDING : atoms[x].z !== 1 || ratio(i, j) <= 1 || ![...near[x]].some(k => !metal(k) && atoms[k].z !== 1 && atoms[k].z !== 5 && (atoms[k].z === 6 ? keepsCH(atoms, k, x) : ratio(k, x) <= NORMAL)))) return true;
     weak.push(p); return false;
   });
   return { bonds: kept, weak };
@@ -224,7 +226,7 @@ function saturatedAtoms({ atoms, bonds, near, ratio, metal }) {
   return bonds.filter(([i, j]) => {
     if (metal(i) === metal(j)) return false;
     const [m, e] = metal(i) ? [i, j] : [j, i], z = atoms[e].z; if (!SATURATED.has(z)) return false;
-    const around = [...near[e]].filter(k => !metal(k) && !(z === 5 && atoms[k].z === 5) && ratio(k, e) <= (z === 6 && atoms[k].z === 1 && near[k].has(m) && ratio(k, m) > 1 ? AGOSTIC : SATURATED_LIMIT)); if (around.length < 4) return false;
+    const around = [...near[e]].filter(k => !metal(k) && !(z === 5 && atoms[k].z === 5) && (z === 6 && atoms[k].z === 1 && near[k].has(m) && ratio(k, m) > 1 ? keepsCH(atoms, k, e) : ratio(k, e) <= SATURATED_LIMIT)); if (around.length < 4) return false;
     if (z === 5 && around.filter(k => atoms[k].z === 1 && near[k].has(m)).length >= 2) return true;
     const r = ratio(m, e), via = z === 6 ? 0 : Math.min(...around.filter(k => atoms[k].z !== 1 && near[k].has(m)).map(k => ratio(k, m)));
     return r > SATURATED_LIMIT ? via <= SATURATED_LIMIT : r > 1 && z !== 6 && via < r - BEHIND_MARGIN;
@@ -263,9 +265,11 @@ function ringsUnder({ atoms, near, ratio }) {
     const around = [];
     for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) for (let z = -1; z <= 1; z++) for (const k of cells.get(key(at(a.x) + x, at(a.y) + y, at(a.zc) + z)) || []) if (ratio(m, k) <= RING_LIMIT) around.push(k);
     const under = new Set(around.sort((p, q) => p - q)); if (under.size < 5 || under.size > 40) return;
+    // (the atoms bonded to the metal are left out: another ring of the same metal may have dashed lines)
+    for (const k of near[m]) under.delete(k);
     const inRing = new Set(), next = k => [...near[k]].filter(q => under.has(q));
     for (const p of under) for (const q of next(p)) for (const r of next(q)) if (r !== p) for (const s of next(r)) if (s !== p && s !== q) for (const u of next(s)) if (u !== q && u !== r && near[u].has(p) && u !== p) for (const k of [p, q, r, s, u]) inRing.add(k);
-    if (![...inRing].some(k => near[m].has(k))) for (const k of inRing) found.push(m < k ? [m, k] : [k, m]);
+    for (const k of inRing) found.push(m < k ? [m, k] : [k, m]);
   });
   return found;
 }
@@ -394,9 +398,10 @@ function movingH(atoms, bonds, contacts) {
   const held = new Set(contacts.flat());
   for (const [h, [m, ...more]] of on) {
     if (more.length || atoms[m].z === 1 || NONMETALS.has(atoms[m].z) || held.has(h) || ratioOf(atoms, h, m) <= MOVING_LEAST) continue;
-    let best = -1, least = MOVING_LIMIT;
-    atoms.forEach((a, j) => { if (j === h || a.z === 1 || !NONMETALS.has(a.z)) return; const r = ratioOf(atoms, h, j); if (r <= least) { least = r; best = j; } });
-    if (best >= 0) found.push(h < best ? [h, best] : [best, h]);
+    // (the nearest one; two at the same distance are both given, so that the lines do not depend on the order of the atoms)
+    const near = []; atoms.forEach((a, j) => { if (j === h || a.z === 1 || !NONMETALS.has(a.z)) return; const r = ratioOf(atoms, h, j); if (r <= MOVING_LIMIT) near.push([r, j]); });
+    const least = Math.min(...near.map(x => x[0])) + ROUNDING;
+    for (const [r, j] of near) if (r <= least) found.push(h < j ? [h, j] : [j, h]);
   }
   return found;
 }

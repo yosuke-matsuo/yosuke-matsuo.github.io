@@ -5,7 +5,7 @@
 //
 // Result: { format, structures: [{ name, rows: [{ z, sym, x, y, zc, label, line }], unit, charge, mult, from, to }],
 //           fixes, unread, notices }. Coordinates are in the unit of the file ('angstrom' or 'bohr').
-import { SYMBOLS, Z_OF } from './elements.js?v=20261230-3';
+import { SYMBOLS, Z_OF } from './elements.js?v=20261230-4';
 
 const DUMMY = new Set(['X', 'Xx', 'Du', 'Lp', 'Q', 'A', 'L', 'R', 'Bq', 'Tv', 'Any', 'Het', 'Hev', 'Hal']);
 const cap = s => s[0].toUpperCase() + s.slice(1).toLowerCase();
@@ -322,14 +322,15 @@ function readPdb(lines) {
     const L = lines[i];
     // (records copied from a PDF one structure after another, without END: a HEADER after atoms, or the serial number 1 again after
     // a line that is no record, starts the next one)
-    if (/^HEADER\s*$/.test(L) && B.current && !fresh) { fresh = true; title = ''; }
+    if (/^HEADER(?:\s|$)/.test(L) && B.current) { fresh = true; title = ''; model = null; }
     const text = L.trim();
     if (text && !/^(?:[A-Z]{3,6}\d?\b|TER\b)/.test(text) && (/[A-Za-z]{2}/.test(text) || /^[A-Z]\d*:$/.test(text)) && !/\d\.\d/.test(text)) between = text;
     if (/^HETATM|^ATOM/.test(L) && between && B.current && !fresh && /^(?:HETATM|ATOM)\s+1\s/.test(L)) { fresh = true; title = ''; }
     if (/^HETATM|^ATOM/.test(L)) { if (fresh && !title && /^.{2,80}$/.test(between)) title = between.replace(/\s*:$/, ''); between = ''; }
     if (/^(?:COMPND|TITLE |HEADER)/.test(L) && !title) { const s = (/^HEADER/.test(L) ? L.slice(10, 50) : L.slice(10)).trim(); if (s && !/^UNNAMED$/i.test(s)) title = s; continue; }
     if (/^MODEL\b/.test(L)) { model = L.slice(5).trim(); fresh = true; continue; }
-    if (/^(?:ENDMDL|END)\b/.test(L)) { fresh = true; continue; }
+    if (/^ENDMDL\b/.test(L)) { fresh = true; model = null; continue; }
+    if (/^END\b/.test(L)) { fresh = true; title = ''; model = null; between = ''; continue; }
     if (!rePdbAtom.test(L)) continue;
     if (fresh || !B.current) { flushAmbiguous(); setCharge(); B.open([title, model ? `MODEL ${model}` : ''].filter(Boolean).join(' '), i + 1); fresh = false; keepAlt = new Map(); }
     const het = /^HETATM/.test(L);
@@ -609,7 +610,9 @@ function readMolden(lines) {
     const unit = /angs/i.test(m[1]) ? 'angstrom' : /\bau\b|a\.u|bohr/i.test(m[1]) ? 'bohr' : null, s = B.open('', i + 1, unit ?? 'bohr'); if (!unit) s.noUnit = true;
     for (let j = i + 1; j < N && !/^\s*\[/.test(lines[j]); j++) {
       const t = lines[j].trim().split(/\s+/); if (t.length < 6) continue;
-      const z = parseInt(t[2], 10), named = labelEl(t[0]);
+      const z = parseInt(t[2], 10), symbol = /^[A-Z]{2}$/.test(t[0]) ? (Z_OF[cap(t[0])] ? { z: Z_OF[cap(t[0])], sym: cap(t[0]) } : null) : null;
+      // (a symbol in capitals, "SE 1 6", is that element when the charge left agrees with it: not S)
+      const named = symbol && ECP_CORES.has(symbol.z - z) ? symbol : labelEl(t[0]);
       // with an effective core potential some programs (PySCF) write the charge left after the core electrons in place of
       // the atomic number ("Au 1 19", "Cl 2 7"): the label is the element when it differs by the size of a core
       const core = z >= 1 && named && !named.isotope && ECP_CORES.has(named.z - z);
@@ -765,6 +768,6 @@ export function readFormat(lines, part = false) {
   // structures drawn in two dimensions (all z = 0) are common in MOL and CML files
   if (kind === 'mol' || kind === 'cml') out.structures.forEach((s, i) => { if (s.rows.length >= 3 && s.rows.every(a => a.zc === 0)) out.notices.push({ kind: 'flat', structure: i }); });
   // fractional coordinates without a cell are not passed on to be read as Cartesian coordinates
-  // nor are Chemical JSON and CML with atoms that could not be read
-  return out.structures.length || out.notices.some(n => n.kind === 'cifNoCell') || ((kind === 'cjson' || kind === 'cml') && out.unread.length) ? out : null;
+  // nor are a fractional gen block without its lattice or Chemical JSON and CML with unreadable atoms
+  return out.structures.length || out.notices.some(n => n.kind === 'cifNoCell') || ((kind === 'cjson' || kind === 'cml' || kind === 'gen') && out.unread.length) ? out : null;
 }

@@ -39,6 +39,7 @@
 
 ## HRMS Calc（hrms-calc/）
 - ブラウザー内で完結する静的ツール。入力内容を外部に送信する処理を加えない。「計算はすべてブラウザー内で行い、入力した内容はどこにも送信しません。」をページ内（ツールの下、計算方法の前）に残す。
+- 構造の名前の規則は、見つかった書き方を 1 つずつ加えず、titles.js の量の名前・単位・状態の表（QUANTITY_WORDS、ENERGY_UNIT など）に加える。新しい規則は、同じ役割の規則をまとめられないかを先に確かめる。
 - 文字列は text.js の strings（ja と en の両方）。日本語版 hrms-calc/index.html と英語版 hrms-calc/en/index.html は、`node _dev/build_hrms_en.mjs` で文字列を HTML に書き込んで作る（英語版は手で編集しない）。index.html か text.js を変更したら実行する（テストで一致を確認）。言語ボタンはもう一方のページへ移り、「#」以降の入力値も引き継ぐ。?lang= の古いリンクも対応するページへ移す。
 - hrms-calc のファイルを変更したら、読み込み先に付けている版番号（?v=日付-番号）を全ファイルで同じ新しい値に更新する（古いファイルがブラウザーに残って新旧が混ざるのを防ぐ。テストで確認）。
 - JS（core.js・si.js・app.js・worker.js・text.js など）は、不具合や分かりにくさを確かめたうえで、適切な修正なら直してよい。直したら、再現した入力をテストに加える。
@@ -51,7 +52,7 @@
 
 ## Coord3D（coord3d/）
 - 論文の SI などからコピーした直交座標を貼り付けて、3D 表示・保存するブラウザー内のツール。貼り付けた内容・開いたファイルを外部に送信する処理、外部のホストから読み込むスクリプト・画像を加えない。「処理はすべてブラウザー内で行い、貼り付けた内容や開いたファイルはどこにも送信しません。」をページ内に残す。
-- 読み取りは parse.js（行ごとの読み取り）と formats.js（MOL・SDF・MOL2・PDB・CIF・CML・cube・fchk・Molden などの形式ごとの読み取り）。どちらもページに依存しない関数。確認は analyze.js、結合次数の推定は bondorder.js、書き出しは export.js、元素の配色と PNG の解像度の記録は figure.js、画面は app.js。読み取りを変えたら、合成した試料と期待値の組を _dev/tests/coord3d.test.mjs に加える。実際の論文の SI の文はリポジトリに入れない。
+- 読み取りは parse.js（行ごとの読み取り。処理は段階ごとに tokens.js 数と元素記号、titles.js 見出しと名前の文法、pieces.js 分子としてのまとまり、runon.js 改行のない文、blocks.js 離れてコピーされた列、tables.js 横に並んだ表、structures.js 構造の区切り、names.js 構造の名前に分ける）と formats.js（MOL・SDF・MOL2・PDB・CIF・CML・cube・fchk・Molden などの形式ごとの読み取り）。どちらもページに依存しない関数。確認は analyze.js、結合次数の推定は bondorder.js、書き出しは export.js、元素の配色と PNG の解像度の記録は figure.js、画面は app.js。読み取りを変えたら、合成した試料と期待値の組を _dev/tests/coord3d.test.mjs に加える。実際の論文の SI の文はリポジトリに入れない。
 - 文字列は text.js の strings（ja と en の両方）。coord3d/index.html と coord3d/en/index.html は `node _dev/build_coord3d_en.mjs` で作る（英語版は手で編集しない）。
 - coord3d のファイルを変更したら、版番号（?v=日付-番号）を全ファイルで同じ新しい値にする（テストで確認）。
 - 3Dmol.js は coord3d/vendor/ に同梱した版を使い、CDN から読まない。更新するときは _dev/coord3d-notes.txt の確認をやり直す。

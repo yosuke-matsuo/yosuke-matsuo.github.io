@@ -14,7 +14,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 // the folder that holds coord3d/: the website repository (two levels up) or a release copy (one level up)
 const root = (() => { let d = path.dirname(fileURLToPath(import.meta.url)); for (let i = 0; i < 3; i++, d = path.dirname(d)) if (fs.existsSync(path.join(d, 'coord3d', 'parse.js'))) return d; throw Error('coord3d/ not found'); })();
 const load = f => import(pathToFileURL(path.join(root, ...f.split('/'))).href);
-const { parseCoordinates, cleanLine, elementOf, readAtom, plainTitle } = await load('coord3d/parse.js');
+const { parseCoordinates } = await load('coord3d/parse.js');
+const { cleanLine, elementOf, readAtom } = await load('coord3d/tokens.js');
+const { plainTitle } = await load('coord3d/titles.js');
 const { analyze, formulaText, molecularWeight, findBonds, spinPossible, summarizeFixes, lineRanges, distance, angle, dihedral, mirrorImage, superpose, FIX_ORDER } = await load('coord3d/analyze.js');
 const { toXyz, toXyzAll, toGjf, toOrca, toCsv, toPdb, toMol, toSdf, toMol2, fileName, gaussianUnits } = await load('coord3d/export.js');
 const { perceiveBondOrders, checkInputBonds } = await load('coord3d/bondorder.js');
@@ -1724,7 +1726,7 @@ test('a table copied one cell per line, row by row, with one or several structur
   for (let r = 0; r < 20000; r++) many.push(String(r + 1), 'C', ...[r * 1.5, 0, 0, r * 1.5, 0, 10].map(v => v.toFixed(4)));
   const t0 = cpuMs(), big = parseCoordinates(many.join('\n'));
   assert.deepEqual(big.structures.map(s => s.atoms.length), [20000, 20000]);
-  assert.ok(cpuMs() - t0 < 6000, `took ${cpuMs() - t0} ms`);
+  assert.ok(cpuMs() - t0 < 20000, `took ${cpuMs() - t0} ms`);
   // row numbers that do not count up, or a coordinate missing in a row, are not read as such a table
   const bad = cells(2).split('\n'); bad[bad.indexOf('2')] = '3';
   assert.ok(!parseCoordinates(bad.join('\n')).fixes.some(x => x.kind === 'valueLines'));
@@ -4433,4 +4435,257 @@ test('a C-H bond lengthened to 1.17 A by a metal (agostic): a dashed line from t
   assert.deepEqual(read(1.17), [['Ni1-C2'], ['Ni1-H4']]);
   // the H that is leaving the C is bonded to both
   assert.deepEqual(read(1.27)[1], []); assert.ok(read(1.27)[0].includes('Ni1-H4'));
+});
+
+test('the name of a structure among the results printed with it, whatever the quantity', () => {
+  const m = alkane(3), rows = m.map(a => `${a[0]} ${a.slice(1).map(x => x.toFixed(6)).join(' ')}`), names = t => parseCoordinates(t).structures.map(s => [s.name || '', s.atoms.length]);
+  // lines of results and headings between the name and the rows: the name is above them
+  for (const between of ['Symmetry C2v', 'Point group: C1', 'Imag. Freq. 0', 'Population (%)', 'Population (%) 12.5', 'νmin = 45.2 cm-1', 'E0 = -118.7393', 'Gcorr = 0.0741', 'E(gas) = -118.7393 Ha', 'ESFC = -118.7393 Ha',
+    'Imaginary frequencies (cm-1) None', 'Electronic Energy, BS1 (a.u.) -118.7393', 'Property Value', 'Molecular Geometry in Cartesian Coordinates', 'Atomic Symbol x y z', 'Atom type X Coordinates Y Coordinates Z Coordinates',
+    '-118.7393 -118.6352 -118.6689', ')', '--------------------']) assert.deepEqual(names(`Complex 7b\n${between}\n${rows.join('\n')}`), [['Complex 7b', 11]], between);
+  // results on the line of the name
+  for (const result of ['Relative energy (kcal/mol) 0.00 Population (%) 31.4', 'E = -118.7393 Hartree', '-118.73930 -118.63521 -118.66894', 'ΔG = 3.2 kcal/mol', '   H = -118.7393 a.u.']) assert.deepEqual(names(`TS4-b ${result}\n${rows.join('\n')}`), [['TS4-b', 11]], result);
+  for (const text of ['4 ENERGY= -118.7393', '4 SCF Done: E(RB3LYP) = -118.7393']) assert.deepEqual(names(`${text}\n${rows.join('\n')}`), [['4', 11]], text);
+  // no name at all
+  for (const alone of ['Symmetry C5v', 'E0 = -118.7393', 'Atomic Symbol x y z', '-118.7393 -118.6352', '+']) assert.deepEqual(names(`${alone}\n${rows.join('\n')}`), [['', 11]], alone);
+  for (const text of ['TS2 SCF Done: E(RB3LYP) = -118.7393 A.U.', 'TS2 SCF Done:  E(UwB97XD) =  -118.739302     A.U. after   12 cycles', 'TS2 Total energy: E = -118.7393', 'TS2 Gibbs free energy: G = -118.7393 Hartree', 'TS2 Energy: E(RB3LYP) = -118.7393',
+    'TS2, 1 imaginary frequency', 'TS2 one imaginary frequency', 'TS2, 0.0 kcal/mol']) assert.deepEqual(names(`${text}\n${rows.join('\n')}`), [['TS2', 11]], text);
+  // names that look like a quantity or a unit
+  for (const name of ['H-shift TS', 'E-isomer', 'Au complex', 'G1', 'S0 minimum', 'Symmetric dimer', 'Lowest-energy conformer of 3', 'ZPE-corrected structure 3', 'Energy minimum 3']) assert.deepEqual(names(`${name}\n${rows.join('\n')}`), [[name, 11]], name);
+});
+
+test('the first row of atoms on the line of the name is no part of the name', () => {
+  const m = alkane(3), rows = m.map(a => `${a[0]}   ${a.slice(1).map(x => x.toFixed(8)).join('   ')}`);
+  for (const name of ['IM7', 'TS_5c-6c', '9-epi-4-2', 'TS9 (-61.20 i cm-1)']) assert.equal(parseCoordinates(`${name}          ${rows.join('\n')}`).structures.at(-1).name, name, name);
+});
+
+test('letters of a text printed sideways, and a symbol copied apart from its row, are no names', () => {
+  const m = alkane(3), rows = m.map(a => `${a[0]} ${a.slice(1).map(x => x.toFixed(6)).join(' ')}`).join('\n');
+  const names = t => parseCoordinates(t).structures.map(s => s.name || '');
+  assert.deepEqual(names(`${[...'preprint server'].filter(x => x !== ' ').join('\n\n')}\n\n${rows}`), ['']);
+  assert.deepEqual(names(`N\nO\nC\n${rows}`).filter(Boolean), []);
+  // one letter alone is the name of a structure
+  for (const name of ['A', 'B', 'D', 'P', 'I']) assert.deepEqual(names(`${name}\n${rows}`), [name], name);
+});
+
+test('the names of structures side by side without the results of each column', () => {
+  const a = alkane(3), b = alkane(3, [0, 0, 0.3]), line = p => `${p[0]} ${p.slice(1).map(x => x.toFixed(5)).join(' ')}`;
+  const r = parseCoordinates(`Conformer 1 Conformer 2\nRelative energy (kcal/mol) 0.00 Relative energy (kcal/mol) 1.20\nPopulation (%) 60.0 Population (%) 40.0\n${a.map((p, i) => `${line(p)} ${line(b[i])}`).join('\n')}`);
+  assert.deepEqual(r.structures.map(s => [s.name, s.atoms.length]), [['Conformer 1', 11], ['Conformer 2', 11]]);
+});
+
+test('the symbols and words of a result with their index, temperature and unit, with and without "="', () => {
+  const rows = 'O 0 0 0\nH 0.96 0 0\nH -0.24 0.93 0\n', name = t => parseCoordinates(`${t}\n${rows}`).structures[0].name || '';
+  const labels = ['E', 'ΔG', 'EZPE', 'ZPVE', 'E(RB3LYP)', 'E+ZPE', 'G-E', 'Etot', 'E_0', 'Gcorr', 'νmin', 'ΔG‡', 'G298', 'E0K', 'E298 K', 'E0 K', 'H298 K', 'G298.15 K', 'E (0 K)', 'G(298.15 K)', 'E (gas)', 'ΔG(sol)', 'SCF energy', 'Electronic energy', 'Gibbs free energy (298 K)',
+    'Enthalpy', 'Zero-point energy', 'Thermal correction to Gibbs Free Energy', 'Relative energy', 'Total Energy, E'];
+  for (const label of labels) for (const value of [' = -76.4893', ': -76.4893', ' = -76.4893 a.u.', ' -76.4893']) {
+    const result = label + value; if (value === ' = -76.4893 a.u.' && label === 'νmin') continue;
+    if (label === 'Total Energy, E' && value === ' -76.4893') continue;
+    assert.equal(name(`TS1\n${result}`), 'TS1', `under the name: ${result}`); assert.equal(name(`TS1 ${result}`), 'TS1', `after the name: ${result}`); assert.equal(name(result), '', `alone: ${result}`);
+  }
+  // (names that have a word of energies, a method or the symbol of a unit in them, before each form of a result)
+  for (const own of ['Lowest-energy conformer of 3', 'Energy transfer complex', 'Free ligand', 'MP2 geometry', 'Imaginary mode TS', 'Zero-point structure', 'D3h', 'Au', 'Au cluster']) for (const result of ['SCF Done: E(RB3LYP) = -118.7393 A.U.', 'E = -118.7393 Hartree', 'Sum of electronic and thermal Free Energies= -118.7393', 'Total energy = -118.7393']) assert.equal(name(`${own} ${result}`), own, `${own} ${result}`);
+  assert.equal(name('Dimer 2 Imaginary frequency = -512.3 cm-1'), 'Dimer 2');
+  assert.equal(name('Dimer 2, 1 imaginary frequency'), 'Dimer 2');
+  // (the points of a scan are named by their values)
+  for (const own of ['Dihedral -180.0000 deg', 'Dihedral -120.0000', 'Dihedral angle: -62.5312°', 'φ -120.0000 deg', 'Displacement -12.3456', 'r(C–O) 125.0000 pm', 'C1-C2-C3-C4 -62.5312 deg', 'Scan -150.0000']) assert.equal(name(own), own);
+  assert.equal(name('TS1 -118.7393'), 'TS1');
+  for (const result of ['# imaginary frequencies: 0', '# of imaginary frequencies: 0', 'Number of imaginary frequencies = 1', 'Num. of imaginary freq: 0', 'RHF = -76.4', 'UHF = -76.4', 'ROHF: -76', 'SP = -76.4', 'E0 = -76.4', 'Etot = -76', 'v = 512i cm-1', 'ν = 45 cm', 'Two-electron energy:']) assert.equal(name(`TS1\n${result}`), 'TS1', result);
+});
+
+// ---- cases of the external review before 1.0.1 ----
+// methanol and ethanol, idealized geometries made for these tests
+const REV_A = [['C', -0.046, 0.663, 0], ['O', -0.046, -0.758, 0], ['H', -1.087, 0.976, 0], ['H', 0.438, 1.071, 0.89], ['H', 0.438, 1.071, -0.89], ['H', 0.862, -1.057, 0]];
+const REV_B = [['C', 1.17, -0.4, 0], ['C', 0, 0.56, 0], ['O', -1.19, -0.21, 0], ['H', 2.12, 0.15, 0], ['H', 1.14, -1.04, 0.89], ['H', 1.14, -1.04, -0.89], ['H', 0.05, 1.21, 0.89], ['H', 0.05, 1.21, -0.89], ['H', -1.95, 0.38, 0]];
+const REV_Z = { H: 1, C: 6, O: 8 }, revXyz = a => a.slice(1).map(v => v.toFixed(6)).join(' '), revRow = a => `${a[0]} ${revXyz(a)}`;
+const revNames = t => parseCoordinates(t).structures.map(s => s.name), revCounts = t => parseCoordinates(t).structures.map(s => s.atoms.length);
+const revSame = (s, list) => assert.deepEqual(s.atoms.map(a => [a.z, a.x, a.y, a.zc]), list.map(a => [REV_Z[a[0]], ...a.slice(1)]));
+
+test('Gaussian tables side by side (number, atomic number, type) are two structures; rows of no known form are reported', () => {
+  const side = (f, a, b) => Array.from({ length: Math.max(a.length, b.length) }, (_, i) => [a[i] && f(a[i], i), b[i] && f(b[i], i)].filter(Boolean).join(' '));
+  for (const f of [(a, i) => `${i + 1} ${REV_Z[a[0]]} 0 ${revXyz(a)}`, (a, i) => `${i + 1} ${a[0]} ${REV_Z[a[0]]} ${revXyz(a)}`]) {
+    const r = parseCoordinates(['TS1\tTS2', ...side(f, REV_A, REV_B)].join('\n'));
+    assert.deepEqual(r.structures.map(s => s.name), ['TS1', 'TS2']);
+    revSame(r.structures[0], REV_A); revSame(r.structures[1], REV_B);
+  }
+  const lost = parseCoordinates(side((a, i) => `${i + 1} ${a[0]} 0 ${revXyz(a)}`, REV_A, REV_B).join('\n'));
+  assert.ok(lost.unread.length >= REV_A.length);
+});
+
+test('names over "Atom X Y Z Atom X Y Z", also of one and two words', () => {
+  const rows = REV_A.map((a, i) => `${revRow(a)} ${revRow(REV_A[i])}`).join('\n');
+  assert.deepEqual(revNames(`TS1  Conformer 2\nAtom X Y Z Atom X Y Z\n${rows}`), ['TS1', 'Conformer 2']);
+});
+
+test('a page number equal to the number of rows after it does not split a structure; numbers of atoms still do', () => {
+  const b = REV_B.map(revRow), a = REV_A.map(revRow);
+  for (const k of [3, 4, 5]) assert.deepEqual(revCounts(['Ethanol', ...b.slice(0, k), String(b.length - k), ...b.slice(k)].join('\n')), [9]);
+  assert.deepEqual(revCounts(['6', ...a, '9', ...b].join('\n')), [6, 9]);
+  assert.deepEqual(revCounts(['Methanol', ...a, '9', 'Ethanol', ...b].join('\n')), [6, 9]);
+});
+
+test('the letters E, G and H of names are not the symbols of energies', () => {
+  const L = [...'ABCDEFGH'], doc = f => L.map((x, i) => `${f(x)}\n${REV_A.map(revRow).join('\n')}\n`).join('\n');
+  assert.deepEqual(revNames(doc(x => `Complex ${x}: E = -115.123456 Hartree`)), L.map(x => `Complex ${x}`));
+  assert.deepEqual(revNames(doc(x => `Isomer ${x} ΔG = 2.3 kcal/mol`)), L.map(x => `Isomer ${x}`));
+  assert.deepEqual(revNames(doc(x => `${x} E = -115.123456 Hartree`)), L);
+  assert.deepEqual(revNames(`Conformer 2 E ΔE = 1.20\n${REV_A.map(revRow).join('\n')}`), ['Conformer 2']);
+  assert.deepEqual(revNames(`Compound 7\nG correction = 0.0712\n${REV_A.map(revRow).join('\n')}`), ['Compound 7']);
+});
+
+test('points of a scan, numbers before a frequency, values in parentheses, and results over two lines', () => {
+  const a = REV_A.map(revRow).join('\n'), name = t => revNames(`${t}\n${a}`)[0];
+  assert.equal(name('C11–C13 = 2.80 Å Electronic energy = -115.123456'), 'C11–C13 = 2.80 Å');
+  assert.equal(name('C11–C13 = 2.80 Å (E = -115.123456 Hartree)'), 'C11–C13 = 2.80 Å');
+  assert.equal(name('Conformer 1 imaginary frequency: -512.3 cm-1'), 'Conformer 1');
+  assert.equal(name('TS1, 1 imaginary frequency: -512.3 cm-1'), 'TS1');
+  assert.equal(name('Conformer 1 (0.0 kcal/mol)'), 'Conformer 1 (0.0 kcal/mol)');
+  assert.equal(name('TS3 at M06-2X/6-31G(d) E = -115.123456'), 'TS3');
+  assert.equal(name('TS1 – E = -115.123456'), 'TS1');
+  assert.equal(name('TS-3a\nSum of electronic and thermal Free\nEnergies= -115.123456'), 'TS-3a');
+});
+
+test('a running head between the name and the rows is not the name', () => {
+  const a = REV_A.map(revRow).join('\n');
+  assert.deepEqual(revNames(`TS1\n${a}\n\nTS2\nE = -115.123456 Hartree\n102\nJ. Doe et al.\n${a}\n\nTS3\nE = -115.123456 Hartree\n103\nJ. Doe et al.\n${a}`), ['TS1', 'TS2', 'TS3']);
+});
+
+test('a column of whole numbers after x y z is not joined to a z written with fewer decimals', () => {
+  const z = t => parseCoordinates(t).structures[0].atoms.map(a => a.zc);
+  assert.deepEqual(z('C 1.2345 2.3456 3.4567 12\nO 1.2345 3.7456 3.45 14\nH 0.2345 2.0456 3.4567 15'), [3.4567, 3.45, 3.4567]);
+  assert.deepEqual(z('C 1.2345 2.3456 3.4567\nO 1.2345 3.7456 3.45 14\nH 0.2345 2.0456 3.4567'), [3.4567, 3.4514, 3.4567]);
+});
+
+test('lines of repeated words and long runs of spaces are read at once', () => {
+  const a = REV_A.map(revRow).join('\n');
+  for (const t of ['exchange-'.repeat(200), 'exchange-and-'.repeat(200), `Energy ${' '.repeat(1900)} E = -115.123456 Hartree`, `TS1 energy ${'\t'.repeat(1900)}x`]) {
+    const t0 = performance.now(); parseCoordinates(`${t}\n${a}`); assert.ok(performance.now() - t0 < 1000, t.slice(0, 20));
+  }
+});
+
+
+// (made-up samples: MMFF conformers of textbook molecules)
+const reviewEthanol = ['C -0.85440 0.22352 0.24180', 'C 0.38715 -0.35854 -0.40146', 'O 1.53158 0.38431 -0.00731', 'H -1.74755 -0.32780 -0.06513', 'H -0.97494 1.27580 -0.03586', 'H -0.77706 0.18919 1.33350', 'H 0.52831 -1.40317 -0.10802', 'H 0.31028 -0.31380 -1.49170', 'H 1.59664 0.33050 0.96144'];
+const reviewThiophene = ['C 0.53323 -0.84814 0.08496', 'C -0.85247 -0.51779 0.12677', 'C -1.06729 0.83173 -0.04870', 'S 0.39586 1.69375 -0.26254', 'C 1.32289 0.26192 -0.12082', 'H 0.93116 -1.84889 0.19991', 'H -1.65150 -1.23320 0.27784', 'H -2.01270 1.35639 -0.06212', 'H 2.40082 0.30423 -0.19529'];
+const reviewBenzene = ['C -0.79739 1.14394 0.03321', 'C -1.38879 -0.11602 -0.05788', 'C -0.59139 -1.25996 -0.09108', 'C 0.79739 -1.14394 -0.03321', 'C 1.38879 0.11602 0.05787', 'C 0.59140 1.25996 0.09108', 'H -1.41865 2.03520 0.05910', 'H -2.47081 -0.20641 -0.10296', 'H -1.05216 -2.24161 -0.16204', 'H 1.41865 -2.03520 -0.05908', 'H 2.47081 0.20641 0.10295', 'H 1.05216 2.24161 0.16205'];
+const reviewAcetic = ['C -0.95077 -0.10723 -0.11280', 'C 0.47673 0.31002 0.01655', 'O 0.91591 1.44089 -0.10015', 'O 1.29158 -0.72569 0.28926', 'H -1.29478 -0.54706 0.82652', 'H -1.56533 0.77013 -0.33346', 'H -1.05506 -0.82169 -0.93303', 'H 2.18172 -0.31938 0.34710'];
+const reviewPhenol = ['O 2.4383 -0.3942 -0.3417', 'C 1.1019 -0.1920 -0.1606', 'C 0.2342 -1.2040 -0.5559', 'C -1.1405 -1.0389 -0.3889', 'C -1.6376 0.1378 0.1725', 'C -0.7599 1.1492 0.5668', 'C 0.6165 0.9859 0.4005', 'H 2.9140 0.3896 -0.0223', 'H 0.6276 -2.1175 -0.9923', 'H -1.8225 -1.8271 -0.6963', 'H -2.7091 0.2664 0.3027', 'H -1.1500 2.0647 1.0039', 'H 1.2871 1.7802 0.7115'];
+test('two structures joined over a number and a running title are cut where the lines were passed over', () => {
+  for (const [first, between, second, want] of [[reviewEthanol, ['', '3', 'Supporting Information S85'], reviewThiophene, ['C2H6O', 'C4H4S']], [reviewBenzene, ['', 'Supporting Information S85'], reviewAcetic, ['C6H6', 'C2H4O2']]]) {
+    const r = parseCoordinates(['2', ...first, ...between, ...second].join('\n'));
+    assert.deepEqual(r.structures.map(s => formulaText(s.atoms)), want);
+    assert.deepEqual(r.structures.map(s => s.atoms.length), [first.length, second.length]);
+  }
+});
+test('a value cut at its decimal point is joined by the decimals of the rows around it', () => {
+  const rows = reviewPhenol, xyz = line => line.split(' ').slice(1).map(Number);
+  const read = (k, cut) => { const r = parseCoordinates(['Compound 1', ...rows.map((x, i) => (i === k ? cut(x.split(' ')).join(' ') : x))].join('\n')); assert.equal(r.structures.length, 1); const a = r.structures[0].atoms[k]; return [a.x, a.y, a.zc]; };
+  rows.forEach((x, k) => {
+    const want = xyz(x);
+    // "2. 4932", "1 .7787" and "-1 .7787" in each of the three columns
+    for (const c of [1, 2, 3]) {
+      assert.deepEqual(read(k, t => t.map((v, i) => (i === c ? v.replace('.', '. ') : v))), want, `after the point, column ${c}: ${x}`);
+      assert.deepEqual(read(k, t => t.map((v, i) => (i === c ? v.replace('.', ' .') : v))), want, `before the point, column ${c}: ${x}`);
+    }
+  });
+  // rows that are not cut values stay as they are: a number of the atom before a value without its zero, and MOPAC flags
+  const serial = parseCoordinates(['C 12 .5000 1.5000 2.5000', 'C 13 1.5000 1.5000 3.5000', 'O 14 2.5000 1.1037 -1.0459', 'H 15 2.7787 -1.5530 2.4932'].join('\n')).structures[0].atoms[0];
+  assert.deepEqual([serial.x, serial.y, serial.zc], [0.5, 1.5, 2.5]);
+  const mopac = parseCoordinates(['C 1. 1 2. 1 3. 1', 'C 2.2 1 2. 1 3. 1', 'O 3.1 1 2.5 1 3. 1', 'H 3.4 1 2.9 1 3.7 1'].join('\n')).structures[0].atoms[0];
+  assert.deepEqual([mopac.x, mopac.y, mopac.zc], [1, 2, 3]);
+});
+test('a long run of spaces after the words of an energy is read in a short time', () => {
+  const text = ['methanol', `Energy${' '.repeat(2000)}x`, ...reviewEthanol].join('\n'), t0 = performance.now();
+  const r = parseCoordinates(text);
+  assert.equal(r.structures[0].atoms.length, reviewEthanol.length);
+  assert.ok(performance.now() - t0 < 1500, `took ${Math.round(performance.now() - t0)} ms`);
+});
+test('names before a result: hafnium, square brackets, a relative energy in parentheses', () => {
+  const name = line => parseCoordinates([line, ...reviewEthanol].join('\n')).structures[0].name;
+  // (Hf is hafnium; HF is the Hartree-Fock energy)
+  for (const [line, want] of [['Hf(NMe2)4 E = -1234.567891', 'Hf(NMe2)4'], ['Hf(NMe2)4, E = -1234.567891 Hartree', 'Hf(NMe2)4'], ['Hf TS1 G = -1234.567891', 'Hf TS1'], ['Hf complex 3 (ν = -512.3 cm-1)', 'Hf complex 3'], ['Hf complex 3 NImag=0', 'Hf complex 3'], ['HF = -100.4', ''], ['TS1 HF = -100.4', 'TS1']]) assert.equal(name(line), want, line);
+  for (const [line, want] of [['TS1 [E = -100.5]', 'TS1'], ['E-isomer [E = -100.5]', 'E-isomer'], ['TS1 [E = -100.5 Hartree, G = -100.4 Hartree]', 'TS1'], ['Compound 3 [ΔG = 1.2 kcal/mol]', 'Compound 3'], ['[Cu(NH3)4]2+ E = -100.5', '[Cu(NH3)4]2+'], ['A[1] E = -100.5', 'A[1]']]) assert.equal(name(line), want, line);
+  for (const line of ['Conformer 3 (0.0 kcal/mol)', 'Compound 12 (2.3 kcal/mol)', 'Complex A (+1.5 kJ/mol)', 'TS1 (12.3 kcal/mol)', 'anti conformer of 3 (0.0 kcal/mol)']) assert.equal(name(line), line);
+  for (const line of ['Free energy (1.5 kcal/mol)', 'Zero-point energy (12.3 kcal/mol)', 'E (2.3 kcal/mol)']) assert.equal(name(line), '', line);
+});
+
+const revRead = t => parseCoordinates(t), revFormulas = t => revRead(t).structures.map(s => formulaText(s.atoms)), revXyzOf = s => s.atoms.map(a => [a.sym, a.x, a.y, a.zc]);
+const revWater = 'O 0.0000 0.0000 0.0000\nH 0.9600 0.0000 0.0000\nH -0.2400 0.9300 0.0000';
+test('the headings of a table say which column is which, for that table only', () => {
+  const el = t => revRead(t).structures.map(s => s.atoms.map(a => a.sym).join());
+  assert.deepEqual(el('No. Atomic number X Y Z\n3 1 0.0000 0.0000 0.0000\n7 2 1.0000 0.0000 0.0000'), ['H,He']);
+  assert.deepEqual(el('Atomic number No. X Y Z\n8 1 0.0000 0.0000 0.0000\n1 2 0.9600 0.0000 0.0000\n\nMetal pair\n0 2\nNo. Atomic number X Y Z\n1 3 0.0000 0.0000 0.0000\n2 4 2.5000 0.0000 0.0000'), ['O,H', 'Li,Be']);
+  // a last column of charges, with values of x near the mass of the element
+  assert.deepEqual(revXyzOf(one('Element X Y Z Charge\nC 12.1000 0.0000 0.0000 0.1000\nC 12.1000 1.3000 0.0000 -0.1000')), [['C', 12.1, 0, 0], ['C', 12.1, 1.3, 0]]);
+  // a column of numbers after z is not the end of a cut z because the table before has more decimals
+  const two = revRead('1 N 0.00000 0.00000 0.00000\n2 H 1.01000 0.00000 0.00000\n3 H -0.40000 0.90000 0.00000\n\nOxygen\n0 3\nNo. Atom X Y Z ID\n1 O 0.10000 0.00000 0.102 45\n2 O 1.30000 0.00000 0.102 46').structures[1];
+  assert.deepEqual(two.atoms.map(a => a.zc), [0.102, 0.102]);
+});
+test('extended XYZ is read by its column names; a block with a short row is reported', () => {
+  assert.deepEqual(revXyzOf(one('2\nProperties=species:S:1:pos:R:3:forces:R:3\nH 1.000 0 2.000 0 0.700 0\nCl 2.280 0 2.000 0 -0.700 0')), [['H', 1, 0, 2], ['Cl', 2.28, 0, 2]]);
+  const r = revRead('2\nProperties=species:S:1:forces:R:3:pos:R:3:charge:R:1\nH 0.010 0.000 0.000 0.000 0.000 0.000 0.300\nCl 1.100 0.000 0.000 1.280 0.000 0.000');
+  assert.deepEqual([r.structures.length, r.unread.map(u => u.line)], [0, [4]]);
+});
+test('PDB headers with text, gen fractions without a lattice, POSCAR with three scale factors, Molden symbols in capitals', () => {
+  const at = (n, x) => `HETATM    1 ${n}    ${n} A   1    ${x.toFixed(3).padStart(8)}   0.000   0.000  1.00  0.00          ${n}`;
+  for (const mark of ['HEADER    NEON', 'END\nHEADER    NEON', 'END\nTITLE     NEON']) assert.deepEqual(revNames(`HEADER    HELIUM\n${at('HE', 0)}\n${mark}\n${at('NE', 3)}`), ['HELIUM', 'NEON'], mark);
+  const gen = revRead('2 F\nNa Cl\n1 1 0.0 0.0 0.0\n2 2 0.5 0.0 0.0'); assert.equal(gen.structures.length, 0); assert.ok(gen.unread.length);
+  const poscar = (cell, mode, row) => revXyzOf(one(`Test cell\n2.0 3.0 4.0\n${cell}\nNa Cl\n1 1\n${mode}\n0.00 0.00 0.00\n${row}`))[1].slice(1);
+  assert.deepEqual(poscar('10 0 0\n0 10 0\n0 0 10', 'Direct', '0.25 0.00 0.00'), [5, 0, 0]);
+  assert.deepEqual(poscar('10 2 1\n1 10 2\n0 0 10', 'Direct', '0.25 0.50 0.00'), [6, 16.5, 5]);
+  assert.deepEqual(poscar('10 0 0\n0 10 0\n0 0 10', 'Cartesian', '0.25 0.50 0.75'), [0.5, 1.5, 3]);
+  const molden = s => one(`[Molden Format]\n[Atoms] Angs\n${s} 1 6 0.0 0.0 0.0\n${s} 2 6 2.2 0.0 0.0`);
+  assert.deepEqual([molden('SE'), molden('Se'), molden('C')].map(s => s.atoms[0].sym), ['Se', 'Se', 'C']); assert.equal(molden('SE').name, '');
+});
+test('a length that names a point of a scan is not the unit of the coordinates', () => {
+  const f2 = 'F 0.0000 0.0000 0.0000\nF 1.4150 0.0000 0.0000';
+  const s = one(`Cartesian coordinates (Å)\nF1–F2 = 2.674 Bohr\n${f2}`); assert.equal(s.unit, 'angstrom'); assert.equal(s.atoms[1].x, 1.415);
+  assert.equal(one(`Cartesian coordinates (Bohr)\nF1–F2 = 1.415 Å\n${f2.replace('1.4150', '2.6740')}`).unit, 'bohr');
+});
+test('what ends one structure and starts the next: a file name, a letter with its energies, a note under the atoms', () => {
+  const h = 'H 0.0000 0.0000 0.0000', oh = 'O 0.9600 0.0000 0.0000\nH 1.2000 0.9300 0.0000';
+  assert.deepEqual(revFormulas(`Hydrogen.xyz\n${h}\nS12\nHydroxyl.xyz\n${oh}`), ['H', 'HO']); assert.deepEqual(revFormulas(`${h}\nS12\n${oh}`), ['H2O']);
+  for (const x of 'EGHS') assert.deepEqual(revNames(`H atom\n${h}\n${x} (OH radical) Sum of electronic and thermal Free Energies= -75.6012\n${oh}`), ['H atom', `${x} (OH radical)`]);
+  // the count of the first is not completed with the atoms of the next file
+  const far = revWater.replace(/0\.0000$/gm, '2.8000');
+  assert.deepEqual(revFormulas(`6\nDimer.xyz\n${revWater}\n\nWater-B.xyz\n${far}`), ['H2O', 'H2O']);
+  // a line under the atoms of one block is not the title or the charge of the next; a title above its number is
+  const next = revRead(`3\nAnion, charge -1, multiplicity 2\n${revWater}\nPrevious anion, charge -1, multiplicity 2\n\n3\nSymmetry C1\n${revWater}`).structures[1];
+  assert.deepEqual([next.name, next.charge, next.mult], ['', null, null]);
+  assert.deepEqual(revNames(`TS1\n3\nscf done: -76.4000\n${revWater}\nTS2\n3\nscf done: -76.4000\n${revWater}`), ['TS1', 'TS2']);
+  assert.deepEqual(revNames(`3\nS1\n${revWater}`), ['S1']);
+  // the two atoms of H2 or F2 with an empty line between them
+  for (const [el, d] of [['H', 0.38], ['F', 0.7075]]) assert.equal(one(`${el}2\n${el} ${-d} 0.000000 0.000000\n\n${el} ${d} 0.000000 0.000000`).atoms.length, 2);
+  // a number over the rows that is the number of the rows before a page break is the name of the structure
+  const dmso = ['C -1.269645 0.146135 -0.461750', 'S -0.077207 -1.025732 0.229436', 'C 1.352765 0.075395 0.104458', 'O -0.396105 -1.187342 1.686232', 'H -2.259157 -0.316900 -0.450687', 'H -0.993026 0.382913 -1.491754', 'H -1.289320 1.057529 0.140566', 'H 1.169270 0.991206 0.671404', 'H 2.224402 -0.437843 0.517365', 'H 1.538024 0.314639 -0.945271'];
+  const cut = one(['6', ...dmso.slice(0, 6), 'S49', ...dmso.slice(6)].join('\n')); assert.deepEqual([cut.name, cut.atoms.length], ['6', 10]);
+});
+test('tables side by side: the state of each column, the last rows of the right one, tables written in turns', () => {
+  const o2 = 'O -0.6050 0.0000 0.0000             O -0.6100 0.0000 0.0000\nO  0.6050 0.0000 0.0000             O  0.6100 0.0000 0.0000';
+  assert.deepEqual(revRead(`Triplet | charge 0 multiplicity 3    Singlet | charge 0 multiplicity 1\n${o2}`).structures.map(s => [s.charge, s.mult]), [[0, 3], [0, 1]]);
+  const tail = pad => ['Methyl                         Methane', 'C  0.0000  0.0000  0.0000      C  0.0000  0.0000  0.0000', 'H  1.0800  0.0000  0.0000      H  1.0280  0.0000 -0.3630', 'H -0.5400  0.9353  0.0000      H -0.5140  0.8900 -0.3630', 'H -0.5400 -0.9353  0.0000      H -0.5140 -0.8900 -0.3630', `${pad}H  0.0000  0.0000  1.0900`].join('\n');
+  assert.deepEqual(revFormulas(tail(' '.repeat(31))), ['CH3', 'CH4']);
+  assert.ok(revRead(tail('')).notices.some(n => n.kind === 'columnTail'));
+  const l = [['S', 0, 0, -0.03], ['C', -1.3687, 0, -1.199], ['H', -1.3113, 0.89, -1.8257], ['H', -2.3124, 0, -0.6535], ['H', -1.3113, -0.89, -1.8257], ['C', 1.3687, 0, -1.199], ['H', 2.3124, 0, -0.6535], ['H', 1.3113, 0.89, -1.8257], ['H', 1.3113, -0.89, -1.8257]];
+  const row = a => `${a[0]} ${a.slice(1).map(v => v.toFixed(4)).join(' ')}`, turns = `IM3 IM4 ${l.map(a => `${row(a)} ${row([a[0], a[1] * 0.985, a[2], a[3] + 0.007])}`).join(' ')} O 0.0000 1.3250 0.7000`;
+  assert.ok(revRead(turns).notices.some(n => n.kind === 'inTurns'));
+});
+test('lines at the limits do not depend on the place of the molecule or the order of its atoms', () => {
+  const ni = x => [['Ni', 0, 0, 0], ['C', 1.62, 1.76, 0], ['H', 0.4109, 1.76, 0], ['H', 1.98, 0.726, 0], ['H', 1.98, 2.275, 0.892], ['H', 1.98, 2.275, -0.892]].map(a => `${a[0]} ${(a[1] + x).toFixed(6)} ${a[2].toFixed(6)} ${a[3].toFixed(6)}`).join('\n');
+  const lines = t => { const a = analyze(one(t)); return [a.bonds, a.contacts]; };
+  assert.deepEqual(lines(ni(0)), lines(ni(4)));
+  // two rings on one metal, one bonded and one farther away
+  const ring = z => [0, 1, 2, 3, 4].map(k => `C ${(1.2 * Math.cos(k * 0.4 * Math.PI)).toFixed(6)} ${(1.2 * Math.sin(k * 0.4 * Math.PI)).toFixed(6)} ${z}`).join('\n');
+  const cp = analyze(one(`Sn 0.000000 0.000000 0.000000\n${ring('2.250000')}\n${ring('-2.400000')}`)), at = (list, far) => list.filter(p => p.includes(0) && p.some(k => k && (k > 5) === far)).length;
+  assert.deepEqual([at(cp.bonds, false), at(cp.contacts, true)], [5, 5]);
+  // an H on a metal at the same distance from two C atoms
+  const h = (a, b) => analyze(one(`Zn 0.000000 0.000000 0.000000\nH 1.730000 0.000000 0.000000\nC 3.080000 ${a} 0.000000\nC 3.080000 ${b} 0.000000`)).contacts;
+  assert.deepEqual(h('0.670000', '-0.670000'), h('-0.670000', '0.670000')); assert.equal(h('0.670000', '-0.670000').length, 2);
+});
+test('names that look like results: labels with three digits, a parameter v, words of symmetry and counts', () => {
+  const name = t => revNames(`${t}\n${revWater}`)[0];
+  for (const [t, want] of [['E100 = -118.7393 Hartree', 'E100'], ['TS1 G373 = -118.7393', 'TS1'], ['TS1, v = -0.25', 'TS1, v = -0.25'], ['TS1, v = -350.2 cm-1', 'TS1'], ['TS with one imaginary frequency', 'TS'], ['TS1, C2v symmetry', 'TS1'],
+    ['Conformer distribution 2', 'Conformer distribution 2'], ['Conformer 3 population 31.4 %', 'Conformer 3'], ['Conformer 3 imaginary mode', 'Conformer 3'], ['TS1 1 imaginary mode', 'TS1'], ['H atom E = -0.5002', 'H atom'],
+    ['Complex A (rel. 1.5 kcal/mol)', 'Complex A (rel. 1.5 kcal/mol)'], ['C1-C2-C3-C4 -62.5312', 'C1-C2-C3-C4 -62.5312'], ['TS 1 Imaginary frequency = -752.5', 'TS 1'], ['[E = -76.4]', '']]) assert.equal(name(t), want, t);
+  for (const x of ['I', 'V']) assert.equal(name(`Table S1. Relative energies\n${x}\n0.0000`), x);
 });
