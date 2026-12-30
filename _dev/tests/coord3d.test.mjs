@@ -4483,4 +4483,5 @@ test('the symbols and words of a result with their index, temperature and unit, 
     if (label === 'Total Energy, E' && value === ' -76.4893') continue;
     assert.equal(name(`TS1\n${result}`), 'TS1', `under the name: ${result}`); assert.equal(name(`TS1 ${result}`), 'TS1', `after the name: ${result}`); assert.equal(name(result), '', `alone: ${result}`);
   }
+  for (const result of ['# imaginary frequencies: 0', '# of imaginary frequencies: 0', 'Number of imaginary frequencies = 1', 'Num. of imaginary freq: 0', 'RHF = -76.4', 'UHF = -76.4', 'ROHF: -76', 'SP = -76.4', 'E0 = -76.4', 'Etot = -76', 'v = 512i cm-1', 'ν = 45 cm', 'Two-electron energy:']) assert.equal(name(`TS1\n${result}`), 'TS1', result);
 });
