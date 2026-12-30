@@ -6958,8 +6958,8 @@ function genericMarks(t,subs,skip){
           if(!ch&&bl.len>=2.5*bl.thick&&s.w>=.6*s.h)continue;
           // (nor a dash with another label on its far side: the short bond from R to that label)
           if(!ch&&t.labels.some(o=>o!==lab&&o.boxes.some(q=>q.h>.7*cap&&q.x-(s.x+s.w)>0&&q.x-(s.x+s.w)<.6*cap&&s.y+s.h>q.y-.3*cap&&s.y<q.y+q.h+.3*cap)))continue;
-          // (a prime behind a number stands at the upper half of it: a shred of the bond beside it is none)
-          if(ch==="'"&&found.some(f=>/^\d$/.test(f.ch)&&f.up&&mid>f.box.y+.6*f.box.h))continue;
+          // (a prime behind a number stands at the upper half of it: a shred of the bond beside it is none; a small a to d is a letter)
+          if(ch==="'"&&found.some(f=>/^\d$/.test(f.ch)&&f.up&&mid>f.box.y+.6*f.box.h)&&!indexLetter(t,s))continue;
           found.push({k,ch:ch||'?',box:s,bl,up});edge=Math.max(edge,s.x+s.w);more=true}}
       // (a P with a raised number is a group, P¹; one with a lowered number a count of phosphorus)
       if(pn&&!(found.length===1&&found[0].up&&/^[1-9]$/.test(found[0].ch)))return;
