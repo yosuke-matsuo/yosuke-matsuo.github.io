@@ -280,9 +280,10 @@ function roundMarks(d,dark,W,H,size){
     if(out.some(o=>Math.hypot(o.x-cx,o.y-cy)<o.r+.5*r))continue;
     const off=R.map(q=>Math.abs(q-r)>.08*r+1),runs=off.map((v,k)=>v&&!off[(k+71)%72]?k:-1).filter(k=>k>=0).map(k=>{let m=0,q=0;while(m<72&&off[(k+m)%72]){q=Math.max(q,R[(k+m)%72]);m++}return {a:(k+(m-1)/2)*Math.PI/36,m,q}});
     if(!runs.length||runs.length>6||runs.some(q=>q.m>12||q.q<1.4*r)||off.filter(Boolean).length>36)continue;
-    // (its colour, and no ink of a letter or a line in it)
+    // (its colour, and no ink of a letter or a line in it; the bonds that arrive may run on over a disc in a clear colour as far as its middle)
     const px=[];for(let v=Math.ceil(cy-.6*r);v<=cy+.6*r;v++)for(let u=Math.ceil(cx-.6*r);u<=cx+.6*r;u++)if(Math.hypot(u-cx,v-cy)<.6*r)px.push(v*W+u);
-    const m=[0,1,2].map(j=>median(px.map(i=>d[i*4+j]))),l=.299*m[0]+.587*m[1]+.114*m[2],sat=Math.max(...m)-Math.min(...m);const even=sat>42&&px.filter(i=>[0,1,2].reduce((v,j)=>v+Math.abs(d[i*4+j]-m[j]),0)>60).length<.35*px.length;if(runs.length>3&&!even||l<90&&sat<40||px.filter(i=>lum(i)<Math.min(150,l-60)&&Math.max(d[i*4],d[i*4+1],d[i*4+2])-Math.min(d[i*4],d[i*4+1],d[i*4+2])<Math.max(40,.5*sat)).length>.03*px.length)continue;
+    const onBond=i=>runs.some(q=>{const u=i%W-cx,v=(i/W|0)-cy,c=Math.cos(q.a),e=Math.sin(q.a),w=q.m*Math.PI/36*r;return u*c+v*e>-w/2&&Math.abs(u*e-v*c)<=w/2+1});
+    const m=[0,1,2].map(j=>median(px.map(i=>d[i*4+j]))),l=.299*m[0]+.587*m[1]+.114*m[2],sat=Math.max(...m)-Math.min(...m);const even=sat>42&&px.filter(i=>[0,1,2].reduce((v,j)=>v+Math.abs(d[i*4+j]-m[j]),0)>60).length<.35*px.length;if(runs.length>3&&!even||l<90&&sat<40||px.filter(i=>lum(i)<Math.min(150,l-60)&&Math.max(d[i*4],d[i*4+1],d[i*4+2])-Math.min(d[i*4],d[i*4+1],d[i*4+2])<Math.max(40,.5*sat)&&!(even&&onBond(i))).length>.03*px.length)continue;
     // (of one shade out to its outline, or a ball with its light to one side: not the blurred dashes of a hashed bond, nor an O in a colour or in
     // a pale halo, light in the middle and dark all around)
     let shaded=false;
