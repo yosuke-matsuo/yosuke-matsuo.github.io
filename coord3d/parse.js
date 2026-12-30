@@ -8,11 +8,11 @@
 //   ignored = other lines that are not coordinates, each { line, text }
 //   notices = things to tell the user, each { kind, ... }
 // Line numbers are 1-based. Coordinates are returned in angstrom.
-import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261229-1';
-import { readFormat, formatLines } from './formats.js?v=20261229-1';
-import { findBonds, IONIC } from './analyze.js?v=20261229-1';
-import { gaussianUnits } from './export.js?v=20261229-1';
-import { ATOMIC_WEIGHTS } from './atomic-weights.js?v=20261229-1';
+import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261230-1';
+import { readFormat, formatLines } from './formats.js?v=20261230-1';
+import { findBonds, IONIC } from './analyze.js?v=20261230-1';
+import { gaussianUnits } from './export.js?v=20261230-1';
+import { ATOMIC_WEIGHTS } from './atomic-weights.js?v=20261230-1';
 
 const DUMMY = new Set(['X', 'Xx', 'Bq', 'Tv', 'Q', 'Du', 'Lp', 'Gh']);
 const MINUS_CLASS = '−–—‐‑‒﹣˗➖';
@@ -2656,45 +2656,69 @@ function joinNumberedColumns(sign) {
 // (each with a line of its method below it or not): "name 1 ⏎ name 2 ⏎ name 3 ⏎ rows of 1, 2, 3 ⏎ page break ⏎ rows of 1, 2, 3".
 // The rows of each page are divided into equal parts, one for each name, only when the structures made in this way have the same
 // atoms (metals aside) and lie over each other, each part goes on bonded to the one before it and no atoms coincide. Tables on one page are left as they are.
+// Also from text copied without line breaks, where the names and methods of all are in one run of words before the first row.
 const reSymbolRow = new RegExp(`^\\s*([A-Z][a-z]?)((?:\\s+[-${MINUS_CLASS}]?\\d{1,3}\\.\\d{3,}){3})\\s*$`);
+const reSymbolRows = new RegExp(`(?<!\\S)[A-Z][a-z]?(?:\\s+[-${MINUS_CLASS}]?\\d{1,3}\\.\\d{3,}){3}(?!\\S)`, 'g');
 function joinNamedColumns(sign) {
-  const lines = sign.out, row = lines.map(l => { const m = reSymbolRow.exec(l), el = m && elementOf(m[1]); return el ? atom(el, m[2].trim().split(/\s+/)) : null; });
+  // (a line of 12 rows or more: each row, and the text between rows, on a line of its own)
+  const lines = [], from = [], runHead = new Set();
+  sign.out.forEach((l, k) => {
+    const rows = l.length > 300 ? [...l.matchAll(reSymbolRows)] : [], add = x => { lines.push(x); from.push(k); };
+    if (rows.length < 12) { add(l); return; }
+    let at = 0;
+    for (const m of [...rows, null]) {
+      const t = l.slice(at, m ? m.index : l.length).trim();
+      if (t) { if (m && !isBreakText(t)) runHead.add(lines.length); add(t); }
+      if (m) { add(m[0]); at = m.index + m[0].length; }
+    }
+  });
+  const row = lines.map(l => { const m = reSymbolRow.exec(l), el = m && elementOf(m[1]); return el ? atom(el, m[2].trim().split(/\s+/)) : null; });
   if (row.filter(Boolean).length < 24) return sign;
   const moves = [], method = l => reFunctionalOrBasis.test(l) && /\(|\/|\*/.test(l) && !/[a-z]{4}/.test(l);
+  // the n names in one run of words, each up to its method, or of the same number of words; the first one may follow other text
+  const namesIn = (text, n) => {
+    const w = text.trim().split(/\s+/), ends = w.map((x, k) => method(x) ? k : -1).filter(k => k >= 0).slice(-n);
+    if (ends.length === n && ends[n - 1] === w.length - 1) {
+      const most = Math.max(...ends.slice(1).map((k, c) => k - ends[c])), first = Math.max(0, ends[0] + 1 - most);
+      return ends.map((k, c) => [w.slice(c ? ends[c - 1] + 1 : first, k).join(' '), w[k]]);
+    }
+    return ends.length || w.length % n ? [] : Array.from({ length: n }, (_, c) => [w.slice(c * w.length / n, (c + 1) * w.length / n).join(' ')]);
+  };
   for (let i = 0; i < lines.length; i++) {
     if (!row[i] || row[i - 1]) continue;
     // the pages: rows, and only page breaks between them
     const pages = []; let k = i;
     for (;;) {
-      const from = k; while (row[k]) k++;
-      pages.push({ from, to: k });
+      const first = k; while (row[k]) k++;
+      pages.push({ from: first, to: k });
       let n = k; while (n < lines.length && n < k + 6 && !row[n] && isBreakText(lines[n])) n++;
       if (n === k || !row[n] || !lines.slice(k, n).some(l => l.trim())) break;
       k = n;
     }
     const end = k; let top = i; while (top > 0 && i - top < 8 && !row[top - 1] && lines[top - 1].trim() && !isBreakText(lines[top - 1])) top--;
     if (pages.length > 1) for (const [n, m] of [[4, 2], [3, 2], [2, 2], [4, 1], [3, 1], [2, 1]]) {
-      const head = i - n * m; if (head < top || pages.some(p => (p.to - p.from) % n)) continue;
-      const names = Array.from({ length: n }, (_, c) => lines.slice(head + c * m, head + (c + 1) * m).map(l => l.trim()));
-      if (names.some(x => method(x[0]) || (m === 2 && !method(x[1])) || !nameOf(x[0]))) continue;
+      const run = runHead.has(i - 1); if (run && m === 1) continue;
+      const head = run ? i - 1 : i - n * m; if (head < top || pages.some(p => (p.to - p.from) % n)) continue;
+      const names = run ? namesIn(lines[head], n) : Array.from({ length: n }, (_, c) => lines.slice(head + c * m, head + (c + 1) * m).map(l => l.trim()));
+      if (!names.length || names.some(x => method(x[0]) || (!run && m === 2 && !method(x[1])) || !nameOf(x[0]))) continue;
       const parts = names.map((_, c) => pages.map(p => { const w = (p.to - p.from) / n; return Array.from({ length: w }, (_, j) => p.from + c * w + j); }));
       const light = c => parts[c].flat().map(x => row[x].el.sym).filter(x => /^(?:H|B|C|N|O|F|Si|P|S|Cl|Br|I)$/.test(x)).sort().join();
       const at = x => x.map(y => row[y]);
       // (the parts of one molecule do not lie on top of each other)
       if (parts.some((p, c) => c && (light(c) !== light(0) || !overlaps(at(parts[0].flat()), at(p.flat()))))) continue;
       if (!parts.every(p => p.every((x, q) => !q || (joinsOn(at(p.slice(0, q).flat()), at(x)) && !overlaps(at(p.slice(0, q).flat()), at(x)))))) continue;
-      moves.push({ head, end, names, parts, rest: pages.slice(1).flatMap((p, q) => Array.from({ length: p.from - pages[q].to }, (_, j) => pages[q].to + j)) }); break;
+      moves.push({ head, end, run, names, parts, rest: pages.slice(1).flatMap((p, q) => Array.from({ length: p.from - pages[q].to }, (_, j) => pages[q].to + j)) }); break;
     }
     i = end - 1;
   }
   if (!moves.length) return sign;
   const out = [], origin = [], regrouped = [...(sign.regrouped || [])]; let pos = 0;
-  const put = (l, k) => { out.push(l); origin.push(sign.origin[k]); };
+  const put = (l, k) => { out.push(l); origin.push(sign.origin[from[k]]); };
   for (const g of moves) {
     for (; pos < g.head; pos++) put(lines[pos], pos);
-    g.parts.forEach((p, c) => { put('', p[0][0]); put(g.names[c].join(', '), g.head + c * g.names[c].length); for (const x of p.flat()) put(lines[x], x); });
+    g.parts.forEach((p, c) => { put('', p[0][0]); put(g.names[c].join(', '), g.run ? g.head : g.head + c * g.names[c].length); for (const x of p.flat()) put(lines[x], x); });
     put('', g.end - 1); for (const k of g.rest) put(lines[k], k);
-    regrouped.push({ line: sign.origin[g.head], to: sign.origin[g.end - 1] }); pos = g.end;
+    regrouped.push({ line: sign.origin[from[g.head]], to: sign.origin[from[g.end - 1]] }); pos = g.end;
   }
   for (; pos < lines.length; pos++) put(lines[pos], pos);
   return { ...sign, out, origin, regrouped };
