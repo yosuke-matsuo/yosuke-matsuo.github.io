@@ -157,7 +157,7 @@ function renderPreview(){
  el('bridgeCount').textContent=tr(r.style.bridge&&r.bridges?(r.added+' / '+r.bridges+' か所を反映'):'');
 
  // (the places in doubt, and of what is asked or what differs between the candidates)
- const un=!r.edited&&r.unasked,spots=un&&un.at.length?atoms=>un.at.flatMap(p=>askAtom(un.b,p,atoms)):rings,svg=odd.length||spots?acsPreview(r.cdxml,atoms=>[...odd,...(spots?spots(atoms):[])]):r.svg;
+ const un=!r.edited&&r.unasked,spots=un&&un.at.length?atoms=>un.at.flatMap(p=>askAtom(un.b,p,atoms)):rings,svg=odd.length||spots?acsPreview(r.cdxml,atoms=>[...new Set(odd.map(drawnOf(r,atoms)).filter(Boolean)),...(spots?spots(atoms):[])]):r.svg;
  el('result').src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
  zoomPreview();
 }

@@ -112,9 +112,13 @@ function diffText(d,k,l){
 function diffNow(){
   const seen=shownRows(),r=chosen,q=seen.find(x=>x!==r);if(seen.length<2||!seen.includes(r)||!q)return null;const i=rows.indexOf(r),j=rows.indexOf(q),side=i<j?0:1,d=side?diffOf(q,r):diffOf(r,q);
   return d&&{d,side,r,q,text:diffText(d,LETTERS[Math.min(i,j)],LETTERS[Math.max(i,j)]),list:d.same||d.far?[]:d.list.slice(0,DIFF_RINGS)}}
+// Atom i of the MOL block of r among the drawn ones; one inside a label stands at the label
+function drawnOf(r,atoms){
+  const by=new Map(atoms.map(a=>[+a.id-10,a])),groups=r.style?.groups||[];
+  return i=>by.get(i)||groups.filter(k=>k.atoms?.includes(i)).map(k=>by.get(k.first)||k.atoms.map(j=>by.get(j)).find(Boolean)).find(Boolean)}
 // The places in the preview, for acsPreview (atoms as it has them; one inside a label stands at the label)
 function diffSpots(now,atoms){
-  const by=new Map(atoms.map(a=>[+a.id-10,a])),groups=now.r.style?.groups||[],node=i=>by.get(i)||groups.filter(k=>k.atoms?.includes(i)).map(k=>by.get(k.first)||k.atoms.map(j=>by.get(j)).find(Boolean)).find(Boolean),out=[];
+  const node=drawnOf(now.r,atoms),out=[];
   for(const x of now.list){const p=[...new Set((now.side?x.b:x.a).map(node).filter(Boolean))];if(p.length)out.push(diffMean(p.map(a=>[a.x,a.y])))}
   return out.filter((p,i)=>!out.slice(0,i).some(q=>Math.hypot(p.x-q.x,p.y-q.y)<1))}
 const diffMean=P=>({x:P.reduce((s,p)=>s+p[0],0)/P.length,y:P.reduce((s,p)=>s+p[1],0)/P.length});
