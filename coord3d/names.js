@@ -83,6 +83,11 @@ export function nameFinder(ctx, { runs, structures, gapOf, numberOf, numbered, s
         if (between.some(sPage) || (j === prevEnd && !between.some(i => rec[i].pageHead))) { name = cleaned[k].text.trim(); if (countLine === k) declared = null; rec[k].usedAsName = true; }
       }
     }
+    const countedTitle = countLine === start - 2 && first.atoms.length === declared && rec[start - 1].xyzTitle;
+    // ("S1" as the comment of a whole XYZ block is its name, not the number of a page)
+    if (!name && countedTitle && (ctx.options.xyzFile || countLine === 0 || countLine === prevEnd + 1) && /^S\d{1,4}$/.test(textAt(start - 1))) {
+      name = textAt(start - 1); rec[start - 1].usedAsName = true;
+    }
     if (!name) for (let k = start - 1, seen = 0; k > prevEnd && seen < 8; k--) {
       const q = rec[k]; if (q.cls !== 'text') continue;
       if (reReference.test(rawLines[k].trim())) break;

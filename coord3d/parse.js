@@ -107,7 +107,10 @@ function parseFlow(raw, options, twice, sign, flow) {
     for (const b of sign.blocks || []) r.fixes.push({ line: twice.origin[b.line] + 1, kind: 'symbolBlock', text: `${b.atoms}` });
     for (const g of sign.regrouped || []) r.fixes.push({ line: twice.origin[g.line] + 1, kind: 'columnCopy', text: `${twice.origin[g.line] + 1}–${twice.origin[g.to] + 1}` });
     for (const g of sign.poscar || []) r.fixes.push({ line: twice.origin[g.line] + 1, kind: 'poscar', text: `${twice.origin[g.line] + 1}–${twice.origin[g.to] + 1}` });
-    for (const g of sign.paired || []) r.fixes.push({ line: twice.origin[g.line] + 1, kind: 'pairedTables', text: `${twice.origin[g.line] + 1}–${twice.origin[g.to] + 1}` });
+    for (const g of sign.paired || []) {
+      r.fixes.push({ line: twice.origin[g.line] + 1, kind: 'pairedTables', text: `${twice.origin[g.line] + 1}–${twice.origin[g.to] + 1}` });
+      if (g.turnsAt != null) r.notices.push({ kind: 'inTurns', line: twice.origin[g.turnsAt] + 1 });
+    }
     if (sign.joined) r.fixes.push({ line: twice.origin[sign.first] + 1, kind: 'minusLine', text: `${sign.joined}` });
     if (twice.n) r.fixes.push({ line: twice.origin[twice.out.findIndex((x, k) => twice.origin[k + 1] === twice.origin[k] + 2)] + 1, kind: 'doubled', text: `${twice.n}` });
     // (signs that were put back without being in the text: to be checked)
@@ -145,29 +148,35 @@ function outsideFormat(lines, format, options) {
   return parts;
 }
 
-// Extended XYZ: the comment line names the columns of the rows ("Properties=species:S:1:forces:R:3:pos:R:3"). Where the
-// positions are not the three columns after the symbol, the columns of the rows are put in that order (symbol, positions,
-// the other numbers), so that another property (forces, velocities) is not read as x y z. Text (a second label, T or F) is left out.
-function byProperties(lines) {
+// Extended XYZ: the comment line names the columns of the rows ("Properties=species:S:1:forces:R:3:pos:R:3"). The symbol and
+// the positions are taken from there, and the other columns are left out, so that no forces, charges or masses are read as
+// x y z. A block with a row of another width, or with rows missing, is reported and not read as a smaller molecule.
+function byProperties(lines, unread) {
   let out = lines;
   for (let i = 0; i + 1 < lines.length;) {
     const m = /^\s*([1-9]\d{0,5})\s*$/.exec(lines[i]); if (!m) { i++; continue; }
-    const n = +m[1], p = /(?:^|\s)Properties\s*=\s*"?([^\s"]+)/i.exec(lines[i + 1]), f = p ? p[1].split(':') : [];
-    let at = 0, sym = -1, pos = -1; const texts = new Set();
+    const p = /(?:^|\s)Properties\s*=\s*"?([^\s"]+)/i.exec(lines[i + 1]);
+    if (!p) { i++; continue; }
+    const n = +m[1], f = p[1].split(':');
+    let at = 0, sym = -1, pos = -1;
     for (let k = 0; k + 2 < f.length && f.length % 3 === 0; k += 3) {
-      const width = parseInt(f[k + 2], 10); if (!(width >= 1)) { sym = pos = -1; break; }
+      const width = Number(f[k + 2]);
+      if (!Number.isSafeInteger(width) || width < 1) { sym = pos = -1; break; }
       if (/^(?:species|element)$/i.test(f[k]) && f[k + 1] === 'S' && width === 1 && sym < 0) sym = at;
       if (/^pos(?:itions?)?$/i.test(f[k]) && f[k + 1] === 'R' && width === 3 && pos < 0) pos = at;
-      if (/^[SL]$/i.test(f[k + 1])) for (let c = at; c < at + width; c++) texts.add(c);
       at += width;
     }
-    if (sym >= 0 && pos >= 0 && (sym !== 0 || pos !== 1 || texts.size > 1)) {
+    if (sym >= 0 && pos >= 0) {
       if (out === lines) out = lines.slice();
-      for (let k = i + 2; k < i + 2 + n && k < lines.length; k++) {
-        const t = lines[k].trim().split(/\s+/); if (t.length !== at) continue;
-        const used = new Set([...texts, sym, pos, pos + 1, pos + 2]);
-        out[k] = [t[sym], t[pos], t[pos + 1], t[pos + 2], ...t.filter((x, c) => !used.has(c))].join(' ');
+      const before = unread.length, end = i + 2 + n;
+      if (end > lines.length) unread.push({ line: i + 1, text: lines[i].trim(), reason: 'unclear' });
+      for (let k = i + 2; k < end && k < lines.length; k++) {
+        const t = lines[k].trim().split(/\s+/);
+        if (t.length !== at) {
+          unread.push({ line: k + 1, text: lines[k].trim(), reason: 'unclear' });
+        } else out[k] = [t[sym], t[pos], t[pos + 1], t[pos + 2]].join(' ');
       }
+      if (unread.length > before) out.fill('', i, end);
     }
     i += 2 + n;
   }
@@ -210,7 +219,12 @@ function parseSegment(lines, options, file) {
     const order = r.structures.map((s, k) => k).sort((a, b) => r.structures[a].from - r.structures[b].from);
     r.structures = order.map(k => r.structures[k]);
     for (const x of r.notices) if (x.structure != null) x.structure = order.indexOf(x.structure);
-  } else { const rows = byProperties(lines).map(shortSpaces), o = file && /\.xyz$/i.test(file) ? { ...options, xyzFile: true } : options; r = isXyzFile(rows) ? parseLines(rows, o) : parseRepaired(rows, o); }
+  } else {
+    const bad = [], rows = byProperties(lines, bad).map(shortSpaces);
+    const o = file && /\.xyz$/i.test(file) ? { ...options, xyzFile: true } : options;
+    r = isXyzFile(rows) ? parseLines(rows, o) : parseRepaired(rows, o);
+    if (bad.length) r.unread = r.unread.concat(bad).sort((a, b) => a.line - b.line);
+  }
   if (file) { const base = file.replace(/\.[A-Za-z0-9]{1,6}$/, ''); for (const s of r.structures) { if (!s.name) s.name = base; s.file = file; } }
   return r;
 }

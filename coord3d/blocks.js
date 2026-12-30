@@ -664,10 +664,11 @@ export function convertPoscar(sign) {
     for (; p < at.length && cell.length < 3; p++) { const v = nums(at[p]); if (v?.length === 3) cell.unshift(v); else if (!rePageAlone.test(at[p])) break; }
     if (cell.length < 3) continue;
     while (at[p] && /^S\d+$/.test(at[p])) p++;
-    const scale = nums(at[p] || ''); if (scale?.length !== 1 || !scale[0]) continue;
+    const scale = nums(at[p] || ''); if (!scale || !(scale.length === 1 && scale[0] || scale.length === 3 && scale.every(v => v > 0))) continue;
     const det = cell[0][0] * (cell[1][1] * cell[2][2] - cell[1][2] * cell[2][1]) - cell[0][1] * (cell[1][0] * cell[2][2] - cell[1][2] * cell[2][0]) + cell[0][2] * (cell[1][0] * cell[2][1] - cell[1][1] * cell[2][0]);
     if (!det) continue;
-    const f = scale[0] > 0 ? scale[0] : Math.cbrt(-scale[0] / Math.abs(det));
+    const factor = scale[0] > 0 ? scale[0] : Math.cbrt(-scale[0] / Math.abs(det));
+    const f = scale.length === 3 ? scale : [factor, factor, factor];
     const list = els.flatMap((e, k) => Array(+counts[k]).fill(e)), rows = [];
     let k = i + 1;
     for (; k < out.length && rows.length < list.length; k++) {
@@ -675,7 +676,7 @@ export function convertPoscar(sign) {
       if (!out[k].trim() || rePageAlone.test(out[k].trim())) continue;
       if (t.length < 3 || !t.slice(0, 3).every(isNum) || !(t.length === 3 || (t.length === 6 && t.slice(3).every(x => /^[TF]$/i.test(x))))) break;
       const v = t.slice(0, 3).map(x => +x.replace(/[−–]/, '-'));
-      rows.push([k, /^d/i.test(mode[1]) ? [0, 1, 2].map(c => f * (v[0] * cell[0][c] + v[1] * cell[1][c] + v[2] * cell[2][c])) : v.map(x => f * x)]);
+      rows.push([k, /^d/i.test(mode[1]) ? [0, 1, 2].map(c => f[c] * (v[0] * cell[0][c] + v[1] * cell[1][c] + v[2] * cell[2][c])) : v.map((x, c) => f[c] * x)]);
     }
     if (!rows.length || rows.length !== list.length) continue;
     rows.forEach(([line, v], j) => { out[line] = `${list[j]} ${v.map(x => x.toFixed(6)).join(' ')}`; });
@@ -744,7 +745,11 @@ export function splitPairedTables(sign) {
     upTo(items[i].at + h.from, first);
     for (const s of [0, 1]) { put('', first); put(h.names[s], first); atoms.forEach((a, k) => { if (side[k] === s) put(a.text, a.line); }); }
     // (a line that parts the next structure from the second table)
-    put(stop ? '-----' : '', end); paired.push({ line: sign.origin[first], to: sign.origin[end] }); next = atoms[atoms.length - 1].last + 1; pos = end; i = j - 1;
+    // (a third atom on one line: the rows of the two tables were written in turns, see sidesOfPairs)
+    const inTurns = atoms.find((a, k) => k >= 2 && atoms[k - 2].line === a.line);
+    put(stop ? '-----' : '', end);
+    paired.push({ line: sign.origin[first], to: sign.origin[end], turnsAt: inTurns ? sign.origin[inTurns.line] : null });
+    next = atoms[atoms.length - 1].last + 1; pos = end; i = j - 1;
   }
   if (!paired.length) return sign;
   upTo(words.length, sign.out.length);

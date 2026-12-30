@@ -322,14 +322,15 @@ function readPdb(lines) {
     const L = lines[i];
     // (records copied from a PDF one structure after another, without END: a HEADER after atoms, or the serial number 1 again after
     // a line that is no record, starts the next one)
-    if (/^HEADER\s*$/.test(L) && B.current && !fresh) { fresh = true; title = ''; }
+    if (/^HEADER(?:\s|$)/.test(L) && B.current) { fresh = true; title = ''; model = null; }
     const text = L.trim();
     if (text && !/^(?:[A-Z]{3,6}\d?\b|TER\b)/.test(text) && (/[A-Za-z]{2}/.test(text) || /^[A-Z]\d*:$/.test(text)) && !/\d\.\d/.test(text)) between = text;
     if (/^HETATM|^ATOM/.test(L) && between && B.current && !fresh && /^(?:HETATM|ATOM)\s+1\s/.test(L)) { fresh = true; title = ''; }
     if (/^HETATM|^ATOM/.test(L)) { if (fresh && !title && /^.{2,80}$/.test(between)) title = between.replace(/\s*:$/, ''); between = ''; }
     if (/^(?:COMPND|TITLE |HEADER)/.test(L) && !title) { const s = (/^HEADER/.test(L) ? L.slice(10, 50) : L.slice(10)).trim(); if (s && !/^UNNAMED$/i.test(s)) title = s; continue; }
     if (/^MODEL\b/.test(L)) { model = L.slice(5).trim(); fresh = true; continue; }
-    if (/^(?:ENDMDL|END)\b/.test(L)) { fresh = true; continue; }
+    if (/^ENDMDL\b/.test(L)) { fresh = true; model = null; continue; }
+    if (/^END\b/.test(L)) { fresh = true; title = ''; model = null; between = ''; continue; }
     if (!rePdbAtom.test(L)) continue;
     if (fresh || !B.current) { flushAmbiguous(); setCharge(); B.open([title, model ? `MODEL ${model}` : ''].filter(Boolean).join(' '), i + 1); fresh = false; keepAlt = new Map(); }
     const het = /^HETATM/.test(L);
@@ -765,6 +766,6 @@ export function readFormat(lines, part = false) {
   // structures drawn in two dimensions (all z = 0) are common in MOL and CML files
   if (kind === 'mol' || kind === 'cml') out.structures.forEach((s, i) => { if (s.rows.length >= 3 && s.rows.every(a => a.zc === 0)) out.notices.push({ kind: 'flat', structure: i }); });
   // fractional coordinates without a cell are not passed on to be read as Cartesian coordinates
-  // nor are Chemical JSON and CML with atoms that could not be read
-  return out.structures.length || out.notices.some(n => n.kind === 'cifNoCell') || ((kind === 'cjson' || kind === 'cml') && out.unread.length) ? out : null;
+  // nor are a fractional gen block without its lattice or Chemical JSON and CML with unreadable atoms
+  return out.structures.length || out.notices.some(n => n.kind === 'cifNoCell') || ((kind === 'cjson' || kind === 'cml' || kind === 'gen') && out.unread.length) ? out : null;
 }

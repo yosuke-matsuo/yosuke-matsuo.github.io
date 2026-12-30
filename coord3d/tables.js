@@ -119,6 +119,18 @@ export function orderColumns(ctx) {
   // (an atom written like a shell of a basis set, see basisShell, with no exponents, "0.1307093214D+03  0.1543289673D+00", in the lines next to it)
   const exponents = i => i >= 0 && i < N && /^\s*(?:-?\d*\.\d+[DE][+-]\d+\s*)+$/i.test(rawLines[i]);
   for (let i = 0; i < N; i++) if (basisShell(tokens[i]) && ![-2, -1, 1, 2].some(k => exponents(i + k))) set(i, tokens[i].map((x, k) => (k === 2 ? x + '0' : x)));
+  // (a heading that puts one more column after x y z, "Element X Y Z Charge": left out before a column is taken for masses
+  // or nuclear charges by its values)
+  for (let i = 0; i < N; i++) {
+    const head = /^(?:(no\.?|index|serial)\s+)?(?:element|atom|symbol)\s+x\s+y\s+z\s+(?:charge|q|id)$/i.exec(rawLines[i].trim());
+    if (!head) continue;
+    const c = head[1] ? 1 : 0;
+    for (let k = i + 1; k < N; k++) {
+      const t = tokens[k]; if (!t.length) continue;
+      if (t.length !== c + 5 || (c && !/^\d+$/.test(t[0])) || isNum(t[c]) || !elementOf(t[c]) || !t.slice(c + 1).every(isNum)) break;
+      set(k, t.slice(0, -1), 'extraColumns');
+    }
+  }
   const masses = []; let last = -9, given = -1;
   for (let i = 0; i < N; i++) {
     // (not in extended XYZ whose comment line gives the columns of the positions, see byProperties)
@@ -134,7 +146,17 @@ export function orderColumns(ctx) {
   for (const [k, c] of masses) set(k, tokens[k].filter((_, n) => n !== c), 'extraColumns');
   const rows = []; for (let i = 0; i < N; i++) { const t = tokens[i]; if (t.length === 5 && /^\d{1,3}$/.test(t[0]) && /^\d{1,4}$/.test(t[1]) && t.slice(2).every(x => isNum(x) && hasDot(x))) rows.push(i); }
   for (let a = 0; a < rows.length;) {
-    let b = a; while (b + 1 < rows.length && +tokens[rows[b + 1]][1] === +tokens[rows[b]][1] + 1) b++;
+    // (rows of one table: over empty lines and page marks, not over a title, a charge or the heading of the columns)
+    let b = a;
+    while (b + 1 < rows.length && +tokens[rows[b + 1]][1] === +tokens[rows[b]][1] + 1) {
+      let k = rows[b] + 1;
+      for (; k < rows[b + 1] && (!tokens[k].length || isBreakText(rawLines[k])); k++);
+      if (k < rows[b + 1]) break;
+      b++;
+    }
+    // (the heading says which column is which: "No. Atomic number X Y Z")
+    let h = rows[a] - 1; while (h >= 0 && !tokens[h].length) h--;
+    if (h >= 0 && /^(?:no\.?|serial|index|center\s+number)\s+atomic\s+(?:number|no\.?)\s+x\s+y\s+z\b/i.test(rawLines[h].trim())) { a = b + 1; continue; }
     const list = rows.slice(a, b + 1), z = list.map(i => +tokens[i][0]);
     let m = 1; while (m < list.length && tokens.slice(list[m - 1] + 1, list[m]).every(t => !t.length || (t.length === 1 && !t[0]))) m++;
     const places = new Set(list.slice(0, m).map(i => tokens[i].slice(2).map(Number).join()));
@@ -162,10 +184,15 @@ export function joinCutDigits(ctx) {
     const lead = r => r.findIndex(places), a = readAtom(row);
     if (!a || a.zmatrix || a.zOnly || a.extraColumns) continue;
     let same = 0, other = false;
-    for (let k = Math.max(0, i - 10); k <= Math.min(N - 1, i + 10) && !other; k++) {
-      const u = tokens[k]; if (k === i || u.length < 4) continue;
-      const b = readAtom(u); if (!b || b.zmatrix || u.length !== row.length) continue;
-      if (lead(u) !== lead(row) || u.some(x => places(x) && places(x) !== d)) other = true; else same++;
+    // (only the rows of this table: up to a line of text. A row with a column more whose coordinates are all whole has a
+    // column of its own there, and so has this row; one with another cut value says nothing)
+    for (const step of [-1, 1]) for (let k = i + step; k >= 0 && k < N && Math.abs(k - i) <= 10 && !other; k += step) {
+      const u = tokens[k]; if (!u.length || isBreakText(rawLines[k])) continue;
+      if (u.length < 4) break;
+      const b = readAtom(u); if (!b || b.zmatrix) break;
+      const p = u.filter(places).map(places), whole = p.length === 3 && p.every(x => x === p[0]);
+      if (u.length !== row.length) { other = whole && u.length === t.length; continue; }
+      if (lead(u) !== lead(row) || !whole || p[0] !== d) other = true; else same++;
     }
     if (other || same < 3) continue;
     tokens[i] = row; cleaned[i].text = row.join(' ');
@@ -654,7 +681,7 @@ export function readSideBySide(ctx, cellNames) {
         for (let o = 0; o <= cols - w; o++) {
           let n = 0, over = 0;
           if (w < cols) for (const g of run) g.forEach((a, c) => { n += placed[o + c].filter(b => bonded(a, b) && spare(b, o + c)).length; over += placed[o + c].filter(b => onTop(a, b)).length; });
-          even = over === fewest && !n && !most ? true : over < fewest || (over === fewest && n > most) ? false : even;
+          even = over === fewest && n === most && (cols === 2 || n === 0) ? true : over < fewest || (over === fewest && n > most) ? false : even;
           if (over < fewest || (over === fewest && n > most)) { fewest = over; most = n; shift = o; }
         }
         // (a column in the middle may end first, "left | right" under "left | middle | right": in a table of three to six columns,
@@ -670,7 +697,20 @@ export function readSideBySide(ctx, cellNames) {
           };
           choose(0, []);
         }
-        // (rows bonded to no column that lie on none, as of a solvent molecule: put in the left one, and reported)
+        // (two columns that the bonds do not tell apart: the right one when the symbol of every last row stands where the
+        // second symbol of three or more rows above stands)
+        if (even && cols === 2 && w === 1 && r >= 3) {
+          const offset = (k, width) => {
+            const line = rawLines[rows[k]];
+            if (/[^ -~]/.test(line)) return -1;
+            const fields = [...line.matchAll(/\S+/g)];
+            if (fields.length !== width * 4 || !/^[A-Z][a-z]?$/.test(fields[(width - 1) * 4][0])) return -1;
+            return fields[(width - 1) * 4].index;
+          };
+          const x = offset(0, 2);
+          if (x >= 12 && rows.every((_, k) => offset(k, k < r ? 2 : 1) === x)) { pick = [1]; even = false; }
+        }
+        // (rows that the bonds and the places leave open: put in the left one, and reported)
         if (even && w < cols) tail ??= { from: rows[r] + 1, to: rows[e - 1] + 1 };
         for (const g of run) g.forEach((a, c) => placed[pick[c]].push(a));
         r = e;

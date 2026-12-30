@@ -92,7 +92,7 @@ export function saturated(g) {
 // coinciding (as in joinsOn), together they make fewer molecules than apart, at least one part is not a whole molecule
 // by itself (a lone atom, or more than one piece), and no H or halogen gets a second bond. Two whole molecules after
 // each other stay apart. `above` is the pieceGraph of the atoms before the empty line.
-export function piecesJoin(above, after) {
+export function piecesJoin(above, after, title = null) {
   const f = above.f, below = pieceGraph(f);
   below.add(after);
   const cross = [];
@@ -102,6 +102,13 @@ export function piecesJoin(above, after) {
       const kind = bondOf(after[i], above.atoms[j], Math.hypot(q[0] - above.p[j][0], q[1] - above.p[j][1], q[2] - above.p[j][2]));
       if (kind === 'close') return false;
       if (kind === 'bond') cross.push([j, i]);
+    }
+  }
+  // (two single rows under the title "H2" or "F2": these bonds are longer than the radii say, see findBonds)
+  if (!cross.length && title && above.atoms.length === 1 && after.length === 1) {
+    const z = above.atoms[0].el.z;
+    if (z === after[0].el.z && (z === 1 ? /^H[2₂]$/.test(title.trim()) : z === 9 && /^F[2₂]$/.test(title.trim()))) {
+      return findBonds([above.p[0], below.p[0]].map(([x, y, zc]) => ({ z, x, y, zc }))).bonds.length === 1;
     }
   }
   if (!cross.length) return false;

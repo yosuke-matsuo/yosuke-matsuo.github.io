@@ -96,7 +96,8 @@ export function unitOf(text) {
   const m = reUnitsIs.exec(text); if (m) said.add(m[1].toLowerCase());
   if (said.size > 1) return 'conflict';
   if (said.size) return [...said][0];
-  const rest = text.replace(reOtherUnit, ' ');
+  // (a length after its value is the unit of that value, as of a distance that names a point of a scan, "F1–F2 = 2.674 bohr")
+  const rest = text.replace(reOtherUnit, ' ').replace(/\d\.\d+\s*(?:[ÅÅ]|angstroms?|bohrs?)(?![A-Za-z])/gi, ' ');
   // (a number is taken from its first digit and in one way only, so that a long run of digits is passed over once)
   // "a.u." right after a number is the unit of that value (an energy: "E = -76.40 a.u."), not of the coordinates
   // ("G = -1234.56 (a.u.)" too)
@@ -183,7 +184,7 @@ const QUANTITY_SYMBOL = String.raw`(?:(?:(?:ZPV?E|thermally|BSSE|CP|solvation)?[
 // (the words may be followed by the symbol, "SCF Done: E(RB3LYP) = -118.74")
 const reQuantity = new RegExp(`(?:(?<![^\\s,;(|\\[])|(?=sum\\s+of\\s+electronic\\s))(?:(${QUANTITY_WORDS}(?:\\s*,\\s*E(?=\\s*[=:：]))?)|(${QUANTITY_SYMBOL}))\\s*(?:(?:[(\\[][^()\\[\\]]{1,40}(?:\\([^()]*\\)[^()]*)?[)\\]]\\s*){0,2}(?:\\s+at\\s+\\S+\\s+K)?\\s*[=:：]|[(\\[](?:in\\s+)?${ENERGY_UNIT}[^()]{0,12}[)\\]])\\s*(?:${QUANTITY_SYMBOL}\\s*(?:\\([^()]{1,40}(?:\\([^()]*\\)[^()]*)?\\)\\s*)?[=:：]\\s*)?(${NUMBER})\\s*(?:i\\s*)?(${ENERGY_UNIT})?`, 'giu');
 // (what a scan of a coordinate or a field names its points by, "Dihedral -180.0000 deg": its value is a part of the name)
-const SCANNED = String.raw`(?:dihedrals?|torsions?|angles?|distances?|lengths?|scan|point|step|irc|coordinate|displacement|field|charge|[φψθχωτ]|(?<![A-Za-z])[rdq](?:\([^()\s]{1,20}\))?)`;
+const SCANNED = String.raw`(?:(?<![\w-])(?:[A-Z][a-z]?\d{0,4}[-–−]){3}[A-Z][a-z]?\d{0,4}|dihedrals?|torsions?|angles?|distances?|lengths?|scan|point|step|irc|coordinate|displacement|field|charge|[φψθχωτ]|(?<![A-Za-z])[rdq](?:\([^()\s]{1,20}\))?)`;
 // a value of an energy without "=", with the words or the symbol before it ("Electronic energy -118.7393", "E (gas) -118.7393")
 const reBareValue = new RegExp(`(?<![^\\s,;(|\\[])(?:(?:${QUANTITY_WORDS}|${QUANTITY_SYMBOL})\\s*(?:\\([^()]{1,40}\\)\\s*)?[=:：]?\\s*)?(?<=^|\\s)(?=[-−]\\s?\\d)(?<!${SCANNED}\\s{0,3}[=:：]?\\s{0,3})[-−]\\s?\\d{2,}\\.(?!\\d+0{3}(?!\\d)|0{3})\\d{4,}(?=\\s|$)(?!\\s*(?:deg|°|º|å|angstroms?|a(?![\\w.])|pm|nm|rad|bohr|amu|v\\/|d(?![\\w.])))`, 'iu');
 // ("TS 2 Imaginary frequency = -512" is the frequency of TS 2, not a count)
@@ -192,7 +193,7 @@ const reState = /(?<![^\s,;(|])(?:(?:(?:molecular|electronic)\s+)?symmetry|point
 // (a row of a table of results, its value on the line or on the next: "Electronic Energy, BS1 (a.u.) -118.739", "Imaginary frequencies (cm-1) None")
 const reResultRow = new RegExp(`^(?:${QUANTITY_WORDS})(?:,\\s*\\S{1,12})?\\s*(?:\\([^()]*\\))?\\s*[:=]?\\s*(?:none|${NUMBER})?$`, 'i');
 // (words that a single letter after them labels: "Complex E", "Isomer G", "vitamin D3")
-const LABELED = String.raw`(?:complex|structure|geometry|isomer|conformer|conf\.?|intermediate|compound|cpd\.?|species|state|form|adduct|dimer|cluster|model|path(?:way)?|molecule|configuration|vitamin|protein)`;
+const LABELED = String.raw`(?:complex|structure|geometry|isomer|conformer|conf\.?|intermediate|compound|cpd\.?|species|state|form|adduct|dimer|cluster|model|path(?:way)?|molecule|configuration|vitamin|protein|product|reactant)`;
 const reLetterLabel = new RegExp(`(?:^|\\s)${LABELED}\\s+$`, 'i');
 // (the symbol of an energy left at the end of a name, not the letter of the structure)
 const reEnergyLetter = new RegExp(`(?<!(?:^|\\s)${LABELED})\\s+[EGH](?:\\([^()]*\\))?$`, 'i');
@@ -299,6 +300,8 @@ function titleOf(raw) {
   if (relative && s.length <= 120 && /[A-Za-z]/.test(relative[1]) && !/[=:：]|\d\.\d{3}/.test(relative[1]) && !/energ|enthalp|entrop|zpv?e|\bfree\s+in\b|correct|frequen|\bscf\b/i.test(relative[1]) && nameOf(relative[1]) === relative[1]) return s;
   if (at > 0) {
     const before = s.slice(0, at).replace(/^\d{2,4}\s+(?=[A-Za-z]\S*\s*$)/, '').replace(reNameEnd, '').replace(/^[-−Δ∆δ]/.test(s.slice(at)) ? reEnergyLetter : /$^/, '').replace(/(\S)\s+(\S+\/\S+)$/, (m, c, x) => isMethod(x) ? c : m).replace(/^(.*\S)\s+(?:at|with|using|by|from|on|in)(?:\s+the)?$/i, (m, c) => (isMethod((/(\S+\/\S+)[\s,;:(|[]*$/.exec(s.slice(0, at)) || [])[1] || '') ? c : m));
+    // (one letter before the words of the thermochemistry of Gaussian is a name, and so a heading, "E (OH radical) Sum of electronic and ...")
+    if (/^[EGHSU](?:\s+\([^()]{1,40}\))?$/.test(before) && /^(?:sum\s+of\s+electronic|zero-point\s+correction|thermal\s+correction)\b/i.test(s.slice(at))) return before;
     if (/^\d{1,3}['′]?$/.test(before) || (/^[EGH]$/.test(before) && /^[Δ∆δ]?[EGH](?![A-Za-z])/.test(s.slice(at)))) return before;
     if (/[A-Za-z]/.test(before) && !/[=:：]|\d\.\d{4}|\d\.\d{3}.*\d\.\d{3}/.test(before) && (!reEnergyWordLead.test(before) || /^SCF\s+Done/i.test(s.slice(at))) && !isMethod(before.replace(/[‐–−]/g, '-')) && !reFunctional.test(before)) return titleOf(before);
   }

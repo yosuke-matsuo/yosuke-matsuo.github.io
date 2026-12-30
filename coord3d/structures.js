@@ -429,12 +429,19 @@ export function buildStructures(ctx, runs) {
       first = runs[r] = { ...first, from: start + 1, atoms: first.atoms.slice(1) };
       start = first.from;
     }
+    // (over an XYZ block whose comment is not an energy, the lines right below the atoms before and parted from the
+    // number of atoms by an empty line are a note under those atoms, not the title or the charge of this block)
+    let scanFloor = prevEnd;
+    if (prevEnd >= 0 && countLine === start - 2 && first.atoms.length === declared && rec[start - 1].xyzTitle && !/\d\.\d/.test(rawLines[start - 1])) {
+      let k = prevEnd + 1; while (k < countLine && rec[k].cls !== 'blank') k++;
+      if (k < countLine) scanFloor = k - 1;
+    }
     let chargeLine = false;
-    for (let k = start - 1, seen = 0; k > prevEnd && seen < 12; k--) { if (rec[k].cls === 'blank') continue; seen++; if (rec[k].kind === 'chargeMult') { charge = rec[k].charge; mult = rec[k].mult; orca = !!rec[k].orca; chargeLine = true; break; } }
+    for (let k = start - 1, seen = 0; k > scanFloor && seen < 12; k--) { if (rec[k].cls === 'blank') continue; seen++; if (rec[k].kind === 'chargeMult') { charge = rec[k].charge; mult = rec[k].mult; orca = !!rec[k].orca; chargeLine = true; break; } }
     // the atoms of an ORCA %coords block ("%coords ⏎ CTyp xyz ⏎ ... ⏎ coords", also over empty lines): its ghost atoms (H:)
     // are left out too
     { let k = start - 1; while (k > prevEnd && rec[k].cls === 'blank') k--; if (k >= 0 && /^coords$/i.test(cleaned[k].text.trim())) orca = true; }
-    ({ name, declared, charge, mult } = nameAbove({ first, r, start, prevEnd, countLine, chargeLine, orca, declared, charge, mult }));
+    ({ name, declared, charge, mult } = nameAbove({ first, r, start, prevEnd: scanFloor, countLine, chargeLine, orca, declared, charge, mult }));
     // a page number two lines above is not a number of atoms unless the atoms agree with it
     const members = [first]; let count = first.atoms.length, end = r, graph = null, added = 0;
     if (declared !== null && count < declared) {
@@ -445,8 +452,9 @@ export function buildStructures(ctx, runs) {
         // (a lone number right above atom lines, with no comment line as an XYZ block has, is a page number when the atoms
         // after it are still short of the count above)
         if (g.length > 6 || g.some(k => rec[k].kind === 'count' && (!rec[k].page || (rec[k].count === runs[e + 1].atoms.length && !(k + 1 === runs[e + 1].from && total + runs[e + 1].atoms.length <= declared))))) break;
-        // a charge and a multiplicity start another structure
-        if (g.some(k => rec[k].kind === 'chargeMult')) break;
+        // a charge and a multiplicity, or the name of a file alone on a line, start another structure
+        if (g.some(k => rec[k].kind === 'chargeMult' || (rec[k].kind === 'other' && !rec[k].pageHead && !rec[k].stamp
+          && /^[^\s/:]+\.(?:log|out|gjf|com|xyz|fchk|chk)$/i.test(rawLines[k].trim())))) break;
         const above = runs.slice(r, e + 1).flatMap(x => x.atoms), below = runs[e + 1].atoms, bonded = () => [1, BOHR].some(f => joinsOn(above, below, f));
         // past a number (a page number, or the number of another compound: "12 ⏎ water ⏎ 13 ⏎ ethanol" with 3 + 9
         // atoms), the rows go on only when they are bonded to the atoms above
@@ -517,11 +525,11 @@ export function buildStructures(ctx, runs) {
         const a = prev.atoms[prev.atoms.length - 1], b = next.atoms[0];
         const serial = a.serial != null && b.serial != null && b.serial === a.serial + 1 && b.serial !== 1 && g.length <= 8 && !g.some(k => rec[k].kind === 'chargeMult');
         // whether the rows after the gap are a piece of the same molecule
-        const piecesOfOne = () => { const unit = options.unit === 'angstrom' || options.unit === 'bohr' ? options.unit : members.some(m => m.atoms.some(a => a.bohr)) ? 'bohr' : unitRead(),
+        const piecesOfOne = (title = null) => { const unit = options.unit === 'angstrom' || options.unit === 'bohr' ? options.unit : members.some(m => m.atoms.some(a => a.bohr)) ? 'bohr' : unitRead(),
             f = unitScale(unit);
           if (!graph || graph.f !== f) { graph = pieceGraph(f); added = 0; }
           for (; added < members.length; added++) graph.add(members[added].atoms);
-          return piecesJoin(graph, next.atoms); };
+          return piecesJoin(graph, next.atoms, title); };
         // (a number right above the rows, without the comment line of an XYZ block, in the order of the page numbers before and
         // after it, is a page number also when it happens to be the number of rows after it, if those rows are bonded to
         // the atoms above and none lie on top of them)
@@ -575,13 +583,14 @@ export function buildStructures(ctx, runs) {
         const badAtBreak = !unreadable && g.length >= 2 && g.length <= 8 && g.filter(k => rec[k].bad).length >= 1 && g.filter(k => rec[k].bad).length <= 3
           && g.every(k => rec[k].bad || breakLine(k)) && g.some(k => !rec[k].bad) && declared === null && !nextDeclared && joins(members.flatMap(m => m.atoms), next.atoms);
         // one or two empty lines inside a structure (the rows after them are a piece of the same molecule)
-        const pieces = g.length === 0 && next.from - prev.to - 1 <= 2 && !nextDeclared && declared === null && !midName && piecesOfOne();
+        const pieces = g.length === 0 && next.from - prev.to - 1 <= 2 && !nextDeclared && declared === null && !midName && piecesOfOne(titleText);
         // a page break with a running head that appears only once and a page number ("Author et al. / Journal ⏎ 13"),
         // when the rows after it are a piece of the same molecule
         const textG = g.filter(k => rec[k].cls !== 'blank');
+        const headingBetween = () => g.some(k => rec[k].cls !== 'blank' && (chargeMultOf(rawLines[k]) !== null || reGapFile.test(rawLines[k])));
         const onePageBreak = !pageOnly && textG.length === 2 && g.length <= 6 && declared === null && !nextDeclared && !midName
           && textG.filter(k => rec[k].kind === 'count' || pageLine(k)).length === 1 && textG.filter(k => rec[k].kind === 'other' && !rec[k].bad && !rec[k].suspect).length === 1
-          && piecesOfOne();
+          && !headingBetween() && piecesOfOne();
         // a figure (its labels and caption) and a page break inside a structure: the rows after them have no heading of
         // their own (no charge and multiplicity, no number of atoms), and they are a piece of the same molecule, not a
         // whole molecule (bonded to the rows above, with atoms that are bonded to nothing or more than one piece)
@@ -617,7 +626,6 @@ export function buildStructures(ctx, runs) {
           return reEnergyWord.test(cleaned[k].text) && /[=:]\s*[-−–]?\s?\d+\.\d{4}/.test(cleaned[k].text) && nameOf(rawLines[k]) === ''; } return false; };
         const loneAndWhole = () => { const below = pieceGraph(graph.f); below.add(next.atoms);
           return (graph.atoms.length === 1 && below.count === 1 && below.atoms.length >= 2) || (below.atoms.length === 1 && graph.count === 1 && graph.atoms.length >= 2); };
-        const headingBetween = () => g.some(k => rec[k].cls !== 'blank' && (chargeMultOf(rawLines[k]) !== null || reGapFile.test(rawLines[k])));
         const figureBreak = !(pageOnly || onePageBreak) && g.length >= 1 && g.length <= 150 && declared === null && !nextDeclared && !midName
           && g.every(k => rec[k].cls !== 'atom' && rec[k].kind !== 'chargeMult' && (rec[k].kind !== 'count' || rec[k].page) && !rec[k].bad)
           && !nameAbove() && !headingBetween() && piecesOfOne() && !(nameOverEnergies() && loneAndWhole()) && !(rec[prev.to + 1].cls === 'blank' && energiesAbove() && saturated(graph));
@@ -689,9 +697,13 @@ export function buildStructures(ctx, runs) {
         // separate molecules set side by side: one structure per column
         table.notice.separate = true; table.notice.chosen = options.columns === 'split';
         if (table.tail) notices.push({ kind: 'columnTail', ...table.tail });
+        // (the charge and the multiplicity in the names of the columns, when every column has them)
+        const states = table.names.map(label => chargeMultOf(label || ''));
+        const perCharge = states.every(x => x?.charge != null), perMult = states.every(x => x?.mult != null);
         for (const p of parts) {
           const own = atoms.filter(a => partOf.get(a).part === p), label = table.names[p];
-          structures.push({ ...s, atoms: own, name: label || (name ? `${name} (${p + 1})` : ''), declared: null });
+          structures.push({ ...s, atoms: own, name: label || (name ? `${name} (${p + 1})` : ''), declared: null,
+            charge: perCharge ? states[p].charge : s.charge, mult: perMult ? states[p].mult : s.mult });
         }
       } else structures.push(copy ? { ...s, copy } : s);
     }
