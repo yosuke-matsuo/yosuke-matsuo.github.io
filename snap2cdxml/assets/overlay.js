@@ -22,7 +22,7 @@ function renderOverlay(){
  ctx.fillStyle='white';ctx.fillRect(0,0,canvas.clientWidth,canvas.clientHeight);
  ctx.translate(ox,oy);ctx.scale(scale,scale);
  ctx.globalAlpha=.7;
- ctx.drawImage(el('original'),96-t.iw/2,96-t.ih/2,t.iw,t.ih);
+ ctx.drawImage(sideways||el('original'),96-t.iw/2,96-t.ih/2,t.iw,t.ih);
  ctx.globalAlpha=+el('alpha').value/100;
  const unit=unitNow();
  const thick=Math.max(1.55/scale,Math.min(.8,unit*.033));
