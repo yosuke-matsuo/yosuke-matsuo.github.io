@@ -4473,3 +4473,14 @@ test('the names of structures side by side without the results of each column', 
   const r = parseCoordinates(`Conformer 1 Conformer 2\nRelative energy (kcal/mol) 0.00 Relative energy (kcal/mol) 1.20\nPopulation (%) 60.0 Population (%) 40.0\n${a.map((p, i) => `${line(p)} ${line(b[i])}`).join('\n')}`);
   assert.deepEqual(r.structures.map(s => [s.name, s.atoms.length]), [['Conformer 1', 11], ['Conformer 2', 11]]);
 });
+
+test('the symbols and words of a result with their index, temperature and unit, with and without "="', () => {
+  const rows = 'O 0 0 0\nH 0.96 0 0\nH -0.24 0.93 0\n', name = t => parseCoordinates(`${t}\n${rows}`).structures[0].name || '';
+  const labels = ['E', 'ΔG', 'EZPE', 'ZPVE', 'E(RB3LYP)', 'E+ZPE', 'G-E', 'Etot', 'E_0', 'Gcorr', 'νmin', 'ΔG‡', 'G298', 'E0K', 'E298 K', 'E0 K', 'H298 K', 'G298.15 K', 'E (0 K)', 'G(298.15 K)', 'E (gas)', 'ΔG(sol)', 'SCF energy', 'Electronic energy', 'Gibbs free energy (298 K)',
+    'Enthalpy', 'Zero-point energy', 'Thermal correction to Gibbs Free Energy', 'Relative energy', 'Total Energy, E'];
+  for (const label of labels) for (const value of [' = -76.4893', ': -76.4893', ' = -76.4893 a.u.', ' -76.4893']) {
+    const result = label + value; if (value === ' = -76.4893 a.u.' && label === 'νmin') continue;
+    if (label === 'Total Energy, E' && value === ' -76.4893') continue;
+    assert.equal(name(`TS1\n${result}`), 'TS1', `under the name: ${result}`); assert.equal(name(`TS1 ${result}`), 'TS1', `after the name: ${result}`); assert.equal(name(result), '', `alone: ${result}`);
+  }
+});
