@@ -8,11 +8,11 @@
 //   ignored = other lines that are not coordinates, each { line, text }
 //   notices = things to tell the user, each { kind, ... }
 // Line numbers are 1-based. Coordinates are returned in angstrom.
-import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261230-2';
-import { readFormat, formatLines } from './formats.js?v=20261230-2';
-import { findBonds, IONIC } from './analyze.js?v=20261230-2';
-import { gaussianUnits } from './export.js?v=20261230-2';
-import { ATOMIC_WEIGHTS } from './atomic-weights.js?v=20261230-2';
+import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261230-3';
+import { readFormat, formatLines } from './formats.js?v=20261230-3';
+import { findBonds, IONIC } from './analyze.js?v=20261230-3';
+import { gaussianUnits } from './export.js?v=20261230-3';
+import { ATOMIC_WEIGHTS } from './atomic-weights.js?v=20261230-3';
 
 const DUMMY = new Set(['X', 'Xx', 'Bq', 'Tv', 'Q', 'Du', 'Lp', 'Gh']);
 const MINUS_CLASS = '−–—‐‑‒﹣˗➖';
@@ -1121,6 +1121,9 @@ function lastPart(text) {
   const before = text.slice(0, k).trimEnd();
   return /[\n\r\u2028\u2029]/.test(before) ? null : [text, before, text.slice(k + 1).trimStart()];
 }
+// the name before the thermochemistry of a Gaussian output on the same line ("[M(H2O)9]3+ Sum of electronic and thermal Free Energies=
+// -1128.7393", "TS1 Zero-point correction= 0.2"): [, the name, the energies]
+const reThermo = /^(?=.{0,120}?\s(?:sum\s+of\s+electronic|zero-point\s+correction|thermal\s+correction))(\S(?:.*?\S)?)\s+((?:sum\s+of\s+electronic\s+and\s+(?:zero-point|thermal(?:\s+free)?)\s+(?:energies|energy|enthalpies|enthalpy)|zero-point\s+correction|thermal\s+correction\s+to\s+(?:gibbs\s+free\s+)?(?:energy|enthalpy))\s*(?:\([^()]*\)\s*)?[=:]\s*[-−]?\s?\d.*)$/i;
 function titleOf(raw) {
   raw = plainLine(raw);
   // (a rule of dashes or points before or after the name, in text copied without line breaks, is left out)
@@ -1137,6 +1140,8 @@ function titleOf(raw) {
   // atoms may stand before it in text without line breaks)
   const done = /^(?:\d{2,4}\s+(?=\S*[A-Za-z]))?(\S(?:.{0,80}?\S)?)\s+SCF\s+Done\s*[:=]/i.exec(s);
   if (done) return done[1].replace(/[,;:]$/, '');
+  const thermo = reThermo.exec(s);
+  if (thermo && /[A-Za-z]/.test(thermo[1]) && !/[=:：]|\d\.\d{3}/.test(thermo[1])) return titleOf(thermo[1]);
   // the output file before its energies ("3-dimer.log SCF (B3PW91) = -4125.29")
   const file = /(?:^|\s)(\S+\.(?:log|out))\s+(?:SCF|HF|E)\b[^=]{0,30}=/i.exec(s);
   if (file) return file[1];
@@ -1535,6 +1540,8 @@ function splitRunOnLines(lines, options) {
       // (or before other text, such as an energy: "TS1 Charge = 0 Multiplicity = 3 E= -230.5")
       const cm = /^(.*?)\s*((?:charge|電荷)\s*[=:：]?\s*[+\-−]?\d{1,2}[+\-−]?[,;、]?\s*(?:(?:spin\s+)?mult(?:iplicity)?\.?|多重度)\s*[=:：]?\s*\d{1,2})(?:[,;、]?\s+(\S.*))?$/i.exec(head.join(' '));
       if (cm) { head = cm[1] ? cm[1].split(' ') : []; if (head.length) flush(); pieces.push(cm[2]); head = cm[3] ? cm[3].split(' ') : []; if (head.length) flush(); return; }
+      const th = reThermo.exec(head.join(' '));
+      if (th && /[A-Za-z]/.test(th[1]) && !/[=:：]|\d\.\d{3}/.test(th[1])) { head = th[1].split(' '); flush(); pieces.push(th[2]); head = []; return; }
       // energies at the end ("Compound 3 E= -3368.74 G correction = 0.38 D3(0) correction= -0.004") go on a line of their own
       const en = head.length ? reRunEnergies.exec(head.join(' ')) : null;
       if (en) { head = en[1] ? en[1].split(' ') : []; if (head.length) flush(); pieces.push(en[2]); head = []; return; }
