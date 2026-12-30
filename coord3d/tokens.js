@@ -97,7 +97,7 @@ export function cleanLine(raw) {
   // the name of the next structure run on after the last row with a tab ("H 5.46 2.41 -4.38 ⏎tab alumin_INT3a_me"): the row
   // is read without it, and the text is a name for the structure after it (only after a row separated by spaces: cells
   // of a spreadsheet are all separated by tabs)
-  let tail = '';
+  let tail = '', cutRow; // (cutRow: the row before its last coordinate was joined with the number after it; see keepAtomicNumbers)
   {
     const m = rowAndTail(s);
     // (not when the text after the tab is itself a row: the right half of a table of two columns)
@@ -151,7 +151,7 @@ export function cleanLine(raw) {
   // many decimals as the other two coordinates have
   {
     const m = /^(\s*[A-Z][a-z]?\s+)([+-]?\d+\.(\d+))\s+([+-]?\d+\.(\d+))\s+([+-]?\d+\.(\d+))\s+(\d+)\s*$/.exec(s);
-    if (m && m[3].length === m[5].length && m[7].length < m[3].length && m[7].length + m[8].length === m[3].length) { fixes.add('numberJoined'); s = `${m[1]}${m[2]} ${m[4]} ${m[6]}${m[8]}`; }
+    if (m && m[3].length === m[5].length && m[7].length < m[3].length && m[7].length + m[8].length === m[3].length) { fixes.add('numberJoined'); cutRow = s.trim(); s = `${m[1]}${m[2]} ${m[4]} ${m[6]}${m[8]}`; }
   }
   s = s.replace(/(^|[\s,;(|])([+-])\s+(?=\.?\d)/g, (m, pre, sign) => { fixes.add('signSpace'); return pre + sign; });
   // numbers joined by their minus sign ("-1.234567-2.345678"): split where a decimal number is followed by "-" and another
@@ -202,7 +202,7 @@ export function cleanLine(raw) {
   // (kept: the line as it was, when it also reads as "number, symbol, atomic number, x y z"; see keepAtomicNumbers)
   let unjoined;
   if (joined) { fixes.add('spacedDigits'); if (/^\d{1,4}\s+[A-Z][a-z]?\s+\d{1,3}\s+\S+\s+\S+\s+\S+$/.test(s.trim()) && readAtom(s.trim().split(/\s+/))) unjoined = s.trim(); s = joined; }
-  return { text: s.trim(), fixes, tail, ...(unjoined ? { unjoined } : {}) };
+  return { text: s.trim(), fixes, tail, ...(unjoined ? { unjoined } : {}), ...(cutRow ? { cutRow } : {}) };
 }
 
 // Text copied from some PDFs has spaces inside numbers: "C 2 . 6 70845 -0.406676 0.101199" or "N -1 .419704 0.264676 0.529651".
@@ -246,7 +246,12 @@ export function keepAtomicNumbers(cleaned) {
     if (!c.unjoined || !(zRow(cleaned[i - 1]) || zRow(cleaned[i + 1]))) return;
     c.text = c.unjoined; c.fixes.delete('spacedDigits');
   });
-  for (const c of cleaned) delete c.unjoined;
+  // the digits after the last coordinate are a column of the table ("C 1.2345 2.3456 3.45 14" with a trailing zero left out), not the rest of
+  // it, when a row next to it has a whole number after three coordinates too
+  const more = c => !!c && !c.cutRow && /^[A-Z][a-z]?(?:\s+[+-]?\d+\.\d+){3}\s+[+-]?\d+$/.test(c.text);
+  let kept = true;
+  while (kept) { kept = false; cleaned.forEach((c, i) => { if (c.cutRow && (more(cleaned[i - 1]) || more(cleaned[i + 1]))) { c.text = c.cutRow; c.fixes.delete('numberJoined'); delete c.cutRow; kept = true; } }); }
+  for (const c of cleaned) { delete c.unjoined; delete c.cutRow; }
 }
 
 // Upper-case atom names of proteins that are also two-letter element symbols (CA: alpha carbon or calcium).

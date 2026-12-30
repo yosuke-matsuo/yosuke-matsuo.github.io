@@ -2,7 +2,7 @@
 import { SYMBOLS, covalentRadius, BOHR, Z_OF } from './elements.js?v=20261230-4';
 import { ATOMIC_WEIGHTS } from './atomic-weights.js?v=20261230-4';
 import { isNum, MINUS_CLASS, elementOf, hasDot, basisShell, readAtom, reDownloaded, atom, isIndex } from './tokens.js?v=20261230-4';
-import { nameOf, resultAt, isValues, rePageJunk, reSeparator, isBreakText, rePageTail, reColumnHead, reDownloadedHost, reContinued, reXYZHeads, unitOf } from './titles.js?v=20261230-4';
+import { reHeadWord, nameOf, resultAt, isValues, rePageJunk, reSeparator, isBreakText, rePageTail, reColumnHead, reDownloadedHost, reContinued, reXYZHeads, unitOf } from './titles.js?v=20261230-4';
 import { coordsOf } from './pieces.js?v=20261230-4';
 
 // The names of two structures side by side given in the caption above them ("Coordinates of 4b (left) and 4a (right) in the
@@ -481,6 +481,11 @@ export function readSideBySide(ctx, cellNames) {
       if (rec[k] && rec[k].cls !== 'text') break;
       seen++;
       if (t.every(w => /^[XYZxyz](?:\/|\(|$)/.test(w) || /^\(?(?:Å|A|Angstroms?|Bohr)\)?$/i.test(w))) continue;
+      // (column headings: "Atom X Y Z Atom X Y Z")
+      if (reXYZHeads.test(cleaned[k].text) || (t.every(w => reHeadWord.test(w)) && t.some(w => /^[XYZxyz]$/.test(w)))) continue;
+      // (names set apart by a tab or by two spaces or more: "TS1   Conformer 2")
+      const cells = rawLines[k].trim().split(/\t+| {2,}/).filter(x => x.trim());
+      if (cells.length === cols) { cells.forEach((x, c) => parts[c].unshift(x.trim())); continue; }
       if (t.length % cols) break;
       const w = t.length / cols;
       for (let c = 0; c < cols; c++) parts[c].unshift(t.slice(c * w, c * w + w).join(' '));
@@ -518,6 +523,19 @@ export function readSideBySide(ctx, cellNames) {
       }
       // (hydrogen only and a number twice, "6 1 x y z 9 1 x y z 6 1 x y z": atomic number and atomic type 1)
       if (g.zForm && g.every(a => a.el.z === 1) && new Set(g.map(a => a.index)).size < g.length && !fromOne.has(i)) g.length = 0;
+      if (g.length) { g.bySymbol = true; g.indexed = true; return g; }
+    }
+    // rows of a Gaussian orientation table side by side ("1 6 0 x y z 1 8 0 x y z": number, atomic number, atomic type), and rows of a
+    // number, a symbol and its atomic number ("1 C 6 x y z 1 O 8 x y z"); with other numbers on the right the columns are those of a page, whose
+    // right one goes on from the end of the left one, and the rows are reported as unread
+    if (t.length % 6 === 0 && t.length >= 6) {
+      const g = [];
+      for (let k = 0; k < t.length; k += 6) {
+        const xyz = t.slice(k + 3, k + 6), z = /^\d{1,3}$/.test(t[k + 1]) ? +t[k + 1] : 0, e = !z && !isNum(t[k + 1]) ? elementOf(t[k + 1]) : null;
+        const el = z >= 1 && z <= 118 && /^\d{1,8}$/.test(t[k + 2]) ? { z, sym: SYMBOLS[z] } : e && e.z && /^\d+(?:\.0*)?$/.test(t[k + 2]) && +t[k + 2] === e.z ? e : null;
+        if (t[k] !== t[0] || !/^\d{1,5}$/.test(t[k]) || !el || !xyz.every(hasDot)) { g.length = 0; break; }
+        g.push(Object.assign(atom(el, xyz), { index: +t[k] }));
+      }
       if (g.length) { g.bySymbol = true; g.indexed = true; return g; }
     }
     // Gaussian rows run on in one line ("6 0 x y z 16 0 x y z", atomic number and atomic type), after a heading

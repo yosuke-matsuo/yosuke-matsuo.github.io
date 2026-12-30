@@ -4,7 +4,7 @@ import { gaussianUnits } from './export.js?v=20261230-4';
 import { elementOf, isNum, reEnergyWord, basisShell, hasDot, elementLike, isIndex, reDownloaded, hartrees, placesOf } from './tokens.js?v=20261230-4';
 import { unitOf, unitOnly, reSeparator, reHeader, rePageJunk, rePageTail, reRunTitlePage, reRunTitle, reOtherTable, reCoordWord, reQuantityHead, reValueTable, reOtherWord, nameOf, reXYZHeads, chargeMultOf, isHeading, reContinued, isBreakText, reBasisSet, reGapFile, reCutSymbol } from './titles.js?v=20261230-4';
 import { nameFinder } from './names.js?v=20261230-4';
-import { overlaps, pieceGraph, looksMolecule, surelyXyz, joinsOn, piecesJoin, columnsSeparate } from './pieces.js?v=20261230-4';
+import { overlaps, saturated, pieceGraph, looksMolecule, surelyXyz, joinsOn, piecesJoin, columnsSeparate } from './pieces.js?v=20261230-4';
 
 const reEsd = /^[+\-−]?\d*\.\d+\(\d{1,3}\)$/;
 
@@ -22,6 +22,17 @@ function coordinatesAfterText(s) {
     const start = Math.max(...['\n', '\r', '\u2028', '\u2029'].map(c => s.lastIndexOf(c, m.index - 1))) + 1;
     if (start !== from) { from = start; const k = s.slice(start).search(/\S/); text = k < 0 ? Infinity : start + k; }
     if (text < m.index && text < limit) return true;
+  }
+  return false;
+}
+// Whether a line is two to four atoms side by side in a form that was not read: equal groups of a number or a symbol, up to three
+// whole numbers, and x, y, z ("1 6 0 x y z 26 1 0 x y z"). Such a line is reported, never passed over in silence.
+function sideRows(t) {
+  for (let w = 4; w <= 7; w++) {
+    if (t.length < 2 * w || t.length > 4 * w || t.length % w) continue;
+    const kind = x => (hasDot(x) ? 'd' : /^-?\d{1,8}$/.test(x) ? 'i' : elementOf(x) ? 'e' : '?'), form = t.slice(0, w).map(kind).join('');
+    if (!/^(?:[ie]{1,4}ddd|ddde)$/.test(form)) continue;
+    if (t.every((x, k) => kind(x) === form[k % w])) return true;
   }
   return false;
 }
@@ -84,6 +95,7 @@ export function classifyText(ctx) {
     // a damaged row of a table whose rows start with a number (a serial or an atomic number: "3 H -1.086520 0.975586", "3 1 0
     // -1.086520 0.975586 0.0000O0", "1 -1.086520 0.975586 0,000000"), right next to a row of that form
     else if (numberedRow(i, t, numeric, dotted)) { r.suspect = t.length < numberedRow(i, t, numeric, dotted) ? 'tooFew' : 'badNumber'; r.bad = true; }
+    else if (sideRows(t)) { r.suspect = /^\d+$/.test(t[0]) && hasDot(t[1]) ? 'serialNumber' : 'unclear'; r.bad = true; }
     else if (t.length <= 6 && t.every(isNum) && dotted >= 3) r.near = 'noElement';
     else if (t.length >= 4 && t.length <= 6 && /^[A-Za-z]{1,3}\d*$/.test(t[0]) && !e0 && t.slice(1).every(isNum) && dotted >= 3) r.near = 'unknownElement';
     // other lines that start with a symbol (or a number and a symbol) and hold three decimals ("H = -0.94 0.00 -0.54",
@@ -442,6 +454,9 @@ export function buildStructures(ctx, runs) {
         // of them lies on top of an atom above: the second molecule of a dimer)
         const completes = () => countLine < start - 1 && total + below.length === declared && g.every(k => rec[k].kind === 'page' || rec[k].pageHead || rec[k].cls === 'blank' || (rec[k].kind === 'count' && rec[k].page)) && !overlaps(above, below);
         if (g.some(k => rec[k].kind === 'count') && !completes() && !bonded()) break;
+        // (the energies of the next structure between the rows, with no page break: a page number above the first rows that happens to be
+        // the number of the rows of both structures)
+        if (rec[countLine].page && !g.some(k => rec[k].kind === 'page' || rec[k].page || rec[k].pageHead) && g.some(k => reEnergyWord.test(cleaned[k].text) && /[=:]\s*[-−–]?\s?\d+\.\d{4}/.test(cleaned[k].text)) && !bonded()) break;
         // (a number with a name under it is the heading of the next compound, also when an atom of it is near one above; and past a
         // heading alone, "9 ⏎ Water ⏎ 3 rows ⏎⏎ Methanol ⏎ 6 rows", the rows go on only when they are bonded to the atoms above)
         const heading = g.some(k => rec[k].cls === 'text' && rec[k].kind === 'other' && !rec[k].pageHead && !rec[k].stamp && !rec[k].suspect && isHeading(rawLines[k]) && !reContinued.test(cleaned[k].text));
@@ -510,7 +525,10 @@ export function buildStructures(ctx, runs) {
         // (a number right above the rows, without the comment line of an XYZ block, in the order of the page numbers before and
         // after it, is a page number also when it happens to be the number of rows after it, if those rows are bonded to
         // the atoms above and none lie on top of them)
-        const inOrder = k => rec[k].page && k + 1 === next.from && g.length === 1 && pageOrder(k)
+        // (also without such an order, as in a copy of one structure over one page break, when no number stands above the first rows:
+        // blocks with their numbers of atoms, or compounds with their numbers, have one each; two whole molecules stay apart)
+        const underPage = k => { for (let q = k + 1; q < next.from; q++) if (!(rec[q].cls === 'blank' ? /\f/.test(rawLines[q]) : rec[q].pageHead)) return false; return true; };
+        const inOrder = k => rec[k].page && ((k + 1 === next.from && g.length === 1 && pageOrder(k)) || (countLine < 0 && k - 1 === prev.to && underPage(k) && piecesOfOne()))
           && joins(members.flatMap(m => m.atoms), next.atoms) && !overlaps(members.flatMap(m => m.atoms), next.atoms);
         // a few rows between the line of the publisher and the page number, bonded to none above ("Downloaded from ... C x y z H x y z
         // S180 C ..."): the page goes on when they are bonded to the atoms above together with the rows after the page number
@@ -592,12 +610,17 @@ export function buildStructures(ctx, runs) {
           if (rec[k].cls === 'blank' || pageLine(k) || rec[k].pageHead) continue;
           if (!reBasisSet.test(cleaned[k].text) && reEnergyWord.test(cleaned[k].text) && nameOf(rawLines[k]) === '' && energies < 6) { energies++; continue; }
           return energies > 0 && rec[k].kind === 'other' && isHeading(rawLines[k]); } return false; };
+        // (after an empty line, lines of energies right above the rows start a structure also without that when the atoms above lack no
+        // bond, as those of a complex; the energies of the next structure may stand inside a structure in text copied out of order)
+        const energiesAbove = () => { for (let i = g.length - 1; i >= 0; i--) { const k = g[i];
+          if (rec[k].cls === 'blank' || pageLine(k) || rec[k].pageHead || rec[k].kind === 'header' || reXYZHeads.test(cleaned[k].text.trim())) continue;
+          return reEnergyWord.test(cleaned[k].text) && /[=:]\s*[-−–]?\s?\d+\.\d{4}/.test(cleaned[k].text) && nameOf(rawLines[k]) === ''; } return false; };
         const loneAndWhole = () => { const below = pieceGraph(graph.f); below.add(next.atoms);
           return (graph.atoms.length === 1 && below.count === 1 && below.atoms.length >= 2) || (below.atoms.length === 1 && graph.count === 1 && graph.atoms.length >= 2); };
         const headingBetween = () => g.some(k => rec[k].cls !== 'blank' && (chargeMultOf(rawLines[k]) !== null || reGapFile.test(rawLines[k])));
         const figureBreak = !(pageOnly || onePageBreak) && g.length >= 1 && g.length <= 150 && declared === null && !nextDeclared && !midName
           && g.every(k => rec[k].cls !== 'atom' && rec[k].kind !== 'chargeMult' && (rec[k].kind !== 'count' || rec[k].page) && !rec[k].bad)
-          && !nameAbove() && !headingBetween() && piecesOfOne() && !(nameOverEnergies() && loneAndWhole());
+          && !nameAbove() && !headingBetween() && piecesOfOne() && !(nameOverEnergies() && loneAndWhole()) && !(rec[prev.to + 1].cls === 'blank' && energiesAbove() && saturated(graph));
         // rows of two different side-by-side tables are not joined
         const tableOf = x => x.atoms.find(t => t.table)?.table;
         if (tableOf(prev) && tableOf(next) && tableOf(prev) !== tableOf(next)) break;

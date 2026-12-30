@@ -78,6 +78,15 @@ export function pieceGraph(f) {
   };
   return g;
 }
+// whether no atom of a pieceGraph lacks a bond: every C has three or more, or two in a line, and every other atom has one
+export function saturated(g) {
+  return g.atoms.every((a, i) => {
+    if (a.el.z !== 6) return g.degree[i] > 0;
+    if (g.degree[i] !== 2) return g.degree[i] > 2;
+    const p = g.p[i], v = near(g.cells, p).filter(j => j !== i).map(j => [j, g.p[j].map((x, k) => x - p[k])]).filter(([j, d]) => bondOf(a, g.atoms[j], Math.hypot(...d)) === 'bond').map(x => x[1]);
+    return v.length === 2 && v[0].reduce((s, x, k) => s + x * v[1][k], 0) < -0.9 * Math.hypot(...v[0]) * Math.hypot(...v[1]);
+  });
+}
 
 // whether two parts that an empty line separates are pieces of one molecule: they are bonded to each other with no atoms
 // coinciding (as in joinsOn), together they make fewer molecules than apart, at least one part is not a whole molecule
@@ -218,7 +227,8 @@ export function regroupColumnCopies(structures, notices, fixes, sidesOf = () => 
       made[0].to = made[1].to = to = s.to; rest.push(s);
     }
     segs.push(...rest);
-    if (cut === turns) notices.push({ kind: 'inTurns', line: first.from });
+    // (also for the rows of one line of the text that were divided in another way: this is worked out from the distances just as well)
+    if (cut === turns || (source && source[first.from - 1] === source[first.to - 1])) notices.push({ kind: 'inTurns', line: first.from });
     else fixes.push({ line: first.from, kind: 'columnCopy', text: `${first.from}–${made[0].to}` });
     structures.splice(i, segs.length, ...made);
     for (const x of notices) if (x.structure != null && x.structure > i) x.structure = x.structure <= i + segs.length - 1 ? i : x.structure - segs.length + 2;

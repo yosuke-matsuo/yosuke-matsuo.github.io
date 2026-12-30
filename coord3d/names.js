@@ -129,6 +129,12 @@ export function nameFinder(ctx, { runs, structures, gapOf, numberOf, numbered, s
       const bangName = q.xyzTitle && /^!\s*[^!\s].*!$/.test(cleaned[k].text.trim());
       if (/^[!%]/.test(cleaned[k].text.trim()) && !bangName) continue;
       if (isPiece(k)) continue;
+      // (a running head of the pages between the name and the rows, "TS2 ⏎ E = -118.74 ⏎ 102 ⏎ J. Doe et al. ⏎ C x y z": the name above it goes
+      // first, when only results and headings lie between them)
+      if (q.pageHead) {
+        let a = k - 1; while (a > prevEnd && (rec[a].cls === 'blank' || rec[a].pageHead || rec[a].kind === 'page' || (rec[a].kind === 'count' && rec[a].page) || rec[a].kind === 'header' || reXYZHeads.test(cleaned[a].text.trim()) || headWordsOnly(cleaned[a].text) || isResult(rawLines[a]))) a--;
+        if (a > prevEnd && rec[a].kind === 'other' && !rec[a].suspect && !/[a-z)]\.$/.test(cleaned[a].text.trim()) && cleaned[a].text.length <= 80 && nameOf(rawLines[a])) continue;
+      }
       seen++;
       if (q.unit && unitOnly(cleaned[k].text)) continue;
       // charge and multiplicity in the title line are taken from the whole line, before an energy is cut off the name
