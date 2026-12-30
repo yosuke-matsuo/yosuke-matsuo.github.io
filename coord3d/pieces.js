@@ -78,13 +78,21 @@ export function pieceGraph(f) {
   };
   return g;
 }
-// whether no atom of a pieceGraph lacks a bond: every C has three or more, or two in a line, and every other atom has one
+// whether no atom of a pieceGraph lacks a bond, as far as the places show: every C has four or more bonds, three in one plane or two in a
+// line, every Si has four or more, and every other atom has one
+const isMetal = z => (z > 2 && z < 5) || (z > 10 && z < 14) || (z > 18 && z < 32) || (z > 36 && z < 51) || (z > 54 && z < 84) || z > 86;
 export function saturated(g) {
   return g.atoms.every((a, i) => {
-    if (a.el.z !== 6) return g.degree[i] > 0;
-    if (g.degree[i] !== 2) return g.degree[i] > 2;
-    const p = g.p[i], v = near(g.cells, p).filter(j => j !== i).map(j => [j, g.p[j].map((x, k) => x - p[k])]).filter(([j, d]) => bondOf(a, g.atoms[j], Math.hypot(...d)) === 'bond').map(x => x[1]);
-    return v.length === 2 && v[0].reduce((s, x, k) => s + x * v[1][k], 0) < -0.9 * Math.hypot(...v[0]) * Math.hypot(...v[1]);
+    if (a.el.z !== 6) return g.degree[i] > (a.el.z === 14 ? 3 : 0);
+    // (the sum of the directions of the bonds: near 0 in a line and in a plane, near 1 when the fourth of a tetrahedron is missing.
+    // A metal takes the place of a missing atom only when it stands there, not over the plane of a ring)
+    const p = g.p[i], sum = [0, 0, 0], metals = []; let n = 0;
+    for (const j of near(g.cells, p)) if (j !== i) {
+      const v = g.p[j].map((x, k) => x - p[k]), d = Math.hypot(...v);
+      if (bondOf(a, g.atoms[j], d) !== 'bond') continue;
+      if (isMetal(g.atoms[j].el.z)) metals.push(v.map(x => x / d)); else { n++; v.forEach((x, k) => { sum[k] += x / d; }); }
+    }
+    return n > 3 || (n > 0 && [[0, 0, 0], ...metals].some(m => Math.hypot(...sum.map((x, k) => x + m[k])) < 0.6));
   });
 }
 
