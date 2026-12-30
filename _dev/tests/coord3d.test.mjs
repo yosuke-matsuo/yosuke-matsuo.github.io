@@ -4487,5 +4487,8 @@ test('the symbols and words of a result with their index, temperature and unit, 
   for (const own of ['Lowest-energy conformer of 3', 'Energy transfer complex', 'Free ligand', 'MP2 geometry', 'Imaginary mode TS', 'Zero-point structure', 'D3h', 'Au', 'Au cluster']) for (const result of ['SCF Done: E(RB3LYP) = -118.7393 A.U.', 'E = -118.7393 Hartree', 'Sum of electronic and thermal Free Energies= -118.7393', 'Total energy = -118.7393']) assert.equal(name(`${own} ${result}`), own, `${own} ${result}`);
   assert.equal(name('Dimer 2 Imaginary frequency = -512.3 cm-1'), 'Dimer 2');
   assert.equal(name('Dimer 2, 1 imaginary frequency'), 'Dimer 2');
+  // (the points of a scan are named by their values)
+  for (const own of ['Dihedral -180.0000 deg', 'Dihedral -120.0000', 'Dihedral angle: -62.5312°', 'φ -120.0000 deg', 'Displacement -12.3456', 'r(C–O) 125.0000 pm', 'C1-C2-C3-C4 -62.5312 deg', 'Scan -150.0000']) assert.equal(name(own), own);
+  assert.equal(name('TS1 -118.7393'), 'TS1');
   for (const result of ['# imaginary frequencies: 0', '# of imaginary frequencies: 0', 'Number of imaginary frequencies = 1', 'Num. of imaginary freq: 0', 'RHF = -76.4', 'UHF = -76.4', 'ROHF: -76', 'SP = -76.4', 'E0 = -76.4', 'Etot = -76', 'v = 512i cm-1', 'ν = 45 cm', 'Two-electron energy:']) assert.equal(name(`TS1\n${result}`), 'TS1', result);
 });
