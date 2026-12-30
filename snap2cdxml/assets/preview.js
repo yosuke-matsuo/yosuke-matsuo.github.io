@@ -27,8 +27,8 @@ function acsPreview(xml,highlight=[]){
  // Nodes inside an abbreviation fragment are hidden behind its label.
  for(const e of root.querySelectorAll('page > fragment > n')){
   const [x,y]=at(e),t=e.querySelector(':scope > t'),label=t?.querySelector('s');
-  const a={x,y,id:e.id,z:read(e,'Element',6),s:oneLine(t?.textContent||'',e.getAttribute('LabelDisplay')),ups:raisedIn(t),lean:leanIn(t),lows:lowIn(t),font:read(label||root,'size',font),right:t?.getAttribute('Justification')==='Right',frag:e.getAttribute('NodeType')==='Fragment',ecp:e.getAttribute('NodeType')==='ExternalConnectionPoint',bead:e.getAttribute('ExternalConnectionType')==='PolymerBead'?ink(e):null,stack:e.getAttribute('LabelDisplay'),line:e.getAttribute('NodeType')==='Fragment'&&/^(Above|Below)$/.test(e.getAttribute('LabelDisplay'))?(q=>e.getAttribute('LabelDisplay')==='Above'?q[q.length-1]:q[0])((t?.textContent||'').split('\n')):null,chg:read(e,'Charge',0),adj:[],i:atoms.length};
-  atoms.push(a);nodes.set(a.id,a);
+  const a={x,y,id:e.id,z:read(e,'Element',6),s:oneLine(t?.textContent||'',e.getAttribute('LabelDisplay')),ups:raisedIn(t),lean:leanIn(t),lows:lowIn(t),font:read(label||root,'size',font),right:t?.getAttribute('Justification')==='Right',frag:e.getAttribute('NodeType')==='Fragment',ecp:e.getAttribute('NodeType')==='ExternalConnectionPoint',bead:e.getAttribute('ExternalConnectionType')==='PolymerBead'||e.getAttribute('GenericNickname')==='\u25cf'?ink(e):null,stack:e.getAttribute('LabelDisplay'),line:e.getAttribute('NodeType')==='Fragment'&&/^(Above|Below)$/.test(e.getAttribute('LabelDisplay'))?(q=>e.getAttribute('LabelDisplay')==='Above'?q[q.length-1]:q[0])((t?.textContent||'').split('\n')):null,chg:read(e,'Charge',0),adj:[],i:atoms.length};
+  if(a.bead)a.s='';atoms.push(a);nodes.set(a.id,a);
  }
  for(const e of root.querySelectorAll('page > fragment > b')){
   // WedgeEnd is a WedgeBegin drawn from the other atom (and WedgedHashEnd a WedgedHashBegin)
@@ -281,9 +281,9 @@ function acsPreview(xml,highlight=[]){
       for(let i=0;i<num;i++)line(s0+2*i*l,sd*gap,s0+(2*i+1)*l,sd*gap)}}
  }
  // an attachment point: a wavy line across the end of its bond
- for(const a of atoms){if(!a.ecp||a.adj.length!==1)continue;
+ for(const a of atoms){if(!a.bead&&(!a.ecp||a.adj.length!==1))continue;
    // (a ball: over the end of its bond)
-   if(a.bead){const r=.36*length;shapes.push('<circle cx="'+f(a.x)+'" cy="'+f(a.y)+'" r="'+f(r)+'" fill="'+a.bead+'" stroke="none"/>');bound(a.x-r,a.y-r,2*r,2*r);continue}
+   if(a.bead){const r=(a.ecp?.36:.31)*length;shapes.push('<circle cx="'+f(a.x)+'" cy="'+f(a.y)+'" r="'+f(r)+'" fill="'+a.bead+'" stroke="none"/>');bound(a.x-r,a.y-r,2*r,2*r);continue}
    const o=a.adj[0],l=Math.hypot(o.x-a.x,o.y-a.y),u=-(o.y-a.y)/l,v=(o.x-a.x)/l,n=8,r=length*.9/n/2,gx=(a.x-o.x)/l*(r+width+1.3),gy=(a.y-o.y)/l*(r+width+1.3);
    const pt=d=>f(a.x+gx+u*d)+','+f(a.y+gy+v*d);let d='M'+pt(-n*r);for(let i=0;i<n;i++)d+=' A'+f(r)+','+f(r)+' 0 0 '+(i%2)+' '+pt(-n*r+2*r*(i+1));
    shapes.push('<path d="'+d+'" stroke-width="'+width+'"/>');bound(a.x-n*r,a.y-n*r,2*n*r,2*n*r)}

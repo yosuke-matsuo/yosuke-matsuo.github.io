@@ -229,7 +229,10 @@ function washPale(a,W,H,patches){
   // (one even colour, no shading; and laid over black ink, not a coloured letter by itself)
   const flat=px=>{const m=px.map(i=>Math.min(a[i*4],a[i*4+1],a[i*4+2])).sort((x,y)=>x-y),at=f=>m[Math.floor(f*(m.length-1))];return at(.6)-at(.35)<25};
   const inked=(px,k)=>{let rim=0,ink=0;for(const i of px){const x=i%W,y=(i-x)/W;if(x<3||y<3||x>=W-3||y>=H-3)continue;if([1,-1,W,-W].every(o=>of[i+o]===k+1))continue;rim++;if([1,-1,W,-W].some(o=>[1,2,3].some(n=>{const j=i+o*n;return Math.max(a[j*4],a[j*4+1],a[j*4+2])<110})))ink++}return ink>.08*rim?ink/rim:0};
-  const hits=[];patches.forEach((px,k)=>{if(px.length<2*q*q||!flat(px))return;const r=inked(px,k);
+  // (nor a round disc without any ink on it: it stands for an atom or a group)
+  const disc=px=>{let x0=W,x1=0,y0=H,y1=0;for(const i of px){const x=i%W,y=(i-x)/W;x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}const w=x1-x0+1,h=y1-y0+1;
+    return Math.abs(w-h)<=Math.max(1,.08*w)&&px.length>.74*w*h&&px.length<.84*w*h&&px.every(i=>{const x=i%W;return Math.hypot(x-(x0+x1)/2,(i-x)/W-(y0+y1)/2)<.54*Math.max(w,h)+.5})};
+  const hits=[];patches.forEach((px,k)=>{if(px.length<2*q*q||!flat(px)||disc(px))return;const r=inked(px,k);
     // (or a bright line of the marker along black bonds, narrow on both sides of them: most of its edge lies on black)
     if(r&&(wide(px,k)||r>.4&&tint(px).some(v=>v>215)&&px.length>=4*q*q))hits.push(tint(px))});if(!hits.length)return false;
   const done=new Uint8Array(W*H),R=2;
@@ -954,7 +957,7 @@ function place(work,traced,only,given){
       const orders=b=>{const l=b.split('\n'),na=+l[3].slice(0,3),nb=+l[3].slice(3,6),m=new Map();for(const t of l.slice(4+na,4+na+nb)){const a=+t.slice(0,3),c=+t.slice(3,6);m.set(Math.min(a,c)+'-'+Math.max(a,c),+t.slice(6,9))}return m};
       const sameOrders=(p,q)=>{const P=orders(p),Q=orders(q);for(const [k,v] of P)if(Q.has(k)&&Q.get(k)!==v)return false;return true};
       // (nor when bonds are drawn bold, which the regular layout does not show)
-      if(r.mode>=0&&tr===traced&&!traced?.brk&&!pose.bold?.length&&shapeGap(r.block,pose.block)<.12&&bondTurn(r.block,pose.block,pose.drawnGroups)<8&&flags(pose.block)<=flags(r.block)&&sameOrders(pose.block,r.block)&&(moved=wedgesAs(r,pose.block))){const style=r.style,was=r.traced;let m,kept=true;if(r.traced!=='partial')r.traced='regular';
+      if(r.mode>=0&&tr===traced&&!traced?.brk&&!pose.bold?.length&&shapeGap(r.block,pose.block)<.12&&bondTurn(r.block,pose.block,pose.drawnGroups)<5&&flags(pose.block)<=flags(r.block)&&sameOrders(pose.block,r.block)&&(moved=wedgesAs(r,pose.block))){const style=r.style,was=r.traced;let m,kept=true;if(r.traced!=='partial')r.traced='regular';
         const block=r.block;try{r.block=alignBlock(moved,pose.block);r.style={...r.style,me:'drawn',auto:pose.abbr,labs:pose.labs,dbl:pose.dbl,wavy:pose.wavy||[],...drawnGroups(r.style,pose)};m=r.rd.get_mol(r.block);Object.assign(r,outputs(r.rd,r.block,m,r.core,r.hcl,r.style))}catch{r.style=style;r.block=block;r.traced=was;kept=false}finally{m?.delete()}
         // (what was read from the drawing, its raised letters, arcs and hydrogen bonds, stays with this layout when it is turned)
         if(kept){const atoms=b=>b.split('\n')[3].slice(0,3);if(r.poses[r.mode]&&atoms(r.block)===atoms(pose.block)){const {plain,persp,perspWarn,...read}=pose;r.poses[r.mode]={...r.poses[r.mode],...read,block:r.block,angle:0,method:'trace'}}pose=null}}

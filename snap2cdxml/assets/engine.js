@@ -1002,6 +1002,8 @@ function toXML(block,info,methyl=false,groups=[],plain=[],bold=[],persp=[],labs=
     // a generic group (R1, X, PG): its text as drawn, on the side away from its bond
     if(a.generic===ATTACH){xml+='<n id="'+id+'" p="'+pos(a)+'" NodeType="ExternalConnectionPoint" ExternalConnectionType="Wavy" ExternalConnectionNum="'+outNo(i)+'"/>\n';return}
     // (a ball: the bead of a solid support, in its colour)
+    // (one on two bonds or more, a place in a ring that is left open: the mark as text)
+    if(a.generic?.[0]==='\u25cf'&&a.nei.length>1){xml+='<n id="'+id+'" p="'+pos(a)+'" color="'+colourNo(a.generic.slice(1))+'" NodeType="GenericNickname" GenericNickname="\u25cf"><t p="'+pos(a)+'" LabelJustification="Center" LabelAlignment="Center" Justification="Center"><s font="3" size="14" face="1" color="'+colourNo(a.generic.slice(1))+'">\u25cf</s></t></n>\n';return}
     if(a.generic?.[0]==='\u25cf'){xml+='<n id="'+id+'" p="'+pos(a)+'" color="'+colourNo(a.generic.slice(1))+'" NodeType="ExternalConnectionPoint" ExternalConnectionType="PolymerBead" ExternalConnectionNum="'+outNo(i)+'"/>\n';return}
     if(a.generic){
       // (R1 on a slanted bond from the side away from its digit: the bond points at the R)
@@ -1196,7 +1198,7 @@ function toXML(block,info,methyl=false,groups=[],plain=[],bold=[],persp=[],labs=
   // the star written beside a stereocentre
   // the oxidation state of a metal in Roman figures, raised beside its symbol
   atoms.forEach((a,i)=>{const d=drawnOf(a);if(!d?.aside||hidden.has(i)||asideIn(a,i))return;const [u,v]=P(a);extra+='<t id="'+(510000+i)+'" p="'+(u+d.asideAt[0]*14.4-1.05*d.aside.length).toFixed(3)+' '+(v+d.asideAt[1]*14.4+1.5).toFixed(3)+'"><s font="3" size="7.5">'+d.aside+'</s></t>\n'});
-  atoms.forEach((a,i)=>{if(!drawnOf(a)?.spot||hidden.has(i))return;const [u,v]=P(a),c=drawnOf(a).spot,r=c===true?1.9:2.6,f=v=>v.toFixed(3);extra+='<graphic id="'+(510000+i)+'"'+(c===true?'':' color="'+colourNo(c)+'"')+' BoundingBox="'+[u+r,v,u,v].map(f).join(' ')+'" GraphicType="Oval" OvalType="Circle Filled" Center3D="'+f(u)+' '+f(v)+' 0" MajorAxisEnd3D="'+f(u+r)+' '+f(v)+' 0" MinorAxisEnd3D="'+f(u)+' '+f(v+r)+' 0"/>\n'});
+  atoms.forEach((a,i)=>{const ball=a.generic?.[0]==='\u25cf'&&a.nei.length>1;if(!ball&&!drawnOf(a)?.spot||hidden.has(i))return;const [u,v]=P(a),c=ball?a.generic.slice(1):drawnOf(a).spot,r=ball?4.4:c===true?1.9:2.6,f=v=>v.toFixed(3);extra+='<graphic id="'+(510000+i)+'"'+(c===true?'':' color="'+colourNo(c)+'"')+' BoundingBox="'+[u+r,v,u,v].map(f).join(' ')+'" GraphicType="Oval" OvalType="Circle Filled" Center3D="'+f(u)+' '+f(v)+' 0" MajorAxisEnd3D="'+f(u+r)+' '+f(v)+' 0" MinorAxisEnd3D="'+f(u)+' '+f(v+r)+' 0"/>\n'});
   atoms.forEach((a,i)=>{const at=drawnOf(a)?.starAt;if(!at||hidden.has(i))return;const [u,v]=P(a);extra+='<t id="'+(500000+i)+'" p="'+(u+at[0]*14.4-1.95).toFixed(3)+' '+(v+at[1]*14.4+5.1).toFixed(3)+'"><s font="3" size="10">*</s></t>\n'});
   if(giving.size)xml=xml.replace(/<n id="(\d+)" (?=[^>]*(?:Element="(?:5|6|7|8|15|16|17|34|35|52|53)"|NodeType="Fragment"))/g,(q,id)=>giving.has(+id)?q+'IgnoreWarnings="yes" ':q);
   // the thick front edge of a ring (bold bonds, and wedges that meet one with their wide end) is perspective, not a stereo centre: no red marks on it in ChemDraw
