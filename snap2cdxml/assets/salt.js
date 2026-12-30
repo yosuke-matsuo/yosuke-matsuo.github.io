@@ -4,31 +4,56 @@
 const SALT_IONS=/^\[(?:F|Cl|Br|I)-\]$|^\[(?:Li|Na|K|Cs)\+\]$/;
 // polyatomic counterions: the central atom (charged) and its number of F atoms (PF6⁻, BF4⁻)
 const POLY_IONS={'F[P-](F)(F)(F)(F)F':{el:'P',z:15,n:6},'F[B-](F)(F)F':{el:'B',z:5,n:4},'F[Sb-](F)(F)(F)(F)F':{el:'Sb',z:51,n:6},'F[As-](F)(F)(F)(F)F':{el:'As',z:33,n:6}};
-// the perfluorinated alkoxyaluminate [Al{OC(CF3)3}4]⁻, known by its atoms however its SMILES is written
+// the perfluorinated alkoxyaluminate [Al{OC(CF3)3}4]⁻, however its SMILES is written
 const ALKOXYALUMINATE={el:'Al',z:13,n:4,name:'[Al{OC(CF3)3}4]',width:92,ink:70};
 {const cf3='C(F)(F)F',r='OC('+cf3+')('+cf3+')'+cf3;ALKOXYALUMINATE.smiles='['+'Al-]('+r+')('+r+')('+r+')'+r}
 // polyatomic counterions written by a name: the name, the width of its label, the ion, its atoms (symbol, x, y in bond lengths about the charged
-// one, which stands first) and its bonds. Each is known by the numbers of its atoms, however its SMILES is written
+// one, which stands first) and its bonds. Each is known by its atoms and how they are joined (ionShape), however its SMILES is written.
+// Four rings around a boron, one to each side: their distance from it, and what stands on corner k of a ring (0 at the boron), an F or a CF3
+function borate(r,on){
+ const A=[['B',0,0]],E=[];for(let q=0;q<4;q++){const s=q*Math.PI/2,at=(x,y)=>[x*Math.cos(s)-y*Math.sin(s),x*Math.sin(s)+y*Math.cos(s)],put=(el,x,y,to,o='')=>{A.push([el,...at(x,y)]);E.push(to+'-'+(A.length-1)+o);return A.length-1},first=A.length;
+  for(let k=0;k<6;k++)put('C',r+1-Math.cos(k*Math.PI/3),Math.sin(k*Math.PI/3),k?first+k-1:0,k%2?'=':'');E.push((first+5)+'-'+first);
+  for(let k=1;k<6;k++){const x=-Math.cos(k*Math.PI/3),y=Math.sin(k*Math.PI/3);if(on[k]==='F')put('F',r+1+2*x,2*y,first+k);
+   if(on[k]==='CF3'){const c=put('C',r+1+2*x,2*y,first+k);for(const [u,v] of [[x,y],[-y,x],[y,-x]])put('F',r+1+2*x+u,2*y+v,c)}}}
+ return [A.map(([el,x,y])=>el+' '+x.toFixed(2)+' '+y.toFixed(2)).join(' '),E.join(' ')]}
 const NAMED_IONS=[
  ['NTf2',26,'[N-](S(=O)(=O)C(F)(F)F)S(=O)(=O)C(F)(F)F','N 0 0 S -0.87 0.5 O -0.37 1.37 O -1.37 -0.37 C -1.73 1 F -1.24 1.86 F -2.24 1.86 F -2.6 0.49 S 0.87 -0.5 O 0.37 -1.37 O 1.37 0.37 C 1.73 -1 F 1.24 -1.86 F 2.24 -1.86 F 2.6 -0.49','0-1 1-2= 1-3= 1-4 4-5 4-6 4-7 0-8 8-9= 8-10= 8-11 11-12 11-13 11-14'],
  ['OTf',22,'[O-]S(=O)(=O)C(F)(F)F','O 0 0 S 1 -0 O 1 1 O 1 -1 C 2 -0 F 2 -1 F 2.87 -0.5 F 2.5 0.86','0-1 1-2= 1-3= 1-4 4-5 4-6 4-7'],
  ['BPh4',26,'[B-](c1ccccc1)(c1ccccc1)(c1ccccc1)c1ccccc1','B 0 0 C -1.3 -0.77 C -1.3 -1.74 C -2.15 -2.23 C -2.99 -1.75 C -3 -0.77 C -2.15 -0.28 C -0.76 0.56 C -1.6 0.08 C -2.45 0.57 C -2.45 1.55 C -1.6 2.04 C -0.76 1.54 C 0.56 -0.81 C 1.54 -0.81 C 2.03 -1.66 C 1.54 -2.51 C 0.56 -2.51 C 0.07 -1.66 C 0.56 0.89 C 0.07 1.74 C 0.56 2.59 C 1.55 2.59 C 2.03 1.74 C 1.54 0.89','0-1 1-2= 2-3 3-4= 4-5 5-6= 0-7 7-8= 8-9 9-10= 10-11 11-12= 0-13 13-14= 14-15 15-16= 16-17 17-18= 0-19 19-20= 20-21 21-22= 22-23 23-24= 6-1 12-7 18-13 24-19'],
- ['BArF',30,'[B-](c1cc(C(F)(F)F)cc(C(F)(F)F)c1)(c1cc(C(F)(F)F)cc(C(F)(F)F)c1)(c1cc(C(F)(F)F)cc(C(F)(F)F)c1)c1cc(C(F)(F)F)cc(C(F)(F)F)c1','B 0 0 C 0.38 -1.06 C -0.04 -1.92 C 0.49 -2.7 C 0.19 -3.41 F 1.04 -3.83 F 0.21 -4.36 F -0.58 -3.4 C 1.44 -2.63 C 1.85 -1.78 C 2.47 -1.41 F 3.9 -2.07 F 3.96 -1.8 F 3.9 -2.07 C 1.32 -1 C 1.18 0.14 C 1.77 -0.6 C 2.71 -0.47 C 3.35 -0.99 F 2.75 -2.38 F 3.04 -2.51 F 2.75 -2.38 C 3.07 0.4 C 2.49 1.15 C 2.99 1.83 F 3.77 1.28 F 3.85 2.24 F 2.69 2.42 C 1.55 1.02 C -0.8 -0.41 C -0.8 -1.35 C -1.63 -1.83 C -1.69 -2.73 F -0.73 -2.66 F -1.27 -3.71 F -2.56 -3.13 C -2.44 -1.35 C -2.44 -0.4 C -3.27 0.08 F -2.79 0.9 F -3.74 0.9 F -4.09 -0.4 C -1.62 0.07 C 0.04 1.01 C 0.86 1.5 C 0.84 2.45 C 1.54 2.98 F 1.98 2.13 F 2.6 3.17 F 1.4 3.92 C 0.01 2.91 C -0.8 2.42 C -1.62 2.89 F -2.1 2.07 F -2.57 2.89 F -1.63 3.84 C -0.78 1.47','0-1 1-2= 2-3 3-4 4-5 4-6 4-7 3-8= 8-9 9-10 10-11 10-12 10-13 9-14= 0-15 15-16= 16-17 17-18 18-19 18-20 18-21 17-22= 22-23 23-24 24-25 24-26 24-27 23-28= 0-29 29-30= 30-31 31-32 32-33 32-34 32-35 31-36= 36-37 37-38 38-39 38-40 38-41 37-42= 0-43 43-44= 44-45 45-46 46-47 46-48 46-49 45-50= 50-51 51-52 52-53 52-54 52-55 51-56= 14-1 28-15 42-29 56-43'],
- ['B(C6F5)4',46,'[B-](c1c(F)c(F)c(F)c(F)c1F)(c1c(F)c(F)c(F)c(F)c1F)(c1c(F)c(F)c(F)c(F)c1F)c1c(F)c(F)c(F)c(F)c1F','B 0 0 C 2.96 -1.37 C 3.77 -0.9 F 3.8 -0 C 4.58 -1.37 F 5.42 -0.92 C 4.59 -2.29 F 5.44 -2.78 C 3.79 -2.77 F 3.84 -3.72 C 2.97 -2.31 F 2.22 -2.81 C -0.18 -0.83 C -0.99 -1.27 F -1.79 -0.8 C -1.02 -2.19 F -1.82 -2.66 C -0.23 -2.68 F -0.23 -3.6 C 0.58 -2.24 F 1.38 -2.7 C 0.61 -1.32 F 1.03 -1.29 C 0.31 0.98 C 1.23 1.04 F 1.73 0.26 C 1.64 1.87 F 2.56 1.91 C 1.13 2.64 F 1.56 3.46 C 0.21 2.59 F -0.29 3.37 C -0.21 1.76 F -1.13 1.71 C -2.51 0.08 C -2.96 -0.73 F -2.47 -1.52 C -3.89 -0.76 F -4.33 -1.58 C -4.38 0.03 F -5.3 -0 C -3.94 0.85 F -4.42 1.63 C -3 0.87 F -2.57 1.69','0-1 1-2= 2-3 2-4 4-5 4-6= 6-7 6-8 8-9 8-10= 10-11 0-12 12-13= 13-14 13-15 15-16 15-17= 17-18 17-19 19-20 19-21= 21-22 0-23 23-24= 24-25 24-26 26-27 26-28= 28-29 28-30 30-31 30-32= 32-33 0-34 34-35= 35-36 35-37 37-38 37-39= 39-40 39-41 41-42 41-43= 43-44 10-1 21-12 32-23 43-34'],
+ ['BArF',30,'[B-](c1cc(C(F)(F)F)cc(C(F)(F)F)c1)(c1cc(C(F)(F)F)cc(C(F)(F)F)c1)(c1cc(C(F)(F)F)cc(C(F)(F)F)c1)c1cc(C(F)(F)F)cc(C(F)(F)F)c1',...borate(2,['','','CF3','','CF3',''])],
+ ['B(C6F5)4',46,'[B-](c1c(F)c(F)c(F)c(F)c1F)(c1c(F)c(F)c(F)c(F)c1F)(c1c(F)c(F)c(F)c(F)c1F)c1c(F)c(F)c(F)c(F)c1F',...borate(2.4,['','F','F','F','F','F'])],
  ['TCPhth',30,'O=C1[N-]C(=O)c2c(Cl)c(Cl)c(Cl)c(Cl)c21','N 0 0 O -0.28 -1.76 C -0.59 -0.81 C -0.59 0.81 O -0.28 1.76 C -1.54 0.5 C -2.4 1 Cl -2.4 2 C -3.27 0.5 Cl -4.14 1 C -3.27 -0.5 Cl -4.14 -1 C -2.4 -1 Cl -2.4 -2 C -1.54 -0.5','1-2= 2-0 0-3 3-4= 3-5 5-6= 6-7 6-8 8-9 8-10= 10-11 10-12 12-13 12-14= 14-2 14-5'],
  ['ClO4',26,'[O-]Cl(=O)(=O)=O','O 0 0 Cl 0.5 -0.87 O 1 -0 O -0.37 -1.37 O 1.36 -1.37','0-1 1-2= 1-3= 1-4=']].map(([name,width,smiles,atoms,bonds])=>{const a=atoms.split(' '),A=[];for(let i=0;i<a.length;i+=3)A.push([a[i],+a[i+1],-a[i+2]]);
-  return {name,width,smiles,el:A[0][0],n:0,atoms:A,bonds:bonds.split(' ').map(q=>[...q.replace('=','').split('-').map(Number),q.includes('=')?2:1]),key:ionKey(A.map(q=>q[0]))}});
-function ionKey(els){return [...els].sort().join('')}
+  return {name,width,smiles,el:A[0][0],n:0,atoms:A,bonds:bonds.split(' ').map(q=>[...q.replace('=','').split('-').map(Number),q.includes('=')?2:1])}});
+// The atoms of a SMILES and how they are joined, as one text that does not depend on the order in which it is written: each atom with its hydrogens
+// and all that is around it. Where double bonds and charges are drawn does not matter (a sulfonate, a benzene ring), only the hydrogens they leave.
+// Null where it is no plain ion of one charge
+function ionShape(s){
+ if(!/-1?\]/.test(s)||netCharge(s)!==-1)return null;
+ const A=[],stack=[],open=new Map(),join=(a,b,o)=>{const q=o||(A[a].low&&A[b].low?1.5:1);A[a].on.push([b,q]);A[b].on.push([a,q])},order={'-':1,'/':1,'\\':1,'=':2,'#':3,':':1.5};let last=-1,o=0,end=0;
+ for(const m of s.matchAll(/\[(\d*)([A-Z][a-z]?|[bcnops])@{0,2}(H\d?)?([+-]\d?)?\]|(Cl|Br|[BCNOPSFI]|[bcnops])|([-=#:\/\\])|([()])|(%\d\d|\d)/g)){
+  if(m.index!==end)return null;end+=m[0].length;
+  if(m[6]){o=order[m[6]];continue}if(m[7]){if(m[7]==='(')stack.push(last);else last=stack.pop();continue}
+  if(m[8]){const w=open.get(m[8]);if(w){join(w[0],last,o||w[1]);open.delete(m[8])}else open.set(m[8],[last,o]);o=0;continue}
+  const el=m[2]||m[5];A.push({el:(m[1]||'')+el[0].toUpperCase()+el.slice(1),low:/^[a-z]/.test(el),h:m[2]?m[3]?+m[3].slice(1)||1:0:-1,on:[]});if(last>=0)join(last,A.length-1,o);last=A.length-1;o=0}
+ if(end!==s.length||open.size||!A.length)return null;
+ for(const a of A)if(a.h<0){const v=a.on.reduce((n,[,q])=>n+q,0),room={B:[3],C:[4],N:[3,5],O:[2],P:[3,5],S:[2,4,6]}[a.el]||[1];a.h=Math.max(0,Math.floor((room.find(n=>n>=v)??v)-v))}
+ let of=A.map(a=>a.el+a.h);const small=x=>{const n=[...new Set(x)].sort();return x.map(q=>n.indexOf(q))};
+ const say=[...of].sort().join(' ');let deep='';for(let k=0;k<A.length&&k<12;k++){of=A.map((a,i)=>of[i]+'('+a.on.map(([b])=>of[b]).sort().join(',')+')');deep+=[...of].sort().join(' ')+'|';of=small(of)}
+ return say+'|'+deep}
+const ionOf=new Map();
 // (the name as it is written, the F of BArF raised: runs of text with their style, 96 a formula, 64 raised)
 const ionRuns=P=>P.name==='BArF'?[['BAr',96],['F-',64]]:[[(P.name||P.el+'F'+P.n)+'-',96]];
 const ionZ={C:6,N:7,O:8,F:9,S:16,B:5,Cl:17,P:15};
-function namedIon(s){if(!/-\d*\]/.test(s)||/\+|\*/.test(s)||netCharge(s)!==-1)return null;const els=s.replace(/\[|\]/g,' ').match(/Cl|Br|Si|Al|Se|[A-Z]|[bcnops]/g)||[],key=ionKey(els.filter(e=>e!=='H').map(e=>e[0].toUpperCase()+e.slice(1)));return NAMED_IONS.find(P=>P.key===key)||null}
-const polyIon=s=>POLY_IONS[s]||(/\[Al-\]/.test(s)&&!/[a-z+=#@:%.\\\/]/.test(s.replace(/\[Al-\]/,''))&&(s.match(/F/g)||[]).length===36&&(s.match(/C/g)||[]).length===16&&(s.match(/O/g)||[]).length===4&&!/[^FCO()\[\]\d]/.test(s.replace(/\[Al-\]/,''))?ALKOXYALUMINATE:null)||namedIon(s);
+// The counterion of a SMILES among those known, or null
+function polyIon(s){
+ if(!ionOf.size){for(const [x,P] of Object.entries(POLY_IONS))ionOf.set(ionShape(x),P);for(const P of [...NAMED_IONS,ALKOXYALUMINATE])ionOf.set(ionShape(P.smiles),P)}
+ const k=ionShape(s);return k&&ionOf.get(k)||null}
 // the atoms of a polyatomic ion about its centre: [symbol, atomic number, the atom it is bonded to, x, y] in bond lengths
 // (bonds: those of a named ion, with their order; otherwise each atom is bonded to the one named with it)
 function ionAtoms(P){if(P.atoms){const out=P.atoms.map(([el,x,y])=>[el,ionZ[el],0,x,y]);return Object.assign(out,{bonds:P.bonds})}const out=[[P.el,P.z,-1,0,0]],add=(el,z,p,an,d=1)=>out.push([el,z,p,out[p][3]+d*Math.cos(an),out[p][4]+d*Math.sin(an)])-1;
  for(let k=0;k<P.n;k++){const an=(P.n===4?45:30)*Math.PI/180+k*2*Math.PI/P.n;if(!P.name){add('F',9,0,an);continue}
-  const o=add('O',8,0,an),c=add('C',6,o,an);for(const t of [-1,0,1]){const q=add('C',6,c,an+t*Math.PI/2.4,t?1:1.1);for(const u of [-1,0,1])add('F',9,q,an+t*Math.PI/2.4+u*Math.PI/2.6,.8)}}
+  const o=add('O',8,0,an,1.2),c=add('C',6,o,an,1.2);for(const t of [-1,0,1]){const q=add('C',6,c,an+t*Math.PI/2.4,t?1:1.2);for(const u of [-1,0,1])add('F',9,q,an+t*Math.PI/2.4+u*Math.PI/3,.8)}}
  return Object.assign(out,{bonds:out.map((q,k)=>[q[2],k,1]).slice(1)})}
 // the sum of the charges written in a SMILES ([N+], [B-], [Fe+2])
 function netCharge(smi){let c=0;for(const m of smi.matchAll(/\[[^\]]*?([+-])(\d*)\]/g))c+=(m[1]==='+'?1:-1)*(+m[2]||1);return c}
@@ -106,7 +131,7 @@ function saltMOL(block,count){
  if(typeof count==='string'){const {points,l}=parseBlock(block),k=points.length,bb=box(points),ions=count.split('.'),f=x=>x.toFixed(4).padStart(10);
   // (a polyatomic ion: its central atom, charged, with its F atoms around it and bonded to it)
   const nb=+l[3].slice(3,6),atomL=[],bondL=[],chg=[];let dx=0;
-  ions.forEach((ion,i)=>{const P=polyIon(ion),cx=bb.x+bb.w/2+4.3+dx+(P?.name?4:0),cy=-bb.y,c=k+atomL.length+1;dx+=P?P.name?10:3:1.5;chg.push('M  CHG  1'+String(c).padStart(4)+(ion.includes('+')?'   1':'  -1'));
+  ions.forEach((ion,i)=>{const P=polyIon(ion),wide=P?.name?1.5*Math.max(...ionAtoms(P).map(q=>Math.abs(q[3])))-1:0,cx=bb.x+bb.w/2+4.3+dx+Math.max(0,wide),cy=-bb.y,c=k+atomL.length+1;dx+=P?P.name?2*wide+4:3:1.5;chg.push('M  CHG  1'+String(c).padStart(4)+(ion.includes('+')?'   1':'  -1'));
    const A=P?ionAtoms(P):[[/^\[([A-Za-z]+)[+-]\]$/.exec(ion)[1],0,-1,0,0]],r=P?.name?1.5:.8;
    A.forEach(([el,,,x,y])=>{atomL.push(f(cx+r*x)+f(cy-r*y)+'    0.0000 '+el.padEnd(3)+' 0  0  0  0  0  0  0  0  0  0  0  0');});(A.bonds||[]).forEach(([p,m,o])=>bondL.push(String(c+p).padStart(3)+String(c+m).padStart(3)+'  '+o+'  0  0  0  0'))});
   l.splice(4+k+nb,0,...bondL);l.splice(4+k,0,...atomL);l[3]=String(k+atomL.length).padStart(3)+String(nb+bondL.length).padStart(3)+l[3].slice(6);
