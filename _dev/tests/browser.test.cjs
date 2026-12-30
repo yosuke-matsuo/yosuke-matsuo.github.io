@@ -711,6 +711,9 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     const heads = await p.$$eval('main h2', hs => hs.map(h => [h.closest('section').id, h.querySelector('a')?.getAttribute('href'), h.textContent]));
     ok(JSON.stringify(heads) === JSON.stringify(lang ? [['snap2cdxml', '../snap2cdxml/en/index.html', 'Snap2CDXML'], ['coord3d', '../coord3d/en/index.html', 'Coord3D'], ['hrms-calc', '../hrms-calc/en/index.html', 'HRMS Calc']] : [['snap2cdxml', './snap2cdxml/index.html', 'Snap2CDXML'], ['coord3d', './coord3d/index.html', 'Coord3D'], ['hrms-calc', './hrms-calc/index.html', 'HRMS Calc']]) && (await p.$$('.tool-summary')).length === 0,
       `${lang || 'ja/'}tools: each heading links to its tool; no list above (${JSON.stringify(heads)})`);
+    const figs = [];
+    for (const f of await p.$$('.tool-figure')) { await f.scrollIntoViewIfNeeded(); figs.push(await f.evaluate(async i => { await i.decode(); return [i.closest('section').id, i.getAttribute('src').split('/').pop(), i.naturalWidth === Number(i.getAttribute('width')) && i.naturalHeight === Number(i.getAttribute('height')), i.alt.length > 0]; })); }
+    ok(JSON.stringify(figs) === JSON.stringify(['snap2cdxml', 'coord3d', 'hrms-calc'].map(n => [n, `${n}-${lang ? 'en' : 'ja'}.png`, true, true])), `${lang || 'ja/'}tools: each tool has its figure in the language of the page (${JSON.stringify(figs)})`);
     await p.goto(`${BASE}/${lang}gaussian/troubleshooting.html`);
     ok((await p.$$eval('.copy-btn', b => b.length)) === 0, `${lang || 'ja/'}troubleshooting: error messages have no copy button`);
     await p.ctx.close();

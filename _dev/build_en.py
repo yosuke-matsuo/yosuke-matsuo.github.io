@@ -127,6 +127,8 @@ def english(page):
     s = s.replace('<meta property="og:locale" content="ja_JP"/>', '<meta property="og:locale" content="en_US"/>', 1)
     # the sharing image of the Gaussian guide has an English version
     s = s.replace('/images/og/gaussian-ja.png"', '/images/og/gaussian-en.png"', 1)
+    # the figures of the tools page have English versions
+    s = re.sub(r'(src="\./images/tools/[\w-]+)-ja\.png"', r'\1-en.png"', s)
     s = s.replace('<meta property="og:site_name" content="Yosuke Matsuo（松尾洋介）"/>', '<meta property="og:site_name" content="Yosuke Matsuo"/>', 1)
     # full-width separators of the Japanese text (e.g. between links) become ASCII in the English text
     s = re.sub(r'>([^<]*)<', lambda m: '>' + m.group(1).replace(' ｜ ', ' | ') + '<', s)
