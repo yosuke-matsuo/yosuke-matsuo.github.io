@@ -302,7 +302,7 @@ function titleOf(raw) {
   if (at > 0) { const point = s.slice(0, at).replace(reNameEnd, ''); if (reScanPoint.test(point)) return point.slice(0, 120); }
   // (a name with its relative energy in parentheses, "Conformer 1 (0.0 kcal/mol)", "TS1 (rel. 1.5 kcal/mol)")
   const relative = /^(.*\S)\s*\(\s*(?:rel(?:ative|\.)?\s+)?[-−+]?\d[^()]*\)$/.exec(s);
-  if (relative && s.length <= 120 && /[A-Za-z]/.test(relative[1]) && !/[=:：]|\d\.\d{3}/.test(relative[1]) && !/energ|enthalp|entrop|zpv?e|\bfree\s+in\b|correct|frequen|\bscf\b/i.test(relative[1]) && nameOf(relative[1]) === relative[1]) return s;
+  if (relative && s.length <= 120 && /[A-Za-z]/.test(relative[1]) && !/^[Δ∆δ]?(?:[EGHSU]|HF|SCF|ZPV?E)$/.test(relative[1]) && !/[=:：]|\d\.\d{3}/.test(relative[1]) && !/energ|enthalp|entrop|zpv?e|\bfree\s+in\b|correct|frequen|\bscf\b/i.test(relative[1]) && nameOf(relative[1]) === relative[1]) return s;
   if (at > 0) {
     const before = s.slice(0, at).replace(/^\d{2,4}\s+(?=[A-Za-z]\S*\s*$)/, '').replace(reNameEnd, '').replace(/^[-−Δ∆δ]/.test(s.slice(at)) ? reEnergyLetter : /$^/, '').replace(/(\S)\s+(\S+\/\S+)$/, (m, c, x) => isMethod(x) ? c : m).replace(/^(.*\S)\s+(?:at|with|using|by|from|on|in)(?:\s+the)?$/i, (m, c) => (isMethod((/(\S+\/\S+)[\s,;:(|[]*$/.exec(s.slice(0, at)) || [])[1] || '') ? c : m));
     // (one letter before the words of the thermochemistry of Gaussian is a name, and so a heading, "E (OH radical) Sum of electronic and ...")

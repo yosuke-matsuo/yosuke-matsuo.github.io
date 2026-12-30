@@ -504,6 +504,12 @@ export function buildStructures(ctx, runs) {
     }
     const byOrder = declared !== null && count !== declared && pageOrder(countLine);
     if (byOrder) declared = null;
+    // (nor is a number right above the rows when these go on over a page break as a piece of the same molecule: the number of a
+    // compound that happens to be the number of its rows on that page)
+    if (declared !== null && !options.xyzFile && end === r && count === declared && countLine === start - 1 && end + 1 < runs.length) {
+      const g = gapOf(runs[end].to, runs[end + 1].from), pageOnly = g.length && g.every(k => rec[k].kind === 'page' || rec[k].pageHead) && !g.some(k => rec[k].kind === 'count');
+      if (pageOnly && [1, BOHR].some(f => { const above = pieceGraph(f); above.add(first.atoms); return piecesJoin(above, runs[end + 1].atoms); }) && !overlaps(first.atoms, runs[end + 1].atoms)) { name ||= String(declared); declared = null; }
+    }
     if (declared === null || count >= declared) {
       // the text line just above the atoms (over a charge and multiplicity line or column headings): the name
       let titleText = null;

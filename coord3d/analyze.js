@@ -398,9 +398,10 @@ function movingH(atoms, bonds, contacts) {
   const held = new Set(contacts.flat());
   for (const [h, [m, ...more]] of on) {
     if (more.length || atoms[m].z === 1 || NONMETALS.has(atoms[m].z) || held.has(h) || ratioOf(atoms, h, m) <= MOVING_LEAST) continue;
-    let best = -1, least = MOVING_LIMIT;
-    atoms.forEach((a, j) => { if (j === h || a.z === 1 || !NONMETALS.has(a.z)) return; const r = ratioOf(atoms, h, j); if (r <= least) { least = r; best = j; } });
-    if (best >= 0) found.push(h < best ? [h, best] : [best, h]);
+    // (the nearest one; two at the same distance are both given, so that the lines do not depend on the order of the atoms)
+    const near = []; atoms.forEach((a, j) => { if (j === h || a.z === 1 || !NONMETALS.has(a.z)) return; const r = ratioOf(atoms, h, j); if (r <= MOVING_LIMIT) near.push([r, j]); });
+    const least = Math.min(...near.map(x => x[0])) + ROUNDING;
+    for (const [r, j] of near) if (r <= least) found.push(h < j ? [h, j] : [j, h]);
   }
   return found;
 }

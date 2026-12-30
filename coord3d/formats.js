@@ -610,7 +610,9 @@ function readMolden(lines) {
     const unit = /angs/i.test(m[1]) ? 'angstrom' : /\bau\b|a\.u|bohr/i.test(m[1]) ? 'bohr' : null, s = B.open('', i + 1, unit ?? 'bohr'); if (!unit) s.noUnit = true;
     for (let j = i + 1; j < N && !/^\s*\[/.test(lines[j]); j++) {
       const t = lines[j].trim().split(/\s+/); if (t.length < 6) continue;
-      const z = parseInt(t[2], 10), named = labelEl(t[0]);
+      const z = parseInt(t[2], 10), symbol = /^[A-Z]{2}$/.test(t[0]) ? (Z_OF[cap(t[0])] ? { z: Z_OF[cap(t[0])], sym: cap(t[0]) } : null) : null;
+      // (a symbol in capitals, "SE 1 6", is that element when the charge left agrees with it: not S)
+      const named = symbol && ECP_CORES.has(symbol.z - z) ? symbol : labelEl(t[0]);
       // with an effective core potential some programs (PySCF) write the charge left after the core electrons in place of
       // the atomic number ("Au 1 19", "Cl 2 7"): the label is the element when it differs by the size of a core
       const core = z >= 1 && named && !named.isotope && ECP_CORES.has(named.z - z);
