@@ -188,8 +188,8 @@ function sruMOL(block,bracket){
  for(const bk of bracketList(bracket)){
   const l=block.split('\n'),end=l.findIndex(s=>s.startsWith('M  END')),g=parseBlock(block),p=(v,w)=>String(v).padStart(w),rows=(tag,id,v)=>{const o=[];for(let i=0;i<v.length;i+=15)o.push('M  '+tag+' '+p(id,3)+p(Math.min(15,v.length-i),3)+v.slice(i,i+15).map(x=>' '+p(x,3)).join(''));return o};
   const id=l.filter(s=>s.startsWith('M  STY')).reduce((n,s)=>n+ +s.slice(6,9),0)+1,cross=bracketTies(bk,g.bonds).map(t=>t[0]+1);
-  if(cross.length!==2)continue;
-  l.splice(end<0?l.length:end,0,'M  STY  1 '+p(id,3)+(bk.label?' SRU':' GEN'),...rows('SAL',id,bracketAtoms(bk).map(k=>k+1)),...rows('SBL',id,cross),...(bk.label?['M  SMT '+p(id,3)+' '+bk.label,'M  SCN  1 '+p(id,3)+' HT ']:[]));
+  if(cross.length!==2&&!bk.frame)continue;
+  l.splice(end<0?l.length:end,0,'M  STY  1 '+p(id,3)+(bk.label&&!bk.frame?' SRU':' GEN'),...rows('SAL',id,bracketAtoms(bk).map(k=>k+1)),...rows('SBL',id,cross),...(bk.label&&!bk.frame?['M  SMT '+p(id,3)+' '+bk.label,'M  SCN  1 '+p(id,3)+' HT ']:[]));
   block=l.join('\n')}
  return block;
 }

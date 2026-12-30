@@ -161,6 +161,20 @@ function loneParens(t){
     const e=(v[0]+v[4])/2,off=v[2]-e,q=((v[1]+v[3])/2-e)/off;if(Math.abs(off)<.05*d||Math.abs(v[4]-v[0])>.12*d||q<.5||q>1.1)continue;
     out.push({P:{x:v[0],y:b.y},C:{x:v[2],y:b.y+b.h/2},Q:{x:v[4],y:b.y+b.h},d,close:off>0,lone:true,lab:l})}
   return out}
+// Tall square brackets, however many bonds they cross, none or several: an upright line with a short level foot at either end, both to one side
+function squareBrackets(t){
+  const N=t.graph.nodes,A=t.graph.adj,cap=t.cap,out=[];
+  const foot=(k,from)=>{for(const f of A[k])if(f!==from&&A[f].size===1&&Math.abs(N[f].y-N[k].y)<.35*Math.abs(N[f].x-N[k].x)&&Math.abs(N[f].x-N[k].x)<2.5*cap&&Math.abs(N[f].x-N[k].x)>.15*cap)return f;return -1};
+  N.forEach((K,k)=>{if(A[k].size!==2)return;const p=foot(k,-1);if(p<0)return;let prev=p,cur=k;const cross=[];
+    for(;;){const w=[...A[cur]].filter(v=>v!==prev&&N[v].y>N[cur].y&&Math.abs(N[v].x-N[cur].x)<Math.max(.05*cap,.2*(N[v].y-N[cur].y))&&Math.abs(N[v].x-K.x)<.15*cap+.02*(N[v].y-K.y)).sort((v,w)=>Math.abs(N[v].x-K.x)-Math.abs(N[w].x-K.x))[0];if(w===undefined)break;prev=cur;cur=w;if(A[w].size>2&&!(N[w].y-cross.at(-1)<.4*cap))cross.push(N[w].y)}
+    const d=N[cur].y-K.y,q=foot(cur,prev);if(d<4*cap||A[cur].size!==2||q<0||(N[p].x-K.x)*(N[q].x-N[cur].x)<0)return;
+    out.push({P:N[p],C:{x:(K.x+N[cur].x)/2,y:(K.y+N[cur].y)/2},Q:N[q],d,close:N[p].x<K.x,shape:'square',cross})});
+  return out}
+// The square brackets of the pairs that stand level round a ligand or a unit, where the two do not cross one bond each (known: those found with one)
+function bracketFrames(t,known=[]){
+  const near=.5*t.cap,all=[...known.filter(p=>p.shape==='square'),...squareBrackets(t).filter(p=>!known.some(q=>Math.abs(q.C.x-p.C.x)<near&&q.d>.8*p.d))],n=p=>p.cross?.length??1,out=new Set();
+  for(const a of all)for(const b of all)if(!a.close&&b.close&&a.C.x<b.C.x&&Math.abs(a.P.y-b.P.y)<near&&Math.abs(a.Q.y-b.Q.y)<near&&n(a)+n(b)>0&&(n(a)!==1||n(b)!==1))out.add(a).add(b);
+  return [...out]}
 // (two tall ones round a whole unit are crossed at different heights: their middles are level)
 const bracketPair=(a,b,cap)=>!(a.C.x>=b.C.x||Math.min(Math.abs(a.C.y-b.C.y),a.d>6*cap?Math.abs(a.P.y+a.Q.y-b.P.y-b.Q.y)/2:Infinity)>.8*cap||a.d>1.6*b.d||b.d>1.6*a.d);
 const bracketCount=(row,b,cap)=>{const rx=row[0].x,ry=row.reduce((s,q)=>s+q.y+q.h/2,0)/row.length;const far=b.d>6*cap,x=far?Math.max(b.Q.x,b.shape==='square'?b.C.x:0):b.C.x;return !(rx-x<-.3*cap||rx-x>(far?1.6:.9)*cap||ry<b.C.y||ry>b.Q.y+.9*cap)};
@@ -172,7 +186,7 @@ function bracketErase(t,parens,row){
   const m=Uint8Array.from(t.mask),ink=(x,y)=>x>=0&&y>=0&&x<W&&y<H&&m[y*W+x]===1,boxes=[];
   const gone=new Set(row.map(s=>s.lab).filter(Boolean));
   for(const s of row){boxes.push([s.x-1,s.y-1,s.x+s.w,s.y+s.h]);for(let y=Math.max(0,s.y-1);y<=Math.min(H-1,s.y+s.h);y++)for(let x=Math.max(0,s.x-1);x<=Math.min(W-1,s.x+s.w);x++)m[y*W+x]=0}
-  for(const {P,C,Q,d,close,shape,lone} of parens){const out=shape==='square'?.04*d:.2*d;
+  for(const {P,C,Q,d,close,shape,lone,cross=[C.y]} of parens){const out=shape==='square'?.04*d:.2*d;
     const px=Math.max(2,Math.round(.1*cap)),py=Math.max(3,Math.round(.2*cap));
     // (the curve bulges beyond the crossing)
     const x0=Math.max(0,Math.floor(Math.min(P.x,C.x,Q.x)-(close?0:out))-px),x1=Math.min(W-1,Math.ceil(Math.max(P.x,C.x,Q.x)+(close?out:0))+px),y0=Math.max(0,Math.floor(P.y)-py),y1=Math.min(H-1,Math.ceil(Q.y)+py);
@@ -184,7 +198,7 @@ function bracketErase(t,parens,row){
         if(best&&best.x>e-.09*d)rows.push(best)}
       // (where the bond runs through it the ink is wider than the bracket by itself: that stays, and the bond with it)
       const own=rows.map(r=>r.z-r.x).sort((p,q)=>p-q)[rows.length>>1];
-      for(const {x:a,z,y} of rows){if(Math.abs(y-C.y)<.3*cap&&z-a>1.4*own+1)continue;for(let x=a-2;x<=z+2;x++)if(x>=0&&x<W)m[y*W+x]=0;boxes.push([a-2,y,z+2,y])}
+      for(const {x:a,z,y} of rows){if(cross.some(c=>Math.abs(y-c)<.3*cap)&&z-a>1.4*own+1)continue;for(let x=a-2;x<=z+2;x++)if(x>=0&&x<W)m[y*W+x]=0;boxes.push([a-2,y,z+2,y])}
       if(back!==null)for(const e of [P,Q]){const u=Math.max(0,Math.floor(Math.min(e.x,back)-px)),v=Math.min(W-1,Math.ceil(Math.max(e.x,back)+px)),t=Math.max(0,Math.floor(e.y-px)),b=Math.min(H-1,Math.ceil(e.y+px));
         for(let y=t;y<=b;y++)for(let x=u;x<=v;x++)m[y*W+x]=0;boxes.push([u,t,v,b])}};
     if(d>6*cap&&(shape==='round'||shape==='square')){alone();continue}
@@ -268,6 +282,8 @@ function readBrackets(t){
     // (its partner crosses no bond where the chain turns up or down between the two: as high as the one that does, level with it)
     if(parens.some(p=>p.shape==='round'))for(const a of loneParens(t)){a.shape=a.lab?'round':bracketShape(t,a);if(a.shape!=='round')continue;const fits=p=>p.close!==a.close&&!p.lone&&p.shape==='round'&&(a.close?bracketPair(p,a,cap):bracketPair(a,p,cap))&&Math.abs(p.d-a.d)<(a.lab?.2:.15)*p.d&&Math.abs(p.P.y-a.P.y)<.15*p.d,x=p=>Math.abs(p.C.x-a.C.x);
       const o=parens.filter(fits).sort((p,q)=>x(p)-x(q))[0];if(o&&onChain(t,o)&&!parens.some(p=>p!==o&&p.close===a.close&&!p.lone&&x(o)>Math.abs(p.C.x-o.C.x)&&(a.close?bracketPair(o,p,cap):bracketPair(p,o,cap))))parens.push(a)}
+    // (a pair round a ligand or a unit, with its number: the one crosses several bonds, or the other none)
+    for(const p of bracketFrames(t,parens))if(!parens.includes(p))parens.push(p);
     if(parens.length<2)return t;
     const used=new Set(),brk=[],marks=parens.filter(p=>p.lab).map(p=>({...p.lab.boxes[0],lab:p.lab})),rows=bracketRows(marks.length?{...t,labels:t.labels.filter(l=>!marks.some(m=>m.lab===l))}:t);
     for(const a of parens.filter(p=>!p.close).sort((p,q)=>q.C.x-p.C.x)){
@@ -279,6 +295,7 @@ function readBrackets(t){
       else{const F=components(t.weak,t.W,t.H),n=[];F.stats.forEach((s,k)=>{if(!k||!s||s.h<.35*cap||s.h>1.05*cap||s.w<.3*cap||s.w>.9*cap||!bracketCount([s],b,cap))return;const m=new Uint8Array(s.w*s.h);for(let y=0;y<s.h;y++)for(let x=0;x<s.w;x++)m[y*s.w+x]=F.lab[(s.y+y)*t.W+s.x+x]===k?1:0;
           const [ch,v]=readLetter(m,s.w,s.h);if(ch==='n'&&v>=.55)n.push(s)});
         if(n.length===1){label='n';marks.push({x:n[0].x,y:n[0].y,w:n[0].w,h:n[0].h})}else if(hit.length===1){label=hit[0].text;marks.push(...hit[0].row)}}
+      if(!label&&(a.cross||b.cross))return t;
       used.add(a);used.add(b);brk.push({open:a,close:b,square:a.shape==='square'||b.shape==='square',label})}
     // (what is left over and far shorter than the pairs is a primed number or a serif, no bracket)
     const low=.7*Math.min(...[...used].map(p=>p.d));
@@ -302,7 +319,16 @@ function bracketsOn(info,at,t){
     for(const b of info.bonds){if(b===c.b)continue;const [i,j]=b.atoms,A=at[i],B=at[j];if(!A||!B||within(A)===within(B))continue;const O=within(A)?B:A,y=O[1]<=y0?y0:O[1]>=y1?y1:null;if(y===null)return null;
       const f=(y-A[1])/(B[1]-A[1]),x=A[0]+(B[0]-A[0])*f;hit.push({b,f,x,y,side:(p.C.x-x)/L})}
     return hit.length===1&&(hit[0].b.bo??1)===1?hit[0]:null};
-  for(const k of t.brk){const c=[k.open.lone?null:cut(k.open),k.close.lone?null:cut(k.close)];if(k.open.lone)c[0]=beside(k.open,k.close,c[1]);if(k.close.lone)c[1]=beside(k.close,k.open,c[0]);if(!c[0]||!c[1]||c[0].b===c[1].b)return null;
+  // (one that several bonds cross, or none: the atoms between the two, and no bond that leaves them in any other place)
+  const frame=k=>{const y0=Math.min(k.open.P.y,k.close.P.y),y1=Math.max(k.open.Q.y,k.close.Q.y),is=at.map(p=>p?p[0]>k.open.C.x&&p[0]<k.close.C.x&&p[1]>y0&&p[1]<y1:null);
+    for(let go=true;go;){go=false;for(const {atoms:[i,j]} of info.bonds)for(const [v,w] of [[i,j],[j,i]])if(is[v]===null&&is[w]!==null){is[v]=is[w];go=true}}
+    const all=[],sides=[k.open,k.close].map(p=>{const hit=[];for(const b of info.bonds){const [i,j]=b.atoms;if(!is[i]===!is[j])continue;const v=is[i]?i:j,o=is[i]?j:i,A=at[v],B=at[o];if(!A||!B||(A[0]-p.C.x)*(B[0]-p.C.x)>0)continue;const f=(p.C.x-A[0])/((B[0]-A[0])||1);hit.push({inner:v,outer:o,f,y:A[1]+(B[1]-A[1])*f})}
+      all.push(...hit);let h=hit[0];if(!h){const v=at.map((q,i)=>i).filter(i=>is[i]&&at[i]).sort((a,b)=>Math.abs(at[a][0]-p.C.x)-Math.abs(at[b][0]-p.C.x))[0];if(v===undefined)return null;h={inner:v,side:(p.C.x-at[v][0])/L,y:at[v][1]}}
+      return {inner:h.inner,...(h.outer===undefined?{side:h.side}:{outer:h.outer,f:h.f}),up:(h.y-p.P.y)/L,down:(p.Q.y-h.y)/L}});
+    if(sides.includes(null)||all.length!==[k.open,k.close].reduce((s,p)=>s+(p.cross?.length??1),0)||info.bonds.filter(b=>!is[b.atoms[0]]!==!is[b.atoms[1]]).length!==all.length)return null;
+    return {atoms:is.flatMap((v,i)=>v?[i]:[]),label:k.label,numeric:/^\d+$/.test(k.label),square:k.square,frame:sides,n:all.length,drawn:true}};
+  for(const k of t.brk){if(k.open.cross||k.close.cross){const f=frame(k);if(!f)return null;out.push(f);continue}
+    const c=[k.open.lone?null:cut(k.open),k.close.lone?null:cut(k.close)];if(k.open.lone)c[0]=beside(k.open,k.close,c[1]);if(k.close.lone)c[1]=beside(k.close,k.open,c[0]);if(!c[0]||!c[1]||c[0].b===c[1].b)return null;
     const nb=Array.from({length:n},()=>[]);for(const b of info.bonds)if(b!==c[0].b&&b!==c[1].b){nb[b.atoms[0]].push(b.atoms[1]);nb[b.atoms[1]].push(b.atoms[0])}
     const from=v=>{const s=new Set([v]),q=[v];while(q.length)for(const w of nb[q.pop()])if(!s.has(w)){s.add(w);q.push(w)}return s};
     // the end inside: right of the opening bracket, left of the closing one
@@ -1158,7 +1184,15 @@ function toXML(block,info,methyl=false,groups=[],plain=[],bold=[],persp=[],labs=
       const m=(xx+yy)/2,h=Math.hypot((xx-yy)/2,xy),g=.5*Math.atan2(2*xy,xx-yy),A=.62*Math.sqrt(2*(m+h)),B=.62*Math.sqrt(2*Math.max(0,m-h)),f=v=>v.toFixed(3),ux=Math.cos(g),uy=Math.sin(g),round=B>.985*A;
       extra+='<graphic id="'+(400000+seen.size)+'" BoundingBox="'+[cx+A*ux,cy+A*uy,cx,cy].map(f).join(' ')+'" GraphicType="Oval"'+(round?' OvalType="Circle"':'')+' Center3D="'+f(cx)+' '+f(cy)+' 0" MajorAxisEnd3D="'+f(cx+A*ux)+' '+f(cy+A*uy)+' 0" MinorAxisEnd3D="'+f(cx-B*uy)+' '+f(cy+B*ux)+' 0"/>\n'};
     for(const v of near.keys())walk([v])}
-  bracketList(bracket).forEach((bk,no)=>{const ins=bracketAtoms(bk).filter(i=>!hidden.has(i)),ties=bracketTies(bk,bonds.map(({a,b})=>[a-1,b-1]));if(ties.length!==2||ties.some(([,p,q])=>hidden.has(p)||hidden.has(q)))return;const att=[],id=6001+20*no;
+  bracketList(bracket).forEach((bk,no)=>{const ins=bracketAtoms(bk).filter(i=>!hidden.has(i)),ties=bracketTies(bk,bonds.map(({a,b})=>[a-1,b-1]));
+    // (a pair round a ligand: each where it stands in the drawing, with all the bonds it crosses)
+    if(bk.frame){const id=6001+20*no,at=bk.frame.map(s=>{const [ax,ay]=P(atoms[s.inner]),[bx,by]=s.outer===undefined?[ax+s.side*14.4,ay]:P(atoms[s.outer]),f=s.f??1,x=ax+(bx-ax)*f,y=ay+(by-ay)*f;return [x,y-s.up*14.4,x,y+s.down*14.4]}),mid=(at[0][0]+at[1][0])/2;
+      // (the two are level, as drawn)
+      for(const k of [1,3])at[0][k]=at[1][k]=(at[0][k]+at[1][k])/2;
+      at.forEach((b,j)=>{extra+='<graphic id="'+(id+j)+'" BoundingBox="'+b.map(v=>v.toFixed(3)).join(' ')+'" GraphicType="Bracket" BracketType="Square"/>\n'});let c=id+5;
+      extra+='<bracketedgroup id="'+(id+2)+'" BracketedObjectIDs="'+ins.map(i=>10+i).join(' ')+'" '+(bk.numeric?'BracketUsage="MultipleGroup" RepeatCount="'+bk.label+'"':'BracketUsage="SRU" RepeatPattern="HeadToTail" SRULabel="'+bk.label+'"')+'>'+at.map((b,j)=>'<bracketattachment id="'+(id+3+j)+'" GraphicID="'+(id+j)+'">'+
+        ties.filter(([,p,q])=>(P(atoms[p])[0]+P(atoms[q])[0])/2<mid===!j).map(([i,p])=>'<crossingbond id="'+(c++)+'" BondID="'+(10+na+i)+'" InnerAtomID="'+(10+p)+'"/>').join('')+'</bracketattachment>').join('')+'</bracketedgroup>\n';return}
+    if(ties.length!==2||ties.some(([,p,q])=>hidden.has(p)||hidden.has(q)))return;const att=[],id=6001+20*no;
     for(const [i,k,o] of ties){const [ax,ay]=P(atoms[k]),[bx,by]=P(atoms[o]),l=Math.hypot(bx-ax,by-ay)||1,D=bk.ties?.find(t=>t.inner===k&&t.outer===o);let mx=(ax+bx)/2,box;
       if(D){let x=ax+(bx-ax)*D.f+(D.side||0)*14.4;const y=ay+(by-ay)*D.f;
         // (clear of the letters of the atom inside it, where the bond leaves room for that)
