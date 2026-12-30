@@ -120,8 +120,8 @@ function editedRow(old,m,p){
    // a repeat bracket stays on its atom when that atom and its two bonds are unchanged; the expanded structure was made
    // before the edit, so the option to expand is not offered
    // (one around several atoms stays when none of them was changed and two bonds still leave it)
-   const stay=b=>{const as=bracketAtoms(b);if(!as.every(same))return null;const atoms=as.map(k=>ix.get(k)),o={...b,atoms,atom:atoms[0],expanded:null,also:[],...(b.ties?{ties:b.ties.map(t=>({...t,inner:ix.get(t.inner),outer:ix.get(t.outer)}))}:{})};
-     return bracketTies(o,m.bonds.map(x=>[x.a,x.b])).length===2?o:null};
+   const stay=b=>{const as=bracketAtoms(b);if(!as.every(same))return null;const atoms=as.map(k=>ix.get(k)),o={...b,atoms,atom:atoms[0],expanded:null,also:[],...(b.frame?{frame:b.frame.map(t=>({...t,inner:ix.get(t.inner),...(t.outer===undefined?{}:{outer:ix.get(t.outer)})}))}:{}),...(b.ties?{ties:b.ties.map(t=>({...t,inner:ix.get(t.inner),outer:ix.get(t.outer)}))}:{})};
+     return bracketTies(o,m.bonds.map(x=>[x.a,x.b])).length===(b.frame?b.n:2)?o:null};
    const bks=bracketList(st.bracket).map(stay).filter(Boolean),bracket=bks.length?{...bks[0],also:bks.slice(1)}:null;
    // (the charge written once for the whole ion stays when the charges are as before)
    const charges=x=>(x.match(/[+-]\d*\]/g)||[]).sort().join(),overall=st.overall&&charges(core)===charges(old.core)?{...st.overall,at:null}:null;

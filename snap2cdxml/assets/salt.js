@@ -223,7 +223,7 @@ function outputs(rd,block,mol,core,count,style={}){
      if(q&&q.get_num_atoms()===H.filter(h=>!h).length){m=JSON.parse(t.get_substruct_match(q)||'{}');at=k=>H[k]?-1:k-H.slice(0,k).filter(Boolean).length}}
    to=list.map(b=>bracketAtoms(b).filter(k=>at(k)>=0).map(k=>m.atoms?.[at(k)]).sort((x,y)=>x-y));if(to.some(l=>l.some(k=>k===undefined)))fail('括弧の位置を確認できません。')}
   finally{q?.delete();t?.delete()}
-  if(list.length)smiles+=' |'+list.map((b,i)=>'Sg:n:'+to[i].join(',')+':'+b.label+':ht').join(',')+'|'}
+  if(list.length)smiles+=' |'+list.map((b,i)=>b.frame?'Sg:gen:'+to[i].join(',')+':'+b.label+':':'Sg:n:'+to[i].join(',')+':'+b.label+':ht').join(',')+'|'}
  // (M, any metal, is carried through as Lr)
  smiles=smiles.replace(/\[(?:Lr|Rf|Db|Es)([+-]?\d*)\]/g,'[*$1]').replace(/\[Ts\]/g,'[H]');
  // (a carbon beside the stand-in atom is written [C], as beside a metal: written again with deuterium itself)

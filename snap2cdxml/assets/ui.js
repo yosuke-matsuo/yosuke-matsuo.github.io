@@ -128,6 +128,7 @@ function renderPreview(){
  if(r.unasked&&!r.edited)check.push(r.unasked.closed?'元の画像の丸印の所は、読みが確認されていません。':'元の画像の丸印の所は、読みがまだ確認されていません。下の質問で確かめてください。');
  for(const br of all.map(q=>q.style.bracket).filter(b=>b&&!b.checked).slice(0,1))check.push('括弧の位置と'+(br.numeric?'数':'添字')+'を元の画像と確認してください。');
  if(all.some(q=>bracketList(q.style.bracket).some(b=>!b.label)))check.push('括弧の数や添字を読み取れませんでした。元の画像と確認してください。');
+ for(const b of all.flatMap(q=>bracketList(q.style.bracket)).filter(b=>b.frame).slice(0,1))check.push('括弧の中の'+b.label+'個分は、CDXMLには括弧と数で、SMILESとMOLには1個分だけを書き出します。');
  if(all.some(q=>q.unexpanded))check.push('展開した鎖の長さを元の画像と確認してください。');
  if(all.some(q=>q.open?.guess&&!q.edited))check.push('元の画像のくさびを読み取れなかった立体中心があります。元の画像と確認してください。');
  else if(all.some(q=>q.open?.undrawn&&!q.asBuilt&&!q.edited))check.push('元の画像にくさびのない立体中心に、立体配置が付いています。元の画像と確認してください。');
