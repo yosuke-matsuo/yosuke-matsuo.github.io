@@ -2675,11 +2675,11 @@ function joinNamedColumns(sign) {
   const row = lines.map(l => { const m = reSymbolRow.exec(l), el = m && elementOf(m[1]); return el ? atom(el, m[2].trim().split(/\s+/)) : null; });
   if (row.filter(Boolean).length < 24) return sign;
   const moves = [], method = l => reFunctionalOrBasis.test(l) && /\(|\/|\*/.test(l) && !/[a-z]{4}/.test(l);
-  // the n names in one run of words, each up to its method, or of the same number of words; the first one may follow other text
+  // the n names in one run of words, each up to its method, or of the same number of words; the first one may follow a caption that ends with a full stop or a colon
   const namesIn = (text, n) => {
     const w = text.trim().split(/\s+/), ends = w.map((x, k) => method(x) ? k : -1).filter(k => k >= 0).slice(-n);
     if (ends.length === n && ends[n - 1] === w.length - 1) {
-      const most = Math.max(...ends.slice(1).map((k, c) => k - ends[c])), first = Math.max(0, ends[0] + 1 - most);
+      const first = w.slice(0, ends[0]).findLastIndex(x => /[a-z)\]][.:]$/.test(x)) + 1;
       return ends.map((k, c) => [w.slice(c ? ends[c - 1] + 1 : first, k).join(' '), w[k]]);
     }
     return ends.length || w.length % n ? [] : Array.from({ length: n }, (_, c) => [w.slice(c * w.length / n, (c + 1) * w.length / n).join(' ')]);

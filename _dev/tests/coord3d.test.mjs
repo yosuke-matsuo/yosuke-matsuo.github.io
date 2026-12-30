@@ -4367,6 +4367,8 @@ test('three structures side by side over two pages, copied column by column unde
   // the same copied without line breaks, also after the caption of the table
   const flat = x => x.trim().replace(/\n/g, '  ');
   for (const lead of ['', 'Table S1. Coordinates of the complexes calculated at different levels (B3LYP/SDD(Ln)). ']) assert.deepEqual(read(lead + flat(text(names.map(n => `${n}\n6-31G**(C,N,O,H)`).join('\n')))), names.map((n, i) => [`${n}, 6-31G**(C,N,O,H)`, 18, i ? 'Yb' : 'Lu']), lead);
+  const uneven = ['Lu complex singlet ground state', 'Yb doublet', 'Yb quartet'];
+  assert.deepEqual(read(flat(text(uneven.map(n => `${n}\n6-31G**(C,N,O,H)`).join('\n')))).map(x => x[0]), uneven.map(n => `${n}, 6-31G**(C,N,O,H)`));
   assert.deepEqual(read(flat(text(names.join('\n')))), names.map((n, i) => [n, 18, i ? 'Yb' : 'Lu']));
   // one molecule over a page break under two lines of text is not divided
   const long = [...at('Lu', 0).slice(0, 18), ...at('Lu', 0).slice(1, 17).map(l => l.replace(/\S+$/, '9.0000'))];
