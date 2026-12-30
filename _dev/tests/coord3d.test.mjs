@@ -4415,3 +4415,22 @@ test('symbols copied before the rows of their atoms, with and without line break
   const named = parseCoordinates('B\n\nC\n0.0000 0.0000 0.0000\n1.4000 0.0000 0.0000\nH -0.5000 0.9000 0.0000\nH -0.5000 -0.9000 0.0000\nH 1.9000 0.9000 0.0000\nH 1.9000 -0.9000 0.0000\n').structures[0];
   assert.equal(named.name, 'B'); assert.ok(!named.atoms.some(a => a.sym === 'B'));
 });
+
+test('a name on the line of the thermochemistry of Gaussian', () => {
+  const m = alkane(3), rows = m.map(a => `${a[0]} ${a.slice(1).map(x => x.toFixed(6)).join(' ')}`), sum = 'Sum of electronic and thermal Free Energies= -118.739302';
+  for (const name of ['[Zr(H2O)8]4+', '[VO(H2O)5] 2+', 'TS1', 'Complex 3', '4a-anti']) for (const energy of [sum, `Zero-point correction= 0.103812 ${sum}`]) for (const text of [`${name} ${energy}\n${rows.join('\n')}`, `${name} ${energy} ${rows.join(' ')}`]) {
+    const r = parseCoordinates(text); assert.deepEqual(r.structures.map(s => [s.name, s.atoms.length]), [[name, 11]], text.slice(0, 90));
+  }
+  // no name before it
+  assert.equal(parseCoordinates(`${sum}\n${rows.join('\n')}`).structures[0].name || '', '');
+});
+
+test('a C-H bond lengthened to 1.17 A by a metal (agostic): a dashed line from the H, none from its C', () => {
+  // Ni-CH2-CH3 with one H of the CH3 group near Ni; h: the C-H length
+  const read = h => { const c = [1.9, 0, 0], b = [1.75, 1.5, 0], u = [-0.986, 0.168, 0], q = Math.hypot(...u);
+    const a = placed([['Ni', 0, 0, 0], ['C', ...c], ['C', ...b], ['H', ...b.map((v, i) => v + u[i] * h / q)], ['H', 2.1, 2.05, 0.88], ['H', 2.1, 2.05, -0.88], ['H', 2.3, -0.45, 0.88], ['H', 2.3, -0.45, -0.88]]);
+    const r = analyze({ atoms: a, unit: 'angstrom' }); return [tags(a, r.bonds).filter(x => /Ni/.test(x)), tags(a, r.contacts)]; };
+  assert.deepEqual(read(1.17), [['Ni1-C2'], ['Ni1-H4']]);
+  // the H that is leaving the C is bonded to both
+  assert.deepEqual(read(1.27)[1], []); assert.ok(read(1.27)[0].includes('Ni1-H4'));
+});
