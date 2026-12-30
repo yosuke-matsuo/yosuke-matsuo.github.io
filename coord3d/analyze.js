@@ -1,6 +1,6 @@
 // Composition, molecular weight, bonds from distances, and checks of a structure read by parse.js.
-import { SYMBOLS, covalentRadius, BOND_TOLERANCE, BOHR } from './elements.js?v=20261230-1';
-import { ATOMIC_WEIGHTS } from './atomic-weights.js?v=20261230-1';
+import { SYMBOLS, covalentRadius, BOND_TOLERANCE, BOHR } from './elements.js?v=20261230-2';
+import { ATOMIC_WEIGHTS } from './atomic-weights.js?v=20261230-2';
 
 const ROUNDING = 1e-6; // angstrom: a distance at the limit is the same wherever the molecule is placed
 export const CLOSE_LIMIT = 0.5; // angstrom: two atoms closer than this are reported
@@ -383,12 +383,30 @@ function partialBonds(atoms, bonds, alone) {
   return found;
 }
 
+// An H that moves between a metal and another atom in a transition state, with its bond to the metal longer than MOVING_LEAST x (sum of the
+// covalent radii) and no other bond: a dashed line to the nearest nonmetal atom at most MOVING_LIMIT x the sum away (Bi-H 1.99 A and
+// C...H 1.64 A, Zn-H 1.73 A and C...H 1.34 A). The H of a hydride is nearer its metal and farther from the other atoms. Returns pairs [i, j].
+const MOVING_LEAST = 1.05, MOVING_LIMIT = 1.55;
+function movingH(atoms, bonds, contacts) {
+  const on = new Map(), found = [];
+  for (const [i, j] of bonds) for (const [p, q] of [[i, j], [j, i]]) if (atoms[p].z === 1) on.set(p, [...on.get(p) || [], q]);
+  const held = new Set(contacts.flat());
+  for (const [h, [m, ...more]] of on) {
+    if (more.length || atoms[m].z === 1 || NONMETALS.has(atoms[m].z) || held.has(h) || ratioOf(atoms, h, m) <= MOVING_LEAST) continue;
+    let best = -1, least = MOVING_LIMIT;
+    atoms.forEach((a, j) => { if (j === h || a.z === 1 || !NONMETALS.has(a.z)) return; const r = ratioOf(atoms, h, j); if (r <= least) { least = r; best = j; } });
+    if (best >= 0) found.push(h < best ? [h, best] : [best, h]);
+  }
+  return found;
+}
+
 // Checks of one structure: { formula, weight, bonds, contacts, close, isolated, countMismatch, electrons }
 export function analyze(structure) {
   const { atoms } = structure, { bonds, contacts, close } = findBonds(atoms);
   const bonded = new Set(), join = list => { for (const [i, j] of list) { bonded.add(i); bonded.add(j); } }, alone = () => atoms.map((a, i) => i).filter(i => !bonded.has(i));
   join([...bonds, ...contacts, ...close]);
   if (atoms.length > 2 && !close.length && bonded.size < atoms.length) { const partial = partialBonds(atoms, bonds, alone()); join(partial); contacts.push(...partial); contacts.sort((p, q) => p[0] - q[0] || p[1] - q[1]); }
+  if (!close.length) { const moving = movingH(atoms, bonds, contacts); if (moving.length) { contacts.push(...moving); contacts.sort((p, q) => p[0] - q[0] || p[1] - q[1]); } }
   const isolated = atoms.length > 1 ? alone() : [];
   return {
     composition: composition(atoms), formula: formulaText(atoms), weight: molecularWeight(atoms), bonds, contacts, close, isolated,

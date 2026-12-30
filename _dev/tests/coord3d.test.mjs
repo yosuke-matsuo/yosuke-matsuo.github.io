@@ -4388,3 +4388,26 @@ test('names over lines of energies, in parts, after a reference; a multiplicity 
   const rows = Array.from({ length: 20 }, (_, i) => `C ${(1.4 * i).toFixed(4)} ${(0.6 * (i % 2)).toFixed(4)} 0.0000`);
   assert.deepEqual(parseCoordinates(`4\nINT5\n${rows.slice(0, 9).join('\n')}\nS98\n${rows.slice(9).join('\n')}\n`).structures.map(s => [s.name, s.atoms.length]), [['INT5', 20]]);
 });
+
+test('an H that moves between a metal and another atom: a bond to the metal, a dashed line to the other atom', () => {
+  const read = rows => { const a = placed(rows), r = analyze({ atoms: a, unit: 'angstrom' }); return [tags(a, r.bonds).filter(x => /Bi|Zn/.test(x)), tags(a, r.contacts)]; };
+  const me = x => [['C', x, 0, 0], ['H', x + 0.3, 1.04, 0], ['H', x + 0.3, -0.52, 0.9], ['H', x + 0.3, -0.52, -0.9]];
+  assert.deepEqual(read([['Bi', 0, 0, 0], ['H', 1.99, 0, 0], ...me(3.63)]), [['Bi1-H2'], ['H2-C3']]);
+  // a hydride near its metal, and an H far from other atoms
+  assert.deepEqual(read([['Bi', 0, 0, 0], ['H', 1.8, 0, 0], ...me(3.44)]), [['Bi1-H2'], []]);
+  assert.deepEqual(read([['Bi', 0, 0, 0], ['H', 1.99, 0, 0], ...me(3.8)]), [['Bi1-H2'], []]);
+});
+
+test('symbols copied before the rows of their atoms, with and without line breaks; one of them joined to the year', () => {
+  // a chain of 40 atoms on two pages; on the second page the symbols of some rows come first
+  const el = i => (i % 7 === 3 ? 'O' : i % 5 === 1 ? 'N' : 'C'), at = i => `${(3.4 * Math.cos(0.4 * i)).toFixed(4)} ${(3.4 * Math.sin(0.4 * i)).toFixed(4)} ${(0.5 * i - 7).toFixed(4)}`;
+  const row = i => `${el(i)} ${at(i)}`, span = (a, b) => Array.from({ length: b - a }, (_, k) => a + k), line = 'Downloaded from pubs.example.org/a/ by guest on 30 December 2026';
+  const want = span(0, 40).map(i => `${el(i)} ${at(i)}`), read = x => parseCoordinates(x).structures.map(s => s.atoms.map(a => `${a.sym} ${a.x.toFixed(4)} ${a.y.toFixed(4)} ${a.zc.toFixed(4)}`));
+  for (const one of [true, false]) for (const apart of [true, false]) {
+    const block = (is, extra = '') => { const s = is.map(el).join(one ? '\n' : ' '); return `${s}${extra}${apart ? '\n' : ' '}${is.map(at).join('\n')}`; };
+    // the symbol of row 30 is at the top of its page
+    const text = `Complex 1\n${span(0, 14).map(row).join('\n')}\n${line}${el(30)}${one ? '\n' : ' '}${block(span(14, 22))}\n${span(22, 30).map(row).join('\n')}\n${at(30)}\n${row(31)}\n${row(32)}\n${block(span(33, 38), `${one ? '\n' : ' '}S16`)}\n${row(38)}\n${row(39)}\n`;
+    assert.deepEqual(read(text), [want], `${one} ${apart}`);
+    assert.deepEqual(read(text.replace(/\n/g, ' ')), [want], `flat ${one} ${apart}`);
+  }
+});

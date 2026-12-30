@@ -8,11 +8,11 @@
 //   ignored = other lines that are not coordinates, each { line, text }
 //   notices = things to tell the user, each { kind, ... }
 // Line numbers are 1-based. Coordinates are returned in angstrom.
-import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261230-1';
-import { readFormat, formatLines } from './formats.js?v=20261230-1';
-import { findBonds, IONIC } from './analyze.js?v=20261230-1';
-import { gaussianUnits } from './export.js?v=20261230-1';
-import { ATOMIC_WEIGHTS } from './atomic-weights.js?v=20261230-1';
+import { SYMBOLS, Z_OF, BOHR, covalentRadius } from './elements.js?v=20261230-2';
+import { readFormat, formatLines } from './formats.js?v=20261230-2';
+import { findBonds, IONIC } from './analyze.js?v=20261230-2';
+import { gaussianUnits } from './export.js?v=20261230-2';
+import { ATOMIC_WEIGHTS } from './atomic-weights.js?v=20261230-2';
 
 const DUMMY = new Set(['X', 'Xx', 'Bq', 'Tv', 'Q', 'Du', 'Lp', 'Gh']);
 const MINUS_CLASS = '−–—‐‑‒﹣˗➖';
@@ -1479,6 +1479,18 @@ function splitRunOnLines(lines, options) {
       const m = /^(.*\d{4})([A-Z][a-z]?)$/.exec(t[k]);
       if (m && elementOf(m[2]) && [1, 2, 3].every(c => reRunValue.test(t[k + c]))) t.splice(k, 1, m[1], m[2]);
     }
+    // the symbol of a row copied before all others of its page, joined to the year ("... 2026C O H H x1 y1 z1 x2 y2 z2 x3 y3 z3 ..."), and
+    // the only row of the page without a symbol ("N x y z x y z N x y z"): put back there when the atom is bonded to those around it
+    for (let k = 1; k + 4 < t.length; k++) {
+      const m = /^((?:19|20)\d\d)([A-Z][a-z]?)$/.exec(t[k]); if (!m || !elementOf(m[2]) || !/^[A-Z][a-z]{2,8}\.?$/.test(t[k - 1])) continue;
+      const symbol = j => j < t.length && !/^[+\-\d.]/.test(t[j]) && !!elementOf(t[j]), values = j => { let v = 0; while (reRunValue.test(t[j + v] || '')) v++; return v; };
+      let n = 0; while (symbol(k + 1 + n)) n++;
+      if (!n || values(k + 1 + n) !== 3 * n) continue;
+      const rows = []; for (let j = k + 1 + 4 * n; j < t.length && !/^Downloaded$/.test(t[j]); j++) if (symbol(j) && !symbol(j - 1)) { const v = values(j + 1); if (v === 3 || v === 6) rows.push({ j, v }); }
+      const wide = rows.filter(r => r.v === 6); if (wide.length !== 1) continue;
+      const at = rows.indexOf(wide[0]), { j } = wide[0], near = rows.slice(Math.max(0, at - 12), at + 13).map(r => t.slice(r.j, r.j + 4));
+      if (bondedCount([[m[2], ...t.slice(j + 4, j + 7)]], near, options.unit === 'bohr' ? BOHR : 1) === 1) { t[k] = m[1]; t.splice(j + 4, 0, m[2]); }
+    }
     // the page number inside a row ("C -0.177 S6 3.262 8.229 C H C ..."): after the row, when exactly the values missing follow it
     for (let k = 0; k + 4 < t.length; k++) {
       if (/^[+\-\d.]/.test(t[k]) || !elementOf(t[k]) || !reRunValue.test(t[k + 1])) continue;
@@ -1599,6 +1611,8 @@ function splitRunOnLines(lines, options) {
           const w = runAt(k + n + v + 1), fits = m => v + w === 3 * m && v % m === 0;
           if (w && (fits(n) || fits(n + 1))) { page = k + n + v; v += w; }
         }
+        // (the page number between the symbols and the values, "O C H S16 x1 y1 z1 ...", is no sulfur atom)
+        if (n > 3 && v === 3 * (n - 1) && /^S\d{1,4}$/.test(t[k + n - 1]) && !t.slice(k, k + n - 1).some(x => /\d/.test(x))) { flush(); pieces.push(t[k + n - 1]); t.splice(k + n - 1, 1); n--; kinds = null; }
         const glued = head.length && v === 3 * (n + 1) ? /^(.*\d)([A-Z][a-z]?)$/.exec(head[head.length - 1]) : null;
         if (glued && elementOf(glued[2])) { head[head.length - 1] = glued[1]; k--; t[k] = glued[2]; n++; kinds = null; }
         if (v === 3 * n && page >= 0) { t.splice(page, 1); kinds = null; }
@@ -2525,9 +2539,55 @@ function rebuildColumnBlocks(sign) {
     line += text.slice(e.from, e.to).split('\n').length - 1; started = line; pos = e.to;
   }
   copy(text.length); flush(line);
-  return { ...sign, out, origin, blocks, missing, unsure };
+  return { ...sign, out, origin, blocks: [...(sign.blocks || []), ...blocks], missing, unsure };
 }
 
+// The symbols of two or more rows copied before their values ("C  O  H" and then as many lines of x, y, z, the first of them also on the
+// line of the symbols; the symbols on one line or one on each) among rows that kept theirs: each symbol goes to its line. The number of
+// the page may stand between them, and the first symbol may be joined to the year at the end of the line of the publisher. Such a symbol,
+// left over when the others have their rows, is that of the one line of the page with x, y, z alone, if the atom is bonded there.
+const reValues3 = new RegExp(`^\\s*(?:[-${MINUS_CLASS}]?\\d{1,3}\\.\\d{3,}(?:\\s+|$)){3}$`), reYearEnd = /^(Downloaded\s.*\s(?:19|20)\d\d)([A-Z][a-z]?)(?:\s+(\S.*))?$/;
+function symbolsAboveRows(sign) {
+  const lines = sign.out, values = lines.map(l => l.length < 80 && reValues3.test(l));
+  if (values.filter(Boolean).length < 2) return sign;
+  const isSymbol = x => /^[A-Z][a-z]?$/.test(x) && !!elementOf(x), rowOf = l => { const w = l.trim().split(/\s+/); return w.length === 4 && isSymbol(w[0]) && reValues3.test(w.slice(1).join(' ')) ? w : null; };
+  if (!lines.some((l, i) => (i + 1 < lines.length && values[i + 1]) && /^(?:.*\s)?(?:.*\d{4})?[A-Z]/.test(l.trim()))) return sign;
+  const out = [], origin = [], blocks = [], spare = [];
+  const put = (l, k) => { out.push(l); origin.push(sign.origin[k]); };
+  for (let i = 0; i < lines.length; i++) {
+    // the symbols from this line on, up to the first values
+    const syms = [], year = reYearEnd.exec(lines[i].trim()); let j = i, first = null, page = null, ok = !values[i] && !!lines[i].trim() && !rowOf(lines[i]);
+    for (; ok && j < lines.length && !values[j]; j++) {
+      const w = (j === i && year ? year[3] || '' : lines[j]).trim().split(/\s+/).filter(Boolean); let c = 0;
+      while (c < w.length && isSymbol(w[c])) syms.push(w[c++]);
+      if (!page && c < w.length && /^S\d{1,4}$/.test(w[c]) && syms.length) page = w[c++];
+      const rest = w.slice(c).join(' ');
+      if (rest) { if (syms.length > 0 && reValues3.test(rest)) { first = rest; j++; } else ok = false; break; }
+      if (j > i && !w.length && !syms.length) ok = false;
+    }
+    if (ok && syms.length && (syms.length > 1 || year)) {
+      const rows = first ? [first] : []; let k = j; while (k < lines.length && values[k]) rows.push(lines[k++].trim());
+      const n = rows.length, all = year && isSymbol(year[2]) && n === syms.length + 1 ? [year[2], ...syms] : syms;
+      const byRow = n === all.length && n > 1 ? rows.map((v, q) => [all[q], ...v.split(/\s+/)]) : null, cell = byRow?.map(r => r.slice(1)), by = n === 3 && cell ? bondedCount(cell.map((_, q) => [all[q], ...cell.map(r => r[q])]), []) : 0;
+      if (byRow && (out.slice(-4).some(rowOf) || lines.slice(k, k + 4).some(rowOf)) && bondedCount(byRow, []) >= by) {
+        if (year) { put(year[1], i); if (all === syms) spare.push({ at: out.length, sym: year[2], k: i }); }
+        if (page) put(page, i);
+        byRow.forEach((r, q) => put(r.join(' '), Math.max(i, k - n + q)));
+        blocks.push({ line: sign.origin[i], atoms: n }); i = k - 1; continue;
+      }
+    }
+    put(lines[i], i);
+  }
+  if (!blocks.length) return sign;
+  for (const { at, sym } of spare) {
+    let end = at; while (end < out.length && !/^\s*Downloaded\s/.test(out[end])) end++;
+    const bare = []; for (let k = at; k < end; k++) if (reValues3.test(out[k])) bare.push(k);
+    if (bare.length !== 1) continue;
+    const row = [sym, ...out[bare[0]].trim().split(/\s+/)], near = out.slice(Math.max(at, bare[0] - 12), Math.min(end, bare[0] + 13)).map(rowOf).filter(Boolean);
+    if (bondedCount([row], near) === 1) out[bare[0]] = row.join(' ');
+  }
+  return { ...sign, out, origin, blocks: [...(sign.blocks || []), ...blocks] };
+}
 // Rows of structures side by side ("C x y z C x y z C x y z") (three rows or more, each of one element) whose last rows were copied with line breaks inside them
 // ("H ⏎ x ⏎ y ⏎ z ⏎ H x ⏎ y ⏎ z ..."): each is put back on one line when the lines right after such rows hold exactly the
 // atoms of one more row, all of the same element (rows broken inside an atom only: whole atoms on their own lines may be the
@@ -2867,7 +2927,7 @@ function sidesOfPairs(atoms) {
   return k < 0 ? null : sides(p[k] < q[k] ? 0 : 1);
 }
 function parseRepaired(raw, options) {
-  const twice = undoubleLines(raw), sign = joinNamedColumns(joinNumberedColumns(joinSideRows(splitNameRows(splitLetterNames(rebuildColumnBlocks(splitPairedTables(convertPoscar(restoreMinusSigns(twice.out))))))))), flow = rebuildAtomicNumberRows(sign.out);
+  const twice = undoubleLines(raw), sign = joinNamedColumns(joinNumberedColumns(joinSideRows(splitNameRows(splitLetterNames(rebuildColumnBlocks(splitPairedTables(convertPoscar(symbolsAboveRows(restoreMinusSigns(twice.out)))))))))), flow = rebuildAtomicNumberRows(sign.out);
   const r = parseFlow(raw, options, twice, sign, flow);
   // rows of a symbol, x, y, z whose line breaks were lost or moved in the same way: put back where fewer than
   // half of the atoms were read on their lines, and kept when this gives more atoms in all
