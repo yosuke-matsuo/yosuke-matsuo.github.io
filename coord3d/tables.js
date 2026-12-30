@@ -2,7 +2,7 @@
 import { SYMBOLS, covalentRadius, BOHR, Z_OF } from './elements.js?v=20261230-4';
 import { ATOMIC_WEIGHTS } from './atomic-weights.js?v=20261230-4';
 import { isNum, MINUS_CLASS, elementOf, hasDot, basisShell, readAtom, reDownloaded, atom, isIndex } from './tokens.js?v=20261230-4';
-import { rePageJunk, reSeparator, isBreakText, rePageTail, reColumnHead, reDownloadedHost, reContinued, reXYZHeads, unitOf } from './titles.js?v=20261230-4';
+import { nameOf, resultAt, isValues, rePageJunk, reSeparator, isBreakText, rePageTail, reColumnHead, reDownloadedHost, reContinued, reXYZHeads, unitOf } from './titles.js?v=20261230-4';
 import { coordsOf } from './pieces.js?v=20261230-4';
 
 // The names of two structures side by side given in the caption above them ("Coordinates of 4b (left) and 4a (right) in the
@@ -485,7 +485,8 @@ export function readSideBySide(ctx, cellNames) {
       const w = t.length / cols;
       for (let c = 0; c < cols; c++) parts[c].unshift(t.slice(c * w, c * w + w).join(' '));
     }
-    return parts.map(p => p.join(' '));
+    // (without the energies and other results of each column, "Conformer 2 Relative energy (kcal/mol) 1.20", and not a row of atoms)
+    return parts.map(p => { const s = p.join(' '); return isValues(s) && p.length ? '' : resultAt(s) >= 0 ? nameOf(s) : s; });
   };
   // a column is "C x y z" or "6 x y z" (atomic number, then three decimals; all columns of a row alike); a row may
   // start with the atom number of the left column only ("1 C x y z C x y z")

@@ -4436,3 +4436,38 @@ test('a C-H bond lengthened to 1.17 A by a metal (agostic): a dashed line from t
   // the H that is leaving the C is bonded to both
   assert.deepEqual(read(1.27)[1], []); assert.ok(read(1.27)[0].includes('Ni1-H4'));
 });
+
+test('the name of a structure among the results printed with it, whatever the quantity', () => {
+  const m = alkane(3), rows = m.map(a => `${a[0]} ${a.slice(1).map(x => x.toFixed(6)).join(' ')}`), names = t => parseCoordinates(t).structures.map(s => [s.name || '', s.atoms.length]);
+  // lines of results and headings between the name and the rows: the name is above them
+  for (const between of ['Symmetry C2v', 'Point group: C1', 'Imag. Freq. 0', 'Population (%)', 'Population (%) 12.5', 'νmin = 45.2 cm-1', 'E0 = -118.7393', 'Gcorr = 0.0741', 'E(gas) = -118.7393 Ha', 'ESFC = -118.7393 Ha',
+    'Imaginary frequencies (cm-1) None', 'Electronic Energy, BS1 (a.u.) -118.7393', 'Property Value', 'Molecular Geometry in Cartesian Coordinates', 'Atomic Symbol x y z', 'Atom type X Coordinates Y Coordinates Z Coordinates',
+    '-118.7393 -118.6352 -118.6689', ')', '--------------------']) assert.deepEqual(names(`Complex 7b\n${between}\n${rows.join('\n')}`), [['Complex 7b', 11]], between);
+  // results on the line of the name
+  for (const result of ['Relative energy (kcal/mol) 0.00 Population (%) 31.4', 'E = -118.7393 Hartree', '-118.73930 -118.63521 -118.66894', 'ΔG = 3.2 kcal/mol', '   H = -118.7393 a.u.']) assert.deepEqual(names(`TS4-b ${result}\n${rows.join('\n')}`), [['TS4-b', 11]], result);
+  assert.deepEqual(names(`4 ENERGY= -118.7393\n${rows.join('\n')}`), [['4', 11]]);
+  // no name at all
+  for (const alone of ['Symmetry C5v', 'E0 = -118.7393', 'Atomic Symbol x y z', '-118.7393 -118.6352', '+']) assert.deepEqual(names(`${alone}\n${rows.join('\n')}`), [['', 11]], alone);
+  // names that look like a quantity or a unit
+  for (const name of ['H-shift TS', 'E-isomer', 'Au complex', 'G1', 'S0 minimum', 'Symmetric dimer']) assert.deepEqual(names(`${name}\n${rows.join('\n')}`), [[name, 11]], name);
+});
+
+test('the first row of atoms on the line of the name is no part of the name', () => {
+  const m = alkane(3), rows = m.map(a => `${a[0]}   ${a.slice(1).map(x => x.toFixed(8)).join('   ')}`);
+  for (const name of ['IM7', 'TS_5c-6c', '9-epi-4-2', 'TS9 (-61.20 i cm-1)']) assert.equal(parseCoordinates(`${name}          ${rows.join('\n')}`).structures.at(-1).name, name, name);
+});
+
+test('letters of a text printed sideways, and a symbol copied apart from its row, are no names', () => {
+  const m = alkane(3), rows = m.map(a => `${a[0]} ${a.slice(1).map(x => x.toFixed(6)).join(' ')}`).join('\n');
+  const names = t => parseCoordinates(t).structures.map(s => s.name || '');
+  assert.deepEqual(names(`${[...'preprint server'].filter(x => x !== ' ').join('\n\n')}\n\n${rows}`), ['']);
+  assert.deepEqual(names(`N\nO\nC\n${rows}`).filter(Boolean), []);
+  // one letter alone is the name of a structure
+  for (const name of ['A', 'B', 'D', 'P', 'I']) assert.deepEqual(names(`${name}\n${rows}`), [name], name);
+});
+
+test('the names of structures side by side without the results of each column', () => {
+  const a = alkane(3), b = alkane(3, [0, 0, 0.3]), line = p => `${p[0]} ${p.slice(1).map(x => x.toFixed(5)).join(' ')}`;
+  const r = parseCoordinates(`Conformer 1 Conformer 2\nRelative energy (kcal/mol) 0.00 Relative energy (kcal/mol) 1.20\nPopulation (%) 60.0 Population (%) 40.0\n${a.map((p, i) => `${line(p)} ${line(b[i])}`).join('\n')}`);
+  assert.deepEqual(r.structures.map(s => [s.name, s.atoms.length]), [['Conformer 1', 11], ['Conformer 2', 11]]);
+});

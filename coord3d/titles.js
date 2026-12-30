@@ -1,6 +1,6 @@
 // Words around the atoms: names of structures, energies, units, charge and multiplicity, running titles and page numbers.
 import { gaussianUnits } from './export.js?v=20261230-4';
-import { reEnergyWord, MINUS_CLASS, reDownloaded } from './tokens.js?v=20261230-4';
+import { reEnergyWord, MINUS_CLASS, reDownloaded, isNum, elementOf } from './tokens.js?v=20261230-4';
 
 export const reSeparator = /^[-=_*#~.\u2010-\u2015─-╿\s]{3,}$/;
 export const reHeader = /standard orientation|input orientation|z-matrix orientation|^symbolic\s+z-matrix:?(?:\s+S\d{1,4})?$|center\s+atomic|number\s+number|coordinates?\s*[([]|^cartesian\s+coordinates?:?$|^(?:atom|atoms|element|symbol|label|center|no\.?|#)?\s*x\s+y\s+z\b|^(?:atom|element|symbol|label|no\.?|number|num\.?|index|serial)\b.*\bx\b.*\by\b.*\bz\b|^xyz:?$|^\$|^\*\s*xyz|^\*$|^end$|^(?:#|%)\S|^-{2,}\s*link1|^no\s+lb\s+za|^nr\s+atom\s+charge\s+x\s+y\s+z$/i;
@@ -150,31 +150,75 @@ const plainLine = raw => { const s = fromSymbolFont(raw); return s.includes('\u0
 export const reReference = /^\d{1,3}\s+[A-Z]\.\s.*,\s(?:19|20)\d\d,\s\d+,\s\S+$|\bWallingford,?\s+(?:CT|Connecticut)\b/;
 const reNoName = new RegExp([
   // (sentences and labels on the frequencies, a value whose label is on the line above, a label whose value was lost)
-  String.raw`^the\s+number\s+of\s+imaginary\s+freq`, String.raw`^(?:this|the)\s+structure\s+has\s+(?:no|one|two|\d+)\s+imaginary\s+freq`, String.raw`^all\s+(?:the\s+)?(?:\w+\s+)?frequencies\s+(?:are|were)\s+(?:real|positive)\b`, String.raw`^(?:number\s+of\s+)?negative\s+eigenvalues?\b`,
-  String.raw`^=\s*[-${MINUS_CLASS}]?\s?\d`, String.raw`^[-${MINUS_CLASS}]?\s?\d+\.\d+\s*(?:hartrees?|a\.\s?u\.|au|Eh|kcal|kJ|eV)(?![\w])`, String.raw`^[-${MINUS_CLASS}]\d+\.\d+$`, String.raw`^[^\s=]+\s*=\s*(?:hartrees?|a\.?\s?u\.?|Eh)$`,
+  String.raw`^(?:this|the)\s+structure\s+has\s+(?:no|one|two|\d+)\s+imaginary\s+freq`, String.raw`^all\s+(?:the\s+)?(?:\w+\s+)?frequencies\s+(?:are|were)\s+(?:real|positive)\b`, String.raw`^(?:number\s+of\s+)?negative\s+eigenvalues?\b`,
+  String.raw`^[-${MINUS_CLASS}]?\s?\d+\.\d+\s*(?:hartrees?|a\.\s?u\.|au|Eh|kcal|kJ|eV)(?![\w])`, String.raw`^[^\s=]+\s*=\s*(?:hartrees?|a\.?\s?u\.?|Eh)$`,
   // (an energy in a solvent or of a single point, and a frequency, without other words: "E solvent= -2892.62", "SP = -325.0777", "freq=28.99")
-  String.raw`^(?:[EGH]\s+(?:in\s+)?(?:solvent|solv|soln?|solution|gas)|SP)\s*[=:]\s*[-${MINUS_CLASS}]?\s?\d+\.\d+\s*(?:hartrees?|a\.?\s?u\.?|Eh)?$`, String.raw`^freq(?:uency)?\s*[=:]\s*[-${MINUS_CLASS}]?\d+(?:\.\d+)?\s*(?:i\s*)?(?:cm.*)?$`,
+  
   String.raw`^for\s+completeness\s+-\s+the\s+gibbs\b`, String.raw`^final\s+gibbs\s+free\s+energy\s*\.{3}`, String.raw`^\d+\s+cycles\.?$`, String.raw`^(?:method|molecular\s+term)\s*[:=]`, String.raw`^[ΣΠ][gu]?[+-${MINUS_CLASS}]?$`,
-  String.raw`^no\s+imaginary\s+frequenc(?:y|ies)\.?$`, String.raw`^(?:num(?:ber)?\.?\s+|#\s*)(?:of\s+)?imaginary\s+freq`, String.raw`^(?:one|two|three|\d+|the|lowest)\s+imaginary\s+frequenc(?:y|ies)\b`, String.raw`^(?:R|U|RO)HF\s*[=:]\s*[-${MINUS_CLASS}]?\d`, String.raw`^(?:(?:C-?|IEF-?)?PCM|SMD|COSMO)\s+(?:SCF|E|G|H)\b[^=:]{0,30}[=:]\s*[-${MINUS_CLASS}]?\s?\d`, String.raw`^[νvn]i\s*[=:]\s*[-${MINUS_CLASS}]?\d+(?:\.\d+)?\s*(?:i\s*)?(?:cm.*)?$`, String.raw`^(?:[νv]|ν(?:min|max|imag))\s*[=:]\s*[-${MINUS_CLASS}]?\d+(?:\.\d+)?\s*(?:i\s*)?cm`,
-  String.raw`^[Δ∆]?[EGH](?:SCF|SFC|el|elec|tot|total|ZPE|ZPVE|HF|DFT|rel|corr|solv?|gas|0|298(?:\.15)?|(?:298|0)\s?K)\s*[=:]\s*[-${MINUS_CLASS}]?\s?\d+(?:\.\d+)?\s*(?:Ha|Eh|hartrees?|a\.?\s?u\.?|kcal\b.*|kJ\b.*|eV)?\.?$`,
-  String.raw`^(?:nuclear\s+repulsion|(?:one|two)[- ]electron|coulomb|exchange\S*|kinetic|potential|total\s+dft|dispersion|solvation)\s+energy\s*[=:]`, String.raw`^\S+(?:\s+[+-]?\d\.\d{2}){3,}$`, String.raw`^\((?=.*(?:B3|PBE|BP86|TPSS|SCAN|M0[56]|MN1[25]|B97|LYP|LANL|SDD|def2|6-31|cc-p|TZ|SVP|MP2|CCSD|HF))(?:[\wω+*,()-]+\/)+[\wω+*,()-]+\)\.?$`,
+  String.raw`^no\s+imaginary\s+frequenc(?:y|ies)\.?$`, String.raw`^(?:(?:C-?|IEF-?)?PCM|SMD|COSMO)\s+(?:SCF|E|G|H)\b[^=:]{0,30}[=:]\s*[-${MINUS_CLASS}]?\s?\d`, String.raw`^[νvn]i\s*[=:]\s*[-${MINUS_CLASS}]?\d+(?:\.\d+)?\s*(?:i\s*)?(?:cm.*)?$`, 
+  
+  String.raw`^\S+(?:\s+[+-]?\d\.\d{2}){3,}$`, String.raw`^\((?=.*(?:B3|PBE|BP86|TPSS|SCAN|M0[56]|MN1[25]|B97|LYP|LANL|SDD|def2|6-31|cc-p|TZ|SVP|MP2|CCSD|HF))(?:[\wω+*,()-]+\/)+[\wω+*,()-]+\)\.?$`,
   reReference.source, String.raw`^\d{1,3}\s+cartesians$`, String.raw`^exported\s+from\s+olex2?$`, String.raw`^energies\s+\(hartrees?\)\s+cartesian\s+coordinates\b[^:]*$`, String.raw`^no\.?\s+cartesian\s+coordinates,\s+energies$`,
   // (the comment line of extended XYZ: the cell and the columns of the rows)
   String.raw`(?:^|\s)properties\s*=\s*"?\w+:[SRIL]:\d`, String.raw`^lattice\s*=\s*"`,
   // (headings of the tables of Molpro, NWChem, Psi4 and Q-Chem)
-  String.raw`^atomic\s+coordinates$`, String.raw`^output\s+coordinates\s+in\s+\S+(?:\s+\([^)]*\))?$`, String.raw`^geometry\s+\(in\s+\w+\)[\s,:]*$`, String.raw`^(?:i|n|no\.?|#)\s+atoms?(?:\s+[xyz](?:\s*\([^)]*\))?){3}$`, String.raw`^standard\s+nuclear\s+orientation\b.*$`].join('|'), 'i');
+  String.raw`^output\s+coordinates\s+in\s+\S+(?:\s+\([^)]*\))?$`, String.raw`^geometry\s+\(in\s+\w+\)[\s,:]*$`, String.raw`^(?:i|n|no\.?|#)\s+atoms?(?:\s+[xyz](?:\s*\([^)]*\))?){3}$`, String.raw`^standard\s+nuclear\s+orientation\b.*$`].join('|'), 'i');
 // a line of methods and basis sets only ("B3LYP/6-311++G(d,p) MP2/aug-cc-pVTZ"), or of a unit ("(Hartree/Particle)"); "TS2/3" and
 // "2a/2b" are names
 export const reFunctionalOrBasis = /B3|LYP|PBE|BP86|B97|TPSS|SCAN|M0[5-8]|M11|MN1[25]|PW[69]|B2|BH|HSE|X3|HF|DFT|MP[2-4]|CC|CAS|NEVPT|DLPNO|MRCI|QCI|xTB|GFN|AM1|PM[367]|DFTB|G[34]|CBS|APF|OPBE|SOGGA|N12|SMD|PCM|COSMO|LAN|SDD|def-?2|[36]-[23]\d|STO|DZ|TZ|QZ|SV|aug|ma-|gen|(?<!M)ECP|BS|ANO|SARC|ZORA|DKH|x2c|pob|basis/i;
 const isMethod = s => /^(?:[\w()+*,'ω-]+(?:\/{1,2}[\w()+*,'ω-]+)+(?:\s+|$))+$/.test(s) && (reFunctionalOrBasis.test(s) || !/^[A-Za-z]{0,5}-?\d{1,3}[a-z]?['′]?\/[A-Za-z]{0,5}-?\d{1,3}[a-z]?['′]?$/.test(s));
+// The lines over the rows of a structure hold its name, results, or both: results are "quantity = value unit", one after another,
+// and the name is what stands before the first ("TS1 (SMD) E = -118.74 Hartree, 1 imaginary frequency"). The quantity is the symbol of
+// an energy or a frequency with its index and what it was computed with ("E", "ΔG‡", "Gcorr", "E(RB3LYP)", "E solvent", "νmin"), or its words
+// ("Sum of electronic and thermal Free Energies", "Lowest imaginary frequency"). A length or an angle is no result here, since it names
+// the structures of a scan ("C11–C13 = 2.80 Å"), nor is a symbol with a small whole number and no unit ("n = 3", "S = 2").
+const NUMBER = `[${MINUS_CLASS}+-]?\\s?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:[eEdD][${MINUS_CLASS}+-]?\\d+)?(?!\\d|\\.\\d)`;
+const ENERGY_UNIT = String.raw`(?:hartrees?|a\.?\s?u\.?|eh|ha|kcal|kj|ev|cm\s*[-−–]?\s*(?:\^\s*)?[-−–]?\s*1|cm⁻¹)(?![A-Za-z])`;
+const QUANTITY_WORDS = String.raw`(?:(?:avg\.?|average|mean|sum|of|and|the|total|calculated|computed|energy|enthalpy|bsse|cp|counterpoise|solvent|grimme(?:['’]s)?|ee|d[234]\S*|\+|rel(?:ative|\.)?|absolute|final|reference|internal|(?:one|two)[\s-]electron|electron(?:ic)?|nuclear|repulsion|exchange\S*|correlation|coulomb|dispersion|kinetic|interaction|binding|activation|reaction|formation|single[\s-]?point|sp|scf|dft|r?hf|mp2|gibbs|free|thermal|entropic|to|(?:un)?corrected|corrections?|zero(?:[\s-]|-\s)?point|vibrational|potential|solvation|num(?:ber|\.)?|no\.?|one|two|three|\d(?=\s+imag)|lowest|first|second|third|smallest|negative|imaginary|imag\.?|real)[\s-]+)*(?:energy|enegy|energies|enthalpy|enthalpies|entropy|zpv?e|corrections?|frequency|frequencies|freqs?\.?|nimag|scf\s+done)`;
+const QUANTITY_SYMBOL = String.raw`(?:[Δδ∆]{0,2}(?:[EGH]|[RU]?O?HF|SCF|SP|EZP(?:\s+E)?|ZPV?E)[‡≠°]?(?:_?(?:0|298(?:\.15)?|\d{3}K?|ZPV?E|SCF|SFC|DFT|HF|MP2|tot(?:al)?|el(?:ec)?|corr|rel|solv?(?:ent)?|sol|gas|aq|sp|int|bind))?[‡≠°]?(?:\s+(?:(?:in\s+)?(?:solv(?:ent)?|soln?|solution|gas)|aq|tot(?:al)?|corr))?|[ν\u03BD]_?(?:min|max|imag?|i|1)?)`;
+const reQuantity = new RegExp(`(?:(?<![^\\s,;(|])|(?=sum\\s+of\\s+electronic\\s))(?:(${QUANTITY_WORDS})|(${QUANTITY_SYMBOL}))\\s*(?:(?:[(\\[][^()\\[\\]]{1,40}(?:\\([^()]*\\)[^()]*)?[)\\]]\\s*){0,2}(?:\\s+at\\s+\\S+\\s+K)?\\s*[=:：]|[(\\[](?:in\\s+)?${ENERGY_UNIT}[^()]{0,12}[)\\]])\\s*(${NUMBER})\\s*(${ENERGY_UNIT})?`, 'giu');
+// (results that have words or no "=": the symmetry, "Symmetry C5v", the share of a conformer, "Population (%) 31.4", "Imag. Freq. 0")
+const reState = /(?<![^\s,;(|])(?:(?:(?:molecular|electronic)\s+)?symmetry|point\s+group)\s*[:=]?\s*(?:$|(?:C[1-9]?[vhsi]?|[DS]\d{1,2}[hd]?|[TOI][dh]?|[CD](?:∞|inf)[vh])(?![\w-]))|(?<![^\s,;(|])(?:boltzmann\s+)?(?:populations?|distribution|weight)\s*(?:\(\s*%\s*\)\s*$|(?:\(\s*%\s*\)|%)?\s*[=:：]?\s*\d+(?:\.\d+)?)|(?<![^\s,;(|])(?:the\s+)?(?:num(?:ber|\.)?\s+of\s+(?:the\s+)?)?(?:(?:no|one|two|three|\d+)\s+)?(?:imag(?:inary|\.)|lowest)\s+freq(?:uenc(?:y|ies)|s?\.)?\s+(?:was\s+|is\s+|were\s+|are\s+)?[-−]?\d|(?<=^|\s)[-−]\s?\d{2,}\.\d{4,}(?=\s|$)/iu;
+// (a row of a table of results, its value on the line or on the next: "Electronic Energy, BS1 (a.u.) -118.739", "Imaginary frequencies (cm-1) None")
+const reResultRow = new RegExp(`^(?:${QUANTITY_WORDS})(?:,\\s*\\S{1,12})?\\s*(?:\\([^()]*\\))?\\s*(?:none|${NUMBER})?$`, 'i');
+// where the first result of a line starts, or -1
+export function resultAt(s) {
+  let at = s.search(reState);
+  reQuantity.lastIndex = 0;
+  for (let m; /[=:：()[\]]/.test(s) && (m = reQuantity.exec(s));) if (m[1] || m[4] || /[.]\d{2}/.test(m[3])) { if (at < 0 || m.index < at) at = m.index; break; }
+  return at;
+}
+// what a line holds of the rows themselves is no part of a name: rows (a symbol and its values) after a name on one line, where
+// columns were copied side by side ("IM2      C   1.2000   0.7000"), and a line of values, signs and symbols only
+const reRowAfter = new RegExp(`(?:^|\\s)\\s*[A-Z][a-z]?(?:\\s+[${MINUS_CLASS}-]?\\s?\\d{1,3}\\.\\d{3,}){2,}|\\s{4,}[A-Z][a-z]?(?:\\s+[${MINUS_CLASS}-]?\\s?\\d{1,3}\\.\\d{3,}|\\s*$)|\\s\\s+\\d{1,4}\\s+\\d{1,3}\\s+(?:0\\s+)?[${MINUS_CLASS}-]?\\d{1,3}\\.\\d{4,}\\s`);
+function beforeRows(s) {
+  const m = reRowAfter.exec(s); if (!m) return s;
+  const before = s.slice(0, m.index).trim(), symbol = /[A-Za-z]+/.exec(m[0]);
+  // (the number of a row is no name before it, and a symbol alone in the middle of a line is one)
+  return /^\d*$/.test(before) || (symbol && !elementOf(symbol[0])) ? s : before;
+}
+export const isValues = s => (/\d\.\d{3}|\d\.\d+E[-+]?\d/i.test(s) && s.replace(/[()[\]:;,%]/g, ' ').trim().split(/\s+/).every(t => isNum(t.replace(reTitleMinus, '-')) || /^[-−–+.]$/.test(t) || elementOf(t)));
+// a heading made only of the words of headings and columns ("Optimized geometry coordinates", "Atomtype X Coordinates Y Coordinates")
+const HEAD_WORDS = new Set('atom atoms atomtype atomic type types number numbers no no. center centre symbol element charge isotop isotope x y z xyz coordinate coordinates cartesian cartesians geometry geometries structure structures molecular optimized optimised final input standard orientation species in of the and for all å å angstrom angstroms ångström ångstroms'.split(' '));
+const isHeadWords = s => { const w = s.toLowerCase().replace(/[()[\],:;.*]/g, ' ').trim().split(/\s+/); return w.length > 1 && (w.some(x => /^(?:coord|geom|struct|orient)/.test(x)) || 'xyz'.split('').every(x => w.includes(x))) && w.every(x => HEAD_WORDS.has(x)); };
+// (what is left of a result begun on the line above: "= -118.74 Hartree", "kcal/mol population 60.0%", "A. U. after 12 cycles")
+const reResultGoesOn = new RegExp(`^(?:=|downloaded\\s+(?:from|via|by)\\s+(?:https?:|\\S*\\.\\S)|a\\.?\\s?u\\.?\\s+after\\b|${ENERGY_UNIT}\\s)`, 'i');
 export const isResult = raw => {
   const s = plainLine(raw).trim();
   // (also the words of an energy only, alone or before its value: "Avg. Energy: -920.05 au")
-  return reNoName.test(s) || (s.length < 200 && /energ|enthalp|entrop|zpv?e/i.test(s) && s.split(/[:=：]|\s[-−]?\d+\.\d/)[0].trim().replace(reEnergyTail, '') === '');
+  return reNoName.test(s) || isValues(s) || isHeadWords(s) || resultAt(s) === 0 || reResultRow.test(s) || /^property\s+value$/i.test(s) || (reResultGoesOn.test(s) && !/^Au\b/.test(s)) || (s.length < 200 && /energ|enthalp|entrop|zpv?e/i.test(s) && s.split(/[:=：]|\s[-−]?\d+\.\d/)[0].trim().replace(reEnergyTail, '') === '');
 };
 // the name of a structure in a line over its rows; a line of a result is none, but it is a heading (the rows under it are
 // those of a new structure)
-export const nameOf = raw => isResult(raw) ? '' : titleOf(raw);
+export function nameOf(raw) {
+  const line = beforeRows(plainLine(raw));
+  if (isResult(line)) return '';
+  const name = titleOf(line), at = name ? resultAt(name) : -1;
+  if (at === 0) return '';
+  // (the name of a line of results, without the symbol of an energy left before them, "Conformer 2 E ΔE = 1.20")
+  const cut = at > 0 ? name.slice(0, at).replace(/[\s,;:(|]+$/, '').replace(/^[-−Δ∆δ]/.test(name.slice(at)) ? /\s+[EGH]$/ : /$^/, '') : name;
+  return at > 0 && /[=＝]/.test(cut) ? name : cut;
+}
 export const isHeading = raw => titleOf(raw) !== '';
 // The text before and after the last of , ; ( in a text, without the spaces around it: what
 // /^(.*?)\s*[,;、，(]\s*([^,;、，(]*)$/.exec(text) gives (the expression tries every division of a long text), or null.
@@ -187,6 +231,8 @@ function lastPart(text) {
 // the name before the thermochemistry of a Gaussian output on the same line ("[M(H2O)9]3+ Sum of electronic and thermal Free Energies=
 // -1128.7393", "TS1 Zero-point correction= 0.2"): [, the name, the energies]
 export const reThermo = /^(?=.{0,120}?\s(?:sum\s+of\s+electronic|zero-point\s+correction|thermal\s+correction))(\S(?:.*?\S)?)\s+((?:sum\s+of\s+electronic\s+and\s+(?:zero-point|thermal(?:\s+free)?)\s+(?:energies|energy|enthalpies|enthalpy)|zero-point\s+correction|thermal\s+correction\s+to\s+(?:gibbs\s+free\s+)?(?:energy|enthalpy))\s*(?:\([^()]*\)\s*)?[=:]\s*[-−]?\s?\d.*)$/i;
+// (a method at the start of the label of an energy)
+const reFunctional = /^(?:[ωw]B97|B3LYP|CAM-B3LYP|M0[56]|MN15|PBE|TPSS|BP86|r2SCAN|MP2|CCSD|DLPNO)\S*(?:\s|$)/i;
 function titleOf(raw) {
   raw = plainLine(raw);
   // (a rule of dashes or points before or after the name, in text copied without line breaks, is left out)
@@ -199,21 +245,21 @@ function titleOf(raw) {
   // the heading of the table before the name on one line, "Cartesian coordinates (Å) Methanol"
   const head = /^(?:optimi[sz]ed\s+)?(?:cartesian\s+)?coordinates\s*(?:\((?:in\s+)?(?:Å|Å|angstroms?)\)|in\s+(?:Å|Å|angstroms?))\s*[:.]?\s+(?=[A-Za-z0-9[(])(?!(?:of|for|and|at|from|with|atom)\b)/i.exec(s);
   if (head) return titleOf(s.slice(head[0].length));
-  // the name before the energy of a Gaussian output ("E SCF Done: -11529.19 A.U.", also a name of one letter; the number of
-  // atoms may stand before it in text without line breaks)
-  const done = /^(?:\d{2,4}\s+(?=\S*[A-Za-z]))?(\S(?:.{0,80}?\S)?)\s+SCF\s+Done\s*[:=]/i.exec(s);
-  if (done) return done[1].replace(/[,;:]$/, '');
-  const thermo = reThermo.exec(s);
-  if (thermo && /[A-Za-z]/.test(thermo[1]) && !/[=:：]|\d\.\d{3}/.test(thermo[1])) return titleOf(thermo[1]);
+  // a heading with the energies of the structure after its name ("Cartesian Coordinates and Raw Energies for 1DFT 1DFT SCF
+  // (BP86) Energy = -2980.149 ...")
+  const of = /^(?:cartesian\s+)?coordinates\s+and\s+(?:\w+\s+){0,3}energ(?:y|ies)\s+(?:for|of)\s+(\S+)(?=\s.*[=:]\s*[-−]?\d)/i.exec(s);
+  if (of) return of[1];
   // the output file before its energies ("3-dimer.log SCF (B3PW91) = -4125.29")
   const file = /(?:^|\s)(\S+\.(?:log|out))\s+(?:SCF|HF|E)\b[^=]{0,30}=/i.exec(s);
   if (file) return file[1];
-  // the name before the method and the energy ("cP5 S0 B3LYP/6-31G* E(au): -14593.4950447")
-  const au = /^(\S.{0,80}?)(?:\s+\S+\/\S+)?\s+E\s*\((?:au|a\.u\.|hartrees?|eh)\)\s*[:=]?\s*[-−]\s?\d/i.exec(s);
-  if (au && !isMethod(au[1])) return au[1].replace(/[,;:]$/, '');
-  // the name before the energy of Gaussian with its method ("Scheme 3 Structure C E(RB3LYP) = -1858.44645747 Is +20.5 kcal/mol")
-  const method = /^(\S.{0,80}?)\s+E\((?:R|U|RO)[A-Za-zωw][\w+-]*\)\s*=\s*[-−]?\s?\d/.exec(s);
-  if (method && /[A-Za-z]/.test(method[1]) && !reEnergyWordLead.test(method[1]) && !isMethod(method[1])) return method[1].replace(/[,;:]$/, '');
+  // the name before the first result of the line ("TS1 SCF Done: E(RB3LYP) = -118.74 A.U.", "[M(H2O)9]3+ Sum of electronic and thermal
+  // Free Energies= -118.74", "Ring 5 S0 B3LYP/6-31G* E(au): -118.739"), without its method; the number of atoms may stand before
+  // it in text without line breaks
+  const at = resultAt(s);
+  if (at > 0) {
+    const before = s.slice(0, at).replace(/^\d{2,4}\s+(?=[A-Za-z]\S*\s*$)/, '').replace(/[\s,;:(|]+$/, '').replace(/^[-−Δ∆δ]/.test(s.slice(at)) ? /\s+[EGH](?:\([^()]*\))?$/ : /$^/, '').replace(/(\S)\s+(\S+\/\S+)$/, (m, c, x) => isMethod(x) ? c : m);
+    if (/[A-Za-z]/.test(before) && !/[=:：]|\d\.\d{3}/.test(before) && (!reEnergyWordLead.test(before) || /^SCF\s+Done/i.test(s.slice(at))) && !isMethod(before.replace(/[‐–−]/g, '-')) && !reFunctional.test(before)) return titleOf(before);
+  }
   // the heading of Gaussian's input section, with or without the charge that followed it, is not a name
   if (/^symbolic\s+z-?matrix\s*:?$/i.test(s)) return '';
   // the unit of an energy carried over to a line of its own ("Gibbs free energy (G) = -1682.78 ⏎ Hartree")
@@ -223,10 +269,6 @@ function titleOf(raw) {
   if (/^(?:[+\-−]?\d*\.\d+(?:\s+|(?=[+\-−.])|$))+$/.test(s) || /^[+\-−]?(?:\d*\.\d+|\d+\.?)[eEdD][+\-−]?\d+$/.test(s)) return '';
   // a row of numbers from a table of energies ("1 -1036.829692 0 100.00%") is not a name
   if (/^(?:[+\-−]?\d+(?:\.\d+)?%?(?:\s+|$)){3,}$/.test(s) && /\d\.\d/.test(s)) return '';
-  // a heading with the energies of the structure after its name ("Cartesian Coordinates and Raw Energies for 1DFT 1DFT SCF
-  // (BP86) Energy = -2980.149 ...")
-  const of = /^(?:cartesian\s+)?coordinates\s+and\s+(?:\w+\s+){0,3}energ(?:y|ies)\s+(?:for|of)\s+(\S+)(?=\s.*[=:]\s*[-−]?\d)/i.exec(s);
-  if (of) return of[1];
   // the title of a table of coordinates that only mentions the energy ("Table S8. The coordinates for the lowest energy
   // conformers of 2. 2-01"): the label after it, or the whole title
   if (/^(?:table|figure|fig\.?)\s+S?\d+\w?\s*[.:]/i.test(s) && /coordinat|geometr/i.test(s) && reEnergyWord.test(s) && !/[=＝]|\d\.\d/.test(s)) {
@@ -238,7 +280,7 @@ function titleOf(raw) {
   // a line of methods and basis sets only is not a name
   if (isMethod(s)) return '';
   // the label of an energy whose value is on the next line, led by the method ("ωB97X-D free energy in solution ⏎ (au) -6209.47")
-  if (reEnergyWord.test(s) && /^(?:[ωw]B97\S*|B3LYP\S*|CAM-B3LYP\S*|M0[56]\S*|MN15\S*|PBE\S*|TPSS\S*|BP86\S*|r2SCAN\S*|MP2\S*|CCSD\S*|DLPNO\S*)\s/i.test(s)) return '';
+  if (reEnergyWord.test(s) && reFunctional.test(s)) return '';
   // a correction to an energy ("G correction = 0.384430", "D3(0) correction= -0.00406571") is not a name
   if (/^(?:(?:grimme(?:['’]s)?|D[234]\S*|dispersion|thermal|gibbs|free|energy|enthalpy|entropy|zero[- ]point|ZPE|[Δ∆]?[EGH]|BSSE|CP|counterpoise|solvation|solvent|to|the)\s+){1,6}corrections?\s*(?:\([^)]*\))?\s*[=:：]\s*[+\-−]?(?:\d+|\d*\.\d+)(?:[eEdD][+\-−]?\d+)?(?:\s*(?:hartrees?|a\.?u\.?|kcal\s*\/\s*mol|kj\s*\/\s*mol))?$/i.test(s)) return '';
   // the unit of an energy and its value carried over to a line of their own ("ωB97X-D free energy in solution ⏎ (au) -6209.47")

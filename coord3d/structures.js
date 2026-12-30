@@ -2,7 +2,8 @@
 import { covalentRadius, BOHR } from './elements.js?v=20261230-4';
 import { gaussianUnits } from './export.js?v=20261230-4';
 import { elementOf, isNum, reEnergyWord, basisShell, hasDot, elementLike, isIndex, reDownloaded, hartrees, placesOf } from './tokens.js?v=20261230-4';
-import { unitOf, unitOnly, reSeparator, reHeader, rePageJunk, rePageTail, reRunTitlePage, reRunTitle, reOtherTable, reCoordWord, reQuantityHead, reValueTable, reOtherWord, fromSymbolFont, nameOf, reGeneralHead, reXYZHeads, headWordsOnly, isResult, reReference, reEnergyHead, reColumnHead, chargeMultOf, reEnergyWordLead, isHeading, reContinued, isBreakText, reBasisSet, reGapFile, reCutSymbol } from './titles.js?v=20261230-4';
+import { unitOf, unitOnly, reSeparator, reHeader, rePageJunk, rePageTail, reRunTitlePage, reRunTitle, reOtherTable, reCoordWord, reQuantityHead, reValueTable, reOtherWord, nameOf, reXYZHeads, chargeMultOf, isHeading, reContinued, isBreakText, reBasisSet, reGapFile, reCutSymbol } from './titles.js?v=20261230-4';
+import { nameFinder } from './names.js?v=20261230-4';
 import { overlaps, pieceGraph, looksMolecule, surelyXyz, joinsOn, piecesJoin, columnsSeparate } from './pieces.js?v=20261230-4';
 
 const reEsd = /^[+\-−]?\d*\.\d+\(\d{1,3}\)$/;
@@ -321,6 +322,35 @@ export function onlyAngstrom(rows) {
   return bonds >= 0.8 * some.length;
 }
 
+// Whether the rows of a structure are no atoms: the reason they are listed as unread, or null.
+function notAtoms({ rawLines, rec }, { rows, declared, charge, orca, stated, unit, name }) {
+  // a first column that runs 1, 2, 3, … without element symbols is a serial number (a table of NMR shifts, say), not
+  // atomic numbers: such a molecule would hold He and Li. The rows are listed as unread, as their elements are unknown.
+  // The run may start at 0 (a table of normal modes, "0 51.93 43.69 0.8414") or, with five rows or more, go on from
+  // an earlier page ("27 1481.11 1437.85 0.9708": Co, Ni, Cu, Zn, … in a row is no molecule either).
+  const zRow = a => (a.el.dummy ? 0 : a.el.z);
+  // (five rows or more of numbers that only go up are serial numbers too, with rows left out between them: a table of
+  // two columns whose rows past 118 are not read, "1 … 55 64 … 118"; a molecule of fewer than ten atoms can have a
+  // different element in each row, in the order of the atomic numbers: CHBrClF)
+  const serialZ = rows.length >= 3 && rows.every(a => a.zOnly) && (rows.every((a, k) => zRow(a) === zRow(rows[0]) + k) && (zRow(rows[0]) <= 1 || rows.length >= 5)
+    || (rows.length >= 5 && rows.every((a, k) => !k || zRow(a) > zRow(rows[k - 1])) && !(rows.length < 10 && looksMolecule(rows))));
+  if (serialZ) return 'serialNumber';
+  // one row with more values than x y z, alone between lines of text and without a number of atoms above it, is a row of
+  // another table ("N1 68.68 26.10 73.20 0.69" of an NBO analysis, "b 3.05 2.28 90.00 180.00 -90.00 -42.80"), not a
+  // structure (the nuclear charge of GAMESS and the flags of MOPAC are columns of known formats), and so are rows of
+  // atomic numbers whose values look like energies in hartree
+  // (a page number over the numbers of a figure or of a cell, "S18 ⏎ 0.000 ⏎ 0.025 ⏎ 0.050", is no sulfur atom)
+  // (a unit may be stated for the whole document, so it does not show that the rows are atoms: a lower-case label with a number, "w0 0 39.7 37.6", and the rows of a table of angles or energies whose labels read as one element, "C2 133.3 6.3 19.9 ⏎ C3 123.2 -3.1 19.9")
+  // (a density functional in a table of energies, "MN15 -5.4 -4.5 3.6" beside a row of M11 or MN12-SX, is no manganese)
+  const functional = i => /^\s*MN1[25](?:-\S+)?\s/.test(rawLines[i]) && [i - 1, i + 1].some(k => /^\s*(?:MN1[25]|M0[568]|M1[12]|(?:CAM-)?B3LYP|B3PW91|BP86|BLYP|B97|[ωw]B97|PBE|TPSS|r2SCAN|SCAN|HSE)/.test(rawLines[k] || ''));
+  const lone = declared === null && ((rows.length === 1 && ((rows[0].extraColumns && !rows[0].known) || (charge === null && !orca && (!stated || rows[0].coords.some(x => Math.abs(x) >= 10)) && /^\s*[a-z]{1,2}\d+\s/.test(rawLines[rows[0].line - 1])))) || (rows.length === 1 && (/^\s*S\d{1,4}\s*$/.test(rawLines[rows[0].line - 1]) || /goodness[- ]of[- ]fit/i.test(name) || functional(rows[0].line - 1))) || (unit !== 'pm' && angles(rows, rawLines)) || (unit !== 'nm' && tiny(rows, rawLines)) || (rows.length && rows.every(a => a.zOnly && hartrees(a.coords))));
+  // (ModRedundant lines after the atoms of a Gaussian input, "B 1 2 1.10": a bond between two atoms and its length, after
+  // a blank line under the rows of a structure, are no boron atoms)
+  const modRedundant = declared === null && charge === null && !name && rows.length >= 1 && rows.every(a => /^\s*B\s+([1-9]\d{0,3})\s+(?!\1\s)[1-9]\d{0,3}\s+[+-]?(?:\d+\.?\d*|\.\d+)\s*$/.test(rawLines[a.line - 1]))
+    && rows[0].line >= 3 && !rawLines[rows[0].line - 2].trim() && rec[rows[0].line - 3]?.cls === 'atom';
+  return lone || modRedundant ? 'unclear' : null;
+}
+
 // Stage 5 of parseLines: structures from the runs of atom lines.
 export function buildStructures(ctx, runs) {
   const { rawLines, options, N, cleaned, tokens, rec, fixes, unread, notices } = ctx;
@@ -371,48 +401,11 @@ export function buildStructures(ctx, runs) {
   const checkBohr = list => { notBohr = unitCur() === 'bohr' && !list.some(a => a.bohr) && !/^[#!$]|^units\s|^nr\s+atom\s+charge\s/i.test(cleaned[unitCurAt()].text) && onlyAngstrom(list); };
   const unitRead = () => unitCur() === 'conflict' || notBohr ? null : unitCur();
   const unitScale = u => u === 'bohr' ? BOHR : u === 'nm' ? 10 : u === 'pm' ? 0.01 : 1;
-  // A name whose first part is on the lines above, as sub- and superscripts are copied on lines of their own: a bracket closed that
-  // was opened above ("S0-Min [1 ⏎ --K2CO3(H+ ⏎ )] (DFT)"), or words that go on from the line above ("[1-CO2H] ⏎ 0 C-OH Bond
-  // Breakage with TFE as ⏎ proton donor", "Figure S58: ... with selected bond ⏎ angles").
-  const wholeName = (name, k, stop) => {
-    const text = i => rawLines[i].trim();
-    // the depth of the brackets still open at the end and the number closed without being opened
-    const open = s => { let d = 0, low = 0; for (const c of s) { if ('([{'.includes(c)) d++; else if (')]}'.includes(c)) low = Math.min(low, --d); } return low; };
-    const usable = i => i > stop && rec[i].cls === 'text' && !rec[i].pageHead && !rec[i].stamp && rec[i].kind !== 'page' && text(i).length <= 200 && !/\d\.\d{4,}/.test(text(i));
-    const take = (s, from, to) => { for (let i = to; i < from; i++) rec[i].usedAsName = true; return fromSymbolFont(s).slice(0, 120); };
-    if (open(name) < 0) {
-      let s = name, i = k;
-      while (open(s) < 0 && usable(i - 1) && k - i < 5) { i--; s = `${text(i)}${/[.,;:]$/.test(text(i)) ? ' ' : ''}${s}`; }
-      if (open(s) < 0) return name;
-      s = s.replace(/\s+([)\]])/g, '$1');
-      // (the letter of the compound of a heading above, "8.6 Structures of 1 ⏎ --2 ⏎ a S0-Min (1 ⏎ --2 ⏎ a)")
-      if (usable(i - 1) && /\d$/.test(text(i - 1))) s = s.replace(/^[a-z]\s+(?=[A-Z])/, '');
-      // (a heading run into the name with no space, "... for Frequency calculationsS0-Min [1 ⏎ ...")
-      return take(s.replace(/^.*\s[A-Za-z]*[a-z]{5,}(?=(?:S\d|T\d|TS|IM|INT|MECP|CI)[-\d(])/, ''), k, i);
-    }
-    // the configuration of a complex under its formula ("Ac(L)+ ⏎ Δ(δδδ)(δδδ)"), and the solvent under a formula whose charge is on
-    // a line of its own ("Compound I3 ⏎ - ⏎ in dichloromethane solution")
-    if (/^[ΔΛδλ() ]*[ΔΛδλ][ΔΛδλ() ]*$/.test(name) && k - 1 > stop && rec[k - 1].cls === 'text' && rec[k - 1].kind === 'other' && !rec[k - 1].stamp && /^\S*[A-Z]\S*$/.test(text(k - 1)) && text(k - 1).length <= 40) return take(`${text(k - 1)} ${name}`, k, k - 1);
-    if (/^in\s\S/.test(name) && k - 2 > stop && /^\d?[+\-−–]$/.test(text(k - 1)) && usable(k - 2) && rec[k - 2].kind === 'other' && /[A-Z]/.test(text(k - 2))) return take(`${text(k - 2)}${text(k - 1).replace(/[−–]/, '-')} ${name}`, k, k - 2);
-    if (!usable(k - 1) || rec[k - 1].kind !== 'other') return name;
-    // a note or a number in parentheses under the name ("[2]2– ⏎ (including NICS dummy atoms)", "... indol-11-one ⏎ (2)")
-    if (/^\([^()]+\)$/.test(name) && text(k - 1).length <= 80 && !/[.,;:]$/.test(text(k - 1)) && nameOf(text(k - 1)) && !reGeneralHead.test(text(k - 1)) && !reXYZHeads.test(text(k - 1)) && !headWordsOnly(text(k - 1)) && !reRunTitle.test(text(k - 1))) return take(`${text(k - 1)} ${name}`, k, k - 1);
-    // the end of a caption ("Table S7. Cartesian coordinates of 3 in ⏎ the S1 state (TD-DFT).", also over three lines)
-    const goesOn = s => /^(?:the|of|in|at|with|for|and|from|by|on|using|level|theory|geometry|calculated|optimi[sz]ed|obtained)\b(?!\s*[-–=:(])/.test(s) || /^\d{1,3}\+{0,2}G\S*\s+(?:level|basis)\b/.test(s);
-    if (goesOn(name)) {
-      let s = name, i = k;
-      while (goesOn(s) && k - i < 3 && usable(i - 1) && rec[i - 1].kind === 'other' && !/[.;:]$/.test(text(i - 1))) { i--; s = `${text(i)}${/^\d/.test(s) && /-$/.test(text(i)) ? '' : ' '}${s}`; }
-      if (i < k && /^(?:S?\d+(?:\.\d+)*[.)]?\s+)?(?:table|figure|fig\.|scheme|chart|cartesian|coordinates|xyz|(?:fully\s+)?optimi[sz]ed|geometr|structure|calculated|computed)\b/i.test(s)) return take(s, k, i);
-    }
-    const above = text(k - 1), words = /^[a-z]+(?: [a-z]+){0,3}$/.test(name);
-    if (!words || !(/\s(?:as|with|of|for|the|and|in|at|by|from|to|an?)$/.test(above) || (/^(?:figure|fig\.|table|scheme)\s/i.test(above) && !/[.:;]$/.test(above)))) return name;
-    const joined = `${above} ${name}`, head = usable(k - 2) && rec[k - 2].kind === 'other' && /^\[[^\s[\]]+\]$/.test(text(k - 2)) && /^(?:0|\d?[+\-−])\s/.test(above);
-    return head ? take(`${text(k - 2)}${joined.replace(/^0\s/, ' ')}`.replace(/\s+/g, ' '), k, k - 2) : take(joined, k, k - 1);
-  };
+  const nameAbove = nameFinder(ctx, { runs, structures, gapOf, numberOf, numbered, sPage, sPages });
   while (r < runs.length) {
     let first = runs[r], start = first.from;
     // lines before the run: number of atoms, charge and multiplicity, name
-    let declared = null, charge = null, mult = null, name = '', countLine = -1, orca = false;
+    let declared = null, charge = null, mult = null, name, countLine = -1, orca = false;
     for (let k = start - 1, seen = 0; k > prevEnd && seen < 3; k--, seen++) { if (rec[k].kind === 'count' && rec[k].count >= 1) { declared = rec[k].count; countLine = k; break; } }
     // the comment line of an XYZ block can look like an atom line: right after the count line, with one atom more
     // than the count, it is the comment line
@@ -429,108 +422,7 @@ export function buildStructures(ctx, runs) {
     // the atoms of an ORCA %coords block ("%coords ⏎ CTyp xyz ⏎ ... ⏎ coords", also over empty lines): its ghost atoms (H:)
     // are left out too
     { let k = start - 1; while (k > prevEnd && rec[k].cls === 'blank') k--; if (k >= 0 && /^coords$/i.test(cleaned[k].text.trim())) orca = true; }
-    let numbers = false; // over a column of the numbers of the atoms
-    // a number alone between two rules of dashes ("----- ⏎ 2 ⏎ -----") is the name, also under a heading of all structures
-    const ruled = k => k > prevEnd + 1 && k + 1 < start && rec[k].kind === 'count' && rec[k].count !== first.atoms.length && [k - 1, k + 1].every(j => /^[-=_]{8,}$/.test(cleaned[j].text.trim()));
-    // the number of the structure before the symbol of its first row only ("2 C 2.798 -0.271 -1.311 ⏎ C 2.549 ...")
-    // under the heading of such a table or the result lines of the structure before
-    const underResult = () => { let k = start - 1; while (k > prevEnd && (rec[k].cls === 'blank' || rec[k].kind === 'page' || rec[k].pageHead)) k--; return k > prevEnd && isResult(rawLines[k]); };
-    const rowNumber = first.atoms.length >= 2 && first.atoms[0].serial > 0 && !first.atoms[0].bohr && !first.atoms[0].extraColumns && /^\s*\d+\s+[A-Z]/.test(rawLines[start]) && underResult() && first.atoms.slice(1).every(a => a.serial === undefined && !a.extraColumns) ? String(first.atoms[0].serial) : '';
-    // a number alone right under the rows of the structure before (or a page number and a running head), with only the energies or
-    // the headings of the columns under it, is the name ("H x y z ⏎ 2 ⏎ SCF energy: -3141.27 ⏎ P x y z"), in a text whose pages
-    // are numbered "S20" (a number not below that of the rows is their number, also when some of them are on the next page or
-    // could not be read)
-    if (numbered) {
-      const result = j => rec[j].cls === 'blank' || (rec[j].cls === 'text' && (rec[j].kind === 'header' || reXYZHeads.test(cleaned[j].text.trim()) || (reEnergyWord.test(cleaned[j].text) && nameOf(rawLines[j]) === '')));
-      let k = start - 1; while (k > prevEnd && k > start - 16 && result(k)) k--;
-      if (k > prevEnd && k < start - 1 && rec[k].kind === 'count' && rec[k].count > 0 && numberOf(r, rec[k].count) === 'label' && gapOf(k, start).length) {
-        const over = j => rec[j].cls === 'blank' || rec[j].kind === 'page' || rec[j].pageHead || isResult(rawLines[j]);
-        let j = k - 1; while (j > prevEnd && over(j)) j--;
-        const between = gapOf(j, k);
-        if (between.some(sPage) || (j === prevEnd && !between.some(i => rec[i].pageHead))) { name = cleaned[k].text.trim(); if (countLine === k) declared = null; rec[k].usedAsName = true; }
-      }
-    }
-    if (!name) for (let k = start - 1, seen = 0; k > prevEnd && seen < 8; k--) {
-      const q = rec[k]; if (q.cls !== 'text') continue;
-      if (reReference.test(rawLines[k].trim())) break;
-      if (ruled(k)) { name = cleaned[k].text.trim(); if (countLine === k) declared = null; break; }
-      // (the heading of a table of numbers and coordinates: the name is the number)
-      if (rowNumber && /^no\.?\s+cartesian\s+coordinates/i.test(cleaned[k].text.trim())) break;
-      // a name before the heading of a Gaussian table on its line ("conf-1   Standard Orientation (Ångstroms)")
-      const lead = /^\s*(\S.{0,300}?)\s+(?:standard|input|z-matrix)\s+orientation\b/i.exec(rawLines[k]);
-      // (after a title run on in the same line, its last word when it has a digit: "... in acetonitrile. 5-(6aS,12aS)-1";
-      // not a heading broken by the copy, "--(6a S ,12a S 2")
-      const ok = x => x && !/^[-−–]|orientation|coordinat|table|^(?:center|atom|number)\b/i.test(x) && nameOf(x);
-      const named = lead && (ok(lead[1]) ? lead[1] : ((w) => w.length >= 2 && /\d/.test(w) && ok(w) ? w : '')(lead[1].split(/\s+/).pop()));
-      if (named) { name = nameOf(named); q.usedAsName = true; break; }
-      // (a column of the numbers of the atoms, copied before the symbols: the name is above it)
-      if (q.kind === 'count' && [k - 1, k + 1].some(j => rec[j]?.kind === 'count' && Math.abs(rec[j].count - q.count) === 1)) { numbers = true; continue; }
-      if (numbers && (q.pageHead || q.kind === 'page')) continue;
-      // a number alone after the end of a text or of the rows above, with only two or more lines of results under it ("... in Hartree. ⏎ 1 ⏎
-      // E = -325.54 ⏎ H = -325.53"), is the name in a text whose pages are numbered "S20"
-      if (sPages >= 3 && q.kind === 'count' && start - k >= 3 && q.count > 0 && q.count < 1000 && gapOf(k, start).length === start - k - 1 && gapOf(k, start).every(j => nameOf(rawLines[j]) === '' && /[=:]\s*[-−]?\s?\d/.test(rawLines[j])) && numberOf(r, q.count) === 'label') {
-        let a = k - 1; while (a >= 0 && rec[a].cls === 'blank') a--;
-        if (a < 0 || rec[a].cls === 'atom' || /[a-z)]\.$/.test(cleaned[a].text.trim())) { name = cleaned[k].text.trim(); if (countLine === k) declared = null; q.usedAsName = true; break; }
-      }
-      if (q.kind !== 'other' || q.suspect || reOtherTable.test(cleaned[k].text)) { if (q.kind !== 'separator') seen++; continue; }
-      // nor the symmetry of the electronic state under its label ("Molecular term: 1 ⏎ A1")
-      if (k > prevEnd + 1 && /^molecular\s+term\s*[:=]/i.test(cleaned[k - 1].text.trim()) && /^\S{1,4}$/.test(cleaned[k].text.trim())) continue;
-      // the heading of an energy whose value is on the next line ("Energy (Hartree) ⏎ -79.823456") is not the name
-      if (reEnergyHead.test(cleaned[k].text.trim())) continue;
-      // nor the line of the publisher printed on the page ("Downloaded from ... on 21 December 2026"), nor the running title
-      if (q.stamp || reDownloaded.test(cleaned[k].text.trim()) || reRunTitle.test(cleaned[k].text.trim())) continue;
-      // column headings copied one per line ("Symbol ⏎ X ⏎ Y ⏎ Z", Gaussian's "Center ⏎ Atomic ⏎ ... ⏎ Z") or in one
-      // line ("Atom X Y Z") are not the name, and the title above them is still looked for
-      if (reColumnHead.test(cleaned[k].text.trim()) || headWordsOnly(cleaned[k].text) || reXYZHeads.test(cleaned[k].text.trim())) continue;
-      // a heading that names no structure: the name is above it, also when it is a number ("27", not the number of atoms)
-      const general = reGeneralHead.exec(cleaned[k].text.trim());
-      if (general && !general[1]) {
-        let a = k - 1; while (a > prevEnd && rec[a].cls === 'blank') a--;
-        if (a > prevEnd && rec[a].kind === 'count' && rec[a].count !== first.atoms.length) { name = cleaned[a].text.trim(); if (countLine === a) declared = null; break; }
-        continue;
-      }
-      // the lines of an ORCA %coords block ("%coords", "CTyp xyz", "Units Angs", "coords") are not the name
-      if (/^(?:%coords|ctyp\s+\w+|units\s+\w+|coords|end)$/i.test(cleaned[k].text.trim())) continue;
-      // nor the keyword line of an ORCA input or the Link 0 lines of a Gaussian input ("! B3LYP def2-SVP", "%mem=8GB")
-      // (the comment line of an XYZ block may be a name between exclamation marks: "66 ⏎ !2-Dy-cis, s=5/2!")
-      const bangName = q.xyzTitle && /^!\s*[^!\s].*!$/.test(cleaned[k].text.trim());
-      if (/^[!%]/.test(cleaned[k].text.trim()) && !bangName) continue;
-      seen++;
-      if (q.unit && unitOnly(cleaned[k].text)) continue;
-      // charge and multiplicity in the title line are taken from the whole line, before an energy is cut off the name
-      const cm = chargeMultOf(rawLines[k]);
-      // (the comment line above an ORCA input, "# Water dimer", names it without the #)
-      name = nameOf((cm ? cm.rest : rawLines[k]).replace(orca ? /^\s*#\s*/ : /^$/, '').replace(bangName ? /^\s*!\s*|\s*!\s*$/g : /^$/, ''));
-      // used when no "0 1" line gives them; a charge and a multiplicity on lines of their own ("Charge = -2 ⏎
-      // Multiplicity = 1") are both taken. What is not stated stays null.
-      if (cm && !chargeLine) { charge ??= cm.charge; mult ??= cm.mult; }
-      // a charge sign carried to the next line ("... with cinnamylNH3 ⏎ + (Table S1, entry 1)"): the line above goes first
-      // (also the mark of a transition state set as a superscript, "[2'-3'] ⏎ ‡", and with the number of charges, below a formula: "[Zn(H2O)6] ⏎ 2+ CPCM water")
-      const mark = /^[‡†]+$/.test(name), carried = mark || /^[+\-−–](?:\s|$)/.test(name) || (/^[1-9][+\-−–](?:\s|\(|$)/.test(name) && k > 0 && /^(?:\S*[A-Z]\S*|\[[^\s[\]]+\])$/.test(rawLines[k - 1].trim()));
-      if (carried && k > prevEnd + 1 && rec[k - 1].cls === 'text' && rec[k - 1].kind === 'other' && (mark || !rec[k - 1].pageHead)) {
-        const above = nameOf(rawLines[k - 1]); if (above) { name = mark ? `${above}${name}` : `${above}${/^\d/.test(name) ? ' ' : ''}${name.replace(/^(\d?[+\-−–])(?!\()\s*/, '$1 ')}`.trim().slice(0, 120); rec[k - 1].usedAsName = true;
-          // (a name in more parts: one that starts with a bond, "-CuB" or "⋅⋅⋅H2O", or with a spin state, "HS,3+-OH−", goes on from the line above)
-          for (let a = k - 2; a > prevEnd && a >= k - 4 && /^(?:[-−–⋅·…]+[A-Z]|(?:HS|LS|IS),)/.test(name) && rec[a].cls === 'text' && rec[a].kind === 'other' && !rec[a].pageHead && /^\S*[A-Z]\S*$/.test(rawLines[a].trim()) && rawLines[a].trim().length <= 40; a--) { name = `${rawLines[a].trim()}${/^(?:HS|LS|IS),/.test(name) ? ' ' : ''}${name}`.slice(0, 120); rec[a].usedAsName = true; } }
-      }
-      if (name && !carried) { const whole = wholeName(name, k, prevEnd); name = whole !== name && reEnergyWordLead.test(whole) ? '' : whole; }
-      if (name) {
-        q.usedAsName = true;
-        // a charge or a multiplicity on a line of its own just above the name ("Charge = -1 ⏎ Multiplicity = 2 ⏎ Water anion")
-        if (!chargeLine) for (let a = k - 1; a > prevEnd && a >= k - 2 && rec[a].cls === 'text' && rec[a].kind === 'other'; a--) {
-          const c = chargeMultOf(rawLines[a]); if (!c || /[A-Za-z0-9]/.test(c.rest.replace(/\b(?:and|with)\b/gi, ''))) break;
-          charge ??= c.charge; mult ??= c.mult; rec[a].usedAsName = true;
-        }
-        break;
-      }
-      // lines of energies do not use up the lines looked through (a title above six energies and their units)
-      if (reEnergyWord.test(cleaned[k].text) || /^\(\s*(?:au|a\.u\.|hartrees?)\s*\)/i.test(cleaned[k].text)) seen--;
-      // a line with only the charge and multiplicity ("Charge = +1 Multiplicity = 1"): the name is looked for above it
-      if (cm) q.usedAsName = true;
-    }
-    if (!name) for (let k = start - 2; k > prevEnd + 1 && k > start - 40; k--) if (ruled(k)) { name = cleaned[k].text.trim(); if (countLine === k) declared = null; break; }
-    if (!name && rowNumber) name = rowNumber;
-    // the name run on after the last row of the structure before ("H x y z ⏎tab name")
-    if (!name && prevEnd >= 0 && cleaned[prevEnd].tail) name = nameOf(cleaned[prevEnd].tail);
+    ({ name, declared, charge, mult } = nameAbove({ first, r, start, prevEnd, countLine, chargeLine, orca, declared, charge, mult }));
     // a page number two lines above is not a number of atoms unless the atoms agree with it
     const members = [first]; let count = first.atoms.length, end = r, graph = null, added = 0;
     if (declared !== null && count < declared) {
@@ -750,36 +642,13 @@ export function buildStructures(ctx, runs) {
       atoms.push({ z: a.el.z, sym: a.el.sym, x: c[0] * f, y: c[1] * f, zc: c[2] * f, label: a.el.label || '', line: a.line });
       if (a.part != null) partOf.set(atoms[atoms.length - 1], a);
     }
-    // a first column that runs 1, 2, 3, … without element symbols is a serial number (a table of NMR shifts, say), not
-    // atomic numbers: such a molecule would hold He and Li. The rows are listed as unread, as their elements are unknown.
-    // The run may start at 0 (a table of normal modes, "0 51.93 43.69 0.8414") or, with five rows or more, go on from
-    // an earlier page ("27 1481.11 1437.85 0.9708": Co, Ni, Cu, Zn, … in a row is no molecule either).
-    const zRow = a => (a.el.dummy ? 0 : a.el.z);
-    // (five rows or more of numbers that only go up are serial numbers too, with rows left out between them: a table of
-    // two columns whose rows past 118 are not read, "1 … 55 64 … 118"; a molecule of fewer than ten atoms can have a
-    // different element in each row, in the order of the atomic numbers: CHBrClF)
-    const serialZ = rows.length >= 3 && rows.every(a => a.zOnly) && (rows.every((a, k) => zRow(a) === zRow(rows[0]) + k) && (zRow(rows[0]) <= 1 || rows.length >= 5)
-      || (rows.length >= 5 && rows.every((a, k) => !k || zRow(a) > zRow(rows[k - 1])) && !(rows.length < 10 && looksMolecule(rows))));
-    if (serialZ) for (const a of rows) unread.push({ line: a.line, text: rawLines[a.line - 1].trim(), reason: 'serialNumber' });
-    // one row with more values than x y z, alone between lines of text and without a number of atoms above it, is a row of
-    // another table ("N1 68.68 26.10 73.20 0.69" of an NBO analysis, "b 3.05 2.28 90.00 180.00 -90.00 -42.80"), not a
-    // structure (the nuclear charge of GAMESS and the flags of MOPAC are columns of known formats), and so are rows of
-    // atomic numbers whose values look like energies in hartree
-    // (a page number over the numbers of a figure or of a cell, "S18 ⏎ 0.000 ⏎ 0.025 ⏎ 0.050", is no sulfur atom)
-    // (a unit may be stated for the whole document, so it does not show that the rows are atoms: a lower-case label with a number, "w0 0 39.7 37.6", and the rows of a table of angles or energies whose labels read as one element, "C2 133.3 6.3 19.9 ⏎ C3 123.2 -3.1 19.9")
-    // (a density functional in a table of energies, "MN15 -5.4 -4.5 3.6" beside a row of M11 or MN12-SX, is no manganese)
-    const functional = i => /^\s*MN1[25](?:-\S+)?\s/.test(rawLines[i]) && [i - 1, i + 1].some(k => /^\s*(?:MN1[25]|M0[568]|M1[12]|(?:CAM-)?B3LYP|B3PW91|BP86|BLYP|B97|[ωw]B97|PBE|TPSS|r2SCAN|SCAN|HSE)/.test(rawLines[k] || ''));
-    const lone = declared === null && ((rows.length === 1 && ((rows[0].extraColumns && !rows[0].known) || (charge === null && !orca && (!stated || rows[0].coords.some(x => Math.abs(x) >= 10)) && /^\s*[a-z]{1,2}\d+\s/.test(rawLines[rows[0].line - 1])))) || (rows.length === 1 && (/^\s*S\d{1,4}\s*$/.test(rawLines[rows[0].line - 1]) || /goodness[- ]of[- ]fit/i.test(name) || functional(rows[0].line - 1))) || (unit !== 'pm' && angles(rows, rawLines)) || (unit !== 'nm' && tiny(rows, rawLines)) || (rows.length && rows.every(a => a.zOnly && hartrees(a.coords))));
-    // (ModRedundant lines after the atoms of a Gaussian input, "B 1 2 1.10": a bond between two atoms and its length, after
-    // a blank line under the rows of a structure, are no boron atoms)
-    const modRedundant = declared === null && charge === null && !name && rows.length >= 1 && rows.every(a => /^\s*B\s+([1-9]\d{0,3})\s+(?!\1\s)[1-9]\d{0,3}\s+[+-]?(?:\d+\.?\d*|\.\d+)\s*$/.test(rawLines[a.line - 1]))
-      && rows[0].line >= 3 && !rawLines[rows[0].line - 2].trim() && rec[rows[0].line - 3]?.cls === 'atom';
-    if (lone || modRedundant) for (const a of rows) unread.push({ line: a.line, text: rawLines[a.line - 1].trim(), reason: 'unclear' });
+    const noAtoms = notAtoms(ctx, { rows, declared, charge, orca, stated, unit, name });
+    if (noAtoms) for (const a of rows) unread.push({ line: a.line, text: rawLines[a.line - 1].trim(), reason: noAtoms });
     // (the parts of rows numbered from 1 again: the name of the first with a number)
     if (countLine >= 0 && rec[countLine].numberName) { name = String(rec[countLine].count); declared = null; }
     const copy = rec[start].copy;
     if (copy === 1) { copyName = name; if (name) name = `${name} (1)`; } else if (copy && !name && copyName) name = `${copyName} (${copy})`;
-    if (atoms.length && !serialZ && !lone && !modRedundant) {
+    if (atoms.length && !noAtoms) {
       const s = { name, atoms, unit, unitStated: stated, declared, charge, mult, from: start + 1, to: last.to + 1, ...(fixedUnit ? { unitFixed: true } : {}) };
       if (notBohr && options.unit !== 'angstrom' && options.unit !== 'bohr') {
         const same = notices.find(x => x.kind === 'unitNotBohr' && x.line === problemAt + 1);
