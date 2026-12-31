@@ -29,7 +29,7 @@ function renderOverlay(){
  ctx.lineCap='round';ctx.lineJoin='round';
  // (atoms written inside a label have no place of their own; what differs from the picture has a colour of its own)
  const inside=foldedAtoms(mol),chips=draft.chips=new Map();
- mol.atoms.forEach((a,i)=>{if(!inside.has(a))chips.set(i,chipOf(ctx,a,p[i],unit,scale))});
+ mol.atoms.forEach((a,i)=>{if(!inside.has(a))chips.set(i,chipOf(ctx,a,p[i],unit,scale,!foldOf(mol,a)?.open))});
  besideLabels(chips,unit,!!d?.moved);
  const diff=el('showDiff').checked&&!d?.moved?overlayDiff(unit,inside,chips):null;
  if(diff?.canvas){ctx.save();ctx.globalAlpha=.8;ctx.drawImage(diff.canvas,96-t.iw/2,96-t.ih/2,t.iw,t.ih);ctx.restore()}
@@ -55,6 +55,8 @@ function renderOverlay(){
      ctx.beginPath();ctx.moveTo(x,y);
      for(let j=1;j<=24;j++){const q=j/24,s=Math.sin(q*8*Math.PI)*unit*.07;ctx.lineTo(x+q*(u-x)+s*dx,y+q*(v-y)+s*dy)}
      ctx.stroke();
+   }else if(order===2&&bond.x){
+     const e=Math.min(.09*unit,2);line(x+e*dx,y+e*dy,u-e*dx,v-e*dy);line(x-e*dx,y-e*dy,u+e*dx,v+e*dy);
    }else if(order===2&&bond.dp&&!bond.t){
      const e=bond.dp*Math.min(.2*unit,4),f=.14;line(x,y,u,v);line(x+f*(u-x)+e*dx,y+f*(v-y)+e*dy,u-f*(u-x)+e*dx,v-f*(v-y)+e*dy);
    }else for(let k=0;k<order;k++){
@@ -73,8 +75,9 @@ function renderOverlay(){
  el('undoPoint').disabled=!draft.undo.length;
 }
 // The label of an atom on the overlay as it is written in the result (TIPSO, NH over N): its box and its letters; null for a bare carbon
-function chipOf(ctx,a,[x,y],unit,scale){
- const mark=(a.c?a.c>0?'+':'\u2212':'')+(a.r?'\u2022':''),own=a.gen||(a.s==='C'&&!mark&&!a.iso?'':(a.iso||'')+(a.s==='Mc'?'D':a.s)+mark),t=a.txt;if(!t&&!own)return null;
+// (named: not for an abbreviation opened to its atoms, whose first atom shows its element)
+function chipOf(ctx,a,[x,y],unit,scale,named=true){
+ const mark=(a.c?a.c>0?'+':'\u2212':'')+(a.r?'\u2022':''),own=a.gen||(a.s==='C'&&!mark&&!a.iso?'':(a.iso||'')+(a.s==='Mc'?'D':a.s)+mark),t=named?a.txt:null;if(!t&&!own)return null;
  const size=Math.min(unit*.42,13/scale),lines=(t?t.s:own).split('\n'),at=t&&lines.length>1&&t.way==='Above'?lines.length-1:0,pad=.3*size,parts=[];let x0=x,x1=x;
  const wide=(s,z)=>{ctx.font='bold '+z+'px Arial';return ctx.measureText(s).width};
  lines.forEach((l,n)=>{
@@ -369,7 +372,7 @@ function setBond(type){
  change(()=>{
    const m=draft.mol,o=+type||1,had=b.st,deg=i=>m.bonds.filter(x=>x.a===i||x.b===i).length;
    if(o!==b.o){editTouch(m,b.a);editTouch(m,b.b)}else m.atoms[b.a].sw=m.atoms[b.b].sw=true;
-   b.t=true;b.o=o;b.st=type==='w'?1:type==='h'?6:0;b.w=type==='v';
+   b.t=true;b.o=o;b.st=type==='w'?1:type==='h'?6:0;b.w=type==='v';delete b.x;
    // a new wedge starts at the end with more bonds (the stereocentre)
    if(b.st&&!had&&deg(b.b)>deg(b.a))[b.a,b.b]=[b.b,b.a];
  });
@@ -380,7 +383,7 @@ function addBond(i,to){
    if(b&&b.o>2)return;
    editTouch(m,i);if(to.j>=0)editTouch(m,to.j);
    // a second bond between two bonded atoms raises the bond order
-   if(b){b.o++;b.st=0;b.w=false;b.t=true;draft.sel={b};return}
+   if(b){b.o++;b.st=0;b.w=false;delete b.x;b.t=true;draft.sel={b};return}
    if(to.j<0){m.atoms.push({s:'C',c:0,gen:null,k:-1});draft.p.push(to.pt)}
    b={a:i,b:to.j<0?m.atoms.length-1:to.j,o:1,st:0,w:false,k:-1};m.bonds.push(b);
    draft.sel=to.j<0?{a:m.atoms[b.b]}:{b};
