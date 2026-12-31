@@ -69,14 +69,14 @@ h2 { margin-bottom: .8rem; font-size: 1.35rem; font-weight: 600; line-height: 1.
 .content-section { padding: 2rem 0 2.2rem; }
 .content-section > h2 { padding-bottom: .35rem; border-bottom: 1px solid var(--line); }
 .tool-icon-small { width: 1.25em; height: 1.25em; margin-right: .35em; vertical-align: -.25em; }
-.tool-entry { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 440px); grid-template-rows: auto auto 1fr; column-gap: 2.5rem; align-items: start; }
+.tool-entry { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 54%); grid-template-rows: auto auto 1fr; column-gap: 2.5rem; align-items: start; }
 .tool-entry > h2 { grid-column: 1 / -1; }
 .tool-entry > p, .tool-entry > ul { grid-column: 1; }
 .tool-entry > ul { margin-top: 0; }
 .tool-figure { grid-column: 2; grid-row: 2 / 4; width: 100%; height: auto; margin-top: .4rem; }
 @media (max-width: 800px) {
   .tool-entry { display: block; }
-  .tool-figure { display: block; max-width: 440px; margin: 1rem 0; }
+  .tool-figure { display: block; max-width: 530px; margin: 1rem 0; }
 }
 .content-section > h2 + .method-entry, .content-section > h2 + .error-entry { padding-top: 0; border-top: 0; }
 .reading > p, .reading > ul, .reading > ol { max-width: 70ch; }
