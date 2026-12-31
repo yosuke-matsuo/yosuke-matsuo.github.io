@@ -149,6 +149,7 @@ function renderPreview(){
  if(!r.edited&&r.doubts?.length)check.push('元の画像の線や文字と合わない可能性がある所があります'+(odd.length?'（橙色で表示、画面のみ）':'')+'。元の画像と確認してください。');
  if(r.oxides)check.push('元の画像で電荷の記号が書かれていない原子があります。表示は元の画像のままで、SMILES と MOL では電荷（N⁺、O⁻ など）をつけています。');
  if(r.givenH?.length)check.push('元の画像の文字'+quote(r.givenH)+'は、結合が1本足りません。表示は元の画像のままで、SMILES と MOL では H を補っています。');
+ if(r.mode===4&&r.poses[4]?.against&&!r.edited)check.push('元の画像のくさびのまま描くと別の立体配置に読まれるため、実線と破線を入れ替えた結合があります。立体配置を確認してください。');
  if(r.turnedHash&&!r.edited)check.push('細い側が N、O や末端の基にある破線くさびは、炭素から奥へ向かう結合として読みました。立体配置を確認してください。');
  if(r.plainN)check.push('元の画像で結合が4本ある N に＋が書かれていません。表示は元の画像のままで、SMILES と MOL では N⁺ です。');
  if(r.clash)about.push('橋かけ環のくさびと破線の向きが互いに合わず、このままの立体配置では組み立てられません。元の図の向きを確認してください。');
@@ -478,6 +479,87 @@ function lineLeft(a,used,W,H,L,ends){
     const q=Math.ceil(1.5*px.length/l)+1;if(px.some(i=>{const X=i%W,Y=(i-X)/W;if(X+q>W||Y+q>H)return false;for(let v=0;v<q;v++)for(let u=0;u<q;u++)if(Math.min(a[4*(i+v*W+u)],a[4*(i+v*W+u)+1],a[4*(i+v*W+u)+2])>=150)return false;return true}))continue;
     return true}
   return false}
+// A ring in a colour of its own around a chain in another one (a rotaxane): the picture as two, the ink of that colour by itself and the rest. The
+// pale lines at the back are made as dark as those in front, and a line that the other one crosses goes on under it. Null where no colour stands out
+function colourLayers(a,W,H){
+  const sat=new Uint8Array(W*H),hue=new Int16Array(W*H).fill(-1),count=new Array(36).fill(0);let ink=0;
+  for(let i=0;i<W*H;i++){const r=a[i*4],g=a[i*4+1],b=a[i*4+2],mx=Math.max(r,g,b),d=mx-Math.min(r,g,b);if(mx-d<200)ink++;sat[i]=d;if(d<14)continue;const h=mx===r?((g-b)/d+6)%6:mx===g?(b-r)/d+2:(r-g)/d+4;hue[i]=Math.round(h*60)%360;if(d>90)count[Math.floor(hue[i]/10)]++}
+  const near=(h,c)=>Math.abs((h-c+540)%360-180)<35,share=k=>count[k]+count[(k+1)%36]+count[(k+35)%36],k=count.map((_,k)=>k).sort((p,q)=>share(q)-share(p))[0];if(share(k)<.12*ink||share(k)>.8*ink)return null;
+  const mid=k*10+5,own=i=>hue[i]>=0&&near(hue[i],mid),cell=4,cw=Math.ceil(W/cell),ch=Math.ceil(H/cell),top=new Uint8Array(cw*ch);
+  for(let i=0;i<W*H;i++)if(own(i)){const c=Math.floor(Math.floor(i/W)/cell)*cw+Math.floor(i%W/cell);top[c]=Math.max(top[c],sat[i])}
+  const one=new Uint8ClampedArray(W*H*4).fill(255),rest=new Uint8ClampedArray(a);
+  for(let i=0;i<W*H;i++){if(!own(i))continue;const x=Math.floor(i%W/cell),y=Math.floor(Math.floor(i/W)/cell);let m=32;for(let v=-1;v<=1;v++)for(let u=-1;u<=1;u++)if(x+u>=0&&x+u<cw&&y+v>=0&&y+v<ch)m=Math.max(m,top[(y+v)*cw+x+u]);
+    const v=255*(1-Math.min(1,1.15*sat[i]/m));for(let e=0;e<3;e++){one[i*4+e]=v;rest[i*4+e]=255}}
+  const dark=q=>{const m=new Uint8Array(W*H);for(let i=0;i<W*H;i++)m[i]=Math.min(q[i*4],q[i*4+1],q[i*4+2])<190?1:0;return m},A=dark(one),B=dark(rest);
+  for(const [q,m,o] of [[one,A,B],[rest,B,A]])closeRound(q,m,o,W,H);
+  const ring=ringLines(one,W,H);return goesThrough(ring,B,W,H)?[{q:ring,z:3,ink:one},{q:rest,z:1,under:{m:A,W,H}}]:null}
+// The lines of the ring (q, three times as large) close around a place, and ink of the other colour (m) crosses them at two places or more: it goes in
+// there and comes out again (what is bound to a corner of the ring stays on one side)
+function goesThrough(q,m,W,H){
+  const wall=new Uint8Array(W*H),R=3,w=3*W;for(let i=0;i<w*3*H;i++)if(q[i*4]<128){const x=Math.floor(i%w/3),y=Math.floor(Math.floor(i/w)/3);if(wall[y*W+x]===2)continue;wall[y*W+x]=2;for(let v=-R;v<=R;v++)for(let u=-R;u<=R;u++)if(x+u>=0&&y+v>=0&&x+u<W&&y+v<H)wall[(y+v)*W+x+u]||=1}
+  const out=new Uint8Array(W*H),st=[];for(let x=0;x<W;x++)st.push(x,(H-1)*W+x);for(let y=0;y<H;y++)st.push(y*W,y*W+W-1);
+  while(st.length){const i=st.pop();if(out[i]||wall[i])continue;out[i]=1;const x=i%W;if(x)st.push(i-1);if(x<W-1)st.push(i+1);if(i>=W)st.push(i-W);if(i<W*(H-1))st.push(i+W)}
+  const by=(i,z,r)=>{const x=i%W,y=(i-x)/W;for(let v=-r;v<=r;v++)for(let u=-r;u<=r;u++)if(x+u>=0&&y+v>=0&&x+u<W&&y+v<H&&z((y+v)*W+x+u))return true;return false},at=[];
+  for(let i=0;i<W*H;i++)if(m[i]&&!wall[i]&&!out[i]&&by(i,j=>wall[j],1)&&by(i,j=>m[j]&&out[j]&&!wall[j],2*R+4)){const x=i%W,y=(i-x)/W;if(!at.some(([u,v])=>Math.hypot(u-x,v-y)<4*R))at.push([x,y])}
+  return at.length>1}
+// The ring drawn anew three times as large, its front lines and those at the back in one width: letters that are round, and lines, whose open ends
+// go on to the next open end or to the letter that lies right behind them (in a ring none is left open). The letters come out a little smaller, so that enough shows of the short bonds beside them
+function ringLines(q,W,H){
+  const c=document.createElement('canvas');c.width=W;c.height=H;c.getContext('2d').putImageData(new ImageData(q,W,H),0,0);const big=document.createElement('canvas'),w=big.width=3*W,h=big.height=3*H,x=big.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';x.drawImage(c,0,0,w,h);
+  const a=x.getImageData(0,0,w,h).data,m=new Uint8Array(w*h);for(let i=0;i<w*h;i++)m[i]=a[i*4]<150?1:0;const thin=thinImage(m,w,h),C=components(m,w,h),sizes=C.stats.map((s,k)=>k&&Math.max(s.w,s.h)<1.4*Math.min(s.w,s.h)&&s.h>20?s.h:0);
+  const round=k=>{const s=C.stats[k];if(!sizes[k]||C.lab[(s.y+(s.h>>1))*w+s.x+(s.w>>1)])return false;let on=0;for(let d=0;d<24;d++)for(let z=.72;z<1.04;z+=.04)if(C.lab[Math.round(s.y+s.h/2+Math.sin(d*Math.PI/12)*z*s.h/2)*w+Math.round(s.x+s.w/2+Math.cos(d*Math.PI/12)*z*s.w/2)]===k){on++;break}return on>20},letters=C.stats.map((_,k)=>k).filter(k=>k&&round(k)),cap=letters.length?letters.map(k=>C.stats[k].h).sort((p,q)=>p-q)[letters.length>>1]:0;
+  x.fillStyle='#fff';x.fillRect(0,0,w,h);x.strokeStyle=x.fillStyle='#000';x.lineCap='round';x.lineWidth=Math.max(4,.09*cap);const ends=[],line=(p,q)=>{x.beginPath();x.moveTo(p.x,p.y);x.lineTo(q.x,q.y);x.stroke()};
+  for(let i=0;i<w*h;i++){if(!thin[i]||letters.includes(C.lab[i]))continue;const X=i%w,Y=(i-X)/w,by=[[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1],[0,-1],[1,-1]].filter(([u,v])=>thin[i+v*w+u]);for(const [u,v] of by)line({x:X,y:Y},{x:X+u,y:Y+v});if(by.length<2&&C.stats[C.lab[i]]?.area>20)ends.push({x:X,y:Y,k:C.lab[i]})}
+  for(const k of letters){const s=C.stats[k];x.beginPath();x.ellipse(s.x+s.w/2,s.y+s.h/2,Math.max(1,.4*s.w-x.lineWidth/2),Math.max(1,.4*s.h-x.lineWidth/2),0,0,7);x.stroke()}
+  if(cap){const D=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y),done=new Set(),out=e=>letters.map(k=>{const s=C.stats[k],o={x:s.x+s.w/2,y:s.y+s.h/2};return {o,d:D(e,o)-s.h/2,r:s.h/2}}).sort((p,q)=>p.d-q.d)[0];
+    const near=[];ends.forEach((a,i)=>ends.slice(0,i).forEach(b=>{if(a.k!==b.k&&D(a,b)<.8*cap&&D(a,b)<Math.max(out(a).d,out(b).d))near.push([D(a,b),a,b])}));
+    for(const [,a,b] of near.sort((p,q)=>p[0]-q[0]))if(!done.has(a)&&!done.has(b)){done.add(a);done.add(b);line(a,b)}
+    for(const e of ends){if(done.has(e))continue;const n=out(e),gap=.8*n.r+.14*cap,l=D(e,n.o);if(l>gap&&n.d<1.3*cap)line(e,{x:n.o.x+(e.x-n.o.x)*gap/l,y:n.o.y+(e.y-n.o.y)*gap/l})}}
+  return x.getImageData(0,0,w,h).data}
+// A round letter of one layer of which the ink o of the other one covers a part (an O that looks like a C): the rest of the circle is drawn. How many
+function closeRound(q,m,o,W,H){
+  const seen=new Uint8Array(W*H);let n=0;
+  for(let s=0;s<W*H;s++){if(!m[s]||seen[s])continue;const px=[s];seen[s]=1;let x0=W,x1=0,y0=H,y1=0;for(const i of px){const x=i%W,y=(i-x)/W;x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);for(let v=-1;v<2;v++)for(let u=-1;u<2;u++){const j=i+v*W+u;if(x+u>=0&&x+u<W&&y+v>=0&&y+v<H&&m[j]&&!seen[j]){seen[j]=1;px.push(j)}}}
+    const w=x1-x0+1,h=y1-y0+1;if(Math.max(w,h)<8||Math.max(w,h)>.12*Math.max(W,H)||Math.min(w,h)<.5*Math.max(w,h))continue;
+    // (the circle through its middle line, by least squares)
+    let a=0,b=0,c=0,d=0,e=0,f=0,g=0,l=0,N=px.length;const X=px.reduce((t,i)=>t+i%W,0)/N,Y=px.reduce((t,i)=>t+Math.floor(i/W),0)/N;
+    for(const i of px){const u=i%W-X,v=Math.floor(i/W)-Y,z=u*u+v*v;a+=u*u;b+=u*v;c+=v*v;d+=u*z;e+=v*z;f+=z}const t=2*(a*c-b*b);if(!t)continue;g=(d*c-e*b)/t;l=(e*a-d*b)/t;const R=Math.sqrt(g*g+l*l+f/N),cx=X+g,cy=Y+l,off=Math.sqrt(px.reduce((t,i)=>t+(Math.hypot(i%W-cx,Math.floor(i/W)-cy)-R)**2,0)/N);
+    if(R<4||R>.06*Math.max(W,H)||off>.2*R)continue;const has=new Set(px),gap=[];let bad=0;
+    for(let k=0;k<48;k++){const u=Math.cos(k*Math.PI/24),v=Math.sin(k*Math.PI/24);let on=false,under=false;for(let z=-.35*R;z<=.35*R;z+=.7){const j=Math.round(cy+v*(R+z))*W+Math.round(cx+u*(R+z));if(has.has(j))on=true;else if(o[j])under=true}if(on)continue;if(under)gap.push([cx+u*R,cy+v*R]);else bad++}
+    if(gap.length<4||gap.length>24||bad>3)continue;n++;for(const [u,v] of gap)for(let y=Math.floor(v-1);y<=v+1.5;y++)for(let x=Math.floor(u-1);x<=u+1.5;x++)if(x>=0&&y>=0&&x<W&&y<H&&Math.hypot(x-u,y-v)<1.2)for(let c=0;c<3;c++)q[(y*W+x)*4+c]=0}
+  return n}
+// A ring in its own colour around a chain (colourLayers): each colour is read by itself, and the two are put together where they stand. Only when
+// both lie on their lines, and the ring is one of twelve atoms or more. True when that was done, undefined when the two colours could not be read so,
+// false when there is no such ring in the picture
+async function ringAndChain(img,file,label){
+  const W=img.naturalWidth,H=img.naturalHeight;if(W*H>4e6)return false;const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d',{willReadFrequently:true});x.fillStyle='#fff';x.fillRect(0,0,W,H);x.drawImage(img,0,0);
+  const layers=colourLayers(x.getImageData(0,0,W,H).data,W,H);if(!layers)return false;const back=keepReading(file),got=[];
+  try{
+    for(const l of layers){c.width=W*l.z;c.height=H*l.z;x.putImageData(new ImageData(l.q,W*l.z,H*l.z),0,0);const blob=await new Promise(r=>c.toBlob(r,'image/png'));source='';busy=false;UNDER=l.under||null;
+      try{await handle(new File([blob],'part.png',{type:'image/png'}),null,null,true)}finally{UNDER=null;busy=true}
+      const r=chosen;if(!r||r!==rows[0]||!fits(r)||!r.asBuilt||!['pose','regular'].includes(r.traced)||!r.poses?.[4]?.drawnAt)break;
+      if(!got.length){const m=r.rd.get_mol(r.core||r.smiles);try{const q=JSON.parse(m.get_json()).molecules[0].extensions?.find(e=>e.name==='rdkitRepresentation')?.atomRings||[];if(!q.some(q=>q.length>11))break}finally{m.delete()}}
+      const p=r.poses[4].drawnAt.filter(Boolean),k=(lastTrace?.W||W*l.z)/W,X=p.map(q=>q[0]/k),Y=p.map(q=>Math.abs(q[1])/k),x0=Math.min(...X),x1=Math.max(...X),y0=Math.min(...Y),y1=Math.max(...Y);got.push({r,at:[(x0+x1)/2,(y0+y1)/2],size:[x1-x0,y1-y0]})}
+    const joined=got.length===2&&got[0].size.every((v,i)=>v+got[1].size[i]>2*Math.abs(got[0].at[i]-got[1].at[i]))?joinRows(ringInPlace(got,layers[0].ink,W),1):null;
+    if(source.startsWith('blob:'))URL.revokeObjectURL(source);back();lock(true);if(!joined){await img.decode().catch(()=>{});status('構造式を読み取っています。');return}
+    rows=[joined];tracedParts=null;show(0);status('色の違う環と鎖が重なる図として、色ごとに読み取って重ねました。元の画像と見比べてください。');return true;
+  }catch(e){back();lock(true);await img.decode().catch(()=>{})}}
+// The ring of a drawing with a chain through it (got: the ring, the chain): in the size it has beside the chain, and its front lines, thick in the
+// picture (ink q, W wide), as bold bonds
+function ringInPlace(got,q,W){
+  const span=g=>{const d=new DOMParser().parseFromString(g.r.cdxml,'application/xml'),n=[...d.querySelectorAll('page > fragment > n')],P=n.map(e=>e.getAttribute('p').split(' ').map(Number)),X=P.map(p=>p[0]),Y=P.map(p=>p[1]),x0=Math.min(...X),x1=Math.max(...X),y0=Math.min(...Y),y1=Math.max(...Y);return {d,n,P,c:[(x0+x1)/2,(y0+y1)/2],k:Math.hypot(x1-x0,y1-y0)/Math.hypot(...g.size)}};
+  const [g]=got,a=span(g),k=Math.max(.5*a.k,Math.min(a.k,span(got[1]).k)),z=k/a.k,by=new Map(a.n.map((e,i)=>[e.getAttribute('id'),a.P[i]])),on=(x,y)=>{const i=(Math.round(y)*W+Math.round(x))*4;return q[i]<150};
+  const bonds=[...a.d.querySelectorAll('page > fragment > b')].filter(b=>by.has(b.getAttribute('B'))&&by.has(b.getAttribute('E'))).map(b=>{const [p,o]=['B','E'].map(e=>by.get(b.getAttribute(e)).map((v,i)=>g.at[i]+(v-a.c[i])/a.k)),l=Math.hypot(o[0]-p[0],o[1]-p[1]),u=[(p[1]-o[1])/l,(o[0]-p[0])/l];
+    // (across the bond, at some places of it: the widest ink there)
+    const wide=[.3,.4,.5,.6,.7].map(t=>{let best=0,run=0;for(let e=-.3*l;e<=.3*l;e+=.25){run=on(p[0]+(o[0]-p[0])*t+u[0]*e,p[1]+(o[1]-p[1])*t+u[1]*e)?run+.25:0;best=Math.max(best,run)}return best}).sort((v,w)=>v-w)[2];return {b,wide}});
+  const thin=bonds.map(b=>b.wide).filter(v=>v>0).sort((v,w)=>v-w);const usual=thin[thin.length>>2]||0,bold=bonds.filter(b=>b.wide>1.7*usual&&(b.b.getAttribute('Order')||'1')==='1'&&!b.b.hasAttribute('Display'));
+  if(usual&&bold.length>2&&bold.length<.8*bonds.length)for(const {b} of bold)b.setAttribute('Display','Bold');
+  a.n.forEach((e,i)=>{const [dx,dy]=a.P[i].map((v,j)=>(v-a.c[j])*(z-1));for(const o of [e,...e.querySelectorAll('*')])for(const m of ['p','BoundingBox'])if(o.hasAttribute(m))o.setAttribute(m,o.getAttribute(m).trim().split(/\s+/).map((v,j)=>(+v+(j%2?dy:dx)).toFixed(3)).join(' '))});
+  const head=g.r.cdxml.slice(0,g.r.cdxml.indexOf('<CDXML')),cdxml=head+new XMLSerializer().serializeToString(a.d.documentElement)+'\n';return [{...g,r:{...g.r,cdxml,svg:acsPreview(cdxml)}},got[1]]}
+// What is on display now, to go back to when the parts of the picture have been read one by one
+function keepReading(file){
+  const was={rows,chosen,lastTrace,lastWork,lastInput,builtInfo,showAll,source,filename,message:el('message').textContent};
+  return ()=>{({rows,chosen,lastTrace,lastWork,lastInput,builtInfo,showAll,source,filename}=was);sideways=null;el('original').src=source;el('original').hidden=false;el('prompt').hidden=true;el('drop').classList.add('filled');el('drop').classList.toggle('demo',!file);el('message').textContent=was.message;el('given').hidden=false}}
 // More than one molecule in the picture (separateMolecules): each is read by itself, and when every one of them lies on its
 // drawing they are put together again where they stand, as one drawing with several structures. Else the reading of the whole stays.
 async function severalMolecules(img,file,label){
@@ -485,8 +567,7 @@ async function severalMolecules(img,file,label){
   // (nothing was built from the whole, not even its parts: looked at once more)
   if(!parts){try{const {rd}=await ready;for(const z of [1,1.6]){const t=lettersTraced(lastWork||img,z);if(!t)continue;try{buildFromTrace(t,rd)}catch{}q=tracedParts;if(parts=separateMolecules(q))break}}catch{}}
   if(!parts)return false;
-  const was={rows,chosen,lastTrace,lastWork,lastInput,builtInfo,showAll,source,filename,message:el('message').textContent},W=img.naturalWidth,H=img.naturalHeight,k=q.W/W;
-  const back=()=>{({rows,chosen,lastTrace,lastWork,lastInput,builtInfo,showAll,source,filename}=was);sideways=null;el('original').src=source;el('original').hidden=false;el('prompt').hidden=true;el('drop').classList.add('filled');el('drop').classList.toggle('demo',!file);el('message').textContent=was.message;el('given').hidden=false};
+  const back=keepReading(file),W=img.naturalWidth,H=img.naturalHeight,k=q.W/W;
   const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d',{willReadFrequently:true});x.fillStyle='#fff';x.fillRect(0,0,W,H);x.drawImage(img,0,0);const all=x.getImageData(0,0,W,H).data,got=[],used=new Uint8Array(W*H);
   try{
     for(const p of parts){
@@ -504,12 +585,12 @@ async function severalMolecules(img,file,label){
     rows=[joined];tracedParts=null;show(0);status('分子が'+got.length+'つある図として、1つずつ読み取って並べました。');return true;
   }catch(e){back();lock(true);return false}
 }
-// The rows of several molecules as one drawing: the same bond length for all, each moved to its place in the picture
-function joinRows(got){
+// The rows of several molecules as one drawing: the same bond length for all, each moved to its place in the picture (at the scale of the one numbered of, if given)
+function joinRows(got,of){
   const size=r=>/width="([\d.]+)pt" height="([\d.]+)pt"/.exec(r.svg).slice(1).map(Number),doc=got.map(({r})=>new DOMParser().parseFromString(r.cdxml,'application/xml'));
   const box=doc.map(d=>{const p=[...d.querySelectorAll('page > fragment > n')].map(e=>e.getAttribute('p').split(' ').map(Number)),X=p.map(q=>q[0]),Y=p.map(q=>q[1]);return {x0:Math.min(...X),x1:Math.max(...X),y0:Math.min(...Y),y1:Math.max(...Y)}});
   // points of the page per pixel of the picture
-  const sum=f=>got.reduce((v,g)=>v+f(g),0),k=sum(g=>Math.hypot(...size(g.r)))/sum(g=>Math.hypot(...g.size));
+  const sum=f=>got.reduce((v,g)=>v+f(g),0),k=of===undefined?sum(g=>Math.hypot(...size(g.r)))/sum(g=>Math.hypot(...g.size)):Math.hypot(box[of].x1-box[of].x0,box[of].y1-box[of].y0)/Math.hypot(...got[of].size);
   const place=got.map((g,i)=>{const b=box[i],s=size(g.r);return {dx:g.at[0]*k-(b.x0+b.x1)/2,dy:g.at[1]*k-(b.y0+b.y1)/2,w:s[0],h:s[1],x:g.at[0]*k,y:g.at[1]*k}});
   // (side by side as in the picture, and never closer than the letters of two molecules may stand)
   for(let i=0;i<got.length;i++)for(let j=0;j<i;j++){const a=got[j],b=got[i],p=place[j],q=place[i],gx=Math.abs(b.at[0]-a.at[0])-(a.size[0]+b.size[0])/2,gy=Math.abs(b.at[1]-a.at[1])-(a.size[1]+b.size[1])/2;
@@ -567,6 +648,8 @@ async function handle(file,label,again,part){
     traceMemo.clear();
     const work=lastWork=again?.color?again.pic:await dropOutlines(again?.pic||img);
     el('given').hidden=false;el('givenSmiles').value='';
+    // (a ring in one colour around a chain in another: each by itself, before anything is read of the whole)
+    const threaded=!part&&!again?await ringAndChain(img,file,label):null;if(threaded)return;
     let misses=0,err;
     // the drawing is read first: NC and CN labels joined at N make the nitriles of the candidates isocyanides
     // (flat: the picture copied to a canvas first; the browser then enlarges it in another way, and thin strokes come out a little different)
@@ -623,7 +706,9 @@ async function handle(file,label,again,part){
         never=c=>ringP(c)||side<=130&&!keys.some(k=>letters(c.smiles)>letters(k)||!letters(c.smiles)&&!letters(k))||/\[N\+\]/.test(c.smiles)&&!keys.some(k=>/\+/.test(k))||noSi(c),seen=[],
         // (0: not to be taken, 1: as good as read, .5: only when it is read twice, as with a name that no candidate can have)
         trust=c=>!NETWORK?1:tiny&&smallDoubt(rd,c.smiles,rows)?ownName(c.generic)?.5:0:!tiny||!(noSi(c)||ringP(c)||smallDoubt(rd,c.smiles,rows,side<=130&&!lastTrace.hMarks?'thumb':'small'))?1:never(c)?0:.5,
-        sure=(c,sharp)=>{const v=trust(c);if(v===.5&&!seen.includes(c.smiles)){if(!sharp)seen.push(c.smiles);return false}return v>0};
+        sure=(c,sharp)=>{const v=trust(c);if(v===.5&&!seen.includes(c.smiles)){if(!sharp)seen.push(c.smiles);return false}return v>0},
+        // (fewer letters than every candidate has, yet the same in three looks and with every bond and letter as inked: no letter was missed)
+        times=new Map(b?[[b.smiles,1]]:[]),thrice=(c,t)=>{const n=(times.get(c.smiles)||0)+1;times.set(c.smiles,n);return n>2&&!inkDoubts(t,c).length};
       const choose=o=>{const c=otherReadings(lastTrace,rd,{known,count,...o});if(c){lastTrace=c.t;b=c.b;b.rival=c.rival;b.letters=[...new Set([...c.b.letters||[],...c.letters])]}},stop=buildAt,count={left:OTHER_BUILDS};
       // (a structure that no candidate has, where a letter may be another one of nearly the same shape: only one that a candidate has)
       if(b&&lettersSwapped(rd,b.smiles,rows,b.generic))b=null;
@@ -635,7 +720,7 @@ async function handle(file,label,again,part){
       const print=(!b||lettersMissed(b.smiles,rows))&&[lastTrace,readTrace(1.6)].some(serifPrint),serif=print?[[.2,1,false,false,false,'serif'],[.22,1.6,false,false,false,'serif'],[.24,2.2,false,false,false,'serif'],...(tiny?[[.26,1.6,false,true,false,'serif']]:[])]:[],
         ways=b?serif:[...serif,[.3,1,false,false,true],[.35,1.6,false,false,false],[.4,2.2,false,false,false],...(fadedLines(lastTrace)?[[.42,1.6,true],[.44,2.2,true]]:[]),...(tiny?[[.5,1,false,true],[.55,1.6,false,true]]:[])];
       if(ways.length&&!again?.past)choose({stop:b?null:stop,looks:ways.map(([cost,...w])=>[cost,()=>{const t=readTrace(...w);if(t)t.sharp=w[2];return t}]),known:(c,t)=>!b&&known(c)&&!(t&&lostInk(lastTrace,t)),
-        fair:(c,t,look)=>look?sure(c,t.sharp)&&!lostInk(lastTrace,t)&&(ownName(c.generic)||!lettersMissed(c.smiles,rows)):!(tiny&&NETWORK)&&!lettersMissed(c.smiles,rows)});
+        fair:(c,t,look)=>look?sure(c,t.sharp)&&!lostInk(lastTrace,t)&&(ownName(c.generic)||!lettersMissed(c.smiles,rows)||thrice(c,t)):!(tiny&&NETWORK)&&!lettersMissed(c.smiles,rows)});
       // (what no candidate confirms is drawn again and compared with the ink: where a bond or a letter does not fit, another look at the
       // picture may give the same atoms with every centre as it was, without such a place; what is left of them is pointed out)
       if(b&&!known(b)&&!again?.past)try{const odd=(c,t)=>inkDoubts(t||lastTrace,c),first=b,W=lastTrace.W;first.doubts=odd(first);
@@ -715,7 +800,7 @@ async function handle(file,label,again,part){
     if(again?again.pic||again.turned:true){const atoms=r=>{let m;try{m=r.rd.get_mol(r.core||r.smiles);return JSON.parse(m.get_descriptors()).NumHeavyAtoms}catch{return 0}finally{m?.delete()}},n=atoms(rows[0]);
       if(again?!fits(rows[0])||n<again.atoms-2:!fits(rows[0])){const next=await lookAgain(img,lastTrace,again,n);if(next||again){busy=false;return await handle(file,label,next||{},part)}}}
     // (also when the largest of them alone lies on its lines: the other one must not be left out in silence)
-    if(!part&&!again){const more=!!separateMolecules(tracedParts);if((more||!fits(rows[0]))&&await severalMolecules(img,file,label))return;
+    if(!part&&!again){const more=!!separateMolecules(tracedParts)||threaded===undefined;if((more||!fits(rows[0]))&&await severalMolecules(img,file,label))return;
       if(more)for(const r of rows)if(r.traced==='pose'||r.traced==='regular'){r.traced='partial';r.asBuilt=false}}
     for(const r of rows)levelRow(r);
     dropSame();
@@ -747,7 +832,7 @@ async function handle(file,label,again,part){
 //   number or a charge that only the drawing shows; not surely from a very small picture on whose lines it cannot be laid
 // - a candidate that the built structure confirms: 1 less; so has one with more stereocentres that it can be laid with (a wedge may have
 //   been missed), when its wedges are drawn and not taken from the recognition alone
-// - a candidate of other atoms or bonds that needs two lines or more that are not drawn, where the built structure lies on all of its own: 1 more
+// - a candidate of other atoms or bonds that needs two lines or more that are not drawn (one, with the same atoms joined in another way), where the built structure lies on all of its own: 1 more
 // - a candidate on the same lines, but with other bond orders, letters, ends or wedges than were read there: 1 more (in a very small picture
 //   a wedge is read surely enough only when a look at another size gives the same)
 function misfit(r,first,built,tiny,twice){
@@ -761,7 +846,7 @@ function misfit(r,first,built,tiny,twice){
   if(key===own)return -1;
   if(flat(key)===flat(own)){const more=centres(r)-centres(built),seen=p&&more>0&&(p.loose?.length||0)+unmarked(p)<more;
     return seen?c-1:p&&(more>0||p.guess?.length||!tiny||twice())?c+1:c}
-  return c+(p&&(flatKey(r)===flatKey(built)||built.poses?.[4]?.whole&&(p.offInk||0)>=(built.poses[4].offInk||0)+2)?1:0)}
+  return c+(p&&(flatKey(r)===flatKey(built)||built.poses?.[4]?.whole&&(p.offInk||0)>=(built.poses[4].offInk||0)+(atoms(key)===atoms(own)?1:2))?1:0)}
 // Why the built structure comes before the best of the candidates read (like: whether one has the same atoms and bonds)
 function otherwise(r,built,like){
   const elements=r=>{let m;try{m=r.rd.get_mol(genericKey(r));const l=m.get_molblock().split('\n');return l.slice(4,4+ +l[3].slice(0,3)).map(x=>x.slice(31,34)).sort().join()}catch{return ''}finally{m?.delete()}},ends=r=>[...(r.style?.generic?.values()||[])].filter(x=>x===ATTACH).length;
