@@ -149,7 +149,7 @@ function renderPreview(){
  if(!r.edited&&r.doubts?.length)check.push('元の画像の線や文字と合わない可能性がある所があります'+(odd.length?'（橙色で表示、画面のみ）':'')+'。元の画像と確認してください。');
  if(r.oxides)check.push('元の画像で電荷の記号が書かれていない原子があります。表示は元の画像のままで、SMILES と MOL では電荷（N⁺、O⁻ など）をつけています。');
  if(r.givenH?.length)check.push('元の画像の文字'+quote(r.givenH)+'は、結合が1本足りません。表示は元の画像のままで、SMILES と MOL では H を補っています。');
- if(r.mode===4&&r.poses[4]?.against&&!r.edited)check.push('元の画像のくさびのまま描くと別の立体配置に読まれるため、実線と破線を入れ替えた結合があります。立体配置を確認してください。');
+ if(!r.edited&&all.some(q=>q.mode===4&&q.poses[4]?.against))check.push('元の画像のくさびのまま描くと別の立体配置に読まれるため、実線と破線を入れ替えた結合があります。立体配置を確認してください。');
  if(r.turnedHash&&!r.edited)check.push('細い側が N、O や末端の基にある破線くさびは、炭素から奥へ向かう結合として読みました。立体配置を確認してください。');
  if(r.plainN)check.push('元の画像で結合が4本ある N に＋が書かれていません。表示は元の画像のままで、SMILES と MOL では N⁺ です。');
  if(r.clash)about.push('橋かけ環のくさびと破線の向きが互いに合わず、このままの立体配置では組み立てられません。元の図の向きを確認してください。');
