@@ -1470,7 +1470,8 @@ function partColours(t){
       for(const j of near)strong[j]=weak[j]=dark[j]=0;any=true}}
   if(any){t.S=components(strong,W,H);letterSizes(t)}}
 // The places of a structure named a, b, c ... (the assignment of a spectrum): small letters clear of the lines, eight or more different ones that
-// fill most of their part of the alphabet. They are taken out of the ink, also the one that touches the H it names
+// fill most of their part of the alphabet. They are taken out of the ink, also the one that touches the H it names; a sign or a figure of their size stays, a thin
+// letter that is not clear (l, v) goes with them
 function letterSeries(t){
   if(typeof letterNet!=='function')return;
   const {dark,weak,strong,W,H,cap}=t,C=components(weak,W,H),B=C.stats,all=B.map((s,k)=>k).filter(k=>k&&B[k].h>.3*cap&&Math.max(B[k].w,B[k].h)<1.8*cap),low=new Map(),glued=[];
@@ -1480,7 +1481,7 @@ function letterSeries(t){
       // (a letter of a group has its neighbours beside it: only the H that is named may stand on its left)
       const by=all.filter(q=>q!==k&&Math.min(B[q].x+B[q].w-s.x,s.x+s.w-B[q].x)>-.3*cap&&Math.min(B[q].y+B[q].h-s.y,s.y+s.h-B[q].y)>.4*Math.min(s.h,B[q].h));
       if(by.length>1||by.some(q=>B[q].x>s.x||B[q].h<.92*cap||letterNet(pieceOf(C,q,B[q],W),B[q].w,B[q].h)[0]!=='H'))continue;
-      const m=pieceOf(C,k,s,W);low.set(k,name(m,s.w,s.h))}
+      const m=pieceOf(C,k,s,W),c=name(m,s.w,s.h),[r,p]=c?[]:letterNet(m,s.w,s.h);if(c||p<=.5&&/^[a-zI\/|]$/.test(r))low.set(k,c)}
     else if(s.h>.95*cap&&s.h<1.25*cap&&s.w>1.15*cap){const m=pieceOf(C,k,s,W);let best=null;
       for(let x=Math.round(.7*cap);x<s.w-.3*cap;x++){let n=0;for(let y=0;y<s.h;y++)n+=m[y*s.w+x];if(!best||n<best[1])best=[x,n]}
       if(!best||best[1]>.3*cap)continue;const part=(a,b)=>{const q=new Uint8Array((b-a)*s.h);for(let y=0;y<s.h;y++)for(let x=a;x<b;x++)q[y*(b-a)+x-a]=m[y*s.w+x];const z=components(q,b-a,s.h),c=z.stats.map((v,i)=>i).filter(i=>i).sort((i,j)=>z.stats[j].area-z.stats[i].area)[0];return c?letterNet(pieceOf(z,c,z.stats[c],b-a),z.stats[c].w,z.stats[c].h):['',0]};
