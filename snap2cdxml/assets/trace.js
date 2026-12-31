@@ -4450,7 +4450,8 @@ function elementSymbols(t){
   // (praseodymium and holmium look like a propyl and an OH group: those are left as they were read)
   // (nor is any end of a bond needed at the end of a dashed line to the middle of a ring; Ae, any alkaline earth metal, is carried through as Db)
   const oval=l=>l.boxes.length===2&&(t.ovals||[]).some(o=>o.end&&l.boxes.some(b=>toBox(b,o.end)<1.2*cap));
-  let labels=t.labels.map(l=>{if(l.text==='Lr'||l.text.length!==l.boxes.length||l.boxes.length>2||l.boxes[0].h<.7*cap||ends(l.boxes)<3&&!oval(l))return /^(Co|Os)$/.test(l.text)&&l.boxes.length===2?{...l,text:l.text.toUpperCase()}:l;const one=l.boxes.length===1;if(one&&!/^[uUvVwWkK]$/.test(l.text))return l;
+  // (two letters that no three lines reach are no metal: Co a CO, Os an OS, and Mo at the end of one line a blurred Me)
+  let labels=t.labels.map(l=>{if(l.text==='Lr'||l.text.length!==l.boxes.length||l.boxes.length>2||l.boxes[0].h<.7*cap||ends(l.boxes)<3&&!oval(l))return l.boxes.length!==2?l:/^(Co|Os)$/.test(l.text)?{...l,text:l.text.toUpperCase()}:l.text==='Mo'&&ends(l.boxes)===1?{...l,text:'Me'}:l;const one=l.boxes.length===1;if(one&&!/^[uUvVwWkK]$/.test(l.text))return l;
     const el=pick(l,one,oval(l));
     // (nor a CH a Cd or an NH an Nb, when its H is as wide as the letter before it or another H of the drawing: a d or b is narrower)
     if((l.text==='CH'&&el==='Cd'||l.text==='NH'&&el==='Nb')&&(l.boxes[1].w>.92*l.boxes[0].w||t.labels.some(o=>o!==l&&o.text.length===o.boxes.length&&[...o.text].some((c,k)=>c==='H'&&Math.abs(o.boxes[k].w-l.boxes[1].w)<.08*l.boxes[1].w))))return l;
