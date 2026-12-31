@@ -28,6 +28,7 @@ const TEXT_EN={
  '横向きの図なので、90° 回して読み取りました。':'The picture lies on its side; it was turned by 90° and read.',
  '色付きの線を除いて読み取りました。元の画像と見比べてください。':'Coloured lines were left out of the reading. Please compare the result with the original.',
  '色付きの矢印を除いて読み取りました。':'Coloured arrows were left out of the reading.',
+ '画像の端で切れている隣の構造は、結果に含めていません。':'A neighbouring structure cut off by the edge of the picture is not in the result.',
  '矢印などの印を除いて読み取りました。':'Arrows or other marks were left out of the reading.',
  '元の画像の丸印の所を読み取れず、構造を組み立てられませんでした。':'The place in the ring on the original could not be read, so no structure was built.',
  '構造式を1つだけ、大きく表示して切り抜き直してください。':'Zoom in and crop a single structure again.',

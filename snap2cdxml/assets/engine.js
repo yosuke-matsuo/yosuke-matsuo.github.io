@@ -1032,7 +1032,8 @@ function toXML(block,info,methyl=false,groups=[],plain=[],bold=[],persp=[],labs=
       return;
     }
     // a generic group (R1, X, PG): its text as drawn, on the side away from its bond
-    if(a.generic===ATTACH){xml+='<n id="'+id+'" p="'+pos(a)+'" NodeType="ExternalConnectionPoint" ExternalConnectionType="Wavy" ExternalConnectionNum="'+outNo(i)+'"/>\n';return}
+    // (at the end of a wavy bond the wave itself says that the rest is left out: ChemDraw would draw a numbered diamond or a second wave at a connection point there)
+    if(a.generic===ATTACH){xml+='<n id="'+id+'" p="'+pos(a)+'" '+(wavy.some(q=>q.includes(i))?'NodeType="Unspecified" IgnoreWarnings="yes"':'NodeType="ExternalConnectionPoint" ExternalConnectionType="Wavy" ExternalConnectionNum="'+outNo(i)+'"')+'/>\n';return}
     // (a ball: the bead of a solid support, in its colour)
     // (one on two bonds or more, a place in a ring that is left open: the mark as text)
     if(a.generic?.[0]==='\u25cf'&&a.nei.length>1){xml+='<n id="'+id+'" p="'+pos(a)+'" color="'+colourNo(a.generic.slice(1))+'" NodeType="GenericNickname" GenericNickname="\u25cf"><t p="'+pos(a)+'" LabelJustification="Center" LabelAlignment="Center" Justification="Center"><s font="3" size="14" face="1" color="'+colourNo(a.generic.slice(1))+'">\u25cf</s></t></n>\n';return}
@@ -1045,7 +1046,7 @@ function toXML(block,info,methyl=false,groups=[],plain=[],bold=[],persp=[],labs=
       const gs=/^R\d+$/.test(a.generic)&&a.nei.length===1&&overlaps(i,boxOf(a,a.generic,left,10),0)&&!overlaps(i,boxOf(a,a.generic,left,8),2)?8:10;
       // (HY and YH: the hetero atom is next to the bond)
       const xh=/^(?:H([XY])|([XY])H)$/.exec(a.generic);if(xh&&a.nei.length===1)a.generic=left?'H'+(xh[1]||xh[2]):(xh[1]||xh[2])+'H';
-      xml+='<n id="'+id+'" p="'+pos(a)+'" NodeType="GenericNickname" GenericNickname="'+plainDigits(a.generic)+'"'+(a.chg?' Charge="'+a.chg+'"':'')+' LabelDisplay="'+(left?'Right':'Left')+'"><t Justification="'+(left?'Right':'Left')+'" LabelJustification="'+(left?'Right':'Left')+'">'+labelRuns(a.generic,gs,raised)+(a.chg&&!overall?'<s font="3" size="'+gs+'" face="64">'+(Math.abs(a.chg)>1?Math.abs(a.chg):'')+(a.chg>0?'+':'-')+'</s>':'')+'</t></n>\n';return}
+      xml+='<n id="'+id+'" p="'+pos(a)+'" NodeType="GenericNickname"'+(/^R\d*$/.test(a.generic)?'':' IgnoreWarnings="yes"')+' GenericNickname="'+plainDigits(a.generic)+'"'+(a.chg?' Charge="'+a.chg+'"':'')+' LabelDisplay="'+(left?'Right':'Left')+'"><t Justification="'+(left?'Right':'Left')+'" LabelJustification="'+(left?'Right':'Left')+'">'+labelRuns(a.generic,gs,raised)+(a.chg&&!overall?'<s font="3" size="'+gs+'" face="64">'+(Math.abs(a.chg)>1?Math.abs(a.chg):'')+(a.chg>0?'+':'-')+'</s>':'')+'</t></n>\n';return}
     // a group at no fixed place of a ring: its line ends at a point that stands for any of the atoms listed
     // (or for the middle of a double bond or a ring, bonded as a whole)
     if(a.sym==='Md'||a.sym==='No'){xml+='<n id="'+id+'" p="'+pos(a)+'" NodeType="'+(a.sym==='Md'?'Variable':'Multi')+'Attachment" Attachments="'+openAtoms(info,lines.slice(4,4+na).map(s=>[+s.slice(0,10),+s.slice(10,20)]),i).map(j=>10+j).join(' ')+'"/>\n';return}
@@ -1169,15 +1170,16 @@ function toXML(block,info,methyl=false,groups=[],plain=[],bold=[],persp=[],labs=
   // A repeat bracket around one chain atom: two round brackets across its bonds and the group they enclose
   // (a number is a repeat count, a letter an SRU label; ChemDraw writes the label at the closing bracket)
   // (ChemDraw gives a charge sign to the atom nearest to its middle, whatever object it names: where another atom is nearer, the sign goes to the
-  // place next to it from which its own atom is the nearest, clear of the letters and of the bonds)
+  // place next to it from which its own atom is the nearest, clear of the letters, of the bonds and of the other signs)
   const settled=(i,[x,y],ring)=>{const O=atoms.map((a,k)=>hidden.has(k)?null:P(a)),[u,v]=O[i]||P(atoms[i]),r=ring?3.6:2.4,gap=(p,q,X,Y)=>{const dx=q[0]-p[0],dy=q[1]-p[1],s=Math.max(0,Math.min(1,((X-p[0])*dx+(Y-p[1])*dy)/(dx*dx+dy*dy||1)));return Math.hypot(X-p[0]-dx*s,Y-p[1]-dy*s)},
       own=(X,Y,m)=>{const d=Math.hypot(X-u,Y-v);return O.every((p,k)=>!p||k===i||Math.hypot(X-p[0],Y-p[1])>d+m)},
       // (the letters of the atom itself without the sign, which is no longer written there)
       boxes=cores.map((b,k)=>b&&k===i&&b[2]-b[0]>8.5?[b[0],b[1],b[2]-width('+',10),b[3]]:b),
-      free=(X,Y)=>boxes.every(b=>!b||Math.hypot(Math.max(b[0]-X,0,X-b[2]),Math.max(b[1]-Y,0,Y-b[3]))>r)&&shown.every(b=>gap(P(atoms[b.a-1]),P(atoms[b.b-1]),X,Y)>r+(b.o>1?1.6:.4));
+      others=signs.filter(s=>s[0]!==i),apart=(X,Y)=>others.every(s=>Math.hypot(X-s[1][0],Y-s[1][1])>r+(s[3]?3.6:2.4)),
+      free=(X,Y)=>apart(X,Y)&&boxes.every(b=>!b||Math.hypot(Math.max(b[0]-X,0,X-b[2]),Math.max(b[1]-Y,0,Y-b[3]))>r)&&shown.every(b=>gap(P(atoms[b.a-1]),P(atoms[b.b-1]),X,Y)>r+(b.o>1?1.6:.4));
     if(own(x,y,.3))return [x,y];
     const d0=Math.hypot(x-u,y-v),w0=Math.atan2(y-v,x-u);let best=null;
-    for(const strict of [true,false]){for(let k=-36;k<=36;k++)for(let d=5;d<=Math.max(d0,11);d+=.4){const w=w0+k*Math.PI/36,X=u+d*Math.cos(w),Y=v+d*Math.sin(w),cost=Math.hypot(X-x,Y-y);if((!best||cost<best.cost)&&own(X,Y,.8)&&(strict?free(X,Y):!boxes.some(b=>b&&X>b[0]-r&&X<b[2]+r&&Y>b[1]-r&&Y<b[3]+r)))best={cost,at:[X,Y]}}if(best)break}
+    for(const strict of [true,false]){for(let k=-36;k<=36;k++)for(let d=5;d<=Math.max(d0,11);d+=.4){const w=w0+k*Math.PI/36,X=u+d*Math.cos(w),Y=v+d*Math.sin(w),cost=Math.hypot(X-x,Y-y);if((!best||cost<best.cost)&&own(X,Y,.8)&&(strict?free(X,Y):apart(X,Y)&&!boxes.some(b=>b&&X>b[0]-r&&X<b[2]+r&&Y>b[1]-r&&Y<b[3]+r)))best={cost,at:[X,Y]}}if(best)break}
     return best?.at||[x,y]};
   for(const s of signs)s[1]=settled(s[0],s[1],s[3]);
   // (ChemDraw draws a sign as large as this box is long: the ring by its diameter, a sign without one about half as wide)
@@ -1190,14 +1192,24 @@ function toXML(block,info,methyl=false,groups=[],plain=[],bold=[],persp=[],labs=
       const m=(xx+yy)/2,h=Math.hypot((xx-yy)/2,xy),g=.5*Math.atan2(2*xy,xx-yy),A=.62*Math.sqrt(2*(m+h)),B=.62*Math.sqrt(2*Math.max(0,m-h)),f=v=>v.toFixed(3),ux=Math.cos(g),uy=Math.sin(g),round=B>.985*A;
       extra+='<graphic id="'+(400000+seen.size)+'" BoundingBox="'+[cx+A*ux,cy+A*uy,cx,cy].map(f).join(' ')+'" GraphicType="Oval"'+(round?' OvalType="Circle"':'')+' Center3D="'+f(cx)+' '+f(cy)+' 0" MajorAxisEnd3D="'+f(cx+A*ux)+' '+f(cy+A*uy)+' 0" MinorAxisEnd3D="'+f(cx-B*uy)+' '+f(cy+B*ux)+' 0"/>\n'};
     for(const v of near.keys())walk([v])}
+  // (a bracket opens to the side that its line, from the first point to the second, has on its right hand: the two points are set so that this is the atom inside)
+  const opened=(b,[x,y])=>(b[1]-b[3])*(x-(b[0]+b[2])/2)+(b[2]-b[0])*(y-(b[1]+b[3])/2)<0?[b[2],b[3],b[0],b[1]]:b;
+  // (the two brackets of a pair are level, unless they are drawn at clearly different heights)
+  const level=([p,q])=>{if([p,q].some(b=>Math.abs(b[0]-b[2])>.01))return;const at=b=>[Math.min(b[1],b[3]),Math.max(b[1],b[3])],[u,v]=[at(p),at(q)];if(u.some((y,k)=>Math.abs(y-v[k])>4))return;
+    for(const b of [p,q]){const up=b[1]>b[3];[b[up?3:1],b[up?1:3]]=u.map((y,k)=>(y+v[k])/2)}};
+  // (the number of a bracket is a text of its own: ChemDraw shows none for a bracket that comes with a count only.
+  // It stands behind the foot of the last bracket, below a bond that runs past there)
+  const footed=(id,text,boxes)=>{if(!text)return;const [x1,y1,x2,y2]=boxes.reduce((p,q)=>q[0]+q[2]>p[0]+p[2]?q:p),x=(y1>y2?x1:x2)+2.5,w=5*String(text).length;let y=Math.max(y1,y2)+3.5;
+    const hit=()=>bonds.some(({a,b})=>{const [ax,ay]=P(atoms[a-1]),[bx,by]=P(atoms[b-1]);for(let k=0;k<=24;k++){const u=ax+(bx-ax)*k/24,v=ay+(by-ay)*k/24;if(u>x-1&&u<x+w+1&&v>y-6.6&&v<y+1)return true}return false});
+    for(let k=0;k<18&&hit();k++)y+=.5;
+    extra+='<t id="'+id+'" p="'+x.toFixed(3)+' '+y.toFixed(3)+'" Justification="Left"><s font="3" size="7.5">'+text+'</s></t>\n'};
   bracketList(bracket).forEach((bk,no)=>{const ins=bracketAtoms(bk).filter(i=>!hidden.has(i)),ties=bracketTies(bk,bonds.map(({a,b})=>[a-1,b-1]));
     // (a pair round a ligand: each where it stands in the drawing, with all the bonds it crosses)
     if(bk.frame){const id=6001+20*no,at=bk.frame.map(s=>{const [ax,ay]=P(atoms[s.inner]),[bx,by]=s.outer===undefined?[ax+s.side*14.4,ay]:P(atoms[s.outer]),f=s.f??1,x=ax+(bx-ax)*f,y=ay+(by-ay)*f;return [x,y-s.up*14.4,x,y+s.down*14.4]}),mid=(at[0][0]+at[1][0])/2;
-      // (the two are level, as drawn)
-      for(const k of [1,3])at[0][k]=at[1][k]=(at[0][k]+at[1][k])/2;
-      at.forEach((b,j)=>{extra+='<graphic id="'+(id+j)+'" BoundingBox="'+b.map(v=>v.toFixed(3)).join(' ')+'" GraphicType="Bracket" BracketType="Square"/>\n'});let c=id+5;
+      level(at);
+      at.forEach((b,j)=>{extra+='<graphic id="'+(id+j)+'" BoundingBox="'+opened(b,[mid,(b[1]+b[3])/2]).map(v=>v.toFixed(3)).join(' ')+'" GraphicType="Bracket" BracketType="Square"/>\n'});let c=id+5;
       extra+='<bracketedgroup id="'+(id+2)+'" BracketedObjectIDs="'+ins.map(i=>10+i).join(' ')+'" '+(bk.numeric?'BracketUsage="MultipleGroup" RepeatCount="'+bk.label+'"':'BracketUsage="SRU" RepeatPattern="HeadToTail" SRULabel="'+bk.label+'"')+'>'+at.map((b,j)=>'<bracketattachment id="'+(id+3+j)+'" GraphicID="'+(id+j)+'">'+
-        ties.filter(([,p,q])=>(P(atoms[p])[0]+P(atoms[q])[0])/2<mid===!j).map(([i,p])=>'<crossingbond id="'+(c++)+'" BondID="'+(10+na+i)+'" InnerAtomID="'+(10+p)+'"/>').join('')+'</bracketattachment>').join('')+'</bracketedgroup>\n';return}
+        ties.filter(([,p,q])=>(P(atoms[p])[0]+P(atoms[q])[0])/2<mid===!j).map(([i,p])=>'<crossingbond id="'+(c++)+'" BondID="'+(10+na+i)+'" InnerAtomID="'+(10+p)+'"/>').join('')+'</bracketattachment>').join('')+'</bracketedgroup>\n';footed(id+19,bk.label,at);return}
     if(ties.length!==2||ties.some(([,p,q])=>hidden.has(p)||hidden.has(q)))return;const att=[],id=6001+20*no;
     for(const [i,k,o] of ties){const [ax,ay]=P(atoms[k]),[bx,by]=P(atoms[o]),l=Math.hypot(bx-ax,by-ay)||1,D=bk.ties?.find(t=>t.inner===k&&t.outer===o);let mx=(ax+bx)/2,box;
       if(D){let x=ax+(bx-ax)*D.f+(D.side||0)*14.4;const y=ay+(by-ay)*D.f;
@@ -1209,11 +1221,11 @@ function toXML(block,info,methyl=false,groups=[],plain=[],bold=[],persp=[],labs=
         my=up&&ins.length===1?ay:(ay+by)/2,h=Math.max(bk.size?bk.size*14.4/2:8.6,up?1.2*Math.abs(by-ay)/2:0);
       // (upright across a bond within 60 degrees of horizontal, as brackets are usually drawn; across the bond otherwise)
       box=up?[mx,my-h,mx,my+h]:[mx+(by-ay)/l*h,my-(bx-ax)/l*h,mx-(by-ay)/l*h,my+(bx-ax)/l*h]}
-      att.push({i,k,mx,box:box.map(v=>v.toFixed(3)).join(' ')})}
-    att.sort((p,q)=>p.mx-q.mx);
-    att.forEach((t,j)=>{extra+='<graphic id="'+(id+j)+'" BoundingBox="'+t.box+'" GraphicType="Bracket" BracketType="'+(bk.square?'Square':'Round')+'"/>\n'});
+      att.push({i,k,mx,box:opened(box,[ax,ay])})}
+    att.sort((p,q)=>p.mx-q.mx);level(att.map(t=>t.box));
+    att.forEach((t,j)=>{extra+='<graphic id="'+(id+j)+'" BoundingBox="'+t.box.map(v=>v.toFixed(3)).join(' ')+'" GraphicType="Bracket" BracketType="'+(bk.square?'Square':'Round')+'"/>\n'});
     extra+='<bracketedgroup id="'+(id+2)+'" BracketedObjectIDs="'+ins.map(i=>10+i).join(' ')+'" '+(bk.numeric?'BracketUsage="MultipleGroup" RepeatCount="'+bk.label+'"':bk.label?'BracketUsage="SRU" RepeatPattern="HeadToTail" SRULabel="'+bk.label+'"':'BracketUsage="Unspecified"')+'>'+
-      att.map((t,j)=>'<bracketattachment id="'+(id+3+2*j)+'" GraphicID="'+(id+j)+'"><crossingbond id="'+(id+4+2*j)+'" BondID="'+(10+na+t.i)+'" InnerAtomID="'+(10+t.k)+'"/></bracketattachment>').join('')+'</bracketedgroup>\n'});
+      att.map((t,j)=>'<bracketattachment id="'+(id+3+2*j)+'" GraphicID="'+(id+j)+'"><crossingbond id="'+(id+4+2*j)+'" BondID="'+(10+na+t.i)+'" InnerAtomID="'+(10+t.k)+'"/></bracketattachment>').join('')+'</bracketedgroup>\n';footed(id+19,bk.label,att.map(t=>t.box))});
   // the arcs between two atoms: curves on the page, in pieces of at most 60 degrees (handle, point, handle for every point)
   arcs.forEach(([i,j,sweep,tail],no)=>{const [ax,ay]=P(atoms[i]),[bx,by]=P(atoms[j]);
     // (a hydrogen bond: a dashed line that ends beside the letters)
@@ -1238,7 +1250,7 @@ function toXML(block,info,methyl=false,groups=[],plain=[],bold=[],persp=[],labs=
   // the star written beside a stereocentre
   // the oxidation state of a metal in Roman figures, raised beside its symbol
   atoms.forEach((a,i)=>{const d=drawnOf(a);if(!d?.aside||hidden.has(i)||asideIn(a,i))return;const [u,v]=P(a);extra+='<t id="'+(510000+i)+'" p="'+(u+d.asideAt[0]*14.4-1.05*d.aside.length).toFixed(3)+' '+(v+d.asideAt[1]*14.4+1.5).toFixed(3)+'"><s font="3" size="7.5">'+d.aside+'</s></t>\n'});
-  atoms.forEach((a,i)=>{const ball=a.generic?.[0]==='\u25cf'&&a.nei.length>1;if(!ball&&!drawnOf(a)?.spot||hidden.has(i))return;const [u,v]=P(a),c=ball?a.generic.slice(1):drawnOf(a).spot,r=ball?4.4:c===true?1.9:2.6,f=v=>v.toFixed(3);extra+='<graphic id="'+(510000+i)+'"'+(c===true?'':' color="'+colourNo(c)+'"')+' BoundingBox="'+[u+r,v,u,v].map(f).join(' ')+'" GraphicType="Oval" OvalType="Circle Filled" Center3D="'+f(u)+' '+f(v)+' 0" MajorAxisEnd3D="'+f(u+r)+' '+f(v)+' 0" MinorAxisEnd3D="'+f(u)+' '+f(v+r)+' 0"/>\n'});
+  atoms.forEach((a,i)=>{const ball=a.generic?.[0]==='\u25cf'&&a.nei.length>1;if(!ball&&!drawnOf(a)?.spot||hidden.has(i))return;const [u,v]=P(a),c=ball?a.generic.slice(1):true,r=ball?4.4:1.9,f=v=>v.toFixed(3);extra+='<graphic id="'+(510000+i)+'"'+(c===true?'':' color="'+colourNo(c)+'"')+' BoundingBox="'+[u+r,v,u,v].map(f).join(' ')+'" GraphicType="Oval" OvalType="Circle Filled" Center3D="'+f(u)+' '+f(v)+' 0" MajorAxisEnd3D="'+f(u+r)+' '+f(v)+' 0" MinorAxisEnd3D="'+f(u)+' '+f(v+r)+' 0"/>\n'});
   atoms.forEach((a,i)=>{const at=drawnOf(a)?.starAt;if(!at||hidden.has(i))return;const [u,v]=P(a);extra+='<t id="'+(500000+i)+'" p="'+(u+at[0]*14.4-1.95).toFixed(3)+' '+(v+at[1]*14.4+5.1).toFixed(3)+'"><s font="3" size="10">*</s></t>\n'});
   if(giving.size)xml=xml.replace(/<n id="(\d+)" (?=[^>]*(?:Element="(?:5|6|7|8|15|16|17|34|35|52|53)"|NodeType="Fragment"))/g,(q,id)=>giving.has(+id)?q+'IgnoreWarnings="yes" ':q);
   // the thick front edge of a ring (bold bonds, and wedges that meet one with their wide end) is perspective, not a stereo centre: no red marks on it in ChemDraw
