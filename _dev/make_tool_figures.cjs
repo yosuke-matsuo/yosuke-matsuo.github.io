@@ -79,7 +79,7 @@ async function coord(b) {
   }, 'data:image/png;base64,' + shot.toString('base64'));
   await m.close();
   const text = lines.slice(0, 7).map((l, i) => i === 2 || i === 4 ? `<span class="hl">${l}</span>` : l).join('\n');
-  return lang => [`<p class="head">${lang === 'ja' ? 'PDFからコピーした座標' : 'Copied from a PDF'}</p><pre class="copied">${text}\n…</pre>`, `<img class="res" src="${crop}">` + tags('XYZ', 'MOL', 'PDB')];
+  return () => [`<p class="head">Supporting Information (PDF)</p><pre class="copied">${text}\n…</pre>`, `<img class="res" src="${crop}">` + tags('XYZ', 'MOL', 'PDB')];
 }
 // HRMS Calc: chloramphenicol, [M - H]-, and its isotope pattern, calculated by core.js
 async function hrms() {
