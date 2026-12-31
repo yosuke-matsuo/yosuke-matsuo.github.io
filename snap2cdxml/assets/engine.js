@@ -103,13 +103,15 @@ function bracketDigit(t,s){
       const d=ctx.getImageData(0,0,160,160).data,m=new Uint8Array(160*160);for(let i=0;i<m.length;i++)m[i]=d[i*4]>128?1:0;
       const v=letterVector(m,160,160);if(v)bracketDigits.push({ch,...v})}}
   const m=new Uint8Array(s.w*s.h);for(let y=0;y<s.h;y++)for(let x=0;x<s.w;x++){const i=(s.y+y)*W+s.x+x;m[y*s.w+x]=s.number?+(t.dark[i]>110):(s.lab?t.weak:t.mask0)[i]}
-  const q=letterVector(m,s.w,s.h);if(!q)return null;let best=[null,0];
+  const q=letterVector(m,s.w,s.h);let best=[null,0];
   // 1 is the one narrow digit (its foot differs between fonts)
-  if(q.asp<.54)return '1';
-  for(const d of bracketDigits){if(Math.abs(Math.log((q.asp+1e-3)/(d.asp+1e-3)))>.45)continue;let inter=0,uni=0;for(let i=0;i<q.v.length;i++){inter+=Math.min(q.v[i],d.v[i]);uni+=Math.max(q.v[i],d.v[i])}
+  if(q&&q.asp<.54)return '1';
+  if(q)for(const d of bracketDigits){if(Math.abs(Math.log((q.asp+1e-3)/(d.asp+1e-3)))>.45)continue;let inter=0,uni=0;for(let i=0;i<q.v.length;i++){inter+=Math.min(q.v[i],d.v[i]);uni+=Math.max(q.v[i],d.v[i])}
     const sc=inter/(uni+1e-6);if(sc>best[1])best=[d.ch,sc]}
   // (a 1 with a foot is wider: a clear one only)
-  return best[1]>=(best[0]==='1'?.62:.5)?best[0]:null}
+  if(best[1]>=(best[0]==='1'?.62:.5))return best[0];
+  // (a small one whose bends have run together, or that is out of this ink: as its grey tones stand against each figure, one of them clearly the best)
+  if(typeof scoreOf!=='function'||s.lab)return null;const [a,b]=Object.entries(scoreOf(t,s,'023456789')).sort((x,y)=>y[1]-x[1]);return a&&a[1]>=.7&&a[1]-(b?.[1]||0)>=.12?a[0]:null}
 // rows of digit-sized marks, read from left to right: {row, text}
 // (a digit may have been read as a letter: 3 as S, or been taken for an atom number and out of the ink)
 function bracketRows(t){
@@ -284,12 +286,15 @@ function readBrackets(t){
       const o=parens.filter(fits).sort((p,q)=>x(p)-x(q))[0];if(o&&onChain(t,o)&&!parens.some(p=>p!==o&&p.close===a.close&&!p.lone&&x(o)>Math.abs(p.C.x-o.C.x)&&(a.close?bracketPair(o,p,cap):bracketPair(p,o,cap))))parens.push(a)}
     // (a pair round a ligand or a unit, with its number: the one crosses several bonds, or the other none)
     for(const p of bracketFrames(t,parens))if(!parens.includes(p))parens.push(p);
+    // (one square bracket alone, without a count, both its feet clear: its partner was cut away. The chain that it crosses stays)
+    if(parens.length===1&&parens[0].shape==='square'&&(({P,C,Q,d,close})=>[P,Q].every(e=>(close?C.x-e.x:e.x-C.x)>.08*d))(parens[0])&&!parens[0].cross&&onChain(t,parens[0])&&!t.labels.some(l=>/^([1-9]\d*|[a-z])$/.test(l.text)&&bracketCount(l.boxes,parens[0],cap))&&!bracketRows(t).some(r=>bracketCount(r.row,parens[0],cap))){const x=bracketErase(t,parens,[]);return x?{...x,arrows:true}:t}
     if(parens.length<2)return t;
     const used=new Set(),brk=[],marks=parens.filter(p=>p.lab).map(p=>({...p.lab.boxes[0],lab:p.lab})),rows=bracketRows(marks.length?{...t,labels:t.labels.filter(l=>!marks.some(m=>m.lab===l))}:t);
     for(const a of parens.filter(p=>!p.close).sort((p,q)=>q.C.x-p.C.x)){
       // (no drawing opens with [ and closes with ): one of the two square, both are)
       const all=parens.filter(p=>p.close&&!used.has(p)&&bracketPair(a,p,cap)).sort((p,q)=>p.C.x-q.C.x),b=all.find(p=>p.shape===a.shape)||all[0];if(!b)continue;
-      let label='';const hit=rows.filter(r=>bracketCount(r.row,b,cap)&&/^([1-9]\d*|[nmx])$/.test(r.text)),word=t.labels.filter(l=>/^[nmxyzkpq]$/.test(l.text)&&bracketCount(l.boxes,b,cap));
+      let label='',hit=rows.filter(r=>bracketCount(r.row,b,cap)&&/^([1-9]\d*|[nmx])$/.test(r.text));if(hit.length>1){const own=hit.filter(r=>!r.row.some(q=>/^[A-Z]/.test(q.lab?.text||'')));if(own.length)hit=own}
+      const word=t.labels.filter(l=>/^[nmxyzkpq]$/.test(l.text)&&bracketCount(l.boxes,b,cap));
       if(word.length===1){label=word[0].text;marks.push(...word[0].boxes.map(q=>({...q,lab:word[0]})))}else if(hit.length===1&&hit[0].text!=='11'){label=hit[0].text;marks.push(...hit[0].row)}
       // (an n in thin print: only its two stems are in the dark ink; the fainter ink joins them into one mark that reads as an n)
       else{const F=components(t.weak,t.W,t.H),n=[];F.stats.forEach((s,k)=>{if(!k||!s||s.h<.35*cap||s.h>1.05*cap||s.w<.3*cap||s.w>.9*cap||!bracketCount([s],b,cap))return;const m=new Uint8Array(s.w*s.h);for(let y=0;y<s.h;y++)for(let x=0;x<s.w;x++)m[y*s.w+x]=F.lab[(s.y+y)*t.W+s.x+x]===k?1:0;
@@ -427,7 +432,7 @@ function drawnSigns(t){
   const arm=(cx,cy,dx,r)=>{let n=0,k=0;for(let d=-r;d<=r;d++){k++;if(ink(cx+dx*d,cy+(1-dx)*d))n++}return n/k};
   // (a minus beside the electrons drawn about an atom, read with them)
   // (nor a sign read with its letter, O- and N+)
-  const found=t.labels.flatMap(l=>[l.dotSign&&[l.dotSign,-1],l.sign&&[l.sign.box,l.sign.s],l.plus&&[l.plus,1]].filter(Boolean)).map(([b,s])=>({x:b.x+b.w/2,y:b.y+b.h/2,s})).filter((p,i,all)=>!all.slice(0,i).some(q=>q.s===p.s&&Math.hypot(q.x-p.x,q.y-p.y)<.3*cap)),far=(x,y)=>found.every(s=>Math.hypot(s.x-x,s.y-y)>.6*cap);
+  const found=t.labels.flatMap(l=>[l.dotSign&&[l.dotSign,-1],l.sign&&[l.sign.box,l.sign.s,l.sign.n],l.plus&&[l.plus,1]].filter(Boolean)).map(([b,s,n=1])=>({x:b.x+b.w/2,y:b.y+b.h/2,s,n})).filter((p,i,all)=>!all.slice(0,i).some(q=>q.s===p.s&&Math.hypot(q.x-p.x,q.y-p.y)<.3*cap)),far=(x,y)=>found.every(s=>Math.hypot(s.x-x,s.y-y)>.6*cap);
   const boxes=[...t.labels.filter(l=>l.boxes.length===1&&/^[OoQ0D]$/.test(l.text)).map(l=>l.boxes[0]),...t.blobs.map(b=>b.box).filter(Boolean)];
   // a ring with a sign inside: ink at the middle of each side, none in the corners, and + or - through the centre
   for(const b of boxes){
@@ -482,7 +487,8 @@ function drawnSigns(t){
   const alone=found.some(s=>s.s>0)?t.labels.filter(l=>l.text==='H'&&l.boxes?.length===1&&!t.labels.some(o=>o!==l&&o.boxes?.some(b=>boxToBox(b,l.boxes[0])<.6*cap))&&!(t.graph?.nodes||[]).some((p,v)=>t.graph.adj[v].size&&(p.lab===l||p.kind==='pt'&&toBox(l.boxes[0],p)<.2*cap))):[];
   if(alone.length)found.splice(0,found.length,...found.filter(s=>!(s.s>0&&alone.some(l=>(b=>s.x>b.x+b.w&&s.x-b.x-b.w<.9*cap&&s.y<b.y+.45*b.h&&s.y>b.y-.5*cap)(l.boxes[0])))));
   if(found.some(s=>!s.s))return null;
-  return {plus:found.filter(s=>s.s>0).length,minus:found.filter(s=>s.s<0).length,found};
+  // (n: how many charges a sign stands for, the two of 2-)
+  const count=k=>found.filter(q=>q.s*k>0).reduce((a,q)=>a+(q.n||1),0);return {plus:count(1),minus:count(-1),found};
 }
 // centres of complexes whose charge is written once for the whole ion
 // (calcium, or any alkaline earth metal: open shells counted there by the toolkit are no radicals)
@@ -750,7 +756,7 @@ function closeCrossings(list){
   const out=new Map(),margin=1.6,least=1.5;
   const free=({p,box},[u,v])=>{if(!box)return 0;const [x0,y0,x1,y1]=box,dx=Math.abs(u)<1e-6?1e9:((u>0?x1:x0)-p[0])/u,dy=Math.abs(v)<1e-6?1e9:((v>0?y1:y0)-p[1])/v;return Math.max(0,Math.min(dx,dy))+margin};
   list.forEach((e,n)=>{const [A,B]=e.back?[e.ends[1],e.ends[0]]:e.ends,len=Math.hypot(B.p[0]-A.p[0],B.p[1]-A.p[1]);if(!len)return;
-    const w=[(B.p[0]-A.p[0])/len,(B.p[1]-A.p[1])/len],from=Math.min(.44*len,free(A,w)),to=len-Math.min(.44*len,free(B,[-w[0],-w[1]])),over=[];
+    const w=[(B.p[0]-A.p[0])/len,(B.p[1]-A.p[1])/len],most=(A.box&&B.box?.44:.6)*len,from=Math.min(most,free(A,w)),to=len-Math.min(most,free(B,[-w[0],-w[1]])),over=[];
     for(const f of list.slice(n+1)){if([f.a,f.b].some(x=>x===e.a||x===e.b))continue;const [C,D]=f.ends.map(x=>x.p),l=Math.hypot(D[0]-C[0],D[1]-C[1])||1,z=[(D[0]-C[0])/l,(D[1]-C[1])/l],den=w[0]*z[1]-w[1]*z[0];if(Math.abs(den)<.2)continue;
       const at=([x,y])=>((x-A.p[0])*z[1]-(y-A.p[1])*z[0])/den,m=at(C),u=((C[0]-A.p[0])*w[1]-(C[1]-A.p[1])*w[0])/den;if(m<=from||m>=to||u<=0||u>=l)continue;
       const q=f.lines.map(j=>at([C[0]-z[1]*j,C[1]+z[0]*j]));over.push({f,m,lo:Math.min(...q),hi:Math.max(...q),den:Math.abs(den)})}
@@ -1022,7 +1028,7 @@ function toXML(block,info,methyl=false,groups=[],plain=[],bold=[],persp=[],labs=
       fronts.push([id,box(gs),k.atoms]);
       const two=!sign&&twoLines(a,gt);if(two){const [u,v]=P(a),way=two.up?'Above':'Below',run=x=>'<s font="3" size="'+gs+'" face="96">'+x+'</s>';
         xml+=f.replace('NodeType="Fragment"','NodeType="Fragment" LabelDisplay="'+way+'"')+'</fragment><t p="'+(u-.36*gs).toFixed(3)+' '+(v+(two.up?-.49:.36)*gs).toFixed(3)+'" LabelJustification="'+way+'" LabelAlignment="'+way+'" LineHeight="variable" LineStarts="'+((two.up?two.rest:a.sym).length+1)+' '+(gt.length+1)+'">'+run(two.up?two.rest+'\n'+a.sym:a.sym+'\n'+two.rest)+'</t></n>\n';return}
-      xml+=f.replace('NodeType="Fragment"','NodeType="Fragment" LabelDisplay="'+(right?'Right':'Left')+'"')+'</fragment><t Justification="'+(right?'Right':'Left')+'" LabelJustification="'+(right?'Right':'Left')+'">'+(near?labelRuns('N',gs)+'<s font="3" size="'+gs+'" face="64">+</s>'+labelRuns(gt.slice(1),gs,raised):lead?'<s font="3" size="'+gs+'" face="64">-</s>'+labelRuns(gt,gs,raised):labelRuns(gt+sign,gs,raised))+'</t></n>\n';
+      xml+=f.replace('NodeType="Fragment"','NodeType="Fragment" LabelDisplay="'+(right?'Right':'Left')+'"')+'</fragment><t Justification="'+(right?'Right':'Left')+'" LabelJustification="'+(right?'Right':'Left')+'">'+(near?labelRuns('N',gs)+'<s font="3" size="'+gs+'" face="64">+</s>'+labelRuns(gt.slice(1),gs,raised):lead?'<s font="3" size="'+gs+'" face="64">-</s>'+labelRuns(gt,gs,raised):sign.length>1?labelRuns(gt,gs,raised)+'<s font="3" size="'+gs+'" face="64">'+sign.length+sign[0]+'</s>':labelRuns(gt+sign,gs,raised))+'</t></n>\n';
       return;
     }
     // a generic group (R1, X, PG): its text as drawn, on the side away from its bond
@@ -1144,7 +1150,7 @@ function toXML(block,info,methyl=false,groups=[],plain=[],bold=[],persp=[],labs=
     // (the pair that an N, O or P gives to a metal: ChemDraw shows its dative bond as an arrow, so one drawn as a line is written as a
     // single bond, without the warning about the valence of the atom that gives the pair)
     const into=/^Arrow/.test(dbl[i]||''),turn=dbl[i]==='ArrowBack',e1=turn?eb:ea,e2=turn?ea:eb;
-    xml+='<b id="'+(10+na+i)+'" B="'+(9+(turn?b:a))+'" E="'+(9+(turn?a:b))+(e1?'" BeginExternalNum="'+e1:'')+(e2?'" EndExternalNum="'+e2:'')+'" Order="'+(into?'dative':o===9?1:dbl[i]==='Ring'||soft(i)?'1.5':o)+'"'+(soft(i)?' Display2="Dash" DoublePosition="'+cdxSide(dbl[i].slice(4))+'"':'')+(d&&o===1&&!plain.includes(a-1)&&!even(a,b)?' Display="'+(d===1?'WedgeBegin':'WedgedHashBegin')+'"':(o===1||o===9||dbl[i]==='Ring')&&inDepth(a,b)?' Display="'+inDepth(a,b)+'"':o===2&&/^Wedge(Begin|End)/.test(inDepth(a,b))?' Display="Bold"':bold.some(([p,q])=>p===a-1&&q===b-1||p===b-1&&q===a-1)?' Display="'+(bold.find(([p,q])=>p===a-1&&q===b-1||p===b-1&&q===a-1)[2]==='hash'?'Hash':'Bold')+'"':o===1&&wavy.some(([p,q])=>p===a-1&&q===b-1||p===b-1&&q===a-1)?' Display="Wavy"':o!==2&&dbl[i]==='Dash'?' Display="Dash"':'')+(o===2&&dbl['D'+i]?' Display="Dash" Display2="Dash"':'')+(o===2&&dbl[i]!=='Ring'&&!soft(i)&&(dbl[i]||autoDbl({a,b}))?' DoublePosition="'+cdxSide(dbl[i]||autoDbl({a,b}))+'"':'')+(nearer.get(i)||'')+'/>\n';
+    xml+='<b id="'+(10+na+i)+'" B="'+(9+(turn?b:a))+'" E="'+(9+(turn?a:b))+(e1?'" BeginExternalNum="'+e1:'')+(e2?'" EndExternalNum="'+e2:'')+'" Order="'+(into?'dative':o===9?1:dbl[i]==='Ring'||soft(i)?'1.5':o)+'"'+(soft(i)?' Display2="Dash" DoublePosition="'+cdxSide(dbl[i].slice(4))+'"':'')+(d&&o===1&&!plain.includes(a-1)&&!even(a,b)?' Display="'+(d===1?'WedgeBegin':'WedgedHashBegin')+'"':(o===1||o===9||dbl[i]==='Ring')&&inDepth(a,b)?' Display="'+inDepth(a,b)+'"':o===2&&/^Wedge(Begin|End)/.test(inDepth(a,b))?' Display="Bold"':bold.some(([p,q])=>p===a-1&&q===b-1||p===b-1&&q===a-1)?' Display="'+(bold.find(([p,q])=>p===a-1&&q===b-1||p===b-1&&q===a-1)[2]==='hash'?'Hash':'Bold')+'"':(o===1||o===2)&&wavy.some(([p,q])=>p===a-1&&q===b-1||p===b-1&&q===a-1)?' Display="Wavy"':o!==2&&dbl[i]==='Dash'?' Display="Dash"':'')+(o===2&&dbl['D'+i]?' Display="Dash" Display2="Dash"':'')+(o===2&&dbl[i]!=='Ring'&&!soft(i)&&(dbl[i]||autoDbl({a,b}))?' DoublePosition="'+cdxSide(dbl[i]||autoDbl({a,b}))+'"':'')+(nearer.get(i)||'')+'/>\n';
   });
   // the dot of a radical: on the side away from the bonds, clear of the label (a symbol tied to the atom, as ChemDraw writes it)
   // (dots read around the letters of the drawing keep their places there: lone pairs and the unpaired electron, each dot by itself;

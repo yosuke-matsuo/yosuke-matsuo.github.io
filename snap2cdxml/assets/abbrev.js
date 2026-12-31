@@ -383,10 +383,12 @@ function metalFormula(text){
     // (ring numbers of a group written more than once: each copy closes its own)
     for(let i=0;i<k;i++)out+='('+e+')';rest=rest.slice(q[0].length)}
   return out}
+// An ester bound at its O, O2CtBu (tBuCO2 on the other side of the bond)
+function acylOxy(text){const g=/^O2C(.+)$/.exec(text)?.[1],e=g&&!/^[HOC]/.test(g)&&EXPANSIONS_OWN[g];return e&&/^[Cc]/.test(e)?'OC(=O)'+e:null}
 // The lists answer for such formulas too, each worked out once. (Of four letters at least: shorter ones are names or slips)
 const EXPANSIONS_OWN=EXPANSIONS_LIST,LEARNED=new Map();
 const learn=text=>{if(typeof text!=='string'||text.length<4||text.length>24||!/^([A-Z(]|[tins]-?(Bu|Pr))[A-Za-z0-9()-]+$/.test(text))return null;if(LEARNED.has(text))return LEARNED.get(text);
-  let r=null;LEARNED.set(text,null);const f=metalFormula(text)||condensed(text);if(f)r=[text,f];else{const t=turnedFormula(text),g=t&&t!==text&&(EXPANSIONS_OWN[t]||condensed(t));if(g)r=[t,g]}
+  let r=null;LEARNED.set(text,null);const f=metalFormula(text)||condensed(text)||acylOxy(text);if(f)r=[text,f];else if(/CO2$/.test(text)&&acylOxy('O2C'+text.slice(0,-3)))r=['O2C'+text.slice(0,-3),acylOxy('O2C'+text.slice(0,-3))];else{const t=turnedFormula(text),g=t&&t!==text&&(EXPANSIONS_OWN[t]||condensed(t));if(g)r=[t,g]}
   if(r){if(r[0]!==text){REVERSED_LIST[text]=r[0];EXPANSIONS_OWN[text]=r[1]}if(EXPANSIONS_OWN[r[0]]===undefined)EXPANSIONS_OWN[r[0]]=r[1]}LEARNED.set(text,r);return r};
 const EXPANSIONS=new Proxy(EXPANSIONS_LIST,{get:(o,k)=>{if(k in o||REVERSED_LIST[k])return o[k];const r=learn(k);return r?r[1]:undefined}});
 const REVERSED=new Proxy(REVERSED_LIST,{get:(o,k)=>{if(k in o||k in EXPANSIONS_LIST)return o[k];learn(k);return o[k]}});

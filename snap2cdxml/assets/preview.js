@@ -169,7 +169,8 @@ function acsPreview(xml,highlight=[]){
   const left0=len-trim(a,u,v)-trim(b,-u,-v),near=a.rect&&b.rect&&left0<=3,left1=near?len-snug(a,u,v)-snug(b,-u,-v):0,part=near&&left1>left0?Math.min(1,(4.4-left0)/(left1-left0)):1;
   const cut=near?(c,x,y)=>trim(c,x,y)+(snug(c,x,y)-trim(c,x,y))*part:trim;
   if(a.rect&&b.rect&&!(near&&left1>1.5)&&(Math.abs(v)>Math.abs(u)?trim(a,u,v)+trim(b,-u,-v)>=len:len<8.4&&trim(a,u,v)+trim(b,-u,-v)>=len-1.5||Math.abs(v)<.35&&len-trim(a,u,v)-trim(b,-u,-v)+2*margin<1.6))continue; // (nor inside the letters of a group written along the chain, CO–NH)
-  const start=Math.min(len*.44,cut(a,u,v)),end=len-Math.min(len*.44,cut(b,-u,-v));
+  // (a short bond keeps some of its line: more of it is hidden where only one of its ends has letters)
+  const most=len*(a.rect&&b.rect?.44:.6),start=Math.min(most,cut(a,u,v)),end=len-Math.min(most,cut(b,-u,-v));
   function pt(d,j=0){return f(a.x+u*d-v*j)+','+f(a.y+v*d+u*j)}
   function line(i,j,k,l,weight=width){
     // (a double bond of two dashed lines)
@@ -231,6 +232,9 @@ function acsPreview(xml,highlight=[]){
       const t=i/num,s=start+(end-start)*t,r=(.15+bold*.52*t);
       line(s,-r,s,r,width);
     }
+  }else if(order===2&&display==='Wavy'){
+    // a double bond without E or Z: its two lines cross
+    line(start,-gap/2,end,gap/2,width);line(start,gap/2,end,-gap/2,width);
   }else if(order===2){
     // DoublePosition as ChemDraw draws it: Center, or the second line on the page to the left of the bond from B to E
     // (y down) for Right and to the right for Left
