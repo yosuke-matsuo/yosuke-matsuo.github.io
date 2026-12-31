@@ -402,7 +402,7 @@ let BRACKET=null;
 // text of an attachment point (the end of a fragment, drawn as a wavy line across the bond) in GENERIC
 const ATTACH='*';
 const genericText=l=>{const t=l.replace(/\[(\d+)\]/g,'$1');
-  return /^(R|X|Y|Z|Ar|Het|Hal|PG|P(?=\d)|FG|EWG|EDG|Nu|E|L|Xyl)((?:\d{1,2}[a-d]?)?|'{1,2})$/.test(t)||/^C(\d{1,2})H(\d{1,2})$/.test(t)&&+RegExp.$2===2*+RegExp.$1+1?t:null};
+  return /^(R|X|Y|Z|Ar|Het|Hal|PG|P(?=\d)|FG|EWG|EDG|Nu|E|L|Xyl)((?:\d{1,2}[a-d]?)?|'{1,2})$/.test(t)||/^(?:n-)?(?:C(\d{1,2})H(\d{1,2})|H(\d{1,2})C(\d{1,2}))$/.test(t)&&+(RegExp.$2||RegExp.$3)===2*+(RegExp.$1||RegExp.$4)+1?t:null};
 // a variable group (R1, X, PG), as opposed to a label kept as written because its structure is not known (C9H19, Anth, M)
 // (\u25cf with a colour: a ball at the end of a bond)
 const isVariable=t=>/^[\u25cf\u24b6-\u24cf]|^(SiR3|R3Si)$|^(R|X|Y|Z|Ar|Het|Hal|PG|P(?=\d)|FG|EWG|EDG|Nu|E|L|Xyl)((?:\d{1,2}[a-d]?)?|'{1,2})$/.test(t);

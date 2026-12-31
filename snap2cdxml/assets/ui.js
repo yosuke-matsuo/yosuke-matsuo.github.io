@@ -239,14 +239,15 @@ function washPale(a,W,H,patches){
     // (or a bright line of the marker along black bonds, narrow on both sides of them: most of its edge lies on black)
     if(r&&(wide(px,k)||r>.4&&tint(px).some(v=>v>215)&&px.length>=4*q*q))hits.push(tint(px))});if(!hits.length)return false;
   const done=new Uint8Array(W*H),R=2;
-  for(const px of patches){const m=tint(px),c=hits.find(h=>h.reduce((t,v,k)=>t+Math.abs(v-m[k]),0)<70);if(!c)continue;
-    // (the middle colour of the patch, without its soft edges)
+  for(const px of patches){
+    // (the middle colour of the patch, without its soft edges: in a small piece, the hole of an O, the mean lies far from it)
     const f=[0,1,2].map(k=>{const v=px.map(i=>a[i*4+k]).sort((x,y)=>x-y);return v[v.length>>1]});
+    if(![tint(px),f].some(m=>hits.some(h=>h.reduce((t,v,k)=>t+Math.abs(v-m[k]),0)<70)))continue;
     for(const i of px){const x=i%W,y=(i-x)/W;for(let v=-R;v<=R;v++)for(let u=-R;u<=R;u++){const X=x+u,Y=y+v,j=Y*W+X;if(X>=0&&Y>=0&&X<W&&Y<H&&!done[j])done[j]=1}}
     for(let j=0;j<W*H;j++)if(done[j]===1){done[j]=2;for(let k=0;k<3;k++)a[j*4+k]=Math.min(255,Math.round(a[j*4+k]/f[k]*255));
       // (what is left of the colour at the edges)
       const hi=Math.max(a[j*4],a[j*4+1],a[j*4+2]);if(hi>200)a[j*4]=a[j*4+1]=a[j*4+2]=hi}}
-  return true}
+  return done}
 // White letters on a filled patch of strong or dark colour (Cl on a green disc): the patch becomes paper and the letters dark.
 function whiteLetters(a,W,H){
   const big=Math.max(W,H),lab=new Int32Array(W*H),dist=(i,c)=>Math.max(...c.map((v,k)=>Math.abs(a[i*4+k]-v)));let n=0;const marks=[],found=[];
@@ -373,13 +374,13 @@ async function dropOutlines(img){
     for(const dir of [1,-1]){const at=i=>dir>0?i:n-1-i;let k=0;while(k<=q&&dark(at(k)))k++;if(!k||k>q)continue;edged=true;for(let i=0;i<k;i++)for(let j=0;j<len;j++){const p=4*(up?j*W+at(i):at(i)*W+j);a[p]=a[p+1]=a[p+2]=255}}}
   // a pale filled patch behind the structure (a highlight): pale colour over a large area is turned white; strong colours
   // (atoms, bonds) are not pale
-  const lettered=whiteLetters(a,W,H),letters=lettered?a.slice():null;let paleHit=washGrid(a,W,H)||lettered?[]:null;const wash=[];{const pale=i=>sat(i)>30&&Math.min(a[i*4],a[i*4+1],a[i*4+2])>110,lab=new Int32Array(W*H);let n=0;
+  const lettered=whiteLetters(a,W,H),letters=lettered?a.slice():null;let paleHit=washGrid(a,W,H)||lettered?[]:null;const wash=[];let washed=null;{const pale=i=>sat(i)>30&&Math.min(a[i*4],a[i*4+1],a[i*4+2])>110,lab=new Int32Array(W*H);let n=0;
     for(let s=0;s<W*H;s++){if(lab[s]||!pale(s))continue;n++;const st=[s],px=[];lab[s]=n;
       while(st.length){const i=st.pop();px.push(i);const x=i%W,y=(i-x)/W;for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const X=x+dx,Y=y+dy;if(X<0||Y<0||X>=W||Y>=H)continue;const j=Y*W+X;if(!lab[j]&&pale(j)){lab[j]=n;st.push(j)}}}
       if(px.length>.05*W*H){let r=0,g=0,b=0;for(const i of px){r+=a[i*4];g+=a[i*4+1];b+=a[i*4+2]}paleHit=paleHit||[];paleHit.push([r/px.length,g/px.length,b/px.length]);for(const i of px)a[i*4]=a[i*4+1]=a[i*4+2]=255}else if(px.length>=(Math.max(W,H)<250?12:36))wash.push(px)}
     // the same pale colour cut apart by the bonds (inside the rings)
     if(paleHit?.length)for(let i=0;i<W*H;i++)if(pale(i)&&paleHit.some(([r,g,b])=>Math.abs(a[i*4]-r)+Math.abs(a[i*4+1]-g)+Math.abs(a[i*4+2]-b)<60))a[i*4]=a[i*4+1]=a[i*4+2]=255;
-    if(washPale(a,W,H,wash))paleHit=paleHit||[]}
+    washed=washPale(a,W,H,wash);if(washed)paleHit=paleHit||[]}
   const col=new Uint8Array(W*H);let any=0;for(let i=0;i<W*H;i++)if(sat(i)>50){col[i]=1;any=1}
   if(edged)paleHit=paleHit||[];if(!any&&!paleHit)return img;
   // pieces cut apart where black bonds cross the outline are joined (a few pixels)
@@ -432,8 +433,8 @@ async function dropOutlines(img){
         // (its own colour and its pale edge; the lines it crosses keep theirs)
         if(near(j)||c>8&&c<=50&&Math.min(a[j*4],a[j*4+1],a[j*4+2])>120)a[j*4]=a[j*4+1]=a[j*4+2]=255}}}
   if(!hit&&!paleHit)return img;
-  // (a black line under what was taken out is closed again; the patch around white letters lay under no line)
-  {const dark=new Uint8Array(W*H),own=[],was=letters||ctx.getImageData(0,0,W,H).data;for(let i=0;i<W*H;i++){dark[i]=255-Math.max(a[i*4],a[i*4+1],a[i*4+2]);const hi=Math.max(was[i*4],was[i*4+1],was[i*4+2]),lo=Math.min(was[i*4],was[i*4+1],was[i*4+2]);if(a[i*4+1]>250&&hi-lo>80&&lo<130)own.push(i)}
+  // (a black line under what was taken out is closed again; the patch around white letters lay under no line, and a pale patch hid none)
+  {const dark=new Uint8Array(W*H),own=[],was=letters||ctx.getImageData(0,0,W,H).data;for(let i=0;i<W*H;i++){dark[i]=255-Math.max(a[i*4],a[i*4+1],a[i*4+2]);const hi=Math.max(was[i*4],was[i*4+1],was[i*4+2]),lo=Math.min(was[i*4],was[i*4+1],was[i*4+2]);if(a[i*4+1]>250&&hi-lo>80&&lo<130&&!washed?.[i])own.push(i)}
     for(const i of closeUnder(own,dark,W,H,Math.ceil(2.5*r)+1))a[i*4]=a[i*4+1]=a[i*4+2]=35}
   // (a ball with a name in it, at the end of a bond, is part of the structure: put back as it was)
   if(any||paleHit){const own=ctx.getImageData(0,0,W,H).data;for(const [cx,cy,r] of nameBalls(own.slice(),W,H,99).flatMap(b=>b.next?[b.ball,b.next]:[b.ball]))
@@ -727,6 +728,7 @@ async function handle(file,label,again,part){
     if(rows.length===1){status(/^(sign|bracket)$/.test(rows[0].traced)||rows[0].traced==='partial'&&!rows[0].asBuilt?'元の画像に、結果に含まれない線や文字があります。見比べてください。':(alone?!rows[0].poses[4]||!NETWORK&&rows[0].traced==='partial':!fits(rows[0]))?alone||misses?'読み取りが不確かです。元の画像と見比べてください。':'元の画像の線と照合できませんでした。元の画像と見比べてください。':'',true);el('status').title=tr(builtNote);
     }
     if(again?.pic||again?.turned||lastTrace?.arrows){const t=tr(again?.turned?'横向きの図なので、90° 回して読み取りました。':!again?.pic?'矢印などの印を除いて読み取りました。':again.color?'色付きの線を除いて読み取りました。元の画像と見比べてください。':'色付きの矢印を除いて読み取りました。');el('status').textContent=el('status').textContent?el('status').textContent+' '+t:t}
+    if(lastTrace?.margin||tracedParts?.margin){const t=tr('画像の端で切れている隣の構造は、結果に含めていません。');el('status').textContent=[el('status').textContent,t].filter(Boolean).join(' ')}
   }catch(e){
     if(!part&&(!again||!NETWORK&&!sideways)&&!rows.length)try{const turned=again?null:await upright(el('original'),lastTrace);if(turned){busy=false;return await handle(file,label,{turned,atoms:0})}if(await severalMolecules(el('original'),file,label))return}catch{}
     if(!NETWORK&&!part){if(sideways){el('original').src=source;sideways=null}
@@ -765,10 +767,11 @@ function otherwise(r,built,like){
   const elements=r=>{let m;try{m=r.rd.get_mol(genericKey(r));const l=m.get_molblock().split('\n');return l.slice(4,4+ +l[3].slice(0,3)).map(x=>x.slice(31,34)).sort().join()}catch{return ''}finally{m?.delete()}},ends=r=>[...(r.style?.generic?.values()||[])].filter(x=>x===ATTACH).length;
   if(!like(r)&&(!r.poses[4]||flatKey(r)!==flatKey(built)))return '認識モデルの候補は元の画像の線に重ならないため';
   return '元の画像の'+(like(r)?'くさびから読み取った立体配置':ends(r)>ends(built)?'線の端':elements(r)!==elements(built)?'元素記号':'二重結合と原子の位置')+'が認識モデルの候補と異なるため'}
-// How many of the centres whose wedge was not told from a hash have no mark of the drawing near them, but for their numbers: they are drawn open
+// How many of the centres whose wedge was not told from a hash have no mark of the drawing near them on the way of a bond (a star or a
+// number beside them is none): they are drawn open
 // (the dashes of a hashed bond that comes from the next atom and only ends there say nothing of this one)
-function unmarked(p){const t=lastTrace,no=b=>(t.numbers||[]).some(q=>b.x>q.x&&b.x<q.x+q.w&&b.y>q.y&&b.y<q.y+q.h),hashes=hashRows(t).filter(h=>h.known);
-  return (p.guess||[]).filter(a=>{const [x,y]=p.drawnAt[a],d=q=>Math.hypot(q.x-x,q.y-y),not=new Set(hashes.filter(h=>d(h.wide)<d(h.narrow)).flatMap(h=>h.blobs));return (t.blobs||[]).every((b,i)=>not.has(i)||d(b)>2.2*t.cap||no(b))}).length}
+function unmarked(p){const t=lastTrace,l=p.block.split('\n'),n=+l[3].slice(0,3),bonds=l.slice(4+n,4+n+ +l[3].slice(3,6)).map(q=>[+q.slice(0,3)-1,+q.slice(3,6)-1]),no=b=>(t.numbers||[]).some(q=>b.x>q.x&&b.x<q.x+q.w&&b.y>q.y&&b.y<q.y+q.h),hashes=hashRows(t).filter(h=>h.known);
+  return (p.guess||[]).filter(a=>{const [x,y]=p.drawnAt[a],d=q=>Math.hypot(q.x-x,q.y-y),ways=[...bonds.filter(q=>q.includes(a)).map(q=>p.drawnAt[q[0]===a?q[1]:q[0]]).filter(Boolean),...t.labels.flatMap(l=>l.boxes).map(q=>[q.x+q.w/2,q.y+q.h/2]).filter(q=>Math.hypot(q[0]-x,q[1]-y)<3*t.cap)],not=new Set(hashes.filter(h=>d(h.wide)<d(h.narrow)).flatMap(h=>h.blobs));return (t.blobs||[]).every((b,i)=>not.has(i)||d(b)>2.2*t.cap||no(b)||!ways.some(q=>{const u=q[0]-x,v=q[1]-y;return (u*(b.x-x)+v*(b.y-y))>.87*Math.hypot(u,v)*d(b)}))}).length}
 // Whether another reading c of a drawing has all that the reading b has but the orders of its bonds: the atoms with their charges, electrons and
 // group names, each centre the same way round, and the sides of double bonds, where any are given, with all orders the same
 function keepsAtoms(rd,b,c){const key=x=>coreKey({rd,core:x.smiles,style:x}),plain=x=>{let m;try{m=rd.get_mol(key(x));const l=m.get_molblock().split('\n'),n=+l[3].slice(0,3),k=+l[3].slice(3,6);
@@ -1154,7 +1157,7 @@ function resetCopy(){
   el('manual').hidden=true;el('manual').value='';el('copied').textContent='';
 }
 // A structure drawn turned as a whole by a few degrees (at least 60% of its bonds at the same angle, up to 8 degrees, from the
-// multiples of 30, with a regular six-membered ring): the angle that sets it upright, else 0
+// multiples of 30, with a regular six-membered ring; or an exactly mirror-symmetric one, a crown ether, whose axis is a little askew): the angle that sets it upright, else 0
 function blockTilt(block,at){
   const g=parseBlock(block),P=g.points,len=(a,b)=>Math.hypot(P[a][0]-P[b][0],P[a][1]-P[b][1]);
   // (`at`: the points of the atoms in the drawing; a ring inside a label such as Ph has none and is not looked at)
@@ -1162,7 +1165,11 @@ function blockTilt(block,at){
   const even=q=>{const l=q.map((a,i)=>len(a,q[(i+1)%6])),d=[0,1,2].map(i=>len(q[i],q[i+3])),m=l.reduce((u,v)=>u+v,0)/6;return l.every(x=>Math.abs(x-m)<.03*m)&&d.every(x=>Math.abs(x-2*m)<.05*m)};
   const rings=[],walk=q=>{if(q.length===6){if(g.adj[q[5]].includes(q[0])&&even(q))rings.push(q);return}for(const x of g.adj[q[q.length-1]])if(x>q[0]&&seen(x)&&!q.includes(x))walk([...q,x])};
   P.forEach((_,a)=>{if(seen(a))walk([a])});
-  const shown=g.bonds.filter(([a,b])=>seen(a)&&seen(b));if(shown.length<8||!rings.length)return 0;
+  const shown=g.bonds.filter(([a,b])=>seen(a)&&seen(b));if(shown.length<8)return 0;
+  if(!rings.length){const V=P.map((_,a)=>a).filter(seen),mid=[0,1].map(e=>V.reduce((v,a)=>v+P[a][e],0)/V.length),L=len(...shown[0]);let turn=99;
+    for(const a of V)for(const b of V){if(b<=a||g.types[a]!==g.types[b])continue;const x=P[b][0]-P[a][0],y=P[b][1]-P[a][1],l=Math.hypot(x,y),w=Math.atan2(y,x)*180/Math.PI,o=w-Math.round(w/90)*90;if(!l||Math.abs(o)>=Math.abs(turn))continue;
+      if(V.every(i=>{const k=2*((P[i][0]-mid[0])*x+(P[i][1]-mid[1])*y)/l/l,u=P[i][0]-k*x,v=P[i][1]-k*y;return V.some(j=>g.types[i]===g.types[j]&&Math.hypot(P[j][0]-u,P[j][1]-v)<.02*L)}))turn=o}
+    const r=Math.round(-turn*10)/10;return Math.abs(r)>=.3&&Math.abs(r)<=8?r:0}
   const off=(x,m)=>{const r=x-m;return r-Math.round(r/30)*30},angle=(a,b)=>Math.atan2(P[b][1]-P[a][1],P[b][0]-P[a][0])*180/Math.PI,A=shown.map(([a,b])=>angle(a,b));
   // the angle of the ring that most bonds follow
   let t=0,most=0;

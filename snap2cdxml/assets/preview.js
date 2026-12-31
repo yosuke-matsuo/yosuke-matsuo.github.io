@@ -80,10 +80,13 @@ function acsPreview(xml,highlight=[]){
    bound(a.x-hw/2,hy-a.font*.37,hw+nw,a.font*.96);labels.push(row);continue}
   const pos=labelParts(a);
   const {x,y,w,h,chunks}=pos;a.rect={x,y,w,h};
+  // (its letters, and its raised and lowered pieces, each with a room of its own: a bond is cut where it leaves those that lie on its way)
+  a.rooms=[];
   bound(x,y,w,h);
   let row='',off=x;
   for(const chunk of chunks){
     row+='<text x="'+f(off)+'" y="'+f(a.y+a.font*(chunk.sub?.56:chunk.sup?-.05:.35))+'" font-size="'+chunk.size+'"'+(chunk.it?' font-style="italic"':'')+'>'+esc(chunk.t)+'</text>';
+    {const q=chunk.sub?[.04,.59]:chunk.sup?[-.57,-.05]:[-.37,.37],last=a.rooms[a.rooms.length-1];if(last&&last.t===q[0])last.w+=chunk.w;else a.rooms.push({t:q[0],x:off,y:a.y+a.font*q[0],w:chunk.w,h:a.font*(q[1]-q[0])})}
     off+=chunk.w;
   }
   labels.push(row);
@@ -110,10 +113,13 @@ function acsPreview(xml,highlight=[]){
  }
  function trim(a,u,v){
   if(!a.rect)return 0;
-  const {x,y,w,h}=a.rect;
-  const dx=Math.abs(u)<1e-6?Infinity:((u>0?x+w:x)-a.x)/u;
-  const dy=Math.abs(v)<1e-6?Infinity:((v>0?y+h:y)-a.y)/v;
-  return Math.max(0,Math.min(dx,dy))+margin;
+  let far=0;
+  for(const {x,y,w,h,t} of a.rooms||[a.rect]){
+   const e=t===undefined||t===-.37?0:.5*margin,way=(d,lo,hi)=>Math.abs(d)<1e-6?(lo<=0&&hi>=0?[-Infinity,Infinity]:[Infinity,-Infinity]):d>0?[lo/d,hi/d]:[hi/d,lo/d];
+   const [p,q]=way(u,x-e-a.x,x+w+e-a.x),[r,k]=way(v,y-e-a.y,y+h+e-a.y),out=Math.min(q,k);
+   if(out>=Math.max(0,p,r))far=Math.max(far,out-e);
+  }
+  return far+margin;
  }
  // a slanted bond between two labels close together (S and CH3): the corners of the letters are empty, so the line may
  // reach the round outline of the letter instead of its box
