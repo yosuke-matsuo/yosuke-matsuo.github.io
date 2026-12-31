@@ -757,7 +757,7 @@ function misfit(r,first,built,tiny,twice){
   if(!built)return c;
   if(r===built||r.alt===built)return tiny&&!p&&!rows.some(q=>q.alt===built)?3.5:built.radicals||built.isotopes||built.cation?-.5:.5;
   if(key===own)return -1;
-  if(flat(key)===flat(own)){const more=centres(r)-centres(built),seen=p&&more>0&&(p.loose?.length||0)<more&&!((p.guess?.length||0)>=more&&noMarks(p));
+  if(flat(key)===flat(own)){const more=centres(r)-centres(built),seen=p&&more>0&&(p.loose?.length||0)+unmarked(p)<more;
     return seen?c-1:p&&(more>0||p.guess?.length||!tiny||twice())?c+1:c}
   return c+(p&&(flatKey(r)===flatKey(built)||built.poses?.[4]?.whole&&(p.offInk||0)>=(built.poses[4].offInk||0)+2)?1:0)}
 // Why the built structure comes before the best of the candidates read (like: whether one has the same atoms and bonds)
@@ -765,10 +765,10 @@ function otherwise(r,built,like){
   const elements=r=>{let m;try{m=r.rd.get_mol(genericKey(r));const l=m.get_molblock().split('\n');return l.slice(4,4+ +l[3].slice(0,3)).map(x=>x.slice(31,34)).sort().join()}catch{return ''}finally{m?.delete()}},ends=r=>[...(r.style?.generic?.values()||[])].filter(x=>x===ATTACH).length;
   if(!like(r)&&(!r.poses[4]||flatKey(r)!==flatKey(built)))return '認識モデルの候補は元の画像の線に重ならないため';
   return '元の画像の'+(like(r)?'くさびから読み取った立体配置':ends(r)>ends(built)?'線の端':elements(r)!==elements(built)?'元素記号':'二重結合と原子の位置')+'が認識モデルの候補と異なるため'}
-// No mark of the drawing stands near the centres whose wedge was not told from a hash: they are drawn open
+// How many of the centres whose wedge was not told from a hash have no mark of the drawing near them, but for their numbers: they are drawn open
 // (the dashes of a hashed bond that comes from the next atom and only ends there say nothing of this one)
-function noMarks(p){const t=lastTrace,hashes=hashRows(t).filter(h=>h.known);
-  return p.guess.every(a=>{const [x,y]=p.drawnAt[a],d=q=>Math.hypot(q.x-x,q.y-y),not=new Set(hashes.filter(h=>d(h.wide)<d(h.narrow)).flatMap(h=>h.blobs));return (t.blobs||[]).every((b,i)=>not.has(i)||d(b)>2.2*t.cap)})}
+function unmarked(p){const t=lastTrace,no=b=>(t.numbers||[]).some(q=>b.x>q.x&&b.x<q.x+q.w&&b.y>q.y&&b.y<q.y+q.h),hashes=hashRows(t).filter(h=>h.known);
+  return (p.guess||[]).filter(a=>{const [x,y]=p.drawnAt[a],d=q=>Math.hypot(q.x-x,q.y-y),not=new Set(hashes.filter(h=>d(h.wide)<d(h.narrow)).flatMap(h=>h.blobs));return (t.blobs||[]).every((b,i)=>not.has(i)||d(b)>2.2*t.cap||no(b))}).length}
 // Whether another reading c of a drawing has all that the reading b has but the orders of its bonds: the atoms with their charges, electrons and
 // group names, each centre the same way round, and the sides of double bonds, where any are given, with all orders the same
 function keepsAtoms(rd,b,c){const key=x=>coreKey({rd,core:x.smiles,style:x}),plain=x=>{let m;try{m=rd.get_mol(key(x));const l=m.get_molblock().split('\n'),n=+l[3].slice(0,3),k=+l[3].slice(3,6);
