@@ -273,8 +273,13 @@ function askOpen(){
 function askBack(){
   const {back,t,first}=asking;lastTrace=t;rows=back.rows;if(first.kind==='sizes'){rows[0].doubt=true;delete rows[0].unasked}clearShown();if(rows.length)show(0);el('stopMark')?.remove();if(back.mark)el('drop').appendChild(back.mark);
   el('message').textContent=back.message;el('status').textContent=back.status;el('status').classList.add('warn')}
-// "Other, or I do not know": everything stays as it was before the question
-function askNone(){if(busy||!asking)return;askBack();askClose();if(chosen)renderPreview()}
+// "Other", "No": back to what was shown before the question
+// (where nothing was shown before the question, the structure stays on display: the rest of it is still of use, with the place that is wrong marked,
+// in the drawing as well unless it is what is missing there)
+function askNone(){
+  if(busy||!asking)return;const {shown,back,first,said,q}=asking,r=rows[0];
+  if(shown&&r?.unasked&&!back.rows.length&&first.kind!=='sizes'){askClose();r.unasked={at:/mark|out/.test(shown[said.length].as)?[]:[q.at],b:shown[shown.length-1].s||shown[shown.length-1].b,closed:true,wrong:true};show(0);return}
+  askBack();askClose();if(chosen)renderPreview()}
 // "I do not know": the likely structure stays, with its note
 function askLeave(){if(busy||!asking)return;const r=rows[0];askClose();r.unasked.closed=true;show(0)}
 async function askAnswer(w){

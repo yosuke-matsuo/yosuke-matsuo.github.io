@@ -109,7 +109,8 @@ function missingDrawn(r){
  if(!/^[A-Za-z0-9]{1,8}$/.test(t))continue;
   // (a halogen; not the F among the letters A to F that name the rings)
   if(/^(F|Cl|Br|CF3|F3C|CCl3)$/.test(t)&&!(t==='F'&&labels.some(q=>/^[ADE]$/.test(q.text||'')))){const e=/Cl|Br|F/.exec(t)[0];if(!have.has(e)&&!out.includes(t))out.push(t)}
-  for(const m of t.matchAll(DRAWN_ELEMENTS))if(!have.has(m[1])&&!out.includes(t))out.push(t)}
+  // (nor two atoms in small print within a longer label: the Os of OsO3, a sulfate)
+  for(const m of t.matchAll(DRAWN_ELEMENTS))if(!have.has(m[1])&&!out.includes(t)&&!(t!==m[1]&&[...m[1].toUpperCase()].every(c=>have.has(c))))out.push(t)}
  // (a salt written in a line of text beside the drawing)
  for(const {salt} of lastTrace?.setAside||[])if(salt&&!(r.smiles||'').includes('.')&&!(r.kept||[]).join().includes(salt)&&!out.includes(salt))out.push(salt);
  return out}
@@ -125,7 +126,8 @@ function renderPreview(){
  if(r.kept?.length)check.push(quote(r.kept)+'は文字のまま出力します。');
  if(all.some(q=>!q.edited&&(q.doubt||!NETWORK&&q!==r&&q.letters?.length)))check.push('大きさを変えて読むと結果が変わる図です。元の画像と見比べてください。');
  if(r.past&&!r.edited)check.push('元の画像に読み取れない所'+(r.past==='ring'?'（丸印）':'')+'があり、それを除いて組み立てた構造です。元の画像と見比べてください。');
- if(r.unasked&&!r.edited)check.push(r.unasked.closed?'元の画像の丸印の所は、読みが確認されていません。':'元の画像の丸印の所は、読みがまだ確認されていません。下の質問で確かめてください。');
+ if(all.some(q=>q.unproved&&!q.edited))check.push('元の画像の一部を読み取れず、結果に含まれていない印や文字があるかもしれません。元の画像と見比べてください。');
+ if(r.unasked&&!r.edited)check.push(r.unasked.wrong?'元の画像の丸印の所は、この構造に正しく入っていません。コピーまたは保存した後に、ChemDraw などで直してください。':r.unasked.closed?'元の画像の丸印の所は、読みが確認されていません。':'元の画像の丸印の所は、読みがまだ確認されていません。下の質問で確かめてください。');
  for(const br of all.map(q=>q.style.bracket).filter(b=>b&&!b.checked).slice(0,1))check.push('括弧の位置と'+(br.numeric?'数':'添字')+'を元の画像と確認してください。');
  if(all.some(q=>bracketList(q.style.bracket).some(b=>!b.label)))check.push('括弧の数や添字を読み取れませんでした。元の画像と確認してください。');
  for(const b of all.flatMap(q=>bracketList(q.style.bracket)).filter(b=>b.frame).slice(0,1))check.push('括弧の中の'+b.label+'個分は、CDXMLには括弧と数で、SMILESとMOLには1個分だけを書き出します。');
@@ -197,13 +199,13 @@ function show(i){
   // a structure corrected in the overlay (edit.js) says so whenever it is on display
   if(chosen.edited){askClose();status('画面で修正した構造を表示しています。')}
 }
-// The next way of looking at a picture in which nothing lies on the drawing, for handle: without its arrows, then upright, then without
+// The next way of looking at a picture in which nothing lies on the drawing, for handle: upright, then without its arrows, then without
 // its coloured lines (n: the atoms read so far; had: the picture as it is gave a structure, to which the reading goes back). Null when no way is left.
 async function lookAgain(img,t,again,n){
   if(again){const plain=again.pic&&!again.color?await withoutColor(img,t):null;return plain&&{pic:plain,color:true,atoms:again.atoms,had:again.had}}
   const had=n>0;
-  const pic=await withoutArrows(img);if(pic)return {pic,atoms:n,had};
   const turned=await upright(img,t);if(turned)return {turned,atoms:0,had};
+  const pic=await withoutArrows(img);if(pic)return {pic,atoms:n,had};
   const plain=await withoutColor(img,t);return plain&&{pic:plain,color:true,atoms:n,had}}
 // Colored annotations (NOE arrows, highlights) can be whitened before reading. Black structures are kept.
 async function withoutColor(img,t){
@@ -350,12 +352,13 @@ async function withoutArrows(img){
   const W=img.naturalWidth,H=img.naturalHeight;if(!W||!H||W*H>4e6)return null;const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d',{willReadFrequently:true});x.fillStyle='#fff';x.fillRect(0,0,W,H);x.drawImage(img,0,0);
   const d=x.getImageData(0,0,W,H);if(!dropArrows(d.data,W,H))return null;x.putImageData(d,0,0);const out=new Image();out.src=c.toDataURL('image/png');await out.decode();return out}
 // A picture that lies on its side (a page printed across), turned upright, or null. Told by its letters: N, H, C and their like are read in the
-// turned picture and hardly in the picture as it is; O says nothing, and I and Z may be H and N lying down
+// turned picture and hardly in the picture as it is; O says nothing, and I and Z may be H and N lying down; where an H that looks
+// alike both ways is read already, four more are asked for
 async function upright(img,t){
   const sound=q=>(q?.labels||[]).filter(l=>/[NHCFPBRM]/.test(l.text||'')&&(labelFormula(l.text)||genericLabel(l.text))).length,all=(t?.labels||[]).length,n=sound(t);
-  const W=img.naturalWidth,H=img.naturalHeight;if(!W||!H||W*H>4e6||n>.4*all)return null;let best=null;
+  const W=img.naturalWidth,H=img.naturalHeight;if(!W||!H||W*H>4e6||n>.6*all)return null;let best=null;const least=n>.4*all?n+4:0;
   for(const way of [1,-1]){const c=document.createElement('canvas');c.width=H;c.height=W;const x=c.getContext('2d',{willReadFrequently:true});x.fillStyle='#fff';x.fillRect(0,0,H,W);x.translate(H/2,W/2);x.rotate(way*Math.PI/2);x.drawImage(img,-W/2,-H/2);
-    let k=0;try{k=sound(lettersTraced(c,1))}catch{}if(k>2*n&&k>(best?.k||0))best={k,c,way}}
+    let k=0;try{k=sound(lettersTraced(c,1))}catch{}if(k>2*n&&k>least&&k>(best?.k||0))best={k,c,way}}
   if(!best)return null;const out=new Image();out.src=best.c.toDataURL('image/png');await out.decode();out.way=best.way;return out}
 // A coloured outline drawn around part of a structure (an ellipse or a box marking a group) is no part of it: such a
 // stroke, large, thin and running along an ellipse or a rectangle, is removed before reading; coloured atoms, bonds and
@@ -391,13 +394,13 @@ async function dropOutlines(img){
     let mx=0,my=0;for(const i of px){mx+=i%W;my+=(i-i%W)/W}mx/=px.length;my/=px.length;
     let sxx=0,syy=0,sxy=0;for(const i of px){const x=i%W-mx,y=(i-i%W)/W-my;sxx+=x*x;syy+=y*y;sxy+=x*y}sxx/=px.length;syy/=px.length;sxy/=px.length;
     const th=.5*Math.atan2(2*sxy,sxx-syy),tr=(sxx+syy)/2,df=Math.sqrt(((sxx-syy)/2)**2+sxy*sxy),A=Math.sqrt(2*(tr+df)),B=Math.sqrt(2*Math.max(tr-df,1e-6));
-    const ct=Math.cos(th),sn=Math.sin(th),band=Math.max(.08,2*r/Math.min(A,B));let ell=0;const arc=new Uint8Array(36);
-    for(const i of px){const x=i%W,y=(i-x)/W,u=(x-mx)*ct+(y-my)*sn,v=-(x-mx)*sn+(y-my)*ct,e=Math.hypot(u/A,v/B);if(Math.abs(e-1)<band){ell++;arc[Math.min(35,Math.floor((Math.atan2(v/B,u/A)+Math.PI)/(2*Math.PI)*36))]=1}}
+    const ct=Math.cos(th),sn=Math.sin(th),band=Math.max(.08,2*r/Math.min(A,B));let ell=0;const arc=new Uint8Array(36),far=new Float64Array(36),many=new Uint32Array(36);
+    for(const i of px){const x=i%W,y=(i-x)/W,u=(x-mx)*ct+(y-my)*sn,v=-(x-mx)*sn+(y-my)*ct,e=Math.hypot(u/A,v/B);if(Math.abs(e-1)<band){const k=Math.min(35,Math.floor((Math.atan2(v/B,u/A)+Math.PI)/(2*Math.PI)*36));ell++;arc[k]=1;far[k]+=e;many[k]++}}
     if(small&&A<1.25*B)continue;
     // (a small one is closed by itself: a letter and the dashes beside it leave a way out from its middle)
     if(small){const own=new Set(px),st=[Math.round(my)*W+Math.round(mx)],seen=new Set(st);let open=false;while(st.length&&!open){const i=st.pop(),x=i%W,y=(i-x)/W;if(x<=x0||x>=x1||y<=y0||y>=y1){open=true;break}for(const j of [i-1,i+1,i-W,i+W])if(!own.has(j)&&!seen.has(j)){seen.add(j);st.push(j)}}if(open)continue}
-    // closed (or nearly: 300 degrees), and drawn around black ink: a coloured ring of the structure holds nothing
-    if(ell<.8*px.length||arc.reduce((p,q)=>p+q,0)<26)continue;
+    // closed (or nearly: 300 degrees), and drawn around black ink: a coloured ring of the structure holds nothing, or has sides
+    if(ell<.8*px.length||arc.reduce((p,q)=>p+q,0)<26||sided(Array.from(far,(q,k)=>many[k]?q/many[k]:0)))continue;
     let inside=0;for(let y=Math.max(0,Math.floor(my-A));y<=Math.min(H-1,my+A);y++)for(let x=Math.max(0,Math.floor(mx-A));x<=Math.min(W-1,mx+A);x++){
       const u=(x-mx)*ct+(y-my)*sn,v=-(x-mx)*sn+(y-my)*ct;if(Math.hypot(u/A,v/B)>.85)continue;const j=y*W+x;if(sat(j)<40&&Math.min(a[j*4],a[j*4+1],a[j*4+2])<110)inside++}
     if(inside<.01*Math.PI*A*B)continue;
@@ -432,6 +435,9 @@ async function dropOutlines(img){
   // (a black line under what was taken out is closed again; the patch around white letters lay under no line)
   {const dark=new Uint8Array(W*H),own=[],was=letters||ctx.getImageData(0,0,W,H).data;for(let i=0;i<W*H;i++){dark[i]=255-Math.max(a[i*4],a[i*4+1],a[i*4+2]);const hi=Math.max(was[i*4],was[i*4+1],was[i*4+2]),lo=Math.min(was[i*4],was[i*4+1],was[i*4+2]);if(a[i*4+1]>250&&hi-lo>80&&lo<130)own.push(i)}
     for(const i of closeUnder(own,dark,W,H,Math.ceil(2.5*r)+1))a[i*4]=a[i*4+1]=a[i*4+2]=35}
+  // (a ball with a name in it, at the end of a bond, is part of the structure: put back as it was)
+  if(any||paleHit){const own=ctx.getImageData(0,0,W,H).data;for(const [cx,cy,r] of nameBalls(own.slice(),W,H,99).flatMap(b=>b.next?[b.ball,b.next]:[b.ball]))
+    for(let y=Math.max(0,Math.floor(cy-r));y<=Math.min(H-1,cy+r);y++)for(let x=Math.max(0,Math.floor(cx-r));x<=Math.min(W-1,cx+r);x++)if(Math.hypot(x-cx,y-cy)<=r){const i=4*(y*W+x);a[i]=own[i];a[i+1]=own[i+1];a[i+2]=own[i+2]}}
   ctx.putImageData(d,0,0);const out=new Image();out.src=c.toDataURL('image/png');await out.decode();return out;
 }
 // The lines and letters of a picture at one zoom (readLabels of traceImage), kept while that picture is being read: the same
@@ -614,8 +620,8 @@ async function handle(file,label,again,part){
       // never one with a charged N or without the silicon where every candidate reads otherwise, nor any from a picture of the size of a thumbnail)
       const letters=z=>(z.split(' ')[0].replace(/\[Si[^\]]*\]/g,'C').match(/Cl|Br|[NOSFPnos]/g)||[]).length,noSi=c=>rows.length>0&&!/Si/.test(c.smiles)&&!c.generic?.size&&rows.every(r=>/\[Si/.test(r.smiles||'')),ringP=c=>/p/.test(c.smiles.split(' ')[0].replace(/\[(?!pH?\d?\])[^\]]*\]/g,''))&&!keys.some(k=>/p/i.test(k.replace(/\[(Pd|Pt|Pb|Pr)[^\]]*\]/g,''))),
         never=c=>ringP(c)||side<=130&&!keys.some(k=>letters(c.smiles)>letters(k)||!letters(c.smiles)&&!letters(k))||/\[N\+\]/.test(c.smiles)&&!keys.some(k=>/\+/.test(k))||noSi(c),seen=[],
-        // (0: not to be taken, 1: as good as read, .5: only when it is read twice)
-        trust=c=>!NETWORK?1:tiny&&smallDoubt(rd,c.smiles,rows)?0:!tiny||!(noSi(c)||ringP(c)||smallDoubt(rd,c.smiles,rows,side<=130&&!lastTrace.hMarks?'thumb':'small'))?1:never(c)?0:.5,
+        // (0: not to be taken, 1: as good as read, .5: only when it is read twice, as with a name that no candidate can have)
+        trust=c=>!NETWORK?1:tiny&&smallDoubt(rd,c.smiles,rows)?ownName(c.generic)?.5:0:!tiny||!(noSi(c)||ringP(c)||smallDoubt(rd,c.smiles,rows,side<=130&&!lastTrace.hMarks?'thumb':'small'))?1:never(c)?0:.5,
         sure=(c,sharp)=>{const v=trust(c);if(v===.5&&!seen.includes(c.smiles)){if(!sharp)seen.push(c.smiles);return false}return v>0};
       const choose=o=>{const c=otherReadings(lastTrace,rd,{known,count,...o});if(c){lastTrace=c.t;b=c.b;b.rival=c.rival;b.letters=[...new Set([...c.b.letters||[],...c.letters])]}},stop=buildAt,count={left:OTHER_BUILDS};
       // (a structure that no candidate has, where a letter may be another one of nearly the same shape: only one that a candidate has)
@@ -628,7 +634,7 @@ async function handle(file,label,again,part){
       const print=(!b||lettersMissed(b.smiles,rows))&&[lastTrace,readTrace(1.6)].some(serifPrint),serif=print?[[.2,1,false,false,false,'serif'],[.22,1.6,false,false,false,'serif'],[.24,2.2,false,false,false,'serif'],...(tiny?[[.26,1.6,false,true,false,'serif']]:[])]:[],
         ways=b?serif:[...serif,[.3,1,false,false,true],[.35,1.6,false,false,false],[.4,2.2,false,false,false],...(fadedLines(lastTrace)?[[.42,1.6,true],[.44,2.2,true]]:[]),...(tiny?[[.5,1,false,true],[.55,1.6,false,true]]:[])];
       if(ways.length&&!again?.past)choose({stop:b?null:stop,looks:ways.map(([cost,...w])=>[cost,()=>{const t=readTrace(...w);if(t)t.sharp=w[2];return t}]),known:(c,t)=>!b&&known(c)&&!(t&&lostInk(lastTrace,t)),
-        fair:(c,t,look)=>look?sure(c,t.sharp)&&!lostInk(lastTrace,t)&&!lettersMissed(c.smiles,rows):!(tiny&&NETWORK)&&!lettersMissed(c.smiles,rows)});
+        fair:(c,t,look)=>look?sure(c,t.sharp)&&!lostInk(lastTrace,t)&&(ownName(c.generic)||!lettersMissed(c.smiles,rows)):!(tiny&&NETWORK)&&!lettersMissed(c.smiles,rows)});
       // (what no candidate confirms is drawn again and compared with the ink: where a bond or a letter does not fit, another look at the
       // picture may give the same atoms with every centre as it was, without such a place; what is left of them is pointed out)
       if(b&&!known(b)&&!again?.past)try{const odd=(c,t)=>inkDoubts(t||lastTrace,c),first=b,W=lastTrace.W;first.doubts=odd(first);
@@ -713,6 +719,8 @@ async function handle(file,label,again,part){
     for(const r of rows)levelRow(r);
     dropSame();
     if(sideways){el('original').src=source;await el('original').decode().catch(()=>{})}
+    // (the drawing alone gives no whole structure: what stops it may be missing from this one, though it lies on the lines)
+    if(!built)for(const r of rows)r.unproved=fits(r);
     show(0);if(built?.past)markStop(stopAt);
     // a single candidate: a line only when the reading is in doubt and the drawing does not confirm it
     // (sign, bracket: the drawing has a charge or a bracket that the structure cannot carry)
@@ -737,6 +745,7 @@ async function handle(file,label,again,part){
 //   number or a charge that only the drawing shows; not surely from a very small picture on whose lines it cannot be laid
 // - a candidate that the built structure confirms: 1 less; so has one with more stereocentres that it can be laid with (a wedge may have
 //   been missed), when its wedges are drawn and not taken from the recognition alone
+// - a candidate of other atoms or bonds that needs two lines or more that are not drawn, where the built structure lies on all of its own: 1 more
 // - a candidate on the same lines, but with other bond orders, letters, ends or wedges than were read there: 1 more (in a very small picture
 //   a wedge is read surely enough only when a look at another size gives the same)
 function misfit(r,first,built,tiny,twice){
@@ -750,7 +759,7 @@ function misfit(r,first,built,tiny,twice){
   if(key===own)return -1;
   if(flat(key)===flat(own)){const more=centres(r)-centres(built),seen=p&&more>0&&(p.loose?.length||0)<more&&!((p.guess?.length||0)>=more&&noMarks(p));
     return seen?c-1:p&&(more>0||p.guess?.length||!tiny||twice())?c+1:c}
-  return c+(p&&flatKey(r)===flatKey(built)?1:0)}
+  return c+(p&&(flatKey(r)===flatKey(built)||built.poses?.[4]?.whole&&(p.offInk||0)>=(built.poses[4].offInk||0)+2)?1:0)}
 // Why the built structure comes before the best of the candidates read (like: whether one has the same atoms and bonds)
 function otherwise(r,built,like){
   const elements=r=>{let m;try{m=r.rd.get_mol(genericKey(r));const l=m.get_molblock().split('\n');return l.slice(4,4+ +l[3].slice(0,3)).map(x=>x.slice(31,34)).sort().join()}catch{return ''}finally{m?.delete()}},ends=r=>[...(r.style?.generic?.values()||[])].filter(x=>x===ATTACH).length;

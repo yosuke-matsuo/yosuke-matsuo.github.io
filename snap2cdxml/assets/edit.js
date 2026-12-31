@@ -13,14 +13,36 @@ function editModel(r){
  const wavy=(a,b)=>(st.wavy||[]).some(([p,q])=>p===a&&q===b||p===b&&q===a);
  const bonds=g.bonds.map(([a,b],k)=>{const d=+g.l[4+n+k].slice(9,12),o=g.order[k];return {a,b,o,st:d===1||d===6?d:0,w:o===1&&wavy(a,b),k}});
  const shown=labelGroups(st),groups=(st.groups||[]).map(x=>{const G={g:x,atoms:x.atoms.map(i=>atoms[i]),shown:shown.includes(x)};G.atoms.forEach(a=>a.grp=G);return G});
- return {atoms,bonds,groups};
+ // (an atom whose wedges only carry the configuration and are drawn as plain lines, as in the picture)
+ for(const k of st.plain||[])if(atoms[k])atoms[k].pl=1;
+ return {atoms,bonds,groups,folds:editLabels(r,atoms,bonds)};
 }
+// The labels as the result shows them: each atom gets its text (txt), and an abbreviation is one label (a fold: its first atom, and the atoms that
+// are written inside it and have no place of their own in the drawing)
+function editLabels(r,atoms,bonds){
+ const folds=[],next=atoms.map(()=>[]),seen=new Set();for(const b of bonds){next[b.a].push(b.b);next[b.b].push(b.a)}
+ let doc;try{doc=new DOMParser().parseFromString(r.cdxml,'text/xml')}catch{return folds}
+ if(r.joint||!doc||doc.querySelector('parsererror'))return folds;
+ for(const n of doc.querySelectorAll('page > fragment > n')){const i=+n.id-10,t=n.querySelector(':scope > t');if(!atoms[i])continue;seen.add(i);
+  if(t?.textContent)atoms[i].txt={s:t.textContent,way:n.getAttribute('LabelDisplay')||'',right:t.getAttribute('Justification')==='Right'}}
+ // (the side of the second line)
+ const side=new Map([...doc.querySelectorAll('page > fragment > b')].map(b=>[(+b.getAttribute('B')-10)+' '+(+b.getAttribute('E')-10),b.getAttribute('DoublePosition')||'']));
+ for(const b of bonds){const f=side.get(b.a+' '+b.b),g=side.get(b.b+' '+b.a);b.dp=/^Left/.test(f)||/^Right/.test(g)?-1:/^Right/.test(f)||/^Left/.test(g)?1:0}
+ for(const i of seen){const q=[i];for(const k of q)for(const j of next[k])if(!seen.has(j)&&!q.includes(j))q.push(j);
+  if(q.length>1&&atoms[i].txt&&!q.slice(1).some(k=>next[k].some(j=>!q.includes(j))))folds.push({head:atoms[i],atoms:q.map(k=>atoms[k])})}
+ return folds;
+}
+const foldOf=(m,a)=>m.folds.find(f=>f.atoms.includes(a));
+// The atoms that are not drawn: those inside a label that is not opened
+const foldedAtoms=m=>new Set(m.folds.filter(f=>!f.open).flatMap(f=>f.atoms.filter(a=>a!==f.head)));
+const drawnPlain=(m,b)=>!!b.st&&!!m.atoms[b.a].pl&&!m.atoms[b.a].sw&&!m.atoms[b.a].t;
 // what decides the structure (not the layout)
-const editKey=m=>JSON.stringify([m.atoms.map(a=>[a.s,a.c,a.gen,a.r?1:0]),m.bonds.map(b=>[b.a,b.b,b.o,b.st,b.w])]);
+const editKey=m=>JSON.stringify([m.atoms.map(a=>[a.s,a.c,a.gen,a.r?1:0,a.pl&&!a.sw&&!a.t?1:0]),m.bonds.map(b=>[b.a,b.b,b.o,b.st,b.w])]);
 // A changed atom is no longer part of an abbreviation; a group joined to it is written out again as well.
 function editTouch(m,i,element=false){
  const a=m.atoms[i],drop=G=>{if(!G)return;G.atoms.forEach(x=>delete x.grp);m.groups.splice(m.groups.indexOf(G),1)};
- a.t=true;drop(a.grp);
+ a.t=true;drop(a.grp);delete a.txt;
+ {const f=foldOf(m,a);if(f){m.folds.splice(m.folds.indexOf(f),1);delete f.head.txt}}
  // (another element or label: the dot of a radical and the mass number go with the old one)
  if(element){delete a.r;delete a.iso}
  if(element)for(const b of m.bonds)if(b.a===i||b.b===i){const G=m.atoms[b.a===i?b.b:b.a].grp;if(G)drop(G)}
@@ -58,6 +80,7 @@ function editGroup(rd,m,p,i,{name,rev,frag}){
    info.atoms.slice(2).forEach((x,k)=>{const o={k:-1,grp:G};set(o,x);m.atoms.push(o);G.atoms.push(o);p.push(pts[k])});
    for(const {atoms:[x,y],bo} of info.bonds)if(x&&y)m.bonds.push({a:x===1?i:n+x-2,b:y===1?i:n+y-2,o:bo??1,st:0,w:false,k:-1});
    m.groups.push(G);
+   {const left=(p[i][0]-p[at][0])<-.2*length2d(p[i],p[at])&&rev!==name;m.atoms[i].txt={s:left?rev:name,way:'',right:left};m.folds.push({head:m.atoms[i],atoms:G.atoms})}
  }finally{t?.delete()}
 }
 // Atoms with the dot of a radical that still have a place for it
