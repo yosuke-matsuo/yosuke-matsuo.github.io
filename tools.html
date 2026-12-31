@@ -19,8 +19,8 @@
 <title data-ja="ツール — 松尾洋介（Yosuke Matsuo）" data-en="Tools — Yosuke Matsuo">ツール — 松尾洋介（Yosuke Matsuo）</title>
 <link rel="icon" href="./images/icon.svg?v=20261211-3" type="image/svg+xml"/>
 <link rel="apple-touch-icon" href="./images/apple-touch-icon.png?v=20261211-3"/>
-<link rel="stylesheet" href="./styles.css?v=20261230-1"/>
-<script defer src="./app.js?v=20261230-1"></script>
+<link rel="stylesheet" href="./styles.css?v=20261231-1"/>
+<script defer src="./app.js?v=20261231-1"></script>
 </head>
 <body>
 <a class="skip-link" href="#main" data-ja="本文へ移動" data-en="Skip to content">本文へ移動</a>
@@ -38,36 +38,32 @@
 <p data-ja="構造式の画像を貼り付けて、ChemDrawで開けるCDXMLとMOLに変換できます。" data-en="Paste an image of a chemical structure to convert it to CDXML for ChemDraw and to MOL.">構造式の画像を貼り付けて、ChemDrawで開けるCDXMLとMOLに変換できます。</p>
 <img class="tool-figure" src="./images/tools/snap2cdxml-ja.png" alt="論文から切り取った構造式の画像を貼り付けると、CDXMLやMOLで保存できる編集可能な構造式になる" data-ja="論文から切り取った構造式の画像を貼り付けると、CDXMLやMOLで保存できる編集可能な構造式になる" data-en="A structure image cut from a paper becomes an editable structure that can be saved as CDXML or MOL" width="1260" height="600" decoding="async"/>
 <ul class="compact-list">
-<li data-ja="原子の配置、くさび、略記を元の画像に合わせて描きます。" data-en="Atom positions, wedges and abbreviations follow the original image.">原子の配置、くさび、略記を元の画像に合わせて描きます。</li>
-<li data-ja="塩や対イオン、Rなどの可変基、OMeなどの略号を含む構造式も読み取れます。" data-en="Structures with salts and counterions, variable groups such as R, and abbreviations such as OMe can also be read.">塩や対イオン、Rなどの可変基、OMeなどの略号を含む構造式も読み取れます。</li>
+<li data-ja="塩や対イオン、Rなどの可変基、OMeなどの略号も読み取れます。" data-en="Salts and counterions, variable groups such as R, and abbreviations such as OMe can also be read.">塩や対イオン、Rなどの可変基、OMeなどの略号も読み取れます。</li>
 <li data-ja="画像はブラウザー内で処理し、外部には送信しません。" data-en="Images are processed in your browser and are not sent anywhere.">画像はブラウザー内で処理し、外部には送信しません。</li>
 </ul>
 </section>
 <section class="content-section reading tool-entry" id="coord3d">
 <h2><a href="./coord3d/index.html"><img class="tool-icon-small" src="./coord3d/icon.svg" alt="" width="20" height="20"/>Coord3D</a></h2>
-<p data-ja="論文の補足資料（SI、Supporting Information や Supplementary Material など）から直交座標を貼り付けて、分子の立体構造を表示・保存できます。" data-en="Paste Cartesian coordinates from a paper’s supporting or supplementary information (SI) or supplementary material to view and save molecular structures in 3D.">論文の補足資料（SI、Supporting Information や Supplementary Material など）から直交座標を貼り付けて、分子の立体構造を表示・保存できます。</p>
+<p data-ja="論文のSIなどから直交座標を貼り付けて、分子の立体構造を表示・保存できます。" data-en="Paste Cartesian coordinates from a paper’s SI or other sources to view and save molecular structures in 3D.">論文のSIなどから直交座標を貼り付けて、分子の立体構造を表示・保存できます。</p>
 <img class="tool-figure" src="./images/tools/coord3d-ja.png" alt="PDFからコピーした座標の、途中で改行された行と混じったページ番号を補正して、3Dモデルにする" data-ja="PDFからコピーした座標の、途中で改行された行と混じったページ番号を補正して、3Dモデルにする" data-en="Coordinates copied from a PDF, with a broken row and a stray page number, are repaired and shown as a 3D model" width="1260" height="600" loading="lazy" decoding="async"/>
 <ul class="compact-list">
-<li data-ja="PDFからコピーした座標の、行の途中の改行や混じったページ番号を補正して読み込みます。" data-en="Line breaks in the middle of a row and page numbers in coordinates copied from a PDF are repaired on reading.">PDFからコピーした座標の、行の途中の改行や混じったページ番号を補正して読み込みます。</li>
-<li data-ja="保存前に、原子数・単位、補正した箇所、読み取れなかった行を確認できます。" data-en="Before saving, you can check the atom count, units, corrections and any lines that could not be read.">保存前に、原子数・単位、補正した箇所、読み取れなかった行を確認できます。</li>
 <li data-ja="Gaussianの出力や、複数の構造が横に並んだ座標表も読み込めます。" data-en="Gaussian output and tables with several structures side by side can also be read.">Gaussianの出力や、複数の構造が横に並んだ座標表も読み込めます。</li>
-<li data-ja="XYZ、PDB、MOL、SDF、MOL2、Gaussian・ORCAの入力ファイル、CSV、PNGで保存できます。" data-en="Export structures as XYZ, PDB, MOL, SDF, MOL2, Gaussian or ORCA input files, or save a CSV table or PNG image.">XYZ、PDB、MOL、SDF、MOL2、Gaussian・ORCAの入力ファイル、CSV、PNGで保存できます。</li>
+<li data-ja="XYZ、PDB、MOL、SDF、Gaussian・ORCAの入力ファイルなどで保存できます。" data-en="Structures can be saved as XYZ, PDB, MOL, SDF, Gaussian or ORCA input files, and other formats.">XYZ、PDB、MOL、SDF、Gaussian・ORCAの入力ファイルなどで保存できます。</li>
 <li data-ja="貼り付けた内容や開いたファイルはブラウザー内で処理し、外部には送信しません。" data-en="Pasted text and opened files are processed in your browser and are not sent anywhere.">貼り付けた内容や開いたファイルはブラウザー内で処理し、外部には送信しません。</li>
 </ul>
 </section>
 <section class="content-section reading tool-entry" id="hrms-calc">
 <h2><a href="./hrms-calc/index.html"><img class="tool-icon-small" src="./hrms-calc/icon.svg" alt="" width="20" height="20"/>HRMS Calc</a></h2>
-<p><span data-lang="ja">中性分子の分子式とイオンの種類を指定すると、電子の質量を考慮して理論<i>m</i>/<i>z</i>を計算します。</span><template data-lang="en"><span data-lang="en" hidden>Enter a neutral molecular formula and select an ion to calculate its theoretical <i>m</i>/<i>z</i>. The calculation accounts for the electron mass.</span></template></p>
+<p><span data-lang="ja">分子式とイオンの種類から、電子の質量を考慮した理論<i>m</i>/<i>z</i>を計算します。</span><template data-lang="en"><span data-lang="en" hidden>Calculate the theoretical <i>m</i>/<i>z</i> from a molecular formula and an ion type, taking the electron mass into account.</span></template></p>
 <img class="tool-figure" src="./images/tools/hrms-calc-ja.png" alt="分子式C11H12Cl2N2O5とイオン[M − H]−から、m/z 321.0051と同位体パターンを計算する" data-ja="分子式C11H12Cl2N2O5とイオン[M − H]−から、m/z 321.0051と同位体パターンを計算する" data-en="The formula C11H12Cl2N2O5 and the ion [M − H]− give m/z 321.0051 and the isotope pattern" width="1260" height="600" loading="lazy" decoding="async"/>
 <ul class="compact-list">
-<li data-ja="同位体パターンと、実測値との差（ppm、mDa）を確認できます。" data-en="View the isotope pattern and the difference between measured and calculated values in ppm and mDa.">同位体パターンと、実測値との差（ppm、mDa）を確認できます。</li>
-<li><span data-lang="ja">実測<i>m</i>/<i>z</i>から、許容誤差と元素ごとの原子数を指定して分子式の候補を検索できます。</span><template data-lang="en"><span data-lang="en" hidden>Search for candidate formulas by measured <i>m</i>/<i>z</i>, mass tolerance and atom count ranges.</span></template></li>
-<li data-ja="複数の化合物を一括計算し、論文やSIに載せるHRMSの記載を作成・チェックできます。" data-en="Calculate values for a list of compounds, draft HRMS entries or check entries pasted from a paper or its SI.">複数の化合物を一括計算し、論文やSIに載せるHRMSの記載を作成・チェックできます。</li>
+<li><span data-lang="ja">実測<i>m</i>/<i>z</i>から分子式の候補を検索できます。</span><template data-lang="en"><span data-lang="en" hidden>Search for candidate formulas from a measured <i>m</i>/<i>z</i>.</span></template></li>
+<li data-ja="複数の化合物の一括計算と、論文・SI用のHRMSの記載の作成・チェックができます。" data-en="Calculate values for a list of compounds, and draft or check HRMS entries for papers and SI.">複数の化合物の一括計算と、論文・SI用のHRMSの記載の作成・チェックができます。</li>
 <li data-ja="入力した内容はブラウザー内で処理し、外部には送信しません。" data-en="Your input is processed in your browser and is not sent anywhere.">入力した内容はブラウザー内で処理し、外部には送信しません。</li>
 </ul>
 </section>
 </div>
 </main>
-<footer><p class="copyright">© 2026 Yosuke Matsuo</p><p data-ja="最終更新：2026年12月30日" data-en="Last updated: December 30, 2026" class="copyright">最終更新：2026年12月30日</p></footer>
+<footer><p class="copyright">© 2026 Yosuke Matsuo</p><p data-ja="最終更新：2026年12月31日" data-en="Last updated: December 31, 2026" class="copyright">最終更新：2026年12月31日</p></footer>
 </body>
 </html>
