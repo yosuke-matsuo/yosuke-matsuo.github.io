@@ -139,10 +139,20 @@ function bracketMarks(t,inRow=()=>false,tall=3.5){
     const C={x:J.reduce((q,v)=>q+N[v].x,0)/J.length,y:J.reduce((q,v)=>q+N[v].y,0)/J.length};
     const ends=[...new Set(J.flatMap(v=>[...adj[v]].filter(w=>!J.includes(w)).map(w=>armEnd(v,w))).filter(e=>e>=0))];
     for(let i=0;i<ends.length;i++)for(let j=i+1;j<ends.length;j++){let P=N[ends[i]],Q=N[ends[j]];if(P.y>Q.y)[P,Q]=[Q,P];
+      {const f=bracketFeet(t,P,Q);if(f)[P,Q]=f}
       const dx=Q.x-P.x,dy=Q.y-P.y,d=Math.hypot(dx,dy);if(d<.6*cap||d>tall*cap||Math.abs(dy)<2.5*Math.abs(dx)||C.y<=P.y||C.y>=Q.y||d>6*cap&&Math.min(C.y-P.y,Q.y-C.y)<.5*cap)continue;
       const off=C.x-(P.x+dx*(C.y-P.y)/dy);if(Math.abs(off)<.02*d||Math.abs(off)>.5*d||d>3.5*cap&&Math.abs(off)>.25*d)continue;
       parens.push({P,C,Q,d,close:off>0})}});
   return parens}
+// The feet of an upright line P-Q that are too short for the thinned image: seen in the ink at both its ends, on one side only and the
+// same at both. The places of their tips, or null
+function bracketFeet(t,P,Q){
+  const W=t.W,cap=t.cap,m=t.mask0,d=Q.y-P.y;if(d<1.6*cap||Math.abs(Q.x-P.x)>.06*d)return null;
+  const run=(x,y)=>{x=Math.round(x);y=Math.round(y);for(const o of [0,1,-1,2,-2])if(m[y*W+x+o]){let a=x+o,b=a;while(m[y*W+a-1])a--;while(m[y*W+b+1])b++;return [a,b]}return null};
+  const foot=(e,dir)=>{const s=run(e.x+(e===P?1:-1)*(Q.x-P.x)*.35*cap/d,e.y+dir*.35*cap);if(!s||s[1]-s[0]>.4*cap)return null;let a=s[0],b=s[1];
+    for(let y=Math.round(e.y-.2*cap);y<=e.y+.2*cap;y++)for(let x=s[0];x<=s[1];x++)if(m[y*W+x]){const r=run(x,y);a=Math.min(a,r[0]);b=Math.max(b,r[1])}
+    const l=s[0]-a,r=b-s[1],w=s[1]-s[0]+1;return Math.max(l,r)>=Math.max(.6*w,.08*cap)&&Math.min(l,r)<.3*w&&Math.max(l,r)<.8*cap?(r>l?b:a)-(s[0]+s[1])/2:null};
+  const u=foot(P,1),v=foot(Q,-1);return u&&v&&u*v>0&&Math.abs(u-v)<.15*cap?[{...P,x:P.x+u},{...Q,x:Q.x+v}]:null}
 // The line that a parenthesis crosses belongs to a chain, and is not the hyphen after it, (2R,6E)-5
 function onChain(t,p){
   const N=t.graph.nodes,A=t.graph.adj;
@@ -191,7 +201,9 @@ function bracketErase(t,parens,row){
   for(const {P,C,Q,d,close,shape,lone,cross=[C.y]} of parens){const out=shape==='square'?.04*d:.2*d;
     const px=Math.max(2,Math.round(.1*cap)),py=Math.max(3,Math.round(.2*cap));
     // (the curve bulges beyond the crossing)
-    const x0=Math.max(0,Math.floor(Math.min(P.x,C.x,Q.x)-(close?0:out))-px),x1=Math.min(W-1,Math.ceil(Math.max(P.x,C.x,Q.x)+(close?out:0))+px),y0=Math.max(0,Math.floor(P.y)-py),y1=Math.min(H-1,Math.ceil(Q.y)+py);
+    let x0=Math.max(0,Math.floor(Math.min(P.x,C.x,Q.x)-(close?0:out))-px),x1=Math.min(W-1,Math.ceil(Math.max(P.x,C.x,Q.x)+(close?out:0))+px);const y0=Math.max(0,Math.floor(P.y)-py),y1=Math.min(H-1,Math.ceil(Q.y)+py);
+    // (the feet of a square one in a thick line reach a little farther than their middle line)
+    for(const e of [P,Q])for(let n=0;n<.15*cap;n++){const y=Math.round(e.y),x=close?x0-1:x1+1;if(![-2,-1,0,1,2].some(o=>ink(x,y+o)))break;if(close)x0--;else x1++}
     // (a tall one round a whole unit: only its own line is taken out, row by row, where it runs by itself. The bond it crosses stays)
     // (a square one: its line stands behind its two feet, which are taken out as well)
     const back=shape==='square'?C.x:null;
