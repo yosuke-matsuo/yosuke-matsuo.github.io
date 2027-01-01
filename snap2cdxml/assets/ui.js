@@ -26,7 +26,7 @@ function clearShown(){
   chosen=null;resetCopy();diffClear();el('info').hidden=true;el('copy').disabled=el('adjust').hidden=el('fixBox').hidden=true;
   for(const id of ['result','tabs','more'])el(id).hidden=true;
   el('result').removeAttribute('src');el('smiles').textContent='';
-  el('save').disabled=el('png').disabled=el('mol').disabled=true;el('notice').hidden=false;
+  el('save').disabled=el('svg').disabled=el('png').disabled=el('mol').disabled=true;el('notice').hidden=false;
 }
 function clearAll(){
   askClose();rows=[];builtInfo=null;showAll=false;el('others').hidden=true;lastInput=lastWork=lastTrace=null;el('given').hidden=true;el('given').open=false;el('givenSmiles').value='';
@@ -185,7 +185,7 @@ function show(i){
   el('notice').hidden=true;
   el('smiles').textContent=chosen.smiles;
   el('more').hidden=false;
-  el('save').disabled=el('png').disabled=false;el('mol').disabled=!chosen.molExport;
+  el('save').disabled=el('svg').disabled=el('png').disabled=false;el('mol').disabled=!chosen.molExport;
   const seen=shownRows();el('tabs').hidden=seen.length<2;el('others').hidden=seen.length===rows.length;
   ['first','second','third'].forEach((id,k)=>{
     el(id).hidden=k>=rows.length||!seen.includes(rows[k]);
@@ -720,7 +720,7 @@ async function handle(file,label,again,part){
       // larger, against the letters of a print with serifs, with lines that fade all equally dark, or, last because the thinned strokes make letters of small
       // signs, with the run-together strokes of a very small picture drawn together: [cost, size, even, sharp, copy, print])
       const print=(!b||lettersMissed(b.smiles,rows))&&[lastTrace,readTrace(1.6)].some(serifPrint),serif=print?[[.2,1,false,false,false,'serif'],[.22,1.6,false,false,false,'serif'],[.24,2.2,false,false,false,'serif'],...(tiny?[[.26,1.6,false,true,false,'serif']]:[])]:[],
-        ways=b?serif:[...serif,[.3,1,false,false,true],[.35,1.6,false,false,false],[.4,2.2,false,false,false],...(fadedLines(lastTrace)?[[.42,1.6,true],[.44,2.2,true]]:[]),...(tiny?[[.5,1,false,true],[.55,1.6,false,true]]:[])];
+        ways=b?serif:[...serif,[.3,1,false,false,true],[.35,1.6,false,false,false],[.4,2.2,false,false,false],...(fadedLines(lastTrace)?[[.42,1.6,true],[.44,2.2,true]]:[]),...(tiny?[[.5,1,false,true],[.55,1.6,false,true],[.6,.8,false,true]]:[])];
       if(ways.length&&!again?.past)choose({stop:b?null:stop,looks:ways.map(([cost,...w])=>[cost,()=>{const t=readTrace(...w);if(t)t.sharp=w[2];return t}]),known:(c,t)=>!b&&known(c)&&!(t&&lostInk(lastTrace,t)),
         fair:(c,t,look)=>look?sure(c,t.sharp)&&!lostInk(lastTrace,t)&&(ownName(c.generic)||!lettersMissed(c.smiles,rows)||thrice(c,t)):!(tiny&&NETWORK)&&!lettersMissed(c.smiles,rows)});
       // (what no candidate confirms is drawn again and compared with the ink: where a bond or a letter does not fit, another look at the
@@ -1194,7 +1194,7 @@ function download(format){
   if(!canExport())return;
   const a=document.createElement('a');
   a.download=filename+(rows.length>1?'_'+LETTERS[rows.indexOf(chosen)]:'')+'.'+format;
-  a.href=URL.createObjectURL(new Blob([format==='mol'?chosen.molExport:chosen.cdxml],{type:'application/octet-stream'}));
+  a.href=URL.createObjectURL(new Blob([{mol:chosen.molExport,svg:chosen.svg,cdxml:chosen.cdxml}[format]],{type:'application/octet-stream'}));
   a.click();setTimeout(()=>URL.revokeObjectURL(a.href),20000);
 }
 // The preview as drawn, at the chosen resolution (300, 600 or 1200 dpi) on white (1 pt of the drawing = dpi/72 px), with
@@ -1224,7 +1224,7 @@ function withDpi(png,dpi){
 el('first').onclick=()=>show(0);el('second').onclick=()=>show(1);el('third').onclick=()=>show(2);
 el('drop').onclick=()=>{if(!busy)el('file').click()};
 el('file').onchange=e=>{const f=e.target.files[0];if(f)handle(f);e.target.value=''};
-el('reset').onclick=clearAll; el('save').onclick=()=>download('cdxml'); el('png').onclick=()=>savePNG(); el('mol').onclick=()=>download('mol');
+el('reset').onclick=clearAll; el('save').onclick=()=>download('cdxml'); el('png').onclick=()=>savePNG(); el('mol').onclick=()=>download('mol'); el('svg').onclick=()=>download('svg');
 document.querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>handle(null,b.dataset.id));
 // a phone has no paste key: an image copied in another app is read from the clipboard (the browser asks to allow it)
 if(navigator.clipboard?.read)el('pasteBtn').hidden=false;
@@ -1297,16 +1297,19 @@ el('degrees').oninput=e=>orientView(chosen.mode,+e.target.value);
 el('cw').onclick=()=>orientView(chosen.mode,wrapAngle(chosen.offset+15));
 el('ccw').onclick=()=>orientView(chosen.mode,wrapAngle(chosen.offset-15));
 el('zero').onclick=()=>orientView(chosen.mode,0);
-el('copy').onclick=async()=>{
+// Copies the CDXML or the SMILES on display; where the browser does not allow it, the text is shown, selected, to be copied by hand
+const copyOut=async(what,done)=>{
   if(!canExport())return;
-  const xml=chosen.cdxml;
+  const text=chosen[what];
   resetCopy();
   try{
-    await navigator.clipboard.writeText(xml);
-    if(chosen?.cdxml===xml)el('copied').textContent=tr('CDXML をコピーしました。ChemDraw で貼り付けてください（構造にならない場合は Edit → Paste Special → MOL/CDXML Text）。');
+    await navigator.clipboard.writeText(text);
+    if(chosen?.[what]===text)el('copied').textContent=tr(done);
   }catch{
-    if(chosen?.cdxml!==xml)return;
-    const box=el('manual');box.hidden=false;box.value=xml;box.focus();box.select();
+    if(chosen?.[what]!==text)return;
+    const box=el('manual');box.hidden=false;box.value=text;box.focus();box.select();
     el('copied').textContent=tr('自動コピーが許可されませんでした。選択済みの文字列を Ctrl + C でコピーしてください。');
   }
 };
+el('copy').onclick=()=>copyOut('cdxml','CDXML をコピーしました。ChemDraw で貼り付けてください（構造にならない場合は Edit → Paste Special → MOL/CDXML Text）。');
+el('copySmiles').onclick=()=>copyOut('smiles','SMILES をコピーしました。');

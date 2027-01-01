@@ -20,8 +20,8 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="icon.svg?v=20270101-3" type="image/svg+xml">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=20270101-3">
+<link rel="icon" href="icon.svg?v=20270102-1" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=20270102-1">
 <style>
 :root{--bg:#fbfaf5;--surface:#f0f3ec;--line:#d9dfd3;--edge:#b9c4ba;--text:#24302a;--muted:#5d6a62;--blue:#2c6a54;--blue-dark:#1f4c3c;--header:#2d5545;--header-text:#cfe0d6;--warn:#8a4b00;--max-width:1100px;font-family:"Segoe UI","Yu Gothic UI","Hiragino Kaku Gothic ProN",system-ui,sans-serif;color:var(--text);background:var(--bg)}
 *{box-sizing:border-box}[hidden]{display:none!important}
@@ -58,7 +58,7 @@ button.small{font-size:.85rem;padding:.2rem .7rem}#tabs{display:flex;gap:1rem}#t
 #diffLine{margin:0 0 .35rem;font-size:.92rem;line-height:1.5}@media(min-width:721px){.grid:has(#diffLine:not([hidden])) #drop{margin-top:2.08rem}}#info{margin:.6rem 0 0;color:var(--muted);font-size:.88rem;line-height:1.6}#info.warn{color:var(--warn)}
 #fixBox{display:flex;flex-wrap:wrap;gap:.2rem 1.4rem;margin:.6rem 0 0;font-size:.92rem}.drop.filled:not(.demo)~.sample{display:none}.sample{display:flex;align-items:center;flex-wrap:wrap;gap:.3rem 1rem;margin:.5rem 0 0;font-size:.92rem;color:var(--muted)}
 #status{margin-top:.6rem;font-size:.92rem}#status:empty{display:none}#status.warn{color:var(--warn)}small{color:var(--muted);font-size:.88rem}
-.actions{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.8rem}.actions button{font-size:.92rem;padding:.4rem .75rem}.actions .primary{padding:.4rem 1.2rem}#more{display:flex;gap:.8rem;margin-top:.8rem;font-size:.82rem;color:var(--muted)}#more::before{content:"SMILES";line-height:1.5}
+.actions,.saves{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem}.actions{gap:.6rem 1.2rem;margin-top:.8rem}#saveAs{color:var(--muted);font-size:.88rem}.withDpi{display:flex;align-items:stretch}.withDpi button{border-radius:3px 0 0 3px}.withDpi select{border-left:0;border-radius:0 3px 3px 0;font-size:.82rem;padding:.2rem .3rem}#copySmiles{flex:none;align-self:flex-start;font-size:.82rem;padding:0;line-height:1.5}.actions button{font-size:.92rem;padding:.4rem .75rem}.actions .primary{padding:.4rem 1.2rem}#more{display:flex;gap:.8rem;margin-top:.8rem;font-size:.82rem;color:var(--muted)}#more::before{content:"SMILES";line-height:1.5}
 #ask{display:flex;gap:.9rem;margin-top:.7rem;padding:.7rem;border:1px solid var(--edge);border-radius:.2rem;background:var(--surface)}#ask>div{flex:1;min-width:0}#askSpot{flex:none;width:180px;height:180px;border:1px solid var(--edge);background:#fff}#askText{font-weight:600}#askText:focus{outline:none}
 #askWays{display:flex;flex-wrap:wrap;align-items:stretch;gap:.5rem;margin-top:.5rem}#askWays button{display:flex;flex-direction:column;align-items:center;justify-content:center;max-width:15rem;text-wrap:balance;min-height:2.75rem;font-size:.9rem}#askWays .askLetter{min-width:3.2rem;font:600 1.25rem/1.4 Arial,Helvetica,sans-serif}#askWays small{font-size:.75rem;font-weight:400}#askWays>div{flex:1 0 100%}#askWays .link{display:inline-flex;margin-right:1rem;font-size:.9rem}#askWays .askNow{border:2px solid var(--accent,#2b6a50)}#askWays svg{width:88px;height:88px;background:#fff;color:#000}#askDone{margin-top:.6rem;font-size:.92rem}
 #copied:not(:empty){color:var(--blue);margin-top:.6rem}#manual{display:block;width:100%;height:64px;margin-top:.6rem;font:.82rem/1.5 ui-monospace,Consolas,monospace}
@@ -81,16 +81,16 @@ footer{margin-top:2rem;padding:1.6rem 0 2.2rem;border-top:1px solid var(--line);
 .opt{display:flex;gap:.4rem;align-items:center;margin-top:.5rem;font-size:.9rem}
 #givenSmiles{flex:1;min-width:0;border:1px solid var(--edge);border-radius:.2rem;padding:.3rem .5rem;background:#fff}
 @media(max-width:560px){#ask{flex-direction:column}#askSpot{width:100%;max-width:260px;height:auto;align-self:center}}
-@media(max-width:560px){.help dl,#how dl{grid-template-columns:1fr;gap:.1rem}.help dd{margin-bottom:.6rem}.actions .primary{flex:1 0 100%}.actions button{flex:1;padding:.45rem .3rem;font-size:.85rem;white-space:nowrap}.actions .primary{font-size:.95rem}.set>label{flex-basis:6.6em;white-space:nowrap}#degrees{width:84px}}
+@media(max-width:560px){.help dl,#how dl{grid-template-columns:1fr;gap:.1rem}.help dd{margin-bottom:.6rem}.actions .primary,.saves{flex:1 0 100%}.saves{flex-wrap:nowrap;gap:.4rem}.actions button{flex:1;padding:.45rem .3rem;font-size:.85rem;white-space:nowrap}#saveAs{flex:none;font-size:.82rem}.withDpi{flex:1.9}.actions .primary{font-size:.95rem}.set>label{flex-basis:6.6em;white-space:nowrap}#degrees{width:84px}}
 </style>
-<script defer src="assets/text.js?v=20270101-3"></script><script defer src="assets/start.js?v=20270101-3"></script><script defer src="assets/data.js?v=c43b71a1766"></script><script defer src="assets/molparser-mobile-v2.js?v=ce62d687efe"></script><script defer src="assets/molparser-mobile-v2-write.js?v=c308fc17a2f"></script><script defer src="assets/rdkit.js?v=ce6ba26be4e"></script><script defer src="assets/abbrev.js?v=20270101-3"></script>
-<script defer src="assets/chair.js?v=20270101-3"></script>
-<script defer src="assets/letternet.js?v=20270101-3"></script><script defer src="assets/trace.js?v=20270101-3"></script><script defer src="assets/labels.js?v=20270101-3"></script><script defer src="assets/salt.js?v=20270101-3"></script><script defer src="assets/preview.js?v=20270101-3"></script><script defer src="assets/engine.js?v=20270101-3"></script><script defer src="assets/samples.js?v=cd8905f44b8"></script><script defer src="assets/layout.js?v=20270101-3"></script><script defer src="assets/ui.js?v=20270101-3"></script><script defer src="assets/ask.js?v=20270101-3"></script><script defer src="assets/differ.js?v=20270101-3"></script><script defer src="assets/edit.js?v=20270101-3"></script><script defer src="assets/overlay.js?v=20270101-3"></script>
+<script defer src="assets/text.js?v=20270102-1"></script><script defer src="assets/start.js?v=20270102-1"></script><script defer src="assets/data.js?v=c43b71a1766"></script><script defer src="assets/molparser-mobile-v2.js?v=ce62d687efe"></script><script defer src="assets/molparser-mobile-v2-write.js?v=c308fc17a2f"></script><script defer src="assets/rdkit.js?v=ce6ba26be4e"></script><script defer src="assets/abbrev.js?v=20270102-1"></script>
+<script defer src="assets/chair.js?v=20270102-1"></script>
+<script defer src="assets/letternet.js?v=20270102-1"></script><script defer src="assets/trace.js?v=20270102-1"></script><script defer src="assets/labels.js?v=20270102-1"></script><script defer src="assets/salt.js?v=20270102-1"></script><script defer src="assets/preview.js?v=20270102-1"></script><script defer src="assets/engine.js?v=20270102-1"></script><script defer src="assets/samples.js?v=cd8905f44b8"></script><script defer src="assets/layout.js?v=20270102-1"></script><script defer src="assets/ui.js?v=20270102-1"></script><script defer src="assets/ask.js?v=20270102-1"></script><script defer src="assets/differ.js?v=20270102-1"></script><script defer src="assets/edit.js?v=20270102-1"></script><script defer src="assets/overlay.js?v=20270102-1"></script>
 </head>
 <body class="loading">
 <a class="skip-link" href="#main">本文へ移動</a>
 <header class="site-header">
-<h1 class="brand"><img class="brand-icon" src="icon.svg?v=20270101-3" alt="" width="26" height="26">Snap2CDXML<span class="brand-sub">（構造式の画像を CDXML に変換）</span></h1>
+<h1 class="brand"><img class="brand-icon" src="icon.svg?v=20270102-1" alt="" width="26" height="26">Snap2CDXML<span class="brand-sub">（構造式の画像を CDXML に変換）</span></h1>
 <a class="home-link" href="../tools.html">← ツール</a>
 <nav class="language" aria-label="Language"><span lang="ja" aria-current="page">日本語</span> / <a href="en/" lang="en" hreflang="en">English</a></nav>
 </header>
@@ -113,11 +113,11 @@ footer{margin-top:2rem;padding:1.6rem 0 2.2rem;border-top:1px solid var(--line);
 <section id="ask" hidden aria-labelledby="askText"><canvas id="askSpot" width="360" height="360" role="img" aria-label="元の画像の、印を付けた所の拡大"></canvas><div>
 <p id="askText" role="status" tabindex="-1"></p><div id="askWays" role="group" aria-labelledby="askText"></div></div></section>
 <p id="askDone" hidden><span id="askSaid"></span> <button id="askUndo" class="link">答えを取り消す</button></p>
-<div class="actions"><button id="copy" class="primary" disabled>CDXML をコピー</button><button id="save" disabled>CDXML を保存</button><button id="mol" disabled>MOL を保存</button><button id="png" disabled>PNG を保存</button></div>
-<p id="copied" role="status"></p><textarea readonly hidden id="manual" aria-label="コピー用 CDXML"></textarea>
+<div class="actions"><button id="copy" class="primary" disabled>CDXML をコピー</button><div class="saves" role="group" aria-labelledby="saveAs"><span id="saveAs">保存</span><button id="save" aria-label="CDXML を保存" disabled>CDXML</button><button id="mol" aria-label="MOL を保存" disabled>MOL</button><button id="svg" aria-label="SVG を保存" disabled>SVG</button><span class="withDpi"><button id="png" aria-label="PNG を保存" disabled>PNG</button><select id="dpi" aria-label="PNG の解像度"><option value="300">300 dpi</option><option value="600" selected>600 dpi</option><option value="1200">1200 dpi</option></select></span></div></div>
+<p id="copied" role="status"></p><textarea readonly hidden id="manual" aria-label="コピー用の文字列"></textarea>
 <p id="info" hidden><span id="saltNote"></span></p>
 <p id="fixBox" hidden><button id="compare" class="link">元の画像に重ねて修正</button><button id="others" class="link" hidden>ほかの候補も表示</button></p>
-<div id="more" hidden><code id="smiles" aria-label="SMILES"></code></div>
+<div id="more" hidden><code id="smiles" aria-label="SMILES"></code><button id="copySmiles" class="link" aria-label="SMILES をコピー">コピー</button></div>
 <details id="adjust" hidden><summary>配置と表記</summary><div id="angles">
 <div class="set" id="modeBox" hidden><label for="mode">配置</label><span><select id="mode" aria-label="配置"><option value="0">元の画像に合わせる</option><option value="1">回転のみ</option><option value="-1">標準の再描画</option><option value="2" hidden>手動で修正</option><option value="3" hidden>糖をイス形で</option><option value="4" hidden>元の画像の原子位置</option></select></span></div>
 <div class="set"><label for="degrees">回転</label><span><button id="ccw" aria-label="左に15度">−15°</button><input id="degrees" type="range" min="-180" max="180" value="0"><button id="cw" aria-label="右に15度">＋15°</button><output id="degree">0°</output><button id="zero" class="link">戻す</button></span></div>
@@ -127,7 +127,6 @@ footer{margin-top:2rem;padding:1.6rem 0 2.2rem;border-top:1px solid var(--line);
 <div class="set" id="bridgeLabel" hidden><span class="wide"><label><input id="bridge" type="checkbox"> 環の接合部の H を表示</label><span id="bridgeCount"></span></span></div>
 <div class="set" id="diff" hidden><span class="wide"><label><input type="checkbox" id="mark" checked> 候補の違う所に丸印を表示（画面のみ）</label></span></div>
 <div class="set"><label for="zoom">表示倍率</label><span><select id="zoom"><option value="0">枠に合わせる</option><option value="1">100%</option><option value="2">200%</option><option value="4">400%</option></select></span></div>
-<div class="set"><label for="dpi">PNG の解像度</label><span><select id="dpi"><option value="300">300 dpi</option><option value="600" selected>600 dpi</option><option value="1200">1200 dpi</option></select></span></div>
 </div></details>
 <details id="given" hidden><summary>SMILES から描く・線から組み立てる</summary><p>SMILES を入力すると、元の画像の向きに揃えて描きます。</p><div class="opt"><input id="givenSmiles" aria-label="SMILES" spellcheck="false" autocomplete="off"><button id="givenGo">表示</button></div><p>認識モデルを使わず、元の画像の線と文字だけから組み立てることもできます（試作）。</p><div class="opt"><button id="traceBuild">元の画像の線から組み立てる</button></div></details>
 </div></div>
@@ -144,7 +143,7 @@ footer{margin-top:2rem;padding:1.6rem 0 2.2rem;border-top:1px solid var(--line);
 <dt>2. 照合する</dt><dd>それぞれの結果を元の画像の線に重ね、結合の位置、二重結合、くさび、文字が合うかを確かめて、最も合うものを候補 A にします。読み取りが分かれたときは、ほかの候補も並べます。</dd>
 <dt>3. 元の画像の形で描く</dt><dd>原子の位置、向き、くさびの種類、略号をできるだけ元の画像に合わせ、ChemDraw で編集できる CDXML にします。</dd>
 </dl><p>読み取りは誤ることがあります。特に立体と電荷は、使う前に元の画像と見比べてください。</p><p><a href="ocsr/">構造式の画像を読むほかのツール</a></p></details>
-<footer><p>© 2026 <a href="../index.html">Yosuke Matsuo</a> · <a href="../tools.html">ツール</a> · <span id="updated">最終更新 2027年1月1日（版 20270101-3）</span></p>
+<footer><p>© 2026 <a href="../index.html">Yosuke Matsuo</a> · <a href="../tools.html">ツール</a> · <span id="updated">最終更新 2027年1月2日（版 20270102-1）</span></p>
 <p>画像認識：<a href="https://huggingface.co/UniParser/MolParser-Mobile-V2" target="_blank" rel="noopener noreferrer">MolParser Mobile V2</a>（<a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-NC-SA 4.0</a>、<a href="assets/licenses/MolParser-Mobile-V2.txt" target="_blank" rel="noopener noreferrer">出典と変更内容</a>）· 構造処理：<a href="https://github.com/rdkit/rdkit-js" target="_blank" rel="noopener noreferrer">RDKit.js</a>（<a href="assets/licenses/RDKit.txt" target="_blank" rel="noopener noreferrer">BSD 3-Clause</a>）· 画像認識の実行：<a href="https://onnxruntime.ai/" target="_blank" rel="noopener noreferrer">ONNX Runtime Web</a>（<a href="assets/licenses/ONNXRuntime.txt" target="_blank" rel="noopener noreferrer">MIT</a>）</p>
 </footer>
 </main>
