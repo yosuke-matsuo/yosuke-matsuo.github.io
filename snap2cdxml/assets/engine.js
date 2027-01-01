@@ -510,7 +510,7 @@ const COMPLEX_Z=[14,32,50,3,4,11,12,13,19,21,22,23,24,25,26,27,28,29,30,31,37,38
 // The charge written once beside the bracket of a complex, ]2+: the only sign of the drawing with the number before it; 0 for none
 // Whether the mark b (the i-th of C) is the bracket at the upper right of a complex, its right side just before x at the height y: an upright line, or one with a
 // long arm along the top
-function isBracket(C,b,i,x,y,t){const cap=t.cap;if(!b||b.x+b.w>x+.05*cap||x-b.x-b.w>=1.2*cap||b.h<=1.2*cap||y>=b.y+.6*b.h||y<b.y-cap)return false;if(b.h>1.2*b.w)return b.area<.45*b.w*b.h;
+function isBracket(C,b,i,x,y,t){const cap=t.cap;if(!b||b.x+b.w>x+.05*cap||x-b.x-b.w>=1.2*cap||b.h<=1.2*cap||y>=b.y+.6*b.h||y<b.y-cap)return false;if(b.h>1.2*b.w)return b.area<.5*b.w*b.h;
   if(b.area>.25*b.w*b.h)return false;const e=Math.max(2,Math.round(.2*cap));let side=0;for(let v=0;v<b.h;v++)for(let u=1;u<=e;u++)if(C.lab[(b.y+v)*t.W+b.x+b.w-u]===i){side++;break}return side>.95*b.h}
 // The signs of a drawing that do not stand right behind the name of a counterion (PF6, BArF)
 const signsApart=t=>(drawnSigns(t)?.found||[]).filter(s=>!t.labels.some(l=>ANION(l.text)&&(b=>s.x>b.x&&s.x<b.x+b.w+t.cap&&s.y<b.y+b.h&&s.y>b.y-.8*t.cap)(l.boxes[l.boxes.length-1])));
@@ -520,10 +520,11 @@ function bracketCharge(info,t){
   if(s.ring&&t.labels.some(l=>l!==round&&TRACE_METAL.test(l.text)&&l.boxes.some(b=>toBox(b,s)<1.8*cap))&&!t.labels.some(l=>l!==round&&!TRACE_METAL.test(l.text)&&l.boxes.some(b=>toBox(b,s)<.8*cap)))return s.s;
   if(t.labels.some(l=>l!==round&&l.boxes.some(b=>Math.hypot(Math.max(b.x-s.x,0,s.x-b.x-b.w),Math.max(b.y-s.y,0,s.y-b.y-b.h))<.5*cap&&!/^[2-4lI]$/.test(l.text))))return 0;
   const C=components(t.weak,t.W,t.H),before=(p,w0,w1,h0,h1)=>C.stats.findIndex((b,i)=>i&&b&&b.x+b.w<=p+.05*cap&&p-b.x-b.w<cap&&b.w>w0*cap&&b.w<w1*cap&&b.h>h0*cap&&b.h<h1*cap&&s.y>b.y-.5*cap&&s.y<b.y+b.h+.1*cap);
-  const k=before(x0,.25,.95,.45,1.25);let n=1,p=x0;
-  if(k>0){const b=C.stats[k],m=new Uint8Array(b.w*b.h);for(let y=0;y<b.h;y++)for(let x=0;x<b.w;x++)m[y*b.w+x]=C.lab[(b.y+y)*t.W+b.x+x]===k?1:0;const [ch,v]=readDigit(m,b.w,b.h);if(/[2-4]/.test(ch)&&v>.6){n=+ch;p=b.x}}
+  // (a number of one or two digits, 2 or 12: read from the sign to the left)
+  let n='',p=x0;while(n.length<2){const k=before(p,.12,.95,.45,1.25);if(k<1)break;const b=C.stats[k],m=new Uint8Array(b.w*b.h);for(let y=0;y<b.h;y++)for(let x=0;x<b.w;x++)m[y*b.w+x]=C.lab[(b.y+y)*t.W+b.x+x]===k?1:0;
+    const net=letterNet(m,b.w,b.h),[ch,v]=/^\d$/.test(net[0])&&net[1]>.95?net:readDigit(m,b.w,b.h);if(!/\d/.test(ch)||v<=.6||b.w<=.25*cap&&ch!=='1')break;n=ch+n;p=b.x}
   // (the bracket: an upright line at least as tall as a letter before them)
-  return C.stats.some((b,i)=>i&&isBracket(C,b,i,p,s.y,t))?n*s.s:0}
+  return C.stats.some((b,i)=>i&&isBracket(C,b,i,p,s.y,t))?(+n||1)*s.s:0}
 // A complex drawn without signs on its atoms: the net charge is written once outside a bracket (]+). The formal charges stay in
 // the data (Charge of each atom), the labels carry no sign, and the bracket, the net sign and a counterion are set where they are
 // drawn. Returns null, or {net, lines, sign, ion}: the last three in the coordinates of the traced picture, when found.
@@ -541,7 +542,7 @@ function overallCharge(info,t,ions=''){
   const C=components(t.mask,t.W,t.H);let best=null;
   // (as thick as its own line, a little more than usual in a bold drawing)
   const edge0=q=>Math.max(2,Math.round(.16*cap),Math.min(Math.round(.22*cap),Math.ceil(q.area/(q.h+2*q.w))+2));
-  for(let k=1;k<C.stats.length;k++){const q=C.stats[k];if(!q||q.h<.6*cap||q.w<.15*cap||q.x+q.w>p.x||p.x-q.x-q.w>(Math.abs(net)>1?2.6:1.5)*cap||p.y<q.y-.8*cap||p.y>q.y+.5*q.h)continue;
+  for(let k=1;k<C.stats.length;k++){const q=C.stats[k];if(!q||q.h<.6*cap||q.w<.15*cap||q.x+q.w>p.x||p.x-q.x-q.w>(Math.abs(net)>9?3.5:Math.abs(net)>1?2.6:1.5)*cap||p.y<q.y-.8*cap||p.y>q.y+.5*q.h)continue;
     const e=edge0(q),on=(x,y)=>x>=0&&y>=0&&x<t.W&&y<t.H&&C.lab[y*t.W+x]===k;let ink=0,side=0;
     const top=[],bot=[],right=[];for(let x=q.x;x<q.x+q.w;x++){let a=false,b=false;for(let d=0;d<e;d++){a=a||on(x,q.y+d);b=b||on(x,q.y+q.h-1-d)}top.push(a);bot.push(b)}
     for(let y=q.y;y<q.y+q.h;y++){let a=false;for(let d=0;d<e;d++)a=a||on(q.x+q.w-1-d,y);right.push(a)}

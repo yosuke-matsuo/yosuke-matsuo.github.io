@@ -83,7 +83,7 @@ const TEXT_EN={
  '元の画像の線と文字から組み立てた構造を表示しています（試作）。':'Showing the structure built from the lines and text of the original (experimental).',
  'クリップボードに画像がありません。':'There is no image on the clipboard.','クリップボードを読めませんでした。':'The clipboard could not be read.',
  '「画像を選択」から選んでください。':'Use “Choose image”.',
- 'CDXML をコピーしました。':'CDXML copied.',
+ 'CDXML をコピーしました。':'CDXML copied.','SMILES をコピーしました。':'SMILES copied.',
  'ChemDraw で貼り付けてください（構造にならない場合は Edit → Paste Special → MOL/CDXML Text）。':'Paste it into ChemDraw (if it does not become a structure, use Edit → Paste Special → MOL/CDXML Text).',
  '自動コピーが許可されませんでした。':'Automatic copying was not allowed.','選択済みの文字列を Ctrl + C でコピーしてください。':'Copy the selected text with Ctrl + C (Command + C on a Mac).',
  '原子の重なり、結合の交差、極端な長さがないか確認してください。':'Check for overlapping atoms, crossing bonds and extreme bond lengths.',
