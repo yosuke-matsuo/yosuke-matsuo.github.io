@@ -761,12 +761,16 @@ function inkOf(d,dark,hue,n){let tint=0;for(let i=0,j=0;i<n;i++,j+=4){const r=d[
 // A thin bright yellow edge along the black lines and letters (a highlighted or badly reduced picture) is no ink: its colour is taken out.
 // Yellow that stands apart from the black, a bond or a disc in yellow, stays
 function yellowEdges(d,dark,W,H,scale){
-  const r=Math.ceil(2.2*scale),black=new Uint8Array(W*H);let all=0,thin=0;
+  const r=Math.ceil(2.2*scale),black=new Uint8Array(W*H),far=new Uint8Array(W*H);let all=0,thin=0;
   for(let i=0,j=0;i<W*H;i++,j+=4)if(d[j]<110&&d[j+1]<110&&d[j+2]<110)black[i]=1;
   for(let y=0;y<H;y++)for(let x=0;x<W;x++){const j=4*(y*W+x),m=Math.min(d[j],d[j+1]);if(m<200||m-d[j+2]<100)continue;all++;
-    let hit=false;for(let k=-r;k<=r&&!hit;k+=2)for(let l=-r;l<=r;l+=2)if(x+k>=0&&x+k<W&&y+l>=0&&y+l<H&&black[(y+l)*W+x+k]){hit=true;break}if(hit)thin++}
+    let hit=false;for(let k=-r;k<=r&&!hit;k+=2)for(let l=-r;l<=r;l+=2)if(x+k>=0&&x+k<W&&y+l>=0&&y+l<H&&black[(y+l)*W+x+k]){hit=true;break}if(hit)thin++;else far[y*W+x]=1}
   if(all<3*scale*scale||thin<.9*all)return false;
-  for(let i=0,j=0;i<W*H;i++,j+=4){const m=Math.min(d[j],d[j+1]);if(m-d[j+2]>20){d[j+2]=m;dark[i]=255-m}}return true}
+  // (a piece of it as long as such an edge is broad, apart from the black: with what fades around it)
+  const own=new Uint8Array(W*H);for(let i=0;i<W*H;i++)if(far[i]===1){const q=[i];far[i]=2;let x0=W,x1=0,y0=H,y1=0;for(const p of q){const x=p%W,y=p/W|0;x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);
+      for(let k=-1;k<=1;k++)for(let l=-1;l<=1;l++)if(x+k>=0&&x+k<W&&y+l>=0&&y+l<H&&far[(y+l)*W+x+k]===1){far[(y+l)*W+x+k]=2;q.push((y+l)*W+x+k)}}
+    if(Math.max(x1-x0,y1-y0)>=r)for(const p of q){const x=p%W,y=p/W|0;for(let k=-r;k<=r;k++)for(let l=-r;l<=r;l++)if(x+k>=0&&x+k<W&&y+l>=0&&y+l<H)own[(y+l)*W+x+k]=1}}
+  for(let i=0,j=0;i<W*H;i++,j+=4){const m=Math.min(d[j],d[j+1]);if(m-d[j+2]>20&&!own[i]){d[j+2]=m;dark[i]=255-m}}return true}
 // The colour of each place in 6 (k 1) or 12 (k 2) steps around the circle; -1 where it is pale or grey
 function hueSteps(d,dark,n,low,chroma,k,out){
   for(let i=0;i<n;i++){const v=dark[i];if(v<=low){out[i]=-1;continue}const c=chromaAt(d,i);if(c<chroma*v){out[i]=-1;continue}
@@ -6687,8 +6691,8 @@ function steadyLine(P,gap=1){const s=[];for(let i=0;i<P.length;i++)for(let j=i+g
 // The longest stretch of v with no more than gap empty places in a row: its first and last place
 function longStretch(v,gap){let best=[0,-1],from=0,last=-9;v.forEach((x,i)=>{if(!x)return;if(i-last>gap+1)from=i;last=i;if(i-from>best[1]-best[0])best=[from,i]});return best}
 // Whether a bond is one of a ring between two atoms that have a double bond each: a double bond itself, or between two of them, in an aromatic ring whose
-// double bonds may be written either way
-const inFlat=(g,k)=>{const [a,b]=g.bonds[k],two=x=>g.bonds.some((q,j)=>g.order?.[j]===2&&q.includes(x));return two(a)&&two(b)&&ringThrough(g.adj,a,b)>0};
+// double bonds may be written either way (a ring of up to seven atoms: in a larger one a wave beside a double bond leaves its E or Z open)
+const inFlat=(g,k)=>{const [a,b]=g.bonds[k],two=x=>g.bonds.some((q,j)=>g.order?.[j]===2&&q.includes(x));return two(a)&&two(b)&&(n=>n>0&&n<8)(ringThrough(g.adj,a,b))};
 // How each bond is drawn: a wedge or a row of dashes (narrow: the atom at the narrow end), bold, wavy, or unsure; a plain one is left out.
 // One profile is measured for every bond: along its stroke the width without the blur, which is the ink across the way over its darkness.
 // A straight line through it gives the width at both ends, taken against the usual width of the drawing, and how unsteady it is. Dashes come
