@@ -140,7 +140,8 @@ function renderPreview(){
  const arcs=all.flatMap(q=>q.style.arcs||[]),ringArcs=arcs.some(a=>a[2]!=='tail'&&a[2]!=='hbond'&&a[3]);
  if(!r.edited&&!r.joint&&!ringArcs&&lastTrace?.arcs?.some(a=>a.with))check.push('元の画像の円で描かれた環が出力に含まれていません。');
  if(arcs.some(a=>a[2]!=='tail'&&a[2]!=='hbond'))about.push('構造を省略した円弧は図形として重ねています。SMILES と MOL には含まれません。');
- if(arcs.some(a=>a[2]==='hbond'))about.push('水素結合の点線は図形として重ねています。SMILES と MOL には含まれません。');
+ if(arcs.some(a=>a[2]==='hbond'&&a[4]))about.push('形成途中の結合の点線は図形として重ねています。SMILES と MOL には含まれません。');
+ if(arcs.some(a=>a[2]==='hbond'&&!a[4]))about.push('水素結合の点線は図形として重ねています。SMILES と MOL には含まれません。');
  if(ringArcs)about.push('円で描かれた環の文字と、その環の置換基も図形です。');
  if(chair||all.some(q=>q.mode===4&&q.style.perspWarn))about.push('この図の立体配置の一部は、ChemDraw では立体配置として読まれません。MOL には候補の立体配置が入ります。');
  if(r.unclear)about.push('元の画像のくさび、太線、破線からは立体配置を決められない中心があり、SMILES と MOL ではその中心を指定していません。');
