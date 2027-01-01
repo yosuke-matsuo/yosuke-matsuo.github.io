@@ -8,16 +8,24 @@ function letterNet(mask,w,h){
   if(!L.w){const s=atob(L.data),b=new Int8Array(s.length);for(let i=0;i<b.length;i++)b[i]=s.charCodeAt(i);L.data='';let o=0;
     L.w=L.scale.map(([q,bias],k)=>{const n=[9,8*9,16*9,16*9,32*9,512,64][k],f=new Float32Array(q.length*n);for(let i=0;i<q.length;i++)for(let j=0;j<n;j++)f[i*n+j]=b[o++]*q[i];return [f,bias]})}
   for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(mask[y*w+x]){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
-  if(x1<0)return [null,0];L.asked++;
+  if(x1<0)return [null,0];
   // the letter in the middle of the field, with a margin
   const side=Math.max(x1-x0+1,y1-y0+1)*1.25+1,k=side/32,cx=(x0+x1+1)/2,cy=(y0+y1+1)/2,N=3;let a=new Float32Array(1024),top=0;
-  for(let v=0;v<32;v++)for(let u=0;u<32;u++){let s=0;for(let j=0;j<N;j++)for(let i=0;i<N;i++){const X=Math.floor(cx+(u-16+(i-1)/N)*k),Y=Math.floor(cy+(v-16+(j-1)/N)*k);if(X>=0&&Y>=0&&X<w&&Y<h&&mask[Y*w+X])s++}a[v*32+u]=s/N/N;if(s>top)top=s}
-  if(!top)return [null,0];for(let i=0;i<1024;i++)a[i]*=N*N/top;
+  // (the places looked at, three in each row and column of every point of the field)
+  const at=(c,n)=>Int32Array.from({length:96},(_,q)=>{const p=Math.floor(c+((q/3|0)-16+(q%3-1)/N)*k);return p>=0&&p<n?p:-1}),X=at(cx,w),Y=at(cy,h);
+  for(let v=0;v<96;v++){const y=Y[v]*w,r=(v/3|0)*32;if(y>=0)for(let u=0;u<96;u++)if(X[u]>=0&&mask[y+X[u]])a[r+(u/3|0)]++}
+  for(let i=0;i<1024;i++)if(a[i]>top)top=a[i];
+  if(!top)return [null,0];
+  // (the same mark is asked for more than once while its cuts are tried)
+  const key=String.fromCharCode(...a),known=L.known||(L.known=new Map());if(known.has(key))return known.get(key).slice();L.asked++;if(known.size>2000)known.clear();
+  for(let i=0;i<1024;i++)a[i]=a[i]/N/N;for(let i=0;i<1024;i++)a[i]*=N*N/top;
   let d=32,c=1;
-  const conv=([f,bias],pool)=>{const o=bias.length,P=d+2,pad=new Float32Array(c*P*P),r=new Float32Array(o*d*d);
-    for(let q=0;q<c;q++)for(let y=0;y<d;y++)pad.set(a.subarray((q*d+y)*d,(q*d+y)*d+d),(q*P+y+1)*P+1);
+  const conv=([f,bias],pool)=>{const o=bias.length,P=d+2,pad=new Float32Array(c*P*P),r=new Float32Array(o*d*d),used=[];
+    // (a part that is empty throughout adds nothing)
+    for(let q=0;q<c;q++)if(a.subarray(q*d*d,q*d*d+d*d).some(v=>v))used.push(q);
+    for(const q of used)for(let y=0;y<d;y++)pad.set(a.subarray((q*d+y)*d,(q*d+y)*d+d),(q*P+y+1)*P+1);
     for(let p=0;p<o;p++){const z=r.subarray(p*d*d,p*d*d+d*d).fill(bias[p]);
-      for(let q=0;q<c;q++){const g=(p*c+q)*9,k0=f[g],k1=f[g+1],k2=f[g+2],k3=f[g+3],k4=f[g+4],k5=f[g+5],k6=f[g+6],k7=f[g+7],k8=f[g+8];
+      for(const q of used){const g=(p*c+q)*9,k0=f[g],k1=f[g+1],k2=f[g+2],k3=f[g+3],k4=f[g+4],k5=f[g+5],k6=f[g+6],k7=f[g+7],k8=f[g+8];
         for(let y=0,i=0;y<d;y++){let t=(q*P+y)*P;for(let x=0;x<d;x++,t++,i++)z[i]+=k0*pad[t]+k1*pad[t+1]+k2*pad[t+2]+k3*pad[t+P]+k4*pad[t+P+1]+k5*pad[t+P+2]+k6*pad[t+2*P]+k7*pad[t+2*P+1]+k8*pad[t+2*P+2]}}
       for(let i=0;i<z.length;i++)if(z[i]<0)z[i]=0}
     c=o;if(!pool){a=r;return}const e=d>>1;a=new Float32Array(c*e*e);
@@ -25,4 +33,4 @@ function letterNet(mask,w,h){
   const W=L.w;conv(W[0],true);conv(W[1],false);conv(W[2],true);conv(W[3],false);conv(W[4],true);
   const full=([f,bias],v)=>bias.map((b,i)=>{let s=b;const n=v.length;for(let j=0;j<n;j++)s+=f[i*n+j]*v[j];return s});
   const z=full(W[6],full(W[5],a).map(v=>v>0?v:0)),m=Math.max(...z),e=z.map(v=>Math.exp(v-m)),sum=e.reduce((p,q)=>p+q),i=z.indexOf(m);
-  return [L.chars[i],1/sum]}
+  const out=[L.chars[i],1/sum];known.set(key,out);return out.slice()}

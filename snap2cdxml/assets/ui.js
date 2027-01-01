@@ -146,6 +146,7 @@ function renderPreview(){
  if(chair||all.some(q=>q.mode===4&&q.style.perspWarn))about.push('この図の立体配置の一部は、ChemDraw では立体配置として読まれません。MOL には候補の立体配置が入ります。');
  if(r.unclear)about.push('元の画像のくさび、太線、破線からは立体配置を決められない中心があり、SMILES と MOL ではその中心を指定していません。');
  if(r.noEZ)about.push('元の画像から E/Z を読めない二重結合があり、その部分は指定していません。');
+ if(!r.edited&&r.layers)check.push('灰色で描かれた奥の線が手前の線に隠れる所は、環を補って読み取りました。元の画像と確認してください。');
  if(r.letters?.length)check.push('元の画像の文字'+quote(r.letters)+'は、読み取りが不確かです。元の画像と確認してください。');
  if(!r.edited&&r.doubts?.length)check.push('元の画像の線や文字と合わない可能性がある所があります'+(odd.length?'（橙色で表示、画面のみ）':'')+'。元の画像と確認してください。');
  if(r.oxides)check.push('元の画像で電荷の記号が書かれていない原子があります。表示は元の画像のままで、SMILES と MOL では電荷（N⁺、O⁻ など）をつけています。');
@@ -204,6 +205,7 @@ function show(i){
 // The next way of looking at a picture in which nothing lies on the drawing, for handle: upright, then without its arrows, then without
 // its coloured lines (n: the atoms read so far; had: the picture as it is gave a structure, to which the reading goes back). Null when no way is left.
 async function lookAgain(img,t,again,n){
+  if(late())return null;
   if(again){const plain=again.pic&&!again.color?await withoutColor(img,t):null;return plain&&{pic:plain,color:true,atoms:again.atoms,had:again.had}}
   const had=n>0;
   const turned=await upright(img,t);if(turned)return {turned,atoms:0,had};
@@ -493,6 +495,8 @@ function colourLayers(a,W,H){
   for(let i=0;i<W*H;i++){if(!own(i))continue;const x=Math.floor(i%W/cell),y=Math.floor(Math.floor(i/W)/cell);let m=32;for(let v=-1;v<=1;v++)for(let u=-1;u<=1;u++)if(x+u>=0&&x+u<cw&&y+v>=0&&y+v<ch)m=Math.max(m,top[(y+v)*cw+x+u]);
     const v=255*(1-Math.min(1,1.15*sat[i]/m));for(let e=0;e<3;e++){one[i*4+e]=v;rest[i*4+e]=255}}
   const dark=q=>{const m=new Uint8Array(W*H);for(let i=0;i<W*H;i++)m[i]=Math.min(q[i*4],q[i*4+1],q[i*4+2])<190?1:0;return m},A=dark(one),B=dark(rest);
+  // (a band of colour along the lines of the other ink, which sets a part of the molecule off, is no ring around it)
+  {let all=0,beside=0;const r=Math.max(2,Math.round(.012*Math.max(W,H)));for(let y=r;y<H-r;y++)for(let x=r;x<W-r;x++){if(!A[y*W+x])continue;all++;let on=false;for(let v=-r;v<=r&&!on;v++)for(let u=-r;u<=r&&!on;u++)on=!!B[(y+v)*W+x+u];if(on)beside++}if(beside>.5*all)return null}
   for(const [q,m,o] of [[one,A,B],[rest,B,A]])closeRound(q,m,o,W,H);
   const ring=ringLines(one,W,H);return goesThrough(ring,B,W,H)?[{q:ring,z:3,ink:one},{q:rest,z:1,under:{m:A,W,H}}]:null}
 // The lines of the ring (q, three times as large) close around a place, and ink of the other colour (m) crosses them at two places or more: it goes in
@@ -565,6 +569,7 @@ function keepReading(file){
 // More than one molecule in the picture (separateMolecules): each is read by itself, and when every one of them lies on its
 // drawing they are put together again where they stand, as one drawing with several structures. Else the reading of the whole stays.
 async function severalMolecules(img,file,label){
+  if(late())return false;
   let q=typeof tracedParts==='undefined'?null:tracedParts,parts=separateMolecules(q);
   // (nothing was built from the whole, not even its parts: looked at once more)
   if(!parts){try{const {rd}=await ready;for(const z of [1,1.6]){const t=lettersTraced(lastWork||img,z);if(!t)continue;try{buildFromTrace(t,rd)}catch{}q=tracedParts;if(parts=separateMolecules(q))break}}catch{}}
@@ -637,6 +642,7 @@ async function handle(file,label,again,part){
   if(file && (!/^image\/(png|jpeg|webp|gif)$/.test(file.type)||file.size>24*1024*1024)){
     status('24 MB 以下の PNG、JPEG、WebP、GIF 画像を選択してください。',true);el('reset').disabled=false;return;
   }
+  if(!part&&!again)readFrom=performance.now();
   lock(true);status('構造式を読み取っています。');
   el('message').textContent=tr(ready||!NETWORK?'画像を解析中…':'認識モデルを準備中…');
   try{
@@ -656,7 +662,9 @@ async function handle(file,label,again,part){
     // the drawing is read first: NC and CN labels joined at N make the nitriles of the candidates isocyanides
     // (flat: the picture copied to a canvas first; the browser then enlarges it in another way, and thin strokes come out a little different)
     let flatWork=null;const copied=()=>{if(flatWork)return flatWork;const c=document.createElement('canvas');c.width=work.naturalWidth||work.width;c.height=work.naturalHeight||work.height;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(work,0,0);return flatWork=c};
-    const readTrace=(zoom,even,sharp,copy,face)=>{try{const t=readBrackets(copy||even||sharp||face?readLabels(traceImage(copy?copied():work,zoom,even,sharp,face)):lettersTraced(work,zoom));if(t)t.zoom=zoom||1;return t}catch{return null}};
+    // (layers: the drawing as it was read, with its front layer read by itself, see layersJoined)
+    const readTrace=(zoom,even,sharp,copy,face)=>{if(even==='layers'){const f=readTrace(zoom,'front'),a=readTrace(zoom);return f&&a?{...a,front:f}:null}
+      try{const t=readBrackets(copy||even||sharp||face?readLabels(traceImage(copy?copied():work,zoom,even,sharp,face)):lettersTraced(work,zoom));if(t)t.zoom=zoom||1;return t}catch{return null}};
     lastTrace=readTrace(1);
     try{ISO_HINT=lastTrace?isoCount(lastTrace):0}catch{ISO_HINT=0}
     const add=r=>{if(!rows.some(m=>m.smiles===r.smiles))rows.push(r)};
@@ -711,7 +719,8 @@ async function handle(file,label,again,part){
         sure=(c,sharp)=>{const v=trust(c);if(v===.5&&!seen.includes(c.smiles)){if(!sharp)seen.push(c.smiles);return false}return v>0},
         // (fewer letters than every candidate has, yet the same in three looks and with every bond and letter as inked: no letter was missed)
         times=new Map(b?[[b.smiles,1]]:[]),thrice=(c,t)=>{const n=(times.get(c.smiles)||0)+1;times.set(c.smiles,n);return n>2&&!inkDoubts(t,c).length};
-      const choose=o=>{const c=otherReadings(lastTrace,rd,{known,count,...o});if(c){lastTrace=c.t;b=c.b;b.rival=c.rival;b.letters=[...new Set([...c.b.letters||[],...c.letters])]}},stop=buildAt,count={left:OTHER_BUILDS};
+      // (half of the time is left for the look without the coloured lines, where there are any beside the structure)
+      const spare=!b&&!again&&!part&&await withoutColor(el('original'),lastTrace)?READ_LIMIT/2:0,choose=o=>{const c=otherReadings(lastTrace,rd,{known,count,spare,...o});if(c){lastTrace=c.t;b=c.b;b.rival=c.rival;b.letters=[...new Set([...c.b.letters||[],...c.letters])]}},stop=buildAt,count={left:OTHER_BUILDS};
       // (a structure that no candidate has, where a letter may be another one of nearly the same shape: only one that a candidate has)
       if(b&&lettersSwapped(rd,b.smiles,rows,b.generic))b=null;
       if(b&&rows.length&&!known(b))choose({b});
@@ -719,8 +728,11 @@ async function handle(file,label,again,part){
       // (nothing built: the letters where it stopped read in another way, or the whole drawing looked at once more, enlarged in another way or
       // larger, against the letters of a print with serifs, with lines that fade all equally dark, or, last because the thinned strokes make letters of small
       // signs, with the run-together strokes of a very small picture drawn together: [cost, size, even, sharp, copy, print])
+      // (black lines in front and a few grey ones behind: the two layers read apart and put together, when the drawing as a whole gives
+      // nothing. It is the first of the other looks: the front layer is read at the size already seen, and the time for a picture is limited)
+      let layered=false;if(!b)try{layered=!!greyLines(lastTrace)}catch{}
       const print=(!b||lettersMissed(b.smiles,rows))&&[lastTrace,readTrace(1.6)].some(serifPrint),serif=print?[[.2,1,false,false,false,'serif'],[.22,1.6,false,false,false,'serif'],[.24,2.2,false,false,false,'serif'],...(tiny?[[.26,1.6,false,true,false,'serif']]:[])]:[],
-        ways=b?serif:[...serif,[.3,1,false,false,true],[.35,1.6,false,false,false],[.4,2.2,false,false,false],...(fadedLines(lastTrace)?[[.42,1.6,true],[.44,2.2,true]]:[]),...(tiny?[[.5,1,false,true],[.55,1.6,false,true],[.6,.8,false,true]]:[])];
+        ways=b?serif:[...serif,...(layered?[[.28,1,'layers']]:[]),[.3,1,false,false,true],[.35,1.6,false,false,false],[.4,2.2,false,false,false],...(fadedLines(lastTrace)?[[.42,1.6,true],[.44,2.2,true]]:[]),...(tiny?[[.5,1,false,true],[.55,1.6,false,true],[.6,.8,false,true]]:[])];
       if(ways.length&&!again?.past)choose({stop:b?null:stop,looks:ways.map(([cost,...w])=>[cost,()=>{const t=readTrace(...w);if(t)t.sharp=w[2];return t}]),known:(c,t)=>!b&&known(c)&&!(t&&lostInk(lastTrace,t)),
         fair:(c,t,look)=>look?sure(c,t.sharp)&&!lostInk(lastTrace,t)&&(ownName(c.generic)||!lettersMissed(c.smiles,rows)||thrice(c,t)):!(tiny&&NETWORK)&&!lettersMissed(c.smiles,rows)});
       // (what no candidate confirms is drawn again and compared with the ink: where a bond or a letter does not fit, another look at the
@@ -731,13 +743,13 @@ async function handle(file,label,again,part){
         if(b!==first)Object.assign(b,{rival:b.rival||first.rival,letters:[...new Set([...first.letters||[],...b.letters])],doubts:first.doubts.map(d=>({...d,atoms:d.atoms.map(q=>({x:q.x*lastTrace.W/W,y:q.y*lastTrace.W/W}))}))})}catch{}
       // (a picture without its coloured lines gives no structure with fewer letters than the whole picture gave: they went with the colour)
       if(b&&again?.color&&again.letters>letters(b.smiles))b=null;
-      if(b){lost=letters(b.smiles);lastTrace.built=b;built=convertBuilt(rd,b);raiseIndexes(built,lastTrace)}}catch{}
+      if(b){lost=letters(b.smiles);lastTrace.built=b;built=convertBuilt(rd,b);if(lastTrace.front)try{built.layers=graphOf(lastTrace).G?.hidden?.size>0}catch{}raiseIndexes(built,lastTrace)}}catch{}
     // (the structure built once more from the drawing at another size: the same down to its configuration, or with one centre left open)
     const agrees=(x,y)=>{const n=z=>(z.match(/@+/g)||[]).length,bare=z=>z.replace(/@+/g,'').replace(/\[CH?\]/g,'C').replace(/[\/\\]/g,'');if(n(x)!==n(y)-1||n(y)<4||/[\/\\]/.test(x)!==/[\/\\]/.test(y))return false;let a,b,c,d;
       try{a=built.rd.get_mol(y);b=built.rd.get_qmol(x);c=built.rd.get_mol(bare(x));d=built.rd.get_mol(bare(y));return c.get_smiles()===d.get_smiles()&&JSON.parse(a.get_substruct_match(b,JSON.stringify({useChirality:true}))).atoms?.length>0}catch{return false}finally{a?.delete();b?.delete();c?.delete();d?.delete()}};
     // (the drawing read once more in another way: true, the same structure; false, another one; 'more', another one with more letters or atoms;
     // undefined, none)
-    const apart=[],alike=(...way)=>{const b=lastTrace?.built;if(!b||!way[2]&&!way[3]&&Math.abs((lastTrace.zoom||1)-way[0])<.05)return;const t=readTrace(...way);if(!t)return;try{const q=buildFromTrace(t,built.rd),n=z=>(z.split(' ')[0].replace(/:\d+/g,'').match(/Cl|Br|[A-Zcnosp*]/g)||[]).reduce((s,a)=>s+(/^[Cc]$/.test(a)?1:a==='H'?0:2),0);if(!q)return;const same=q.smiles===b.smiles||agrees(q.smiles,b.smiles)||n(q.smiles)>n(b.smiles)&&'more';if(same!==true)apart.push({b:q,t});return same}catch{}};
+    const apart=[],alike=(...way)=>{const b=lastTrace?.built;if(!b||late()||!way[2]&&!way[3]&&Math.abs((lastTrace.zoom||1)-way[0])<.05)return;const t=readTrace(...way);if(!t)return;try{const q=buildFromTrace(t,built.rd),n=z=>(z.split(' ')[0].replace(/:\d+/g,'').match(/Cl|Br|[A-Zcnosp*]/g)||[]).reduce((s,a)=>s+(/^[Cc]$/.test(a)?1:a==='H'?0:2),0);if(!q)return;const same=q.smiles===b.smiles||agrees(q.smiles,b.smiles)||n(q.smiles)>n(b.smiles)&&'more';if(same!==true)apart.push({b:q,t});return same}catch{}};
     const twice=()=>[1,1.6,2.2].some(z=>alike(z)===true);
     // (without the network a structure stands when more of the other sizes give it than give another one; the first that builds decides, a tie is
     // looked into; and when no other kind of look, the picture copied first or with the strokes of small letters kept apart, finds more in it)
@@ -817,13 +829,13 @@ async function handle(file,label,again,part){
     if(again?.pic||again?.turned||lastTrace?.arrows){const t=tr(again?.turned?'横向きの図なので、90° 回して読み取りました。':!again?.pic?'矢印などの印を除いて読み取りました。':again.color?'色付きの線を除いて読み取りました。元の画像と見比べてください。':'色付きの矢印を除いて読み取りました。');el('status').textContent=el('status').textContent?el('status').textContent+' '+t:t}
     if(lastTrace?.margin||tracedParts?.margin){const t=tr('画像の端で切れている隣の構造は、結果に含めていません。');el('status').textContent=[el('status').textContent,t].filter(Boolean).join(' ')}
   }catch(e){
-    if(!part&&(!again||!NETWORK&&!sideways)&&!rows.length)try{const turned=again?null:await upright(el('original'),lastTrace);if(turned){busy=false;return await handle(file,label,{turned,atoms:0})}if(await severalMolecules(el('original'),file,label))return}catch{}
+    if(!part&&(!again||!NETWORK&&!sideways)&&!rows.length)try{const turned=again||late()?null:await upright(el('original'),lastTrace);if(turned){busy=false;return await handle(file,label,{turned,atoms:0})}if(await severalMolecules(el('original'),file,label))return}catch{}
     if(!NETWORK&&!part){if(sideways){el('original').src=source;sideways=null}
       if(!again?.past&&!rows.length&&lastTrace){busy=false;return await handle(file,label,{past:true,stopAt:again?.stopAt||e?.at})}if(e?.at)markStop(e.at)}
     el('message').textContent=tr('構造を表示できませんでした');
     status(/[ぁ-ん]/.test(e?.message)?e.message:'読み込みに失敗しました。ZIP をすべて展開し、最新版の Chrome または Edge で開き直してください。',true);
     if(!rows.length&&ready)ready.catch(()=>ready=undefined);
-  }finally{ISO_HINT=0;traceMemo.clear();if(!part){lock(false);askAbout()}}
+  }finally{ISO_HINT=0;traceMemo.clear();if(!part){readFrom=null;lock(false);askAbout()}}
 }
 // How much of the drawing a candidate leaves unexplained, for the order of the candidates (first: the one read first; built: the
 // structure built from the drawing, or null). Laid on every line of it 0; not laid 3, or a little less with atoms and bonds on it and no
@@ -870,7 +882,7 @@ function flatKey(r){const canon=z=>canonOf(r.rd,z);
   return canon((canon(r.core||r.smiles)||'').replace(/\[[^\]]*\]/g,'C').replace(/Cl|Br/g,'C').replace(/[A-Za-z]/g,'C').replace(/[=#@\/\\]/g,''))||r.smiles}
 // The number of R1 and the small t of tBu, raised or lowered as in the drawing
 function raiseIndexes(r,t){
-  if(!t||!r?.style||r.style.raised||!/(R|FG|P)[1-9]|[tisn]-?(Bu|Pr)/.test(r.cdxml.replace(/<[^>]*>/g,''))&&!(t.labels||[]).some(l=>/[tisn]-?(Bu|Pr)|nC\d/.test(l.text||'')))return;const style=r.style;let m=null;
+  if(!t||!r?.style||r.style.raised||!/(R|FG|P|P[gG]|Ar)[1-9]|[tisn]-?(Bu|Pr|Pent|Hex|Hept|Oct)/.test(r.cdxml.replace(/<[^>]*>/g,''))&&!(t.labels||[]).some(l=>/[tisn]-?(Bu|Pr|Pent|Hex|Hept|Oct)|nC\d/.test(l.text||'')))return;const style=r.style;let m=null;
   try{r.style={...style,raised:indexHeights(t)};m=r.rd.get_mol(r.block);Object.assign(r,outputs(r.rd,r.block,m,r.core,r.hcl,r.style))}catch{r.style=style}finally{m?.delete()}}
 // The structure built from a very small picture is not to be trusted where the double lines have run together: a recognized candidate
 // has the same atoms and bonds with three double bonds more (a ring without its own), or none has its cumulated ones; nor where the noise of the picture was read as
@@ -1035,7 +1047,8 @@ function place(work,traced,only,given){
     // the number of R1 raised or lowered as in the drawing
     if(!given)raiseIndexes(r,traced);
     // how the drawing was followed (for checking): the pose, or why none was found
-    r.traced=pose?(pose.ghosts?'partial':'pose'):(typeof poseWhy==='string'?poseWhy:'');
+    // (an ion stands beside the drawing and the structure has none: something is left out)
+    r.traced=pose?(pose.ghosts||pose.ions&&!genericKey(r).includes('.')?'partial':'pose'):(typeof poseWhy==='string'?poseWhy:'');
     // (what it left unsettled, for the notes, whichever layout is shown: wedges not read, stereocentres on plain lines, double bonds without their second line)
     r.open=pose?{guess:pose.guess?.length||0,undrawn:pose.loose?.length||0,dbl:pose.dblMiss||0}:null;
     // Wedges drawn against the candidate at one or two centres: the structure as drawn is put before the candidate

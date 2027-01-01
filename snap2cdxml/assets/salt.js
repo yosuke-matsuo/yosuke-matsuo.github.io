@@ -91,7 +91,9 @@ function overallXML(xml,o){
  let ion=null;if(map&&(o.ion||o.first)){const [x,y]=map(o.ion||o.first);ion=Object.assign([o.ion?x-15.6:x,y],{letter:!o.ion});
   // (right behind the charged atom, N+Cl-: with room for the sign of that atom)
   if(o.first)for(const m of xml.matchAll(/<n id="\d+" p="([\d.-]+) ([\d.-]+)"[^>]* Charge="/g))if(Math.abs(m[2]-y)<9&&ion[0]>+m[1]&&ion[0]-m[1]<17)ion[0]=+m[1]+17;
-  if(all.some(q=>q[0]>ion[0]-10&&q[0]<ion[0]+24&&Math.abs(q[1]-y)<9))ion=null}
+  // (the atoms held inside a written group, PPh3, are not drawn)
+  const shown=Array.from(xml.replace(/(<n [^>]*>)\s*<fragment[^]*?<\/fragment>/g,'$1').matchAll(/<n [^>]*?p="([^"]+)"/g),m=>m[1].split(' ').map(Number));
+  if(shown.some(q=>q[0]>ion[0]-10&&q[0]<ion[0]+24&&Math.abs(q[1]-y)<9))ion=null}
  return {xml:xml.replace('</page>',a+'</page>'),ion,right:sign?sign[0]:-Infinity};
 }
 function saltXML(xml,count,overall=null){
