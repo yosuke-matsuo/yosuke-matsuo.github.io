@@ -355,13 +355,14 @@ async function withoutArrows(img){
   const W=img.naturalWidth,H=img.naturalHeight;if(!W||!H||W*H>4e6)return null;const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d',{willReadFrequently:true});x.fillStyle='#fff';x.fillRect(0,0,W,H);x.drawImage(img,0,0);
   const d=x.getImageData(0,0,W,H);if(!dropArrows(d.data,W,H))return null;x.putImageData(d,0,0);const out=new Image();out.src=c.toDataURL('image/png');await out.decode();return out}
 // A picture that lies on its side (a page printed across), turned upright, or null. Told by its letters: N, H, C and their like are read in the
-// turned picture and hardly in the picture as it is; O says nothing, and I and Z may be H and N lying down; where an H that looks
+// turned picture and hardly in the picture as it is; O says nothing, and I and Z may be H and N lying down; NH and OH stand on
+// their heads as well as upright, so a C or a small number counts double for the way to turn it; where an H that looks
 // alike both ways is read already, four more are asked for
 async function upright(img,t){
-  const sound=q=>(q?.labels||[]).filter(l=>/[NHCFPBRM]/.test(l.text||'')&&(labelFormula(l.text)||genericLabel(l.text))).length,all=(t?.labels||[]).length,n=sound(t);
+  const read=q=>(q?.labels||[]).filter(l=>/[NHCFPBRM]/.test(l.text||'')&&(labelFormula(l.text)||genericLabel(l.text))),sound=q=>read(q).length,all=(t?.labels||[]).length,n=sound(t);
   const W=img.naturalWidth,H=img.naturalHeight;if(!W||!H||W*H>4e6||n>.6*all)return null;let best=null;const least=n>.4*all?n+4:0;
   for(const way of [1,-1]){const c=document.createElement('canvas');c.width=H;c.height=W;const x=c.getContext('2d',{willReadFrequently:true});x.fillStyle='#fff';x.fillRect(0,0,H,W);x.translate(H/2,W/2);x.rotate(way*Math.PI/2);x.drawImage(img,-W/2,-H/2);
-    let k=0;try{k=sound(lettersTraced(c,1))}catch{}if(k>2*n&&k>least&&k>(best?.k||0))best={k,c,way}}
+    let k=0,sure=0;try{const q=read(lettersTraced(c,1));k=q.length;sure=k+q.filter(l=>/[^NHOISXZ]/.test(l.text)).length}catch{}if(k>2*n&&k>least&&sure>(best?.sure||0))best={sure,c,way}}
   if(!best)return null;const out=new Image();out.src=best.c.toDataURL('image/png');await out.decode();out.way=best.way;return out}
 // A coloured outline drawn around part of a structure (an ellipse or a box marking a group) is no part of it: such a
 // stroke, large, thin and running along an ellipse or a rectangle, is removed before reading; coloured atoms, bonds and

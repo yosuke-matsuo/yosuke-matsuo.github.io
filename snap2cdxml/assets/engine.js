@@ -495,9 +495,9 @@ function drawnSigns(t){
   }
   // (the sign of a letter that the edge of the picture cuts off, H+ over a reaction arrow, belongs to no atom of the structure)
   const cut=(found.length?components(t.weak,W,H).stats:[]).filter(b=>b&&(b.x<=1||b.x+b.w>=W-1)&&b.w<.6*cap&&b.h>.6*cap&&b.h<1.5*cap),kept=found.filter(s=>!cut.some(b=>s.x>b.x&&s.x-b.x-b.w<.9*cap&&s.y<b.y+.45*b.h&&s.y>b.y-.5*cap));found.splice(0,found.length,...kept);
-  // (nor the + of a proton written by itself, H+, with no line and no letter of the structure close to it)
+  // (nor the + of a proton written by itself, H+, with no line and no letter of the structure close to it: the sign stands nearest to that H)
   const alone=found.some(s=>s.s>0)?t.labels.filter(l=>l.text==='H'&&l.boxes?.length===1&&!t.labels.some(o=>o!==l&&o.boxes?.some(b=>boxToBox(b,l.boxes[0])<.6*cap))&&!(t.graph?.nodes||[]).some((p,v)=>t.graph.adj[v].size&&(p.lab===l||p.kind==='pt'&&toBox(l.boxes[0],p)<.2*cap))):[];
-  if(alone.length)found.splice(0,found.length,...found.filter(s=>!(s.s>0&&alone.some(l=>(b=>s.x>b.x+b.w&&s.x-b.x-b.w<.9*cap&&s.y<b.y+.45*b.h&&s.y>b.y-.5*cap)(l.boxes[0])))));
+  if(alone.length)found.splice(0,found.length,...found.filter(s=>!(s.s>0&&alone.some(l=>(b=>s.x>b.x+b.w&&s.x-b.x-b.w<.9*cap&&s.y<b.y+.45*b.h&&s.y>b.y-.5*cap&&!t.labels.some(o=>o!==l&&o.boxes?.some(q=>toBox(q,s)<toBox(b,s))))(l.boxes[0])))));
   if(found.some(s=>!s.s))return null;
   // (n: how many charges a sign stands for, the two of 2-)
   const count=k=>found.filter(q=>q.s*k>0).reduce((a,q)=>a+(q.n||1),0);return {plus:count(1),minus:count(-1),found};

@@ -48,7 +48,7 @@ function lineBeside(t,b){
 function goesOnBeside(t,row,P,A,L){
   const {W,cap}=t,x0=Math.min(...row.map(m=>m.b.x)),x1=Math.max(...row.map(m=>m.b.x+m.b.w)),y0=Math.min(...row.map(m=>m.b.y)),y1=Math.max(...row.map(m=>m.b.y+m.b.h)),
     own=P.flatMap((n,i)=>A[i].size&&row.some(m=>n.lab?n.lab===m.l:toBox(m.b,n)<.4*cap)?[...A[i]].map(j=>[n,P[j]]):[]);
-  for(const [a,b] of [[x1+2,x1+.34*cap],[x0-.34*cap,x0-2]]){let on=0;for(let y=Math.round(y0);y<=y1;y++)for(let x=Math.max(0,Math.round(a));x<=b&&x<W;x++)if(t.weak[y*W+x]&&!own.some(([p,q])=>segDist(x,y,p,q)<.14*L)){on++;break}
+  const e=Math.max(2,.1*cap);for(const [a,b] of [[x1+e,x1+.34*cap],[x0-.34*cap,x0-e]]){let on=0;for(let y=Math.round(y0);y<=y1;y++)for(let x=Math.max(0,Math.round(a));x<=b&&x<W;x++)if(t.weak[y*W+x]&&!own.some(([p,q])=>segDist(x,y,p,q)<.14*L)){on++;break}
     if(on>.7*(y1-y0))return true}
   return false}
 const askKnown=x=>PLAIN_LABELS.includes(x)||ROW_WORDS().includes(x)||typeof EXPANSIONS!=='undefined'&&!!(EXPANSIONS[x]||REVERSED[x]);
@@ -160,9 +160,12 @@ function* spotAsk(t,rd,deep=1,count={left:ASK_BUILDS}){
 // readings it is, the one on display first; null where they differ at several places. (s: the structure in the frame of drawing t)
 function askTold(t,b,L){
   const {P,B}=askBonds(b);let told=0;const cross=(p,q,r,s)=>{const f=(a,b,c)=>(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x);return f(p,q,r)*f(p,q,s)<0&&f(r,s,p)*f(r,s,q)<0};
+  // (the line behind stops on both sides of the one in front)
+  const parted=(p,q,r,s)=>{const d=(q.x-p.x)*(s.y-r.y)-(q.y-p.y)*(s.x-r.x),z=((r.x-p.x)*(s.y-r.y)-(r.y-p.y)*(s.x-r.x))/d,X={x:p.x+(q.x-p.x)*z,y:p.y+(q.y-p.y)*z};
+    return [[p,q],[r,s]].some(([a,b])=>{const l=tdist(a,b)||1;return [1,-1].every(g=>{let n=0;for(let e=1;e<.3*L;e++){const x=Math.round(X.x+g*(b.x-a.x)/l*e),y=Math.round(X.y+g*(b.y-a.y)/l*e);if(!t.weak[y*t.W+x])n++}return n>1})})};
   B.forEach(([i,j],k)=>{const p=P[i],q=P[j],l=tdist(p,q),n=Math.max(2,Math.round(l));let on=0;
     for(let z=0;z<=n;z++){const x=Math.round(p.x+(q.x-p.x)*z/n),y=Math.round(p.y+(q.y-p.y)*z/n);let ink=false;for(let v=-2;v<3&&!ink;v++)for(let u=-2;u<3;u++)if(t.weak[(y+v)*t.W+x+u]){ink=true;break}if(ink)on++}
-    if(l>.45*L)told+=l/L*on/(n+1);for(const [g,h] of B.slice(k+1))if(![i,j].includes(g)&&![i,j].includes(h)&&cross(p,q,P[g],P[h]))told-=.5});
+    if(l>.45*L)told+=l/L*on/(n+1);for(const [g,h] of B.slice(k+1))if(![i,j].includes(g)&&![i,j].includes(h)&&cross(p,q,P[g],P[h])&&!parted(p,q,P[g],P[h]))told-=.5});
   return told+.8*P.filter(p=>p.el!=='C').length}
 // The atoms of a structure at their places in the drawing, and its bonds
 function askBonds(b){const l=b.block.split('\n'),n=+l[3].slice(0,3),k=b.scale/1.5;
@@ -181,8 +184,8 @@ function askApart(t,b,apart){
   if(ways.length<2||ways.length>ASK_WAYS)return null;const at={x:D.reduce((s,p)=>s+p.x,0)/D.length,y:D.reduce((s,p)=>s+p.y,0)/D.length};
   if(D.some(p=>tdist(p,at)>1.2*L))return null;
   // (first the reading that accounts for more of the drawing: the length of its bonds that lie on ink, stubs aside, a letter where another one has only the
-  // end of a line, and no bonds that cross without an atom; the one on display unless another one is clearly ahead)
-  const [own,...rest]=ways.map(w=>[askTold(t,w.s,L),w]),best=rest.sort((p,q)=>q[0]-p[0])[0];if(best[0]>own[0]+.35)ways.splice(ways.indexOf(best[1]),1),ways.unshift(best[1]);
+  // end of a line, and no bonds that cross without an atom; of the same atoms the one with more of them linked; the one on display unless another one is clearly ahead)
+  const own=[askTold(t,b,L),ways[0]],links=w=>{const {P,B}=askBonds(w.s);return [P.length,B.length]},[n,m]=links(ways[0]),rest=ways.slice(1).map(w=>{const [p,q]=links(w);return [askTold(t,w.s,L)+(p===n?.8*(q-m):0),w]}),best=rest.sort((p,q)=>q[0]-p[0])[0];if(best[0]>own[0]+.35)ways.splice(ways.indexOf(best[1]),1),ways.unshift(best[1]);
   if(letters&&!ways.some(w=>w.word&&w.word.includes('C'))){const said=ways.find(w=>w.word).word[0];for(const w of ways){w.as='letter';w.text=w.word?w.word[1]:said}}
   // (one centre whose bond is a wedge, a hashed or a plain one)
   const how={'':'plain',1:'wedge',6:'hash'};const other=ways.filter(w=>w.b!==b);if(other.every(w=>w.style&&w.style.every(x=>x in how))){const as=ways.map(w=>how[w.b===b?other[0].style[0]:w.style[1]]);if(new Set(as).size===as.length)ways.forEach((w,i)=>{w.as=as[i]})}
