@@ -18,6 +18,7 @@ const TEXT_EN={
  '元の画像の線や文字と合わない可能性がある所があります。元の画像と確認してください。':'Some places may not match the lines or letters of the original. Check them against the original.',
  '橋かけ環のくさびと破線の向きが互いに合わず、このままの立体配置では組み立てられません。元の図の向きを確認してください。':'The wedges and hashes of the bridged rings contradict each other: no molecule can be built with them. Please check them in the original drawing.',
  '立体的に描かれた骨格の立体配置は、SMILES と MOL では指定していません。':'The configuration of the skeleton drawn in perspective is not specified in the SMILES and MOL output.',
+ '灰色で描かれた奥の線が手前の線に隠れる所は、環を補って読み取りました。元の画像と確認してください。':'Where the grey lines of the layer behind are hidden by the lines in front, the rings were completed. Please compare with the original image.',
  'この図の立体配置の一部は、ChemDraw では立体配置として読まれません。':'ChemDraw does not read some of the stereochemistry of this drawing.',
  'MOL には候補の立体配置が入ります。':'The MOL file contains the configuration of the candidate.',
  '元の画像のくさびを読み取れなかった立体中心があります。':'The wedge of one or more stereocenters could not be read from the picture.',

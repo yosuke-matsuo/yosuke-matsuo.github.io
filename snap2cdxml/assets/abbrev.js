@@ -15,6 +15,7 @@ const ABBREVIATIONS=[
  ['CO2t-Bu','t-BuO2C','[!#7]-[CX3;D3](=[OX1;D1])-[OX2;D2]-'+TBU],
  ['OBn','BnO','*-[OX2;D2]-[CH2;D2]-'+PH],
  ['OTMS','TMSO','*-[OX2;D2]-[Si;D4]('+ME+')('+ME+')'+ME],
+ ['Mes*','Mes*','*-[c;D3]1[c;D3]('+TBU+')[cH1;D2][c;D3]('+TBU+')[cH1;D2][c;D3]1'+TBU],
  ['Mes','Mes','*-[c;D3]1[c;D3]([CH3;D1])[cH1;D2][c;D3]([CH3;D1])[cH1;D2][c;D3]1[CH3;D1]'],
  ['Dipp','Dipp','*-[c;D3]1[c;D3]('+IPR+')[cH1;D2][cH1;D2][cH1;D2][c;D3]1'+IPR],
  ['Ts','Ts','*-[SX4;D4](=[OX1;D1])(=[OX1;D1])-'+TOL],
@@ -212,10 +213,10 @@ function labelGroups(style){
 }
 
 // Reversed spellings used on the left of a bond.
-const REVERSED_LIST={AllylO:'OAllyl',MeO:'OMe',TolS:'STol',TolO:'OTol',BnS:'SBn',BzS:'SBz',iPrS:'SiPr',Me3N:'NMe3',H3CO2CH2CO:'OCH2CO2CH3',MeO2CH2CO:'OCH2CO2Me',MeO2CH2C:'CH2CO2Me',AngO:'OAng',TigO:'OTig',CH3CH2O:'OEt',H3CH2CO:'OEt',EtO:'OEt',PhO:'OPh',BnO:'OBn',AcO:'OAc',BzO:'OBz',PivO:'OPiv',TsO:'OTs',MsO:'OMs',TfO:'OTf',TMSO:'OTMS',
+const REVERSED_LIST={F3B:'BF3',Cl3B:'BCl3',Br3B:'BBr3',AllylO:'OAllyl',MeO:'OMe',TolS:'STol',TolO:'OTol',BnS:'SBn',BzS:'SBz',iPrS:'SiPr',Me3N:'NMe3',H3CO2CH2CO:'OCH2CO2CH3',MeO2CH2CO:'OCH2CO2Me',MeO2CH2C:'CH2CO2Me',AngO:'OAng',TigO:'OTig',CH3CH2O:'OEt',H3CH2CO:'OEt',EtO:'OEt',PhO:'OPh',BnO:'OBn',AcO:'OAc',BzO:'OBz',PivO:'OPiv',TsO:'OTs',MsO:'OMs',TfO:'OTf',TMSO:'OTMS',
   NaO:'ONa',LiO:'OLi',KO:'OK',  TESO:'OTES',TBSO:'OTBS',TBDMSO:'OTBDMS',TIPSO:'OTIPS',TBDPSO:'OTBDPS',MOMO:'OMOM',PMBO:'OPMB',MPMO:'OMPM',PrO:'OPr',BrZn:'ZnBr',ClZn:'ZnCl',IZn:'ZnI',THPO:'OTHP',BocO:'OBoc',AcS:'SAc',
   MeS:'SMe',PhS:'SPh',HO:'OH',HS:'SH',H2N:'NH2',MeHN:'NHMe',Me2N:'NMe2',BocHN:'NHBoc',AcHN:'NHAc',TsHN:'NHTs',CbzHN:'NHCbz',
-  NC:'CN',D3C:'CD3',D3CO:'OCD3',CD3O:'OCD3',DO:'OD',F3C:'CF3',F5S:'SF5',HO2C:'CO2H',HOOC:'CO2H',MeO2C:'CO2Me',MeOOC:'CO2Me',EtO2C:'CO2Et',EtOOC:'CO2Et',tBuO2C:'CO2tBu','t-BuO2C':'CO2tBu','CO2t-Bu':'CO2tBu',BnO2C:'CO2Bn',BnOOC:'CO2Bn',tBuOOC:'CO2tBu',
+  NC:'CN',HOO:'OOH',D3C:'CD3',D3CO:'OCD3',CD3O:'OCD3',DO:'OD',F3C:'CF3',F5S:'SF5',HO2C:'CO2H',HOOC:'CO2H',MeO2C:'CO2Me',MeOOC:'CO2Me',EtO2C:'CO2Et',EtOOC:'CO2Et',tBuO2C:'CO2tBu','t-BuO2C':'CO2tBu','CO2t-Bu':'CO2tBu',BnO2C:'CO2Bn',BnOOC:'CO2Bn',tBuOOC:'CO2tBu',
   OHC:'CHO',OHCO:'OCHO',F3CO:'OCF3',MeO2S:'SO2Me',FmocHN:'NHFmoc',O2N:'NO2',ON:'NO',PhthN:'NPhth',TrS:'STr',DMTrO:'ODMTr',DMTO:'ODMTr',MMTrO:'OMMTr',TrO:'OTr',PhO2S:'SO2Ph',F5C2:'C2F5',TrtS:'STrt',EEO:'OEE',PhHN:'NHPh',
   BnHN:'NHBn',NAPO:'ONAP',pinB:'Bpin',PPO:'OPP',FmO:'OFm',LevO:'OLev',F2HC:'CHF2',MeOC:'COMe',F3CH2CO:'OCH2CF3',CF3CH2O:'OCH2CF3',F3CCH2O:'OCH2CF3',
   tBuO:'OtBu','t-BuO':'OtBu','Ot-Bu':'OtBu',iPrO:'OiPr','i-PrO':'OiPr','Oi-Pr':'OiPr',nBuO:'OnBu',tBuS:'StBu',EtS:'SEt',tBuHN:'NHtBu',iPrHN:'NHiPr',Et2N:'NEt2',EtHN:'NHEt',iPrO2C:'CO2iPr',BzHN:'NHBz',MsHN:'NHMs',Me3Si:'SiMe3',Me3Sn:'SnMe3',Bu3Sn:'SnBu3',Cl3C:'CCl3'};
@@ -228,14 +229,14 @@ const EXPANSIONS_LIST=(()=>{
   Piv:'C(=O)C(C)(C)C',Boc:'C(=O)OC(C)(C)C',Cbz:'C(=O)OCc%91ccccc%91',Ts:'S(=O)(=O)c%91ccc(C)cc%91',Ms:'S(=O)(=O)C',Tf:'S(=O)(=O)C(F)(F)F',
   TMS:'[Si](C)(C)C',TES:'[Si](CC)(CC)CC',TBS:'[Si](C)(C)C(C)(C)C',TBDMS:'[Si](C)(C)C(C)(C)C',TIPS:'[Si](C(C)C)(C(C)C)C(C)C',
   TBDPS:'[Si](c%91ccccc%91)(c%91ccccc%91)C(C)(C)C',PMB:'Cc%91ccc(OC)cc%91',MPM:'Cc%91ccc(OC)cc%91',PMP:'c%91ccc(OC)cc%91',MP:'c%91ccc(OC)cc%91','I(OAc)2':'I(OC(C)=O)OC(C)=O',MOM:'COC',THP:'C%91CCCCO%91',
-  D:'[Mc]',CD3:'C([Mc])([Mc])[Mc]',OCD3:'OC([Mc])([Mc])[Mc]',OD:'O[Mc]',CF3:'C(F)(F)F',SF5:'S(F)(F)(F)(F)F',CN:'C#N',CO2H:'C(=O)O',COOH:'C(=O)O',CO2Me:'C(=O)OC',COOMe:'C(=O)OC',CO2Et:'C(=O)OCC',COOEt:'C(=O)OCC',COOBn:'C(=O)OCc%91ccccc%91',COOtBu:'C(=O)OC(C)(C)C',
+  D:'[Mc]',CD3:'C([Mc])([Mc])[Mc]',OCD3:'OC([Mc])([Mc])[Mc]',OD:'O[Mc]',CF3:'C(F)(F)F',SF5:'S(F)(F)(F)(F)F',CN:'C#N',OOH:'OO',CO2H:'C(=O)O',COOH:'C(=O)O',CO2Me:'C(=O)OC',COOMe:'C(=O)OC',CO2Et:'C(=O)OCC',COOEt:'C(=O)OCC',COOBn:'C(=O)OCc%91ccccc%91',COOtBu:'C(=O)OC(C)(C)C',
   CO2tBu:'C(=O)OC(C)(C)C',CO2Bn:'C(=O)OCc%91ccccc%91',CHO:'C=O',NH2:'N',NHMe:'NC',NMe2:'N(C)C',NHBoc:'NC(=O)OC(C)(C)C',
   NHAc:'NC(C)=O',NHTs:'NS(=O)(=O)c%91ccc(C)cc%91',NHCbz:'NC(=O)OCc%91ccccc%91',OH:'O',SH:'S',SMe:'SC',SPh:'Sc%91ccccc%91',
   OMe:'OC',OCH2CH3:'OCC',OEt:'OCC',OPh:'Oc%91ccccc%91',OBn:'OCc%91ccccc%91',OAc:'OC(C)=O',OBz:'OC(=O)c%91ccccc%91',OPiv:'OC(=O)C(C)(C)C',Ang:'C(=O)/C(C)=C\\C',OAng:'OC(=O)/C(C)=C\\C',Tig:'C(=O)/C(C)=C/C',OTig:'OC(=O)/C(C)=C/C',
   OTs:'OS(=O)(=O)c%91ccc(C)cc%91',OMs:'OS(=O)(=O)C',OTf:'OS(=O)(=O)C(F)(F)F',OTMS:'O[Si](C)(C)C',OTES:'O[Si](CC)(CC)CC',
   OTBS:'O[Si](C)(C)C(C)(C)C',OTBDMS:'O[Si](C)(C)C(C)(C)C',OTIPS:'O[Si](C(C)C)(C(C)C)C(C)C',OTBDPS:'O[Si](c%91ccccc%91)(c%91ccccc%91)C(C)(C)C',
   OMOM:'OCOC',OPMB:'OCc%91ccc(OC)cc%91',OMPM:'OCc%91ccc(OC)cc%91',OTHP:'OC%91CCCCO%91',OBoc:'OC(=O)OC(C)(C)C',SAc:'SC(C)=O',OCF3:'OC(F)(F)F',SO2Me:'S(=O)(=O)C',NO2:'[N+](=O)[O-]',NO:'N=O',
-  'i-Bu':'CC(C)C',sBu:'C(C)CC','s-Bu':'C(C)CC',Tol:'c%91ccc(C)cc%91',Mes:'c%91c(C)cc(C)cc%91C',tMes:'c%91c(C)cc(C(C)(C)C)cc%91C','t-Mes':'c%91c(C)cc(C(C)(C)C)cc%91C',Dipp:'c%91c(C(C)C)cccc%91C(C)C','p-Tol':'c%91ccc(C)cc%91',
+  'i-Bu':'CC(C)C',sBu:'C(C)CC','s-Bu':'C(C)CC',Tol:'c%91ccc(C)cc%91',Mes:'c%91c(C)cc(C)cc%91C','Mes*':'c%91c(C(C)(C)C)cc(C(C)(C)C)cc%91C(C)(C)C',tMes:'c%91c(C)cc(C(C)(C)C)cc%91C','t-Mes':'c%91c(C)cc(C(C)(C)C)cc%91C',Dipp:'c%91c(C(C)C)cccc%91C(C)C','p-Tol':'c%91ccc(C)cc%91',
   Fmoc:'C(=O)OCC%91c%92ccccc%92-c%92ccccc%92%91',NHFmoc:'NC(=O)OCC%91c%92ccccc%92-c%92ccccc%92%91',
   Fm:'CC%91c%92ccccc%92-c%92ccccc%92%91',OFm:'OCC%91c%92ccccc%92-c%92ccccc%92%91',Lev:'C(=O)CCC(C)=O',OLev:'OC(=O)CCC(C)=O',CHF2:'C(F)F',COMe:'C(C)=O',COCl:'C(=O)Cl',AZMB:'C(=O)c%91ccccc%91CN=[N+]=[N-]',OAZMB:'OC(=O)c%91ccccc%91CN=[N+]=[N-]',OAllyl:'OCC=C',N3:'N=[N+]=[N-]',OCH2CF3:'OCC(F)(F)F',CH2CF3:'CC(F)(F)F',
   OtBu:'OC(C)(C)C',OiPr:'OC(C)C',OnBu:'OCCCC',OnPr:'OCCC',OPr:'OCCC',ZnBr:'[Zn]Br',ZnCl:'[Zn]Cl',ZnI:'[Zn]I',StBu:'SC(C)(C)C',SEt:'SCC',NHtBu:'NC(C)(C)C',NHiPr:'NC(C)C',NEt2:'N(CC)CC',NHEt:'NCC',CO2iPr:'C(=O)OC(C)C',COPh:'C(=O)c%91ccccc%91',
@@ -293,7 +294,7 @@ const EXPANSIONS_LIST=(()=>{
   CH2Cl:'CCl', CH2Br:'CBr', CH2I:'CI', CBr3:'C(Br)(Br)Br', nC3F7:'C(F)(F)C(F)(F)C(F)(F)F', nC4F9:'C(F)(F)C(F)(F)C(F)(F)C(F)(F)F',
   SCN:'SC#N', NCS:'N=C=S', NCO:'N=C=O', PO3H2:'P(=O)(O)O', OPO3H2:'OP(=O)(O)O',
   SNAC:'SCCNC(C)=O', SePh:'[Se]c%91ccccc%91', SeMe:'[Se]C', TePh:'[Te]c%91ccccc%91', GeMe3:'[Ge](C)(C)C', SiEt3:'[Si](CC)(CC)CC', SiPh3:'[Si](c%91ccccc%91)(c%91ccccc%91)c%91ccccc%91',
-  OSiMe3:'O[Si](C)(C)C', OSiEt3:'O[Si](CC)(CC)CC', SiMe2Ph:'[Si](C)(C)c%91ccccc%91', SiMe2tBu:'[Si](C)(C)C(C)(C)C', OSiMe2tBu:'O[Si](C)(C)C(C)(C)C', Bcat:'B%91Oc%92ccccc%92O%91',
+  OSiMe3:'O[Si](C)(C)C', OSiEt3:'O[Si](CC)(CC)CC', SiMe2Ph:'[Si](C)(C)c%91ccccc%91', SiMe2tBu:'[Si](C)(C)C(C)(C)C', OSiMe2tBu:'O[Si](C)(C)C(C)(C)C', BF3:'B(F)(F)F', BCl3:'B(Cl)(Cl)Cl', BBr3:'B(Br)(Br)Br', Bcat:'B%91Oc%92ccccc%92O%91',
   Bneo:'B%91OCC(C)(C)CO%91', Bnep:'B%91OCC(C)(C)CO%91', OCy:'OC%91CCCCC%91', OtAm:'OC(C)(C)CC', OMes:'Oc%91c(C)cc(C)cc%91C', OPMP:'Oc%91ccc(OC)cc%91',
   OAd:'OC%91%92CC%93CC(CC(C%93)C%91)C%92', OCH2Ph:'OCc%91ccccc%91', CH2Ph:'Cc%91ccccc%91', CH2OH:'CO', CH2OMe:'COC', CH2OAc:'COC(C)=O',
   CH2OBn:'COCc%91ccccc%91', CH2NH2:'CN', CH2CN:'CC#N', CH2SiMe3:'C[Si](C)(C)C', CH2TMS:'C[Si](C)(C)C', CH2OTBS:'CO[Si](C)(C)C(C)(C)C',
@@ -375,20 +376,23 @@ function turnedFormula(text){
     return out.reverse().join('')};
   return turn(text)}
 // A metal written with the groups it carries, PdCl2, Pt(Me)2, Zn(OAc)2 or AuCl: the metal takes the bonds of the drawing
-// (no Co, which is as well the CO of COCl, and only groups that take one bond)
+// (no Co, which is as well the CO of COCl, and only groups that take one bond; the O2 and O3 of a high-valent metal are its oxo groups, MoO2Cl2)
 function metalFormula(text){
-  const m=/^(Pd|Pt|Ni|Au|Ag|Cu|Zn|Fe|Ru|Rh|Ir|Ti|Zr|Hf|Hg|Al|Mg|Mn|Pb)(?=[A-Z(])/.exec(text);if(!m)return null;let rest=text.slice(m[0].length),out='['+m[1]+']',n=0;
-  while(rest){const q=/^(?:\((Cl|Br|I|F|Me|CH3|Et|Ph|Bn|OAc|OTf|OMe|OEt|OtBu|OiPr|NMe2|C6F5|CN)\)|(Cl|Br|I|F|Me|Et|Ph|OAc|OTf|C6F5|CN)(?![a-z]))([2-6]?)/.exec(rest);if(!q)return null;
-    const g=q[1]||q[2],k=+(q[3]||1),e={Cl:'Cl',Br:'Br',I:'I',F:'F',Me:'C',CH3:'C'}[g]||EXPANSIONS_OWN[g]||condensed(g);if(!e||(n+=k)>6)return null;
+  const m=/^(Pd|Pt|Ni|Au|Ag|Cu|Zn|Fe|Ru|Rh|Ir|Ti|Zr|Hf|Hg|Al|Mg|Mn|Pb|Re|Tc|Cr|Mo|Os)(?=[A-Z(])/.exec(text);if(!m)return null;let rest=text.slice(m[0].length),out='['+m[1]+']',n=0;
+  while(rest){const oxo=/^(Re|Tc|Cr|Mo|Os|Mn|Ru)$/.test(m[1])&&/^O([23])(?![a-z\d])/.exec(rest);if(oxo){out+='(=O)'.repeat(+oxo[1]);if((n+=2*oxo[1])>7)return null;rest=rest.slice(2);continue}
+    const q=/^(?:\((Cl|Br|I|F|Me|CH3|Et|Ph|Bn|OAc|OTf|OMe|OEt|OtBu|OiPr|NMe2|C6F5|CN)\)|(Cl|Br|I|F|Me|Et|Ph|OAc|OTf|C6F5|CN)(?![a-z]))([2-6]?)/.exec(rest);if(!q)return null;
+    const g=q[1]||q[2],k=+(q[3]||1),e={Cl:'Cl',Br:'Br',I:'I',F:'F',Me:'C',CH3:'C'}[g]||EXPANSIONS_OWN[g]||condensed(g);if(!e||(n+=k)>(out.includes('=O')?7:6))return null;
     // (ring numbers of a group written more than once: each copy closes its own)
     for(let i=0;i<k;i++)out+='('+e+')';rest=rest.slice(q[0].length)}
   return out}
+// (such a metal bound by an O, OReO3)
+const boundByO=text=>{const f=text[0]==='O'&&metalFormula(text.slice(1));return f?'O'+f:null};
 // An ester bound at its O, O2CtBu (tBuCO2 on the other side of the bond)
 function acylOxy(text){const g=/^O2C(.+)$/.exec(text)?.[1],e=g&&!/^[HOC]/.test(g)&&EXPANSIONS_OWN[g];return e&&/^[Cc]/.test(e)?'OC(=O)'+e:null}
 // The lists answer for such formulas too, each worked out once. (Of four letters at least: shorter ones are names or slips)
 const EXPANSIONS_OWN=EXPANSIONS_LIST,LEARNED=new Map();
 const learn=text=>{if(typeof text!=='string'||text.length<4||text.length>24||!/^([A-Z(]|[tins]-?(Bu|Pr))[A-Za-z0-9()-]+$/.test(text))return null;if(LEARNED.has(text))return LEARNED.get(text);
-  let r=null;LEARNED.set(text,null);const f=metalFormula(text)||condensed(text)||acylOxy(text);if(f)r=[text,f];else if(/CO2$/.test(text)&&acylOxy('O2C'+text.slice(0,-3)))r=['O2C'+text.slice(0,-3),acylOxy('O2C'+text.slice(0,-3))];else{const t=turnedFormula(text),g=t&&t!==text&&(EXPANSIONS_OWN[t]||condensed(t));if(g)r=[t,g]}
+  let r=null;LEARNED.set(text,null);const f=metalFormula(text)||boundByO(text)||condensed(text)||acylOxy(text);if(f)r=[text,f];else if(/CO2$/.test(text)&&acylOxy('O2C'+text.slice(0,-3)))r=['O2C'+text.slice(0,-3),acylOxy('O2C'+text.slice(0,-3))];else{const t=turnedFormula(text),g=t&&t!==text&&(EXPANSIONS_OWN[t]||condensed(t));if(g)r=[t,g]}
   if(r){if(r[0]!==text){REVERSED_LIST[text]=r[0];EXPANSIONS_OWN[text]=r[1]}if(EXPANSIONS_OWN[r[0]]===undefined)EXPANSIONS_OWN[r[0]]=r[1]}LEARNED.set(text,r);return r};
 const EXPANSIONS=new Proxy(EXPANSIONS_LIST,{get:(o,k)=>{if(k in o||REVERSED_LIST[k])return o[k];const r=learn(k);return r?r[1]:undefined}});
 const REVERSED=new Proxy(REVERSED_LIST,{get:(o,k)=>{if(k in o||k in EXPANSIONS_LIST)return o[k];learn(k);return o[k]}});
