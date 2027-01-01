@@ -8855,6 +8855,8 @@ function mainPart(work){
   // (molecules threaded through one another, a ring on an axle or two rings in a chain: their lines cross twice or more. They are one drawing)
   {const P=N.map(p=>[p.x,p.y]),lines=c=>c.flatMap(v=>[...G.adj[v]].filter(w=>w>v).map(w=>[v,w])),own=lines(part),whole=[part];
     for(const c of comps)if(c!==part&&c.length>5&&(l=>crossings([...own,...l],P)-crossings(l,P)-crossings(own,P))(lines(c))>1)whole.push(c);
+    // (and the two molecules of a reaction between which the bonds being formed are dashed, however small the other one is)
+    const at=(c,p)=>c.some(v=>tdist(N[v],p)<.3*L);for(const c of whole)for(const o of comps)if(!whole.includes(o)&&(t.hbonds||[]).some(h=>h.free&&(at(c,h.p)&&at(o,h.q)||at(c,h.q)&&at(o,h.p))))whole.push(o);
     if(linked=whole.length>1)comps.splice(0,comps.length,...comps.filter(c=>!whole.includes(c)),part=whole.flat())}
   // (every connected part, for a picture that shows more than one molecule: see separateMolecules)
   tracedParts={trace:t,L,cap,W:t.W,H:t.H,mask:t.weak,words:(t.labels||[]).map(l=>({text:l.text||'',boxes:boxesOf(l)})),parts:comps.map(c=>({points:c.map(v=>({x:N[v].x,y:N[v].y,label:N[v].kind==='label',text:N[v].kind==='label'?textOf.get(N[v].lab)||N[v].text||'':'',boxes:N[v].lab?boxesOf(N[v].lab):null})),
