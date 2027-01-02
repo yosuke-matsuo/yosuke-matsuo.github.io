@@ -112,9 +112,16 @@ function saltXML(xml,count,overall=null){
  return xml.replace('</page>',a+'</page>');
 }
 // counterions after the structure, each with its charge (Br⁻): CDXML labels such as ChemDraw writes for a charged atom
+// How far right the letters of the structure reach on the row y around the place x of an ion (-Infinity where none come near it)
+function lettersTo(xml,x,y){
+ return Math.max(-Infinity,...Array.from(xml.replace(/(<n [^>]*>)\s*<fragment[^]*?<\/fragment>/g,'$1').matchAll(/<n [^>]*?p="([^"]+)"[^>]*>\s*<t([^>]*)>([^]*?)<\/t>/g),([,p,how,runs])=>{
+  const [u,v]=p.split(' ').map(Number),n=runs.replace(/<[^>]*>/g,'').replace(/&[^;]*;/g,'-').length,left=!/Justification="Right"/.test(how),to=left?u-3.6+6.3*n:u+3.6;
+  return Math.abs(v-y)<9&&to>x-5&&u<x+9?to:-Infinity}))}
 function ionXML(xml,ions,at=null,right=-Infinity){
  const pos=Array.from(xml.matchAll(/<n [^>]*?p="([^"]+)"/g),m=>m[1].split(' ').map(Number));
- const x=at?at[0]:Math.max(right-6,...pos.map(a=>a[0]))+26,y=at?at[1]:(Math.min(...pos.map(a=>a[1]))+Math.max(...pos.map(a=>a[1])))/2,Z={F:9,Cl:17,Br:35,I:53,Li:3,Na:11,K:19,Cs:55};
+ const x0=at?at[0]:Math.max(right-6,...pos.map(a=>a[0]))+26,y=at?at[1]:(Math.min(...pos.map(a=>a[1]))+Math.max(...pos.map(a=>a[1])))/2,Z={F:9,Cl:17,Br:35,I:53,Li:3,Na:11,K:19,Cs:55};
+ // (clear of a long label that ends there, BF3-)
+ const x=Math.max(x0,lettersTo(xml,x0,y)+6);
  let a='';
  let dx=0;
  // (the label of a polyatomic ion is about 21 wide)

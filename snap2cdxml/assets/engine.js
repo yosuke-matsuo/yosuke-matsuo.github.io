@@ -577,6 +577,8 @@ function chargesDrawn(info,t,ions=''){
   // (N, P or S with an arrow to its O: neither sign of the pair is drawn)
   if(t?.oxideArrows&&!ions){const s=drawnSigns(t),k=t.oxideArrows,p=ch.filter(x=>x[0]>0).length,m=ch.filter(x=>x[0]<0).length;if(s&&s.plus===p-k&&s.minus===m-k&&info.atoms.filter(a=>a.z===8&&a.chg===-1).length>=k)return true}
   const io=ions?ions.split('.'):[],ip=io.filter(x=>x.includes('+')).length,im=io.length-ip;
+  // (trifluoroborates written with their metal, BF3K: no sign is drawn)
+  if(ip&&!im&&t?.labels?.filter(l=>l.loose).length===ip&&ch.length===ip&&ch.every(([c,i])=>c===-1&&info.atoms[i].z===5)){const s=drawnSigns(t);if(!s||!s.plus&&!s.minus)return true}
   // (the charge of a complex with its number, ]2+, and its counterions, their signs with them or read with their labels)
   {const net=ch.reduce((x,[c])=>x+c,0);if(ions&&Math.abs(net)>1&&net+ip-im===0&&t&&bracketCharge(info,t)===net)return true}
   // a complex about Si, Ge, Sn or a metal (formal charges at the centre and its N, the sign written once outside the
