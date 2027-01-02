@@ -734,7 +734,8 @@ async function handle(file,label,again,part){
       const print=(!b||lettersMissed(b.smiles,rows))&&[lastTrace,readTrace(1.6)].some(serifPrint),serif=print?[[.2,1,false,false,false,'serif'],[.22,1.6,false,false,false,'serif'],[.24,2.2,false,false,false,'serif'],...(tiny?[[.26,1.6,false,true,false,'serif']]:[])]:[],
         ways=b?serif:[...serif,...(layered?[[.28,1,'layers']]:[]),[.3,1,false,false,true],[.35,1.6,false,false,false],[.4,2.2,false,false,false],...(fadedLines(lastTrace)?[[.42,1.6,true],[.44,2.2,true]]:[]),...(tiny?[[.5,1,false,true],[.55,1.6,false,true],[.6,.8,false,true]]:[])];
       if(ways.length&&!again?.past)choose({stop:b?null:stop,looks:ways.map(([cost,...w])=>[cost,()=>{const t=readTrace(...w);if(t)t.sharp=w[2];return t}]),known:(c,t)=>!b&&known(c)&&!(t&&lostInk(lastTrace,t)),
-        fair:(c,t,look)=>look?sure(c,t.sharp)&&!lostInk(lastTrace,t)&&(ownName(c.generic)||!lettersMissed(c.smiles,rows)||thrice(c,t)):!(tiny&&NETWORK)&&!lettersMissed(c.smiles,rows)});
+        // (what is doubted in a very small picture is taken, too, when three looks give it and it fits the ink everywhere)
+        fair:(c,t,look)=>look?(three=>(sure(c,t.sharp)||three&&tiny&&!never(c))&&!lostInk(lastTrace,t)&&(ownName(c.generic)||!lettersMissed(c.smiles,rows)||three))(thrice(c,t)):!(tiny&&NETWORK)&&!lettersMissed(c.smiles,rows)});
       // (what no candidate confirms is drawn again and compared with the ink: where a bond or a letter does not fit, another look at the
       // picture may give the same atoms with every centre as it was, without such a place; what is left of them is pointed out)
       if(b&&!known(b)&&!again?.past)try{const odd=(c,t)=>inkDoubts(t||lastTrace,c),first=b,W=lastTrace.W;first.doubts=odd(first);
